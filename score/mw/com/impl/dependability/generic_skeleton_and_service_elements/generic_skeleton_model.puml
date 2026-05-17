@@ -38,15 +38,18 @@ abstract class "SkeletonBinding" as SkeletonBinding {
 
 class "mw::com::impl::GenericSkeleton" as mw_com_impl_GenericSkeleton #yellow {
   using EventMapView = ServiceElementMapView<GenericSkeletonEvent>
+  using FieldMapView = ServiceElementMapView<GenericSkeletonField>
   --
   +Create(const InstanceIdentifier&, const GenericSkeletonServiceElementInfo&): Result<GenericSkeleton>
   +Create(const InstanceSpecifier&, const GenericSkeletonServiceElementInfo&): Result<GenericSkeleton>
   +GetEvents() : EventMapView
+  +GetFields(): FieldMapView
   +OfferService(): Result<void>
   +StopOfferService(): void
   --
   -GenericSkeleton(const InstanceIdentifier&, std::unique_ptr<SkeletonBinding>)
   -events_ : std::unique_ptr<map_type>
+  -fields_ : std::unique_ptr<map_type>
 }
 
 class "lola::Skeleton" as lola_Skeleton {
@@ -116,14 +119,38 @@ class "ServiceElementMapView<ElementType>" as ServiceElementMapView_ElementType 
   +empty() : bool
 }
 
+abstract class "score::mw::com::impl::SkeletonFieldBase" as score_mw_com_impl_SkeletonFieldBase {
+  #skeleton_event_dispatch_ : std::unique_ptr<impl::SkeletonEventBase>
+  +PrepareOffer(): Result<void>
+  -{abstract} IsInitialValueSaved(): bool
+  -{abstract} DoDeferredUpdate(): Result<void>
+  -{abstract} IsSetHandlerMissing(): bool
+}
+
+class "mw::com::impl::GenericSkeletonField" as mw_com_impl_GenericSkeletonField #LightGreen {
+  -initial_field_value_ : std::vector<uint8_t>
+  -has_initial_value_ : bool
+  -has_getter_ : bool
+  -has_setter_ : bool
+  -has_notifier_ : bool
+  -is_set_handler_registered_ : bool
+  -- Notifier API --
+  +Update(raw_value: span<const uint8_t>): Result<void>
+  +Update(SampleAllocateePtr<void> sample): Result<void>
+  +Allocate(): Result<SampleAllocateePtr<void>>
+  -- Method Handlers (Stubs) --
+  +RegisterSetHandler(std::function<void(span<uint8_t>)> handler): Result<void>
+}
+
 abstract class "mw::com::impl::SkeletonEventBase" as mw_com_impl_SkeletonEventBase #yellow {
-  +SkeletonEventBase(SkeletonBase&, const std::string_view, std::unique_ptr<SkeletonEventBindingBase>)
+  +SkeletonEventBase(const std::string_view, std::unique_ptr<SkeletonEventBindingBase>)
   +OfferService(): Result<void>
   +StopOfferService(): void
 }
 
 class "mw::com::impl::GenericSkeletonEvent" as mw_com_impl_GenericSkeletonEvent #yellow {
   +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<GenericSkeletonEventBinding>)
+  +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<GenericSkeletonEventBinding>, FieldOnlyConstructorEnabler)
   +Send(SampleAllocateePtr<void> sample): Result<void>
   +Allocate(): Result<SampleAllocateePtr<void>>
   +GetSizeInfo() const : DataTypeMetaInfo
@@ -181,6 +208,8 @@ class "DummySkeleton" as DummySkeleton <<generated>>  {
 score_mw_com_impl_SkeletonBase *--> SkeletonBinding
 score_mw_com_impl_SkeletonBase <|-- DummySkeleton
 score_mw_com_impl_SkeletonBase <|-- mw_com_impl_GenericSkeleton
+score_mw_com_impl_SkeletonFieldBase <|-- mw_com_impl_GenericSkeletonField
+score_mw_com_impl_SkeletonFieldBase "1" *-- "1" mw_com_impl_SkeletonEventBase : skeleton_event_dispatch_
 SkeletonBindingFactory ..> SkeletonBinding : creates
 SkeletonBinding <|-- lola_Skeleton
 
@@ -203,6 +232,7 @@ lola_SkeletonEventCommon o-- "1" lola_Skeleton
 
 DummySkeleton *--> mw_com_impl_SkeletonEvent_SampleType : "0..n"
 mw_com_impl_GenericSkeleton *--> mw_com_impl_GenericSkeletonEvent : "0..n"
+mw_com_impl_GenericSkeleton *--> mw_com_impl_GenericSkeletonField : "0..n"
 mw_com_impl_GenericSkeleton ..> ServiceElementMapViewFactory_ElementType : uses
 ServiceElementMapViewFactory_ElementType ..> ServiceElementMapView_ElementType : creates
 ServiceElementMapView_ElementType o-- mw_com_impl_GenericSkeletonEvent : "0..n"
