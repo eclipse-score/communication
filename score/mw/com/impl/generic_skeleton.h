@@ -51,7 +51,7 @@ struct GenericSkeletonServiceElementInfo
     score::cpp::span<const FieldInfo> fields{};
 };
 
-/// @brief Represents a type-erased, runtime-configurable skeleton for a service instance.
+/// \brief Represents a type-erased, runtime-configurable skeleton for a service instance.
 ///
 /// A `GenericSkeleton` is created at runtime based on configuration data. It manages
 /// a collection of `GenericSkeletonEvent` and `GenericSkeletonField` instances.
@@ -61,7 +61,7 @@ class GenericSkeleton : public SkeletonBase
   public:
     using EventMapView = ServiceElementMapView<GenericSkeletonEvent>;
     using FieldMapView = ServiceElementMapView<GenericSkeletonField>;
-    /// @brief Creates a GenericSkeleton and all its service elements (events + fields) atomically.
+    /// \brief Creates a GenericSkeleton and all its service elements (events + fields) atomically.
     ///
     /// \contract
     /// - Empty spans are allowed for `in.events` and/or `in.fields`
@@ -94,7 +94,7 @@ class GenericSkeleton : public SkeletonBase
     /// GenericSkeleton. This is required as we hand out views to this map (see GetEvents()), which need to be valid
     /// even after the GenericSkeleton instance has been moved.
     std::unique_ptr<ServiceElementMapViewFactory<GenericSkeletonEvent>::map_type> events_;
-    /// @brief This map owns all GenericSkeletonField instances.
+    /// \brief This map owns all GenericSkeletonField instances.
     std::unique_ptr<ServiceElementMapViewFactory<GenericSkeletonField>::map_type> fields_;
 };
 }  // namespace score::mw::com::impl
