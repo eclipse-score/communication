@@ -1,0 +1,14 @@
+@startuml
+
+namespace mw_com {
+  namespace lola_binding {
+    interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
+      CreateInShm()
+      Subscribe()
+      Unsubscribe()
+    }
+
+  }
+}
+
+@enduml
