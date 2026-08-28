@@ -1,0 +1,36 @@
+@startuml
+
+namespace mw_com {
+  namespace lola_binding {
+    interface "LolaSkeleton" as lola_skeleton_interface <<interface>> {
+        Create()
+        Offer()
+        StopOffer()
+        VerifyAllMethodHandlersRegistered()
+    }
+
+    interface "LolaSkeletonEvent" as lola_skeleton_event_interface <<interface>> {
+      Create()
+      Send(event_value)
+      Allocate()
+      Offer()
+      StopOffer()
+    }
+
+    ' interface "LolaSkeletonField" as lola_skeleton_field_interface <<interface>> {
+    '   Update(field_value)
+    '   Allocate()
+    '   Offer()
+    '   StopOffer()
+    '   RegisterSetHandler(set_handler)
+    '   RegisterGetHandler(get_handler)
+    ' }
+
+    interface "LolaSkeletonMethod" as lola_skeleton_method_interface <<interface>> {
+      Create()
+      RegisterMethodHandler(method_handler)
+    }
+  }
+}
+
+@enduml
