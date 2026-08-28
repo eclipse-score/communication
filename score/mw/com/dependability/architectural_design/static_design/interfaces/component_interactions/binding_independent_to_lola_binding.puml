@@ -1,0 +1,49 @@
+@startuml lola_to_impl_generic_proxy_interfaces
+title "lola_to_impl_generic_proxy_interfaces"
+
+component binding_independent <<component>> {
+  component service_discovery as binding_independent_service_discovery <<unit>>
+  component mocks as binding_independent_mocks <<unit>>
+  component runtime as binding_independent_runtime <<unit>>
+  component sample_management_pointers as binding_independent_sample_management_pointers <<unit>>
+
+  component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
+
+  component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
+
+  component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
+
+  component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
+}
+
+component lola_binding <<component>> {
+  component service_discovery as lola_binding_service_discovery <<unit>>
+  component runtime as lola_binding_runtime <<unit>>
+  component partial_restart as lola_binding_partial_restart <<unit>>
+  component method_data_control as lola_binding_method_data_control <<unit>>
+  component event_data_control as lola_binding_event_data_control <<unit>>
+  component message_passing_service as lola_binding_message_passing_service <<unit>>
+  component sample_management_pointers as lola_binding_sample_management_pointers <<unit>>
+
+  component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
+
+  component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
+}
+
+interface "LolaProxy" as lola_proxy_interface <<interface>>
+binding_independent_generic_proxy_and_service_elements --( lola_proxy_interface
+lola_binding_proxy_and_service_elements -- lola_proxy_interface
+
+interface "LolaProxyEvent" as lola_proxy_event_interface <<interface>>
+binding_independent_generic_proxy_and_service_elements --( lola_proxy_event_interface
+lola_binding_proxy_and_service_elements -- lola_proxy_event_interface
+
+interface "LolaProxyMethod" as lola_proxy_method_interface <<interface>>
+binding_independent_generic_proxy_and_service_elements --( lola_proxy_method_interface
+lola_binding_proxy_and_service_elements -- lola_proxy_method_interface
+
+' interface "LolaProxyEventForImplGenericProxyEventInterface" as lola_generic_proxy_event_for_impl_generic_proxy_event_interface <<interface>>
+' binding_independent_generic_proxy_and_service_elements --( lola_generic_proxy_event_for_impl_generic_proxy_event_interface
+' lola_binding_proxy_and_service_elements -- lola_generic_proxy_event_for_impl_generic_proxy_event_interface
+
+@enduml

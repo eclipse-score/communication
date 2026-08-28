@@ -1,0 +1,31 @@
+@startuml
+
+namespace mw_com {
+  interface "Binding_factories" as binding_factories_interface <<interface>> {
+      CreateProxyBinding()
+      CreateProxyEventBinding()
+      CreateProxyFieldEventBinding()
+      CreateProxyFieldSetBinding()
+      CreateProxyFieldGetBinding()
+      CreateProxyMethodBinding()
+      
+      CreateSkeletonBinding()
+      CreateSkeletonEventBinding()
+      CreateSkeletonFieldEventBinding()
+      CreateSkeletonFieldSetBinding()
+      CreateSkeletonFieldGetBinding()
+      CreateSkeletonMethodBinding()
+
+      CreateGenericProxyBinding()
+      CreateGenericProxyEventBinding()
+      CreateGenericProxyFieldBinding()
+      CreateGenericProxyMethodBinding()
+      
+      CreateGenericSkeletonBinding()
+      CreateGenericSkeletonEventBinding()
+      CreateGenericSkeletonFieldBinding()
+      CreateGenericSkeletonMethodBinding()
+  }
+}
+
+@enduml

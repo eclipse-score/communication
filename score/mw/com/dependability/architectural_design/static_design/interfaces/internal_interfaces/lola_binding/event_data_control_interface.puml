@@ -1,0 +1,33 @@
+@startuml
+
+namespace mw_com {
+  namespace lola_binding {
+    interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
+      CreateInShm()
+      Subscribe()
+      Unsubscribe()
+    }
+
+    interface "EventControl" as lola_event_control_interface <<interface>> {
+      CreateQmServiceDataControlInShm()
+      CreateAsilBServiceDataControlInShm()
+      OpenQmServiceDataControlInShm()
+      OpenAsilBServiceDataControlInShm()
+
+      CreateQmEventDataControlInShm()
+      CreateAsilBEventDataControlInShm()
+      OpenQmEventDataControlInShm()
+      OpenAsilBEventDataControlInShm()
+    }    
+
+    interface "EventData" as lola_event_data_interface <<interface>> {
+      CreateServiceDataStorageInShm()
+      OpenServiceDataStorageInShm()
+
+      CreateEventDataStorageInShm()
+      OpenEventDataStorageInShm()
+    }    
+  }
+}
+
+@enduml

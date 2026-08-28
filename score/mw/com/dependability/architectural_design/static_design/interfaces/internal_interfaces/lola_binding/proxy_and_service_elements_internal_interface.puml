@@ -1,0 +1,37 @@
+@startuml
+
+namespace mw_com {
+  namespace lola_binding {
+    interface "LolaProxy" as lola_proxy_interface <<interface>> {
+      Create()
+      SetupMethods()
+      ' PrepareDeinitialize()
+      ' FinalizeDeinitialize()
+      IsEventProvided()
+    }
+
+    interface "LolaProxyEvent" as lola_proxy_event_interface <<interface>> {
+      Subscribe()
+      Unsubscribe()
+      ' GetSubscriptionState()
+      ' GetNumNewSamplesAvailable()
+      GetNewSamples()
+      SetReceiveHandler()
+      UnsetReceiveHandler()
+      SetSubscriptionStateChangeHandler()
+      UnsetSubscriptionStateChangeHandler()
+      ' GetMaxSampleCount()
+      ' GetBindingType()
+      GetSampleSize()
+      HasSerializedFormat()
+    }
+
+    interface "LolaProxyMethod" as lola_proxy_method_interface <<interface>> {
+      GetInArgsBuffer()
+      GetReturnValueBuffer()
+      DoCall()
+    }
+  }
+}
+
+@enduml
