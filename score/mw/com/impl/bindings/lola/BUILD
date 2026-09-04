@@ -132,7 +132,10 @@ cc_library(
     hdrs = ["shm_path_builder.h"],
     implementation_deps = [":path_builder"],
     tags = ["FFI"],
-    visibility = ["//score/mw/com/impl/plumbing:__pkg__"],
+    visibility = [
+        "//score/mw/com/gateway/transport_layer/qemu:__pkg__",
+        "//score/mw/com/impl/plumbing:__pkg__",
+    ],
     deps = [
         ":i_shm_path_builder",
         "//score/mw/com/impl/configuration",

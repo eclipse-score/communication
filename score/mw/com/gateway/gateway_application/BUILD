@@ -31,6 +31,7 @@ cc_library(
     visibility = [
         "//score/mw/com/doc/tutorial/chapter_14:__pkg__",
         "//score/mw/com/gateway:__subpackages__",
+        "//score/mw/com/test/hv_gateway_test:__subpackages__",
     ],
     deps = [
         ":gateway_core",

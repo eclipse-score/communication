@@ -26,12 +26,14 @@ struct ShmPaths
 {
     std::string control;
     std::string data;
+    std::string control_asil_b{};  // empty if the instance has no additional ASIL-B control channel
 };
 
 struct ShmSizes
 {
     std::uint32_t control;
     std::uint32_t data;
+    std::uint32_t control_asil_b{0U};  // 0 if the instance has no additional ASIL-B control channel
 };
 
 ShmPaths ResolveShmPaths(const score::mw::com::InstanceSpecifier& specifier);
