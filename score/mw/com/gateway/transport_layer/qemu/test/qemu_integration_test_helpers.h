@@ -175,6 +175,7 @@ class TestGatewayCore final : public score::mw::com::gateway::GatewayCore
     {
         return {};
     }
+    void OnRemoteGatewayConnected() override {}
 };
 
 }  // namespace
