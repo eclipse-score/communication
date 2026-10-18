@@ -12,7 +12,7 @@
 ' *******************************************************************************
 
 @startuml generic_skeleton_model
-title "Generic Skeleton Extension"
+title "Generic Skeleton & Field Extension (Type-Erased Binding Architecture)"
 
 class "SkeletonBindingFactory" as SkeletonBindingFactory {
   +{static} Create(InstanceIdentifier identifier): std::unique_ptr<SkeletonBinding>
@@ -48,6 +48,8 @@ class "mw::com::impl::GenericSkeleton" as mw_com_impl_GenericSkeleton #yellow {
   +StopOfferService(): void
   --
   -GenericSkeleton(const InstanceIdentifier&, std::unique_ptr<SkeletonBinding>)
+  -CreateEvents(events: span<const EventInfo>): Result<void>
+  -CreateFields(fields: span<const FieldInfo>): Result<void>
   -events_ : std::unique_ptr<map_type>
   -fields_ : std::unique_ptr<map_type>
 }
@@ -68,17 +70,16 @@ class "mw::com::impl::SkeletonEvent<SampleType>" as mw_com_impl_SkeletonEvent_Sa
   +Allocate(): Result<SampleAllocateePtr<SampleType>>
 }
 
-abstract class "SkeletonEventBindingBase" as SkeletonEventBindingBase {
-  +{abstract} PrepareOffer() : Result<void>
+abstract class "SkeletonEventBinding" as SkeletonEventBinding #Cyan {
+  -- Unified Type-Erased Binding Interface --
+  +{abstract} Send(SampleAllocateePtr<void> sample, optional<SendTraceXCallback>) : Result<void>
+  +{abstract} Allocate(SampleAllocateeGuard guard) : Result<SampleAllocateePtr<void>>
+  +{abstract} Notify() : Result<void>
+  +{abstract} PrepareOffer(const optional<move_only_function<void(void*)>>&) : Result<void>
   +{abstract} PrepareStopOffer() : void
-  +{abstract} GetBindingType() : BindingType
+  +{abstract} GetBindingType() const : BindingType
   +{abstract} SetSkeletonEventTracingData(impl::tracing::SkeletonEventTracingData tracing_data) : void
-}
-
-abstract class "SkeletonEventBinding<SampleType>" as SkeletonEventBinding_SampleType
-{
-  +{abstract} Send(const SampleType&) : Result<void>
-  +{abstract} Allocate() : Result<SampleAllocateePtr<SampleType>>
+  +{abstract} GetEventDataTypeSizeInfo() const : DataTypeSizeInfo
 }
 
 class "SampleAllocateePtr<SampleType>" as SampleAllocateePtr_SampleType {
@@ -87,15 +88,17 @@ class "SampleAllocateePtr<SampleType>" as SampleAllocateePtr_SampleType {
   +operator*(): SampleType&
 }
 
-class "lola::SkeletonEvent<SampleType>" as lola_SkeletonEvent_SampleType {
+class "lola::SkeletonEvent" as lola_SkeletonEvent {
   +SkeletonEvent(lola::Skeleton& parent, const SkeletonEventProperties& event_properties, const ElementFqId& element_fq_id)
-  +Send(const SampleType&) : Result<void>
-  +Allocate(): Result<SampleAllocateePtr<SampleType>>
+  +Send(SampleAllocateePtr<void>, optional<SendTraceXCallback>) : Result<void>
+  +Allocate(SampleAllocateeGuard): Result<SampleAllocateePtr<void>>
+  +Notify(): Result<void>
+  +PrepareOffer(const optional<move_only_function<void(void*)>>&): Result<void>
   -skeleton_event_common_ : lola::SkeletonEventCommon
 }
 
-class "GenericSkeletonEventBindingFactory" as GenericSkeletonEventBindingFactory {
-  +{static} Create(SkeletonBase& parent, std::string_view event_name, const DataTypeMetaInfo& size_info): Result<std::unique_ptr<GenericSkeletonEventBinding>>
+class "SkeletonEventBindingFactory" as SkeletonEventBindingFactory {
+  +{static} Create(const InstanceIdentifier&, SkeletonBinding&, std::string_view, DataTypeSizeInfo): std::unique_ptr<SkeletonEventBinding>
 }
 
 class "ServiceElementMapViewFactory<ElementType>" as ServiceElementMapViewFactory_ElementType {
@@ -128,42 +131,43 @@ abstract class "score::mw::com::impl::SkeletonFieldBase" as score_mw_com_impl_Sk
 }
 
 class "mw::com::impl::GenericSkeletonField" as mw_com_impl_GenericSkeletonField #LightGreen {
-  -initial_field_value_ : std::vector<uint8_t>
+  -initial_field_value_ : score::containers::NonRelocatableVector<uint8_t>
   -has_initial_value_ : bool
   -has_getter_ : bool
   -has_setter_ : bool
-  -has_notifier_ : bool
   -is_set_handler_registered_ : bool
-  -- Notifier API --
+  -- Constructors --
+  +GenericSkeletonField(SkeletonBase&, std::string_view, DataTypeSizeInfo, bool, bool)
+  +GenericSkeletonField(SkeletonBase&, std::string_view, DataTypeSizeInfo, std::unique_ptr<GenericSkeletonEvent>, bool, bool)
+  +{static} MakeGenericEvent(SkeletonBase&, std::string_view, DataTypeSizeInfo): std::unique_ptr<GenericSkeletonEvent>
+  +HasValidBinding() const : bool
+  -- Notifier / Value API --
   +Update(raw_value: span<const uint8_t>): Result<void>
   +Update(SampleAllocateePtr<void> sample): Result<void>
   +Allocate(): Result<SampleAllocateePtr<void>>
+  -UpdateImpl(raw_value: span<const uint8_t>): Result<void>
   -- Method Handlers (Stubs) --
-  +RegisterSetHandler(std::function<void(span<uint8_t>)> handler): Result<void>
+  +RegisterSetHandler(CallableType&& handler): Result<void>
+  +RegisterGetHandler(): Result<void>
 }
 
 abstract class "mw::com::impl::SkeletonEventBase" as mw_com_impl_SkeletonEventBase #yellow {
-  +SkeletonEventBase(const std::string_view, std::unique_ptr<SkeletonEventBindingBase>)
+  #binding_ : std::unique_ptr<SkeletonEventBinding>
+  +SkeletonEventBase(std::string_view, optional<InitializeSampleCallback>, std::unique_ptr<SkeletonEventBinding>)
   +OfferService(): Result<void>
   +StopOfferService(): void
 }
 
 class "mw::com::impl::GenericSkeletonEvent" as mw_com_impl_GenericSkeletonEvent #yellow {
-  +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<GenericSkeletonEventBinding>)
-  +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<GenericSkeletonEventBinding>, FieldOnlyConstructorEnabler)
+  +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<SkeletonEventBinding>)
+  +GenericSkeletonEvent(SkeletonBase&, const std::string_view, std::unique_ptr<SkeletonEventBinding>, FieldOnlyConstructorEnabler)
   +Send(SampleAllocateePtr<void> sample): Result<void>
+  +Send(span<const uint8_t> data): Result<void>
   +Allocate(): Result<SampleAllocateePtr<void>>
+  +Notify(): Result<void>
   +GetSizeInfo() const : DataTypeMetaInfo
   +SetReceiveHandlerRegistrationChangedHandler(score::cpp::callback<void(bool)> callback): Result<void>
   +UnsetReceiveHandlerRegistrationChangedHandler(): Result<void>
-}
-
-abstract class "GenericSkeletonEventBinding" as GenericSkeletonEventBinding #yellow {
-  +{abstract} Send(SampleAllocateePtr<void> sample) : Result<void>
-  +{abstract} Allocate() : Result<SampleAllocateePtr<void>>
-  +{abstract} GetSizeInfo() const : std::pair<size_t, size_t>
-  +{abstract} SetReceiveHandlerRegistrationChangedHandler(score::cpp::callback<void(bool)> callback) : Result<void>
-  +{abstract} UnsetReceiveHandlerRegistrationChangedHandler() : Result<void>
 }
 
 class "lola::SkeletonEventCommon" as lola_SkeletonEventCommon #yellow {
@@ -184,21 +188,6 @@ class "lola::SkeletonEventCommon" as lola_SkeletonEventCommon #yellow {
   +UnsetReceiveHandlerRegistrationChangedHandler(): Result<void>
 }
 
-class "lola::GenericSkeletonEvent" as lola_GenericSkeletonEvent #yellow {
-  +GenericSkeletonEvent(lola::Skeleton& parent, const SkeletonEventProperties& event_properties, const ElementFqId& element_fq_id, const DataTypeMetaInfo& size_info, impl::tracing::SkeletonEventTracingData tracing_data)
-  +Send(score::mw::com::impl::SampleAllocateePtr<void> sample): Result<void>
-  +Allocate(): Result<score::mw::com::impl::SampleAllocateePtr<void>>
-  +GetSizeInfo() const : std::pair<size_t, size_t>
-  +PrepareOffer(): Result<void>
-  +PrepareStopOffer(): void
-  +GetBindingType(): BindingType
-  +SetSkeletonEventTracingData(impl::tracing::SkeletonEventTracingData tracing_data): void
-  +GetMaxSize() const : std::size_t
-  +SetReceiveHandlerNotificationCallback(score::cpp::callback<void(bool)>): Result<void>
-  +UnsetReceiveHandlerRegistrationChangedHandler(): Result<void>
-  -skeleton_event_common_ : lola::SkeletonEventCommon
-}
-
 class "DummySkeleton" as DummySkeleton <<generated>>  {
   +DummySkeleton(const InstanceIdentifier&, MethodCallProcessingMode)
   +DummyEvent : events::DummyEvent
@@ -216,18 +205,14 @@ SkeletonBinding <|-- lola_Skeleton
 mw_com_impl_SkeletonEventBase <|-- mw_com_impl_SkeletonEvent_SampleType
 mw_com_impl_SkeletonEventBase <|-- mw_com_impl_GenericSkeletonEvent
 
-SkeletonEventBindingBase <|-- SkeletonEventBinding_SampleType
-SkeletonEventBindingBase <|-- GenericSkeletonEventBinding
+mw_com_impl_SkeletonEventBase *--> SkeletonEventBinding : binding_
+SkeletonEventBinding <|-- lola_SkeletonEvent
 
-SkeletonEventBinding_SampleType <|-- lola_SkeletonEvent_SampleType
-GenericSkeletonEventBinding <|-- lola_GenericSkeletonEvent
+mw_com_impl_GenericSkeletonEvent ..> SkeletonEventBindingFactory : creates
+mw_com_impl_GenericSkeletonField ..> SkeletonEventBindingFactory : creates
+mw_com_impl_SkeletonEvent_SampleType ..> SkeletonEventBindingFactory : creates
 
-mw_com_impl_GenericSkeletonEvent ..> GenericSkeletonEventBindingFactory : uses
-mw_com_impl_SkeletonEvent_SampleType ..> GenericSkeletonEventBindingFactory : uses
-
-lola_SkeletonEvent_SampleType *-- lola_SkeletonEventCommon : skeleton_event_common_
-lola_GenericSkeletonEvent *-- lola_SkeletonEventCommon : skeleton_event_common_
-
+lola_SkeletonEvent *-- lola_SkeletonEventCommon : skeleton_event_common_
 lola_SkeletonEventCommon o-- "1" lola_Skeleton
 
 DummySkeleton *--> mw_com_impl_SkeletonEvent_SampleType : "0..n"
