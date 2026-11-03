@@ -183,6 +183,8 @@ class SamplePtr final
 
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     /// \brief Returns the E2E result associated with this received sample.
+    /// \details Complete once the sample reaches the user: data_integrity and sequence come from the binding,
+    ///          historical_health and summary from the event. All kDisabled if no E2E check is configured.
     [[nodiscard]] e2e::E2EResult GetE2EResult() const
     {
         return e2e_result_;
