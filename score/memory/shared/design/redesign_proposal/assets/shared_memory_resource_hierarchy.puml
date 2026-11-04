@@ -16,18 +16,18 @@ together {
     interface ISharedMemoryFactory {
         + using InitializationCallback = score::callback<Result<void>(ISharedMemoryResource&)>
         __ named (posix) __
-        + {virtual} CreatePosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {virtual} OpenPosixNamed(path): Result<shared_ptr<IMappedRegion>>
-        + {virtual} CreateOrOpenPosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreatePosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {virtual} OpenPosixNamed(path, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateOrOpenPosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ anonymous (platform-specific) __
-        + {virtual} CreateQnxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
-        + {virtual} CreateLinuxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateQnxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateLinuxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ safe typed __
-        + {virtual} CreateSafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {virtual} CreateSafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateSafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateSafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ unsafe typed __
-        + {virtual} CreateUnsafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {virtual} CreateUnsafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateUnsafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {virtual} CreateUnsafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
     }
 
     class SharedMemoryFactory implements ISharedMemoryFactory {
@@ -36,18 +36,18 @@ together {
         + SharedMemoryFactory(unique_ptr<IMappedRegionFactory>)
         + InjectMockRegistry(ISharedMemoryResourceRegistry&) : void
         __ named (posix) __
-        + {override} CreatePosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {override} OpenPosixNamed(path): Result<shared_ptr<IMappedRegion>>
-        + {override} CreateOrOpenPosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
+        + {override} CreatePosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {override} OpenPosixNamed(path, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateOrOpenPosixNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ anonymous (platform-specific) __
-        + {override} CreateQnxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
-        + {override} CreateLinuxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateQnxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateLinuxAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ safe typed __
-        + {override} CreateSafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {override} CreateSafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateSafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateSafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
         __ unsafe typed __
-        + {override} CreateUnsafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms): Result<shared_ptr<IMappedRegion>>
-        + {override} CreateUnsafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateUnsafeTypedNamed(InitializeCallback, unique_ptr<IAllocationStrategy>, path, size, perms, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
+        + {override} CreateUnsafeTypedAnonymous(InitializeCallback, unique_ptr<IAllocationStrategy>, id, size, bounds_checking: bool): Result<shared_ptr<IMappedRegion>>
     }
 
     note left of SharedMemoryFactory
@@ -61,13 +61,19 @@ together {
 
 together {
 
+    class MemoryRegionBounds {
+        + bounds_checking_ : bool
+        + start_address_ : std::uintptr_t
+        + end_address_ : std::uintptr_t
+    }
+
     interface ISharedMemoryResourceRegistry {
         - ISharedMemoryResourceRegistry()
         + {virtual} LookupById(id) : ISharedMemoryResource*
         + {virtual} GetBoundsFromAddress(addr) : Result<MemoryRegionBounds>
         + {virtual} GetBoundsFromAddressAsInteger(addr) : Result<MemoryRegionBounds>
         + {virtual} GetBoundsFromIdentifier(id: IdType) : Result<MemoryRegionBounds>
-        + {virtual} Register(shared_ptr<ISharedMemoryResource>) : bool
+        + {virtual} Register(shared_ptr<ISharedMemoryResource>, bounds_checking: bool) : bool
         + {virtual} Unregister(id: IdType) : void
     }
     
@@ -80,7 +86,7 @@ together {
         + {override} GetBoundsFromAddress(addr) : Result<MemoryRegionBounds>
         + {override} GetBoundsFromAddressAsInteger(addr) : Result<MemoryRegionBounds>
         + {override} GetBoundsFromIdentifier(id: IdType) : Result<MemoryRegionBounds>
-        + {override} Register(shared_ptr<ISharedMemoryResource>) : bool
+        + {override} Register(shared_ptr<ISharedMemoryResource>, bounds_checking: bool) : bool
         + {override} Unregister(id: IdType) : void
     }
 
@@ -92,7 +98,7 @@ together {
         + {static} GetBoundsFromAddress(addr) : Result<MemoryRegionBounds>
         + {static} GetBoundsFromAddressAsInteger(addr) : Result<MemoryRegionBounds>
         + {static} GetBoundsFromIdentifier(id) : Result<MemoryRegionBounds>
-        + {static} Register(resource: shared_ptr<ISharedMemoryResource>) : bool
+        + {static} Register(resource: shared_ptr<ISharedMemoryResource>, bounds_checking: bool) : bool
         + {static} Unregister(id: IdType) : void
     }
 
@@ -172,7 +178,6 @@ together {
         - allocation_specific_control_block_ : AllocationSpecificControlBlock&
         - span<std::byte>: allocation_pool_
         ..
-        ' + MonotonicAllocationStrategy(span<std::byte>: address_after_control_block)
         + Allocate(free_start, free_end, bytes, align) : void*
         + Deallocate(ptr, bytes, align) : void
         + GetUsableBaseAddress() : void*
@@ -226,12 +231,8 @@ SharedMemoryFactory ..> SharedMemoryResourceRegistrySingleton : Registers resour
 PolymorphicOffsetPtrAllocator -right-> MemoryResourceProxy : holds id
 MemoryResourceProxy -up-> SharedMemoryResourceRegistrySingleton : LookupById
 SharedMemoryResourceRegistry --> ISharedMemoryResource : holds non-owning ISharedMemoryResource*
+SharedMemoryResourceRegistry *.. MemoryRegionBounds : holds bounds for each ISharedMemoryResource
 
 MonotonicAllocationStrategy --> monotonic_allocation_specific_control_block : constructs in SharedMemoryResource
 
 @enduml
-
-
-' Clean up new stuff added (persistent memory region registry, adjust to properties etc)
-' Clean up lock file 
-' Clean up initialization callback in sharedmemoryresource / factory which needs to be passed down to MappedRegionFactory

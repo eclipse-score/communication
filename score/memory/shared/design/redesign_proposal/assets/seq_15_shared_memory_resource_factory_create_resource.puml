@@ -41,9 +41,6 @@ end ref
 mapped_region_factory --> shared_memory_factory : Return mapped_region: Result<shared_ptr<MappedRegion>>
 deactivate mapped_region_factory
 
-' alt returned mapped region contains an error
-'     shared_memory_factory --> User : propagate error from mapped_region_factory
-' else
     Create shared_memory_resource
     shared_memory_factory -> shared_memory_resource : Create(shared_ptr<MappedRegion>(mapped_region), InitializeCallback, move(monotonic_allocation_strategy))
     activate shared_memory_resource
@@ -62,10 +59,6 @@ deactivate mapped_region_factory
 
     shared_memory_resource --> shared_memory_factory : Return shared_memory_resource: Result<shared_ptr<ManagedMemoryResource>>
     deactivate shared_memory_resource
-
-    ' alt shared_memory_resource contains an error
-    '     shared_memory_factory --> User : propagate error from shared_memory_resource
-    ' end
 
     shared_memory_factory -> memory_resource_registry : Register(shared_ptr<ManagedMemoryResource>(shared_memory_resource))
     activate memory_resource_registry
@@ -87,10 +80,3 @@ deactivate shared_memory_factory
 deactivate User
 
 @enduml
-
-' - finish off this seq diagram.
-' - figure out builder pattern to allow creating the SharedMemoryResource and MappedRegion at once.
-' - figure out if we can avoid having a shared_ptr to SharedMemoryResource.
-' - 2 classes implement MappedRegionRegistry: one stores map of shared_ptrs and other weak_ptrs.
-' - return shared_ptrs instead of unique_ptrs MappedRegionFactory
-' - figure out what map the MemoryResourceRegistry stores

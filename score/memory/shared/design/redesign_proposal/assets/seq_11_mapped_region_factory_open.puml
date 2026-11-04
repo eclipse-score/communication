@@ -26,8 +26,6 @@ User -> mapped_region_factory : Construct(move(mapped_region_registry))
 User -> mapped_region_factory : OpenPosixNamed(path)
 activate mapped_region_factory
 
-' mapped_region_factory -> mapped_region_factory : CreateId(path)
-
 mapped_region_factory -> mapped_region : PosixNamedMappedRegion::GetId(path)
 activate mapped_region
 

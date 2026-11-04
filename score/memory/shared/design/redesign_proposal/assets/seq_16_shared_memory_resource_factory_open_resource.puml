@@ -9,10 +9,6 @@ participant "SharedMemoryResource" as shared_memory_resource
 participant "MemoryResourceRegistry <<singleton>>" as memory_resource_registry
 participant "MappedRegionFactory: instance" as mapped_region_factory
 participant "MappedRegionRegistry: instance" as mapped_region_registry
-' participant "MappedRegionRegistry: memory_region_registry" as memory_region_registry
-' participant "IMappedRegionRegistry" as i_memory_region_registry
-' participant "TypedNamedMappedRegion" as mapped_region
-' participant "OS" as os
 
 activate User
 
@@ -80,10 +76,3 @@ deactivate shared_memory_factory
 deactivate User
 
 @enduml
-
-' - finish off this seq diagram.
-' - figure out builder pattern to allow creating the SharedMemoryResource and MappedRegion at once.
-' - figure out if we can avoid having a shared_ptr to SharedMemoryResource.
-' - 2 classes implement MappedRegionRegistry: one stores map of shared_ptrs and other weak_ptrs.
-' - return shared_ptrs instead of unique_ptrs MappedRegionFactory
-' - figure out what map the MemoryResourceRegistry stores

@@ -24,12 +24,6 @@ User -> mapped_region_factory : Construct(move(mapped_region_registry))
 User -> mapped_region_factory : CreatePosixNamed(RegionInitializeCallback, path, size, perms)
 activate mapped_region_factory
 
-' mapped_region_factory -> mapped_region : make_shared<IMappedRegion>(file_descriptor, size, perms)
-' activate mapped_region
-
-' mapped_region --> mapped_region_factory : shared_ptr<IMappedRegion>
-' deactivate mapped_region
-
 mapped_region_factory -> mapped_region : PosixNamedMappedRegion::CreateId(path)
 activate mapped_region
 
@@ -56,9 +50,6 @@ end ref
     end note
 
     mapped_region_factory --> User : Result<shared_ptr<IMappedRegion>>
-' else IMappedRegion found
-'     mapped_region_factory --> User : Error<shared_ptr<IMappedRegion>>
-' end
     
 deactivate mapped_region_factory
 deactivate User
