@@ -116,8 +116,6 @@ class ProxyEventBinding
     virtual std::optional<std::uint16_t> GetMaxSampleCount() const noexcept = 0;
 
     /// \brief Returns the historical E2E health tracking configuration, read by the event on construction.
-    /// \details Pure virtual on purpose: every binding has to decide explicitly whether it supports historical E2E
-    /// health tracking, so that a binding with E2E support cannot silently lose it by forgetting to override this.
     /// \return Default constructed configuration (tracking disabled) for bindings without E2E health configuration.
     virtual e2e::HealthTrackerConfiguration GetHealthTrackerConfiguration() const noexcept = 0;
 

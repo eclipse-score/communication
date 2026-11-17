@@ -99,7 +99,7 @@ Result<std::size_t> GenericProxyEvent::GetNewSamples(F&& receiver, std::size_t m
 
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     auto e2e_receiver = [this, receiver = std::forward<F>(receiver)](SamplePtr<void> sample_ptr) {
-        AttachE2EResult(sample_ptr);
+        AttachE2EResultToSamplePtr(sample_ptr);
         receiver(std::move(sample_ptr));
     };
 #endif
