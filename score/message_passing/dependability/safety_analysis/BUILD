@@ -38,6 +38,9 @@ filegroup(
 failure_modes(
     name = "message_passing_failure_modes",
     srcs = ["failure_modes.trlc"],
+    deps = [
+        "//score/message_passing/dependability/software_architectural_design:message_passing_architectural_design",
+    ],
     target_compatible_with = ["@platforms//os:linux"],
 )
 
