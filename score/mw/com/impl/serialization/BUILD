@@ -40,11 +40,32 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "serializer_library",
+    srcs = ["serializer_library.cpp"],
+    hdrs = ["serializer_library.h"],
+    deps = [
+        ":serializer",
+        ":serializer_abi",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/result",
+    ],
+)
+
 cc_unit_test(
     name = "serializer_abi_test",
     srcs = ["serializer_abi_test.cpp"],
     deps = [
         ":serializer_abi",
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_unit_test(
+    name = "serializer_library_test",
+    srcs = ["serializer_library_test.cpp"],
+    deps = [
+        ":serializer_library",
         "@score_baselibs//score/result",
     ],
 )
