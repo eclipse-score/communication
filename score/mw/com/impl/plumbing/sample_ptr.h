@@ -44,6 +44,11 @@ class ProxyEventBase;
 template <typename SampleType>
 class SamplePtr final
 {
+    // Suppress "AUTOSAR C++14 A11-3-1" rule finding.
+    // The binding-independent proxy base is the sole owner of final E2E-result attachment.
+    // coverity[autosar_cpp14_a11_3_1_violation]
+    friend class ProxyEventBase;
+
   public:
     using pointer = const SampleType*;
     using element_type = const SampleType;
@@ -183,8 +188,9 @@ class SamplePtr final
 
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     /// \brief Returns the E2E result associated with this received sample.
-    /// \details Complete once the sample reaches the user: data_integrity and sequence come from the binding,
-    ///          historical_health and summary from the event. All kDisabled if no E2E check is configured.
+    /// \details Complete once the sample reaches the user: data_integrity and sequence come from the
+    ///          ProxyEventBinding on construction, historical_health and summary from the binding independent
+    ///          ProxyEvent via SetE2EResult. All kDisabled if no E2E check is configured.
     [[nodiscard]] e2e::E2EResult GetE2EResult() const
     {
         return e2e_result_;
@@ -282,11 +288,15 @@ class SamplePtr final
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     e2e::E2EResult e2e_result_{};
 
-    // Suppress "AUTOSAR C++14 A11-3-1" rule finding.
-    // The binding-independent proxy base is the sole owner of final E2E-result attachment.
-    // coverity[autosar_cpp14_a11_3_1_violation]
-    friend class ProxyEventBase;
-
+    /// \brief Completes the E2E result of this sample with the historical_health and summary, which are only known
+    ///        once the binding-independent layer (ProxyEventBase) has processed the sample.
+    /// \details This can't be passed to the SamplePtr constructor instead: the constructor runs inside the binding
+    ///          (see ProxyEventBinding::MakeSamplePtr), which only knows about this single sample and therefore can
+    ///          only supply the raw per-sample outcome (data_integrity, sequence). historical_health depends on the
+    ///          binding-independent #health_tracker_ state across multiple samples (see e2e::HealthTracker), and
+    ///          summary is derived from both - neither is available to the binding at construction time. So the
+    ///          result can only be completed afterwards, via this setter, once the SamplePtr has been handed back to
+    ///          ProxyEventBase.
     void SetE2EResult(const e2e::E2EResult result)
     {
         e2e_result_ = result;
