@@ -14,7 +14,7 @@
 #define SCORE_MW_COM_IMPL_PROXY_EVENT_BINDING_H
 
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
-#include "score/mw/com/impl/e2e/e2e_health_tracker.h"
+#include "score/mw/com/impl/e2e/e2e_health_tracker_configuration.h"
 #include "score/mw/com/impl/e2e/e2e_result.h"
 #endif
 #include "score/mw/com/impl/plumbing/sample_ptr.h"
@@ -28,6 +28,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace score::mw::com::impl
@@ -116,8 +117,9 @@ class ProxyEventBinding
     virtual std::optional<std::uint16_t> GetMaxSampleCount() const noexcept = 0;
 
     /// \brief Returns the historical E2E health tracking configuration, read by the event on construction.
-    /// \return Default constructed configuration (tracking disabled) for bindings without E2E health configuration.
-    virtual e2e::HealthTrackerConfiguration GetHealthTrackerConfiguration() const = 0;
+    /// \return The configuration if historical health tracking is enabled, or an empty optional for bindings without
+    /// E2E health configuration (tracking disabled).
+    virtual std::optional<e2e::HealthTrackerConfiguration> GetHealthTrackerConfiguration() const = 0;
 
     /// \brief Gets the binding type of the binding
     virtual BindingType GetBindingType() const noexcept = 0;

@@ -693,6 +693,7 @@ cc_library(
         "@score_baselibs//score/result",
     ] + if_e2e_enabled([
         "//score/mw/com/impl/e2e:e2e_health_tracker",
+        "//score/mw/com/impl/e2e:e2e_health_tracker_configuration",
         "//score/mw/com/impl/e2e:e2e_result",
     ]),
 )
