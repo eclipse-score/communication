@@ -100,9 +100,7 @@ Result<std::size_t> GenericProxyEvent::GetNewSamples(F&& receiver, std::size_t m
         receiver(std::move(sample_ptr));
     };
 
-    // \ToDo: Currently we do not have any tracing functionality for generic proxies/skeletons. Thus, this
-    // tracing_receiver is a no-op, which just adds a unnecessary call-indirection.
-    // Maybe remove with ticket: SWP-281948
+    // \ToDo: e2e_receiver is always wrapped even when E2E is disabled; only wrap it if enabled.
     auto tracing_receiver = tracing::CreateTracingGenericGetNewSamplesCallback<decltype(e2e_receiver)>(
         tracing_data_, std::move(e2e_receiver));
 
