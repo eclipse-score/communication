@@ -53,3 +53,14 @@ cc_unit_test(
         "//score/mw/com/impl/configuration",
     ],
 )
+
+test_suite(
+    name = "unit_tests",
+    tests = [
+        ":e2e_event_protection_test",
+        ":event_data_storage_test",
+        ":skeleton_event_test",
+        ":slot_allocation_control_test",
+    ],
+    visibility = ["//visibility:public"],
+)

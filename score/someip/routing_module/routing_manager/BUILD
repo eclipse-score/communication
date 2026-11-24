@@ -87,3 +87,12 @@ unit(
     visibility = ["//score/someip/routing_module:__pkg__"],
     implementation = [":routing_manager"],
 )
+
+test_suite(
+    name = "unit_tests",
+    tests = [
+        ":routing_manager_message_passing_test",
+        ":routing_manager_test",
+    ],
+    visibility = ["//visibility:public"],
+)

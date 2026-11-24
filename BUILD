@@ -123,3 +123,15 @@ sh_binary(
     srcs = [":ruff.check_script"],
     target_compatible_with = ["@platforms//os:linux"],
 )
+
+# Public entry point for SOME/IP protocol and binding unit tests.
+test_suite(
+    name = "someip_tests",
+    tests = [
+        "//score/mw/com/impl/bindings/someip/serialization/strategy:unit_tests",
+        "//score/mw/com/impl/bindings/someip/test:unit_tests",
+        "//score/someip/routing_control_protocol:unit_tests",
+        "//score/someip/routing_module/routing_manager:unit_tests",
+    ],
+    visibility = ["//visibility:public"],
+)

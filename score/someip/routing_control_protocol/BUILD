@@ -69,3 +69,9 @@ component(
     tests = [],
     visibility = ["//score/someip/dependability:__pkg__"],
 )
+
+test_suite(
+    name = "unit_tests",
+    tests = [":routing_control_protocol_test"],
+    visibility = ["//visibility:public"],
+)

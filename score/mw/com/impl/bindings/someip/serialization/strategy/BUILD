@@ -145,3 +145,18 @@ cc_unit_test(
         "@score_baselibs//score/static_reflection_with_serialization/visitor",
     ],
 )
+
+test_suite(
+    name = "unit_tests",
+    tests = [
+        ":someip_array_test",
+        ":someip_layout_test",
+        ":someip_max_size_test",
+        ":someip_nested_test",
+        ":someip_scalar_test",
+        ":someip_strategy_test",
+        ":someip_string_test",
+        ":someip_wire_format_test",
+    ],
+    visibility = ["//visibility:public"],
+)
