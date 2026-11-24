@@ -402,15 +402,11 @@ void SharedMemoryResourceTest::expectMmapReturns(void* const data_region_start,
     }
 }
 
-void SharedMemoryResourceTest::expectSharedMemorySuccessfullyOpened(std::int32_t file_descriptor,
+void SharedMemoryResourceTest::expectSharedMemoryOpenedWithHeldLock(std::int32_t file_descriptor,
                                                                     bool is_read_write,
                                                                     void* const data_region_start,
-                                                                    uid_t st_uid,
-                                                                    std::int32_t lock_file_descriptor)
+                                                                    uid_t st_uid)
 {
-    // Given that we hold the lock file during open (prevents racing with Create)
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
-
     // That the shared memory segment is opened read only if not otherwise specified.
     expectShmOpenReturns(TestValues::sharedMemorySegmentPath, file_descriptor, is_read_write);
     expectFstatReturns(file_descriptor, false, st_uid);
@@ -421,6 +417,18 @@ void SharedMemoryResourceTest::expectSharedMemorySuccessfullyOpened(std::int32_t
         .WillRepeatedly(Return(score::cpp::blank{}));
 
     expectMmapReturns(data_region_start, file_descriptor, is_read_write);
+}
+
+void SharedMemoryResourceTest::expectSharedMemorySuccessfullyOpened(std::int32_t file_descriptor,
+                                                                    bool is_read_write,
+                                                                    void* const data_region_start,
+                                                                    uid_t st_uid,
+                                                                    std::int32_t lock_file_descriptor)
+{
+    // Given that we hold the lock file during open (prevents racing with Create)
+    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
+
+    expectSharedMemoryOpenedWithHeldLock(file_descriptor, is_read_write, data_region_start, st_uid);
 
     // and the lock file is cleaned up after Open completes
     EXPECT_CALL(*unistd_mock_, close(lock_file_descriptor));
@@ -431,17 +439,13 @@ void SharedMemoryResourceTest::expectSharedMemorySuccessfullyOpened(std::int32_t
     EXPECT_CALL(*unistd_mock_, close(file_descriptor)).Times(1);
 }
 
-void SharedMemoryResourceTest::expectSharedMemorySuccessfullyCreated(
+void SharedMemoryResourceTest::expectSharedMemoryCreatedWithHeldLock(
     const std::int32_t file_descriptor,
-    const std::int32_t lock_file_descriptor,
     void* const data_region_start,
     const bool prefer_typed_memory,
     const score::cpp::expected_blank<score::os::Error> typed_memory_allocation_return_value)
 {
     InSequence sequence{};
-    // Given that we can create the lock file (it did not exist at that point in time)
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
-
     // Then we can create the shared memory and initialize it
     if (!prefer_typed_memory)
     {
@@ -475,6 +479,21 @@ void SharedMemoryResourceTest::expectSharedMemorySuccessfullyCreated(
     }
 
     expectMmapReturns(data_region_start, file_descriptor);
+}
+
+void SharedMemoryResourceTest::expectSharedMemorySuccessfullyCreated(
+    const std::int32_t file_descriptor,
+    const std::int32_t lock_file_descriptor,
+    void* const data_region_start,
+    const bool prefer_typed_memory,
+    const score::cpp::expected_blank<score::os::Error> typed_memory_allocation_return_value)
+{
+    InSequence sequence{};
+    // Given that we can create the lock file (it did not exist at that point in time)
+    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
+
+    expectSharedMemoryCreatedWithHeldLock(
+        file_descriptor, data_region_start, prefer_typed_memory, typed_memory_allocation_return_value);
 
     // and afterwards cleanup the lock file
     EXPECT_CALL(*unistd_mock_, close(lock_file_descriptor));

@@ -210,18 +210,24 @@ class SharedMemoryResource : public ISharedMemoryResource, public std::enable_sh
     /// itself at the first address behind the control block, which is maximum/worst-case aligned.
     void initializeControlBlock() noexcept;
 
-    /// \brief Acquires a lock file to prevent racing with concurrent CreateImpl calls.
+    /// \brief Acquires a lock file to prevent racing with concurrent CreateImpl, CreateOrOpenImpl and OpenImpl calls.
     /// \details Creates a lock file and retries until successful or a timeout is reached. If the lock file cannot be
     /// acquired within the timeout, the process terminates. The caller must keep the returned LockFile alive for the
-    /// duration of the critical section (e.g. shm_open + fstat + mmap) to ensure mutual exclusion with CreateImpl.
+    /// duration of the critical section (e.g. shm_open + fstat + mmap, or open-then-create including the initialize
+    /// callback) to ensure mutual exclusion with the other callers.
     /// \return The acquired LockFile. The function never returns std::nullopt; it either succeeds or terminates.
     std::optional<LockFile> acquireLockFile() const;
 
     /// \brief Acquires a lock file and then opens an existing shared-memory object.
     /// \details The lock file is held across the entire shm_open + fstat + mmap sequence to prevent a concurrent
-    /// CreateImpl from initializing the same SHM region while this function is reading it.
+    /// CreateImpl or CreateOrOpenImpl from initializing the same SHM region while this function is reading it.
     /// \return Empty result on success, score::os::Error on failure (e.g. shared-memory object does not exist).
     score::cpp::expected_blank<score::os::Error> acquireLockAndOpenSharedMemory();
+
+    /// \brief Opens an existing shared-memory object without acquiring the lock file.
+    /// \details The caller must hold the lock file of this shared-memory object for the whole call.
+    /// \return Empty result on success, score::os::Error on failure (e.g. shared-memory object does not exist).
+    score::cpp::expected_blank<score::os::Error> OpenWithHeldLock();
 
     void loadInternalsFromSharedMemory() noexcept;
     void initializeInternalsInSharedMemory() noexcept;
@@ -329,12 +335,23 @@ class SharedMemoryResource : public ISharedMemoryResource, public std::enable_sh
         std::shared_ptr<score::memory::shared::TypedMemory> typed_memory_ptr);
 
     /// \brief Called by SharedMemoryResource::Create() after calling the constructor.
+    /// \details Acquires the lock file (fail-fast) of a named shared-memory object, then calls CreateWithHeldLock().
     /// \return in case of error an score::os::Error is returned.
     score::cpp::expected_blank<score::os::Error> CreateImpl(const std::size_t user_space_to_reserve,
-                                                            const InitializeCallback initialize_callback,
+                                                            InitializeCallback initialize_callback,
                                                             const UserPermissions& permissions);
 
+    /// \brief Creates the shared-memory object and calls the initialize callback.
+    /// \details For a named shared-memory object the caller must hold the lock file until this function has returned.
+    /// \return in case of error an score::os::Error is returned.
+    score::cpp::expected_blank<score::os::Error> CreateWithHeldLock(const std::size_t user_space_to_reserve,
+                                                                    InitializeCallback initialize_callback,
+                                                                    const UserPermissions& permissions);
+
     /// \brief Called by SharedMemoryResource::CreateOrOpen() after calling the constructor.
+    /// \details Acquires the lock file once and holds it while trying to open the shared-memory object and, if it
+    /// does not exist, while creating it (including the initialize callback). This guarantees that a concurrent
+    /// opener or creator cannot make this call observe a missing object although another process is creating it.
     /// \return in case of error an score::os::Error is returned.
     score::cpp::expected_blank<score::os::Error> CreateOrOpenImpl(const std::size_t user_space_to_reserve,
                                                                   InitializeCallback initialize_callback,
@@ -342,12 +359,13 @@ class SharedMemoryResource : public ISharedMemoryResource, public std::enable_sh
 
     /// \brief Called by SharedMemoryResource::Open() after calling the constructor.
     /// \details Despite being an "open" operation, this method creates a temporary lock file to prevent a race
-    /// condition with concurrent CreateImpl calls. The lock file is NOT the shared-memory object, it is an
-    /// synchronization artifact (located at <shm_path>_lock) that is automatically removed when the LockFile goes out
-    /// of scope. The shared-memory object itself is only opened (not created) via shm_open without O_CREAT.
+    /// condition with concurrent CreateImpl and CreateOrOpenImpl calls. The lock file is NOT the shared-memory
+    /// object, it is an synchronization artifact (located at <shm_path>_lock) that is automatically removed when the
+    /// LockFile goes out of scope. The shared-memory object itself is only opened (not created) via shm_open without
+    /// O_CREAT.
     /// \note Creating the lock file in the Open path is intentional and required: without it, a concurrent CreateImpl
-    /// could begin initializing the SHM region between Open's lock-check and shm_open, causing Open to read
-    /// partially-initialized memory.
+    /// or CreateOrOpenImpl could begin initializing the SHM region between Open's lock-check and shm_open, causing
+    /// Open to read partially-initialized memory.
     /// \return in case of error an score::os::Error is returned.
     score::cpp::expected_blank<score::os::Error> OpenImpl(const bool is_read_write);
 
@@ -405,9 +423,9 @@ class SharedMemoryResource : public ISharedMemoryResource, public std::enable_sh
     score::cpp::expected_blank<score::os::Error> CreateLockFileForNamedSharedMemory(std::optional<LockFile>& lock_file);
     void AllocateInTypedMemory(const UserPermissions& permissions, os::Fcntl::Open& flags) noexcept;
 
-    /// \brief Open shared memory from CreateImpl context
-    /// \details This method is meant to be called exclusively from SharedMemoryResource::CreateImpl. It behaves
-    ///          differently depending on the following use-cases:
+    /// \brief Open shared memory from CreateWithHeldLock context
+    /// \details This method is meant to be called exclusively from SharedMemoryResource::CreateWithHeldLock. It
+    ///          behaves differently depending on the following use-cases:
     ///          - named shared memory in system memory: A shared memory object is created and opened. The flags
     ///            parameter must contain `Fcntl::Open::kCreate`
     ///          - named shared memory in typed memory: A shared memory object (previously created by a call to

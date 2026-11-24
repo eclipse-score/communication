@@ -420,7 +420,6 @@ TEST_P(SharedMemoryFactoryTest, FailureToCreateOrOpenSharedMemoryReturnsNullPtr)
 {
     InSequence sequence{};
     constexpr std::int32_t lock_file_descriptor = 1;
-    constexpr std::int32_t open_lock_file_descriptor = 10;
     constexpr bool is_read_write = true;
     const auto typed_memory_allocation_return_value =
         score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOENT));
@@ -428,20 +427,13 @@ TEST_P(SharedMemoryFactoryTest, FailureToCreateOrOpenSharedMemoryReturnsNullPtr)
 
     // Given that the shared memory resource cannot be created or opened:
 
-    // We successfully acquire the lock file for the first open attempt
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, open_lock_file_descriptor);
+    // We acquire the lock file once, which is held until CreateOrOpen returns
+    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
 
     // And the shared memory region doesn't exist when we first try to open it
     expectShmOpenReturns(TestValues::sharedMemorySegmentPath,
                          score::cpp::make_unexpected(Error::createFromErrno(ENOENT)),
                          is_read_write);
-
-    // and the lock file is cleaned up after the failed open attempt
-    EXPECT_CALL(*unistd_mock_, close(open_lock_file_descriptor));
-    EXPECT_CALL(*unistd_mock_, unlink(StrEq(TestValues::sharedMemorySegmentLockPath)));
-
-    // And we can create the lock file
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, lock_file_descriptor);
 
     // But the shared memory region now exists when we try to create it
     expectShmOpenWithCreateFlagReturns(TestValues::sharedMemorySegmentPath,
@@ -450,19 +442,12 @@ TEST_P(SharedMemoryFactoryTest, FailureToCreateOrOpenSharedMemoryReturnsNullPtr)
                                        typed_memory_parameter,
                                        typed_memory_allocation_return_value);
 
-    // and afterwards cleanup the lock file and shared memory
-    EXPECT_CALL(*unistd_mock_, close(lock_file_descriptor));
-    EXPECT_CALL(*unistd_mock_, unlink(StrEq(TestValues::sharedMemorySegmentLockPath)));
-
-    // Then we fail to open the shared memory region again - acquire lock file for second open attempt
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, open_lock_file_descriptor);
-
-    // And the shared memory region also doesn't exist
+    // Then we fail to open the shared memory region again under the same lock
     expectShmOpenReturns(
         TestValues::sharedMemorySegmentPath, score::cpp::make_unexpected(Error::createFromErrno(ENOENT)), true);
 
-    // and the lock file is cleaned up after the second failed open attempt
-    EXPECT_CALL(*unistd_mock_, close(open_lock_file_descriptor));
+    // and the lock file is cleaned up at the end
+    EXPECT_CALL(*unistd_mock_, close(lock_file_descriptor));
     EXPECT_CALL(*unistd_mock_, unlink(StrEq(TestValues::sharedMemorySegmentLockPath)));
 
     // When creating or opening a shared memory region with CreateOrOpen via the SharedMemoryFactory
@@ -746,22 +731,17 @@ TEST_P(SharedMemoryFactoryTest,
 
     const bool typed_memory_parameter = GetParam();
 
-    constexpr std::int32_t open_lock_file_descriptor = 10;
-
-    // Given that we successfully acquire the lock file for the open attempt
-    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, open_lock_file_descriptor);
-
-    // And the shared memory region also doesn't exist
+    // Given that we acquire the lock file once and the shared memory region doesn't exist
+    expectCreateLockFileReturns(TestValues::sharedMemorySegmentLockPath, kLockFileDescriptor);
     expectShmOpenReturns(
         TestValues::sharedMemorySegmentPath, score::cpp::make_unexpected(Error::createFromErrno(ENOENT)), true);
 
-    // and the lock file is cleaned up after the failed open attempt
-    EXPECT_CALL(*unistd_mock_, close(open_lock_file_descriptor));
-    EXPECT_CALL(*unistd_mock_, unlink(StrEq(TestValues::sharedMemorySegmentLockPath)));
+    // A shared memory region will only be created once under that lock
+    expectSharedMemoryCreatedWithHeldLock(kFileDescriptor, data_region.data(), typed_memory_parameter);
 
-    // A shared memory region will only be created once
-    expectSharedMemorySuccessfullyCreated(
-        kFileDescriptor, kLockFileDescriptor, data_region.data(), typed_memory_parameter);
+    // and the lock file is cleaned up after the creation
+    EXPECT_CALL(*unistd_mock_, close(kLockFileDescriptor));
+    EXPECT_CALL(*unistd_mock_, unlink(StrEq(TestValues::sharedMemorySegmentLockPath)));
 
     // and the memory region will be safely unmapped on destruction
     EXPECT_CALL(*mman_mock_, munmap(_, _));
@@ -1346,18 +1326,11 @@ TEST_F(SharedMemoryFactoryTest, CreateOrOpenWithInterVmPathSucceedsWhenProviderI
     const bool prefer_typed_memory = false;
     const auto oflags = score::os::Fcntl::Open::kReadWrite | score::os::Fcntl::Open::kExclusive;
 
-    // CreateOrOpen will first try to Open (which fails), then Create
-    constexpr std::int32_t open_lock_file_descriptor = 10;
     constexpr bool is_read_write = true;
 
-    // Expect the Open attempt to fail
-    expectCreateLockFileReturns(lock_file_path, open_lock_file_descriptor);
-    expectShmOpenReturns(inter_vm_path, score::cpp::make_unexpected(Error::createFromErrno(ENOENT)), is_read_write);
-    EXPECT_CALL(*unistd_mock_, close(open_lock_file_descriptor));
-    EXPECT_CALL(*unistd_mock_, unlink(StrEq(lock_file_path)));
-
-    // Then expect the Create to succeed
+    // CreateOrOpen takes the lock once, the Open attempt fails and the Create happens under the same lock
     expectCreateLockFileReturns(lock_file_path, kLockFileDescriptor);
+    expectShmOpenReturns(inter_vm_path, score::cpp::make_unexpected(Error::createFromErrno(ENOENT)), is_read_write);
     EXPECT_CALL(*intervm_mock, AllocateNamedTypedMemory(_, inter_vm_path, _)).WillOnce(Return(score::cpp::blank{}));
     EXPECT_CALL(*mman_mock_, shm_open(StrEq(inter_vm_path), oflags, _)).WillOnce(Return(kFileDescriptor));
     expectFstatReturns(kFileDescriptor);

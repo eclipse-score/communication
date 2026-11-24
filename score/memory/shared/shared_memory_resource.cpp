@@ -90,7 +90,7 @@ constexpr auto readAccessForEveryBody = readWriteAccessForUser | Stat::Mode::kRe
 constexpr auto readWriteAccessForEveryBody =
     readAccessForEveryBody | Stat::Mode::kWriteGroup | Stat::Mode::kWriteOthers;
 
-// coverity[autosar_cpp14_a0_1_1_violation] false-positive: used in acquireLockAndOpenSharedMemory
+// coverity[autosar_cpp14_a0_1_1_violation] false-positive: used in OpenWithHeldLock
 constexpr auto read_only = ::score::os::Stat::Mode::kReadUser;
 
 /// \brief Class aggregating info about shm-object read out via stat/fstat from the shm-object file
@@ -495,14 +495,9 @@ SharedMemoryResource::SharedMemoryResource(std::variant<std::string, std::uint64
 // std::terminate call.
 // coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 score::cpp::expected_blank<Error> SharedMemoryResource::CreateImpl(const std::size_t user_space_to_reserve,
-                                                                   const InitializeCallback initialize_callback,
+                                                                   InitializeCallback initialize_callback,
                                                                    const UserPermissions& permissions)
 {
-    this->opening_mode_ = Fcntl::Open::kReadWrite;
-    this->map_mode_ = ::score::os::Mman::Protection::kRead | ::score::os::Mman::Protection::kWrite;
-    auto flags = Fcntl::Open::kReadWrite | Fcntl::Open::kCreate | Fcntl::Open::kExclusive;
-    this->virtual_address_space_to_reserve_ = safe_math::Add(user_space_to_reserve, GetNeededManagementSpace()).value();
-
     std::optional<LockFile> lock_file{};
     const auto* const path = std::get_if<std::string>(&shared_memory_resource_identifier_);
     if (path != nullptr)
@@ -514,6 +509,21 @@ score::cpp::expected_blank<Error> SharedMemoryResource::CreateImpl(const std::si
         }
     }
 
+    return CreateWithHeldLock(user_space_to_reserve, std::move(initialize_callback), permissions);
+}
+
+// Warning is due to score::cpp::expected value() but the rationale is the same as for CreateImpl above
+// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
+score::cpp::expected_blank<Error> SharedMemoryResource::CreateWithHeldLock(const std::size_t user_space_to_reserve,
+                                                                           InitializeCallback initialize_callback,
+                                                                           const UserPermissions& permissions)
+{
+    this->opening_mode_ = Fcntl::Open::kReadWrite;
+    this->map_mode_ = ::score::os::Mman::Protection::kRead | ::score::os::Mman::Protection::kWrite;
+    auto flags = Fcntl::Open::kReadWrite | Fcntl::Open::kCreate | Fcntl::Open::kExclusive;
+    this->virtual_address_space_to_reserve_ = safe_math::Add(user_space_to_reserve, GetNeededManagementSpace()).value();
+
+    const auto* const path = std::get_if<std::string>(&shared_memory_resource_identifier_);
     const auto mode = calcStatModeForPermissions(permissions);
     // Try first to allocate the memory region in typed memory
     if (typed_memory_ptr_ != nullptr)
@@ -556,45 +566,45 @@ score::cpp::expected_blank<Error> SharedMemoryResource::CreateOrOpenImpl(const s
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(path != nullptr, "shm-object file path is not set.");
     this->opening_mode_ = Fcntl::Open::kReadWrite;
     this->map_mode_ = ::score::os::Mman::Protection::kRead | ::score::os::Mman::Protection::kWrite;
-    constexpr bool open_read_write{true};
-    const auto open_result = OpenImpl(open_read_write);
-    if (!open_result.has_value())
+
+    // The lock is held from the first open attempt until the creation, including the initialize callback, is done.
+    // Releasing it in between would let a concurrent opener or creator make this process observe a missing object
+    // although another process is about to create it.
+    const auto lock_file = this->acquireLockFile();
+
+    const auto open_result = OpenWithHeldLock();
+    if (open_result.has_value())
     {
-        if (open_result.error() == Error::Code::kNoSuchFileOrDirectory)
-        {
-            score::mw::log::LogDebug("shm")
-                << "Could not open shared-memory resource with path" << *path << "with errno" << open_result.error()
-                << "Attempting to create it now instead.";
-
-            const auto creation_result = CreateImpl(user_space_to_reserve, std::move(initialize_callback), permissions);
-            // If the shared memory segment could not be created because another process has created it or has acquired
-            // the lock to create it, wait for the other process to create it.
-            if (!creation_result.has_value())
-            {
-                // Create() should terminate for any other error
-                std::stringstream s{};
-                s << "Creating shared memory region failed with errno:" << creation_result.error();
-                SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-                    ((creation_result.error() == Error::Code::kDeviceOrResourceBusy) ||
-                     (creation_result.error() == Error::Code::kObjectExists)),
-                    s.str().c_str());
-
-                score::mw::log::LogDebug("shm")
-                    << "Could not create shared-memory region with errno:" << creation_result.error()
-                    << "Another process is creating or has already created it. Attempting to open.";
-
-                return OpenImpl(open_read_write);
-            }
-        }
-        else
-        {
-            score::mw::log::LogFatal("shm")
-                << __func__ << __LINE__ << "Unexpected error while opening Shared Memory Resource" << *path
-                << "with errno" << open_result.error();
-            std::terminate();
-        }
+        return {};
     }
-    return {};
+    if (open_result.error() != Error::Code::kNoSuchFileOrDirectory)
+    {
+        score::mw::log::LogFatal("shm") << __func__ << __LINE__
+                                        << "Unexpected error while opening Shared Memory Resource" << *path
+                                        << "with errno" << open_result.error();
+        std::terminate();
+    }
+
+    score::mw::log::LogDebug("shm") << "Could not open shared-memory resource with path" << *path << "with errno"
+                                    << open_result.error() << "Attempting to create it now instead.";
+
+    const auto creation_result = CreateWithHeldLock(user_space_to_reserve, std::move(initialize_callback), permissions);
+    if (creation_result.has_value())
+    {
+        return {};
+    }
+
+    // Holding the lock excludes other creators, so the object can only exist already if it was created by a process
+    // that does not respect the lock. Create() should terminate for any other error.
+    std::stringstream s{};
+    s << "Creating shared memory region failed with errno:" << creation_result.error();
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE((creation_result.error() == Error::Code::kObjectExists),
+                                                s.str().c_str());
+
+    score::mw::log::LogDebug("shm") << "Could not create shared-memory region with errno:" << creation_result.error()
+                                    << "It has already been created. Attempting to open.";
+
+    return OpenWithHeldLock();
 }
 
 score::cpp::expected_blank<Error> SharedMemoryResource::OpenImpl(const bool is_read_write)
@@ -610,14 +620,19 @@ score::cpp::expected_blank<Error> SharedMemoryResource::OpenImpl(const bool is_r
     return this->acquireLockAndOpenSharedMemory();
 }
 
+auto SharedMemoryResource::acquireLockAndOpenSharedMemory() -> score::cpp::expected_blank<Error>
+{
+    const auto lock_file = this->acquireLockFile();
+    return OpenWithHeldLock();
+}
+
 // Warning is due to score::cpp::expected value() but the rationale is the same as for score::Result::value() above
 // coverity[autosar_cpp14_a15_5_3_violation]
-auto SharedMemoryResource::acquireLockAndOpenSharedMemory() -> score::cpp::expected_blank<Error>
+auto SharedMemoryResource::OpenWithHeldLock() -> score::cpp::expected_blank<Error>
 {
     const auto* const path = std::get_if<std::string>(&shared_memory_resource_identifier_);
     const auto is_named_shm = (path != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(is_named_shm, "shm-object file path is not set.");
-    const auto lock_file = this->acquireLockFile();
 
     // NOLINTNEXTLINE(score-banned-function) need to use shm_open for correct behavior
     const auto result = ::score::os::Mman::instance().shm_open(path->data(), this->opening_mode_, read_only);
@@ -649,7 +664,7 @@ auto SharedMemoryResource::loadInternalsFromSharedMemory() noexcept -> void
     this->start_ = CalculateUsableStartAddress(this->base_address_, GetNeededManagementSpace());
 }
 
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used in CreateImpl
+// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used in CreateWithHeldLock
 auto SharedMemoryResource::initializeInternalsInSharedMemory() noexcept -> void
 {
     this->initializeControlBlock();
@@ -987,7 +1002,7 @@ auto SharedMemoryResource::acquireLockFile() const -> std::optional<LockFile>
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(lock_file_path_.has_value(), "Lock file path is not set.");
 
-    // Hold the lock file during Open to prevent racing with CreateImpl.
+    // The caller keeps the lock file for its whole critical section to prevent racing with Create/CreateOrOpen/Open.
     auto lock_file = LockFile::Create(lock_file_path_.value());
     while (!lock_file.has_value())
     {
@@ -996,7 +1011,7 @@ auto SharedMemoryResource::acquireLockFile() const -> std::optional<LockFile>
             const auto* const path = std::get_if<std::string>(&shared_memory_resource_identifier_);
             ::score::mw::log::LogFatal("shm")
                 << __func__ << __LINE__ << "Shared Memory Resource: " << ((path != nullptr) ? *path : "<unknown>")
-                << " Lock file still present after timeout. Cannot open shared memory. Terminating";
+                << " Lock file still present after timeout. Terminating";
             std::terminate();
         }
         lock_file = LockFile::Create(lock_file_path_.value());
@@ -1016,8 +1031,8 @@ score::cpp::expected_blank<score::os::Error> SharedMemoryResource::CreateLockFil
         score::mw::log::LogWarn("shm")
             << __func__ << __LINE__ << "Unexpected error while creating Shared Memory Resource with"
             << log_identification_
-            << ". The lock file is already locked indicating that the shared memory region is "
-               "already being created.";
+            << ". The lock file is already locked indicating that the shared memory region is being created or "
+               "opened by another process.";
         return score::cpp::make_unexpected(Error::createFromErrno(EBUSY));
     }
     return {};
