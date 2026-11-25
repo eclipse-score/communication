@@ -1,5 +1,5 @@
 /********************************************************************************
- * Copyright (c) 2025 Contributors to the Eclipse Foundation
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information regarding copyright ownership.
@@ -14,12 +14,44 @@ package MemoryShared
 
 import ScoreReq
 
-
 ScoreReq.AoU AccessToSharedMemoryObjectsAlwaysViaLibrary {
     // mitigates = "TooMuchMemoryAllocated"
-    description = "The access to shared memory objects is always done via the MemoryShared library. No direct opening of shared memory objects via OS calls is allowed."
+    description = "The user shall access shared memory objects and their creation lock files only via the shared memory library; no software element shall create, open or remove them directly via operating system calls."
     safety = ScoreReq.Asil.B
-    note = "The library applies synchronization mechanisms via lock files to avoid race conditions and data corruption. The library also applies the correct permissions to the shared memory objects to avoid untrusted/unsafe processes opening the shared memory object and corrupting the data in it."
+    note = "The library synchronizes creating and opening via the creation lock files and applies the requested permissions to the shared memory objects. Direct access via the operating system bypasses both, e.g. removing a creation lock file lets other processes access a shared memory object before its creator has completed it."
+    version = 1
+}
+
+ScoreReq.AoU AoU_RemoveWhileResourceHeld {
+    description = """The user shall call SharedMemoryFactory::Remove for a shared memory object only in a process that has created or opened it
+    and still holds a SharedMemoryResource of it."""
+    safety = ScoreReq.Asil.B
+    note = """Remove only unlinks objects contained in the process-local registry, which holds an object only while a SharedMemoryResource of it exists.
+    Otherwise Remove does not unlink the name and, as it returns no result, does not report this to the caller."""
+    version = 1
+}
+
+ScoreReq.AoU RemoveOnlyViaSharedMemoryFactory {
+    description = "The user shall remove a shared memory object only via SharedMemoryFactory::Remove and shall not call SharedMemoryResource::UnlinkFilesystemEntry directly."
+    safety = ScoreReq.Asil.B
+    note = """A direct call unlinks the name without removing the object from the process-local registry.
+    If another process then creates an object of the same name, a later Remove in this process unlinks the name of that new object."""
+    version = 1
+}
+
+ScoreReq.AoU MemoryResourceProxyBoundsCheckingNotDisabled {
+    description = "The user shall not disable the bounds checking of MemoryResourceProxy via MemoryResourceProxy::EnableBoundsChecking."
+    safety = ScoreReq.Asil.B
+    note = "The bounds check detects a proxy that refers to a memory resource other than the one it is located in; it is a process-wide setting and enabled by default."
+    version = 1
+}
+
+ScoreReq.AoU RestrictedWriteAccessToSharedMemoryObjects {
+    description = """The user shall grant write access to a shared memory object only to software elements developed according to ASIL B.
+    Each software element shall write only within memory allocated for its use through the allocation interface of the shared memory library."""
+    safety = ScoreReq.Asil.B
+    note = """The shared memory library stores management data, including the allocation position, inside the shared memory object. Every software element with write access can modify this data.
+    Writing outside the memory allocated for the software element can modify the management data, causing overlapping allocations, or another allocation, corrupting its data."""
     version = 1
 }
 
