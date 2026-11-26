@@ -87,6 +87,7 @@ union LolaSampleAllocateePtrVariant<T> {
 union BlankVariant<T> {
     _variant: ManuallyDrop<BlankBinding>,
     _other: ManuallyDrop<LolaSampleAllocateePtrVariant<T>>,
+    _someip: ManuallyDrop<SomeIpSampleAllocateePtrVariant<T>>,
 }
 
 #[repr(C)]
