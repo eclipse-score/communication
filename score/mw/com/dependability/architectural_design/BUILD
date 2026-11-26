@@ -29,6 +29,7 @@ architectural_design(
         "dynamic_design/generic_skeleton_offer_seq.puml",
         "dynamic_design/generic_proxy_create_seq.puml",
     ],
+    maturity = "development",
     package = "mw_com_api",
     public_api = ["static_design/public_api.puml"],
     static = [
