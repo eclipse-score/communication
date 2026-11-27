@@ -29,7 +29,7 @@ cc_library(
         "someip_wire_format.h",
     ],
     tags = ["FFI"],
-    visibility = ["//score/mw/com/impl:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/memory:endianness",
