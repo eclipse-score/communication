@@ -25,6 +25,8 @@ architectural_design(
         "dynamic_design/generic_skeleton_create_seq.puml",
         "dynamic_design/generic_skeleton_offer_seq.puml",
         "dynamic_design/generic_proxy_create_seq.puml",
+        "dynamic_design/method_call.puml",
+        "dynamic_design/method_setup.puml",
     ],
     internal_api = [
         "//score/mw/com/dependability/software_architectural_design/static_design/interfaces/internal_interfaces:internal_interfaces",
