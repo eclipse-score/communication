@@ -24,12 +24,15 @@ namespace mw_com {
       ' GetBindingType()
       GetSampleSize()
       HasSerializedFormat()
+
+      CallReceiveHandler()
     }
 
     interface "LolaProxyMethod" as lola_proxy_method_interface <<interface>> {
-      GetInArgsBuffer()
-      GetReturnValueBuffer()
-      DoCall()
+      ' SetInArgsAndReturnStorages(in_arg_values_storage, return_value_storage)
+      GetInArgStorage(queue_index)
+      GetReturnValueStorage(queue_index)
+      DoCall(queue_index)
     }
   }
 }
