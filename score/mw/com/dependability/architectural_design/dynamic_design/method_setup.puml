@@ -21,6 +21,7 @@ participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skelet
 participant "memory::shared::memory_shared" as memory_shared
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+participant "mw_com::lola_binding::method_data_control" as method_data_control
 participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
 participant "filesystem" as filesystem
 
@@ -135,6 +136,29 @@ activate memory_shared
 
 memory_shared -> lola_proxy_and_service_elements: std::shared_ptr<ManagedMemoryResource>
 deactivate memory_shared
+
+loop for each method
+
+lola_proxy_and_service_elements -> method_data_control: ConstructMethodDataInShm()
+activate method_data_control
+
+method_data_control --> lola_proxy_and_service_elements
+deactivate method_data_control
+
+lola_proxy_and_service_elements -> method_data_control: GetInArgValuesStorage(queue_index)
+activate method_data_control
+
+method_data_control --> lola_proxy_and_service_elements: return in_arg_values_storage
+deactivate method_data_control
+
+lola_proxy_and_service_elements -> method_data_control: GetReturnValueStorage(queue_index)
+activate method_data_control
+
+method_data_control --> lola_proxy_and_service_elements: return return_value_storage
+deactivate method_data_control
+
+lola_proxy_and_service_elements -> lola_proxy_and_service_elements: Store in_arg_values_storage and return_value_storage pointers
+end
 
 lola_proxy_and_service_elements -> message_passing_service: SubscribeServiceMethod()
 activate message_passing_service
