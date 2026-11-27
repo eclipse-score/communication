@@ -29,7 +29,7 @@ architectural_design(
         "dynamic_design/method_setup.puml",
     ],
     internal_api = [
-        "//score/mw/com/dependability/software_architectural_design/static_design/interfaces/internal_interfaces:internal_interfaces",
+        "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces"
     ],
     maturity = "development",
     package = "mw_com_api",
@@ -39,7 +39,6 @@ architectural_design(
         "static_design/binding_independent.puml",
         "static_design/lola_binding.puml",
         "static_design/mock_binding.puml",
-        "//score/mw/com/dependability/software_architectural_design/static_design/interfaces/component_interactions:component_interactions",
     ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )
