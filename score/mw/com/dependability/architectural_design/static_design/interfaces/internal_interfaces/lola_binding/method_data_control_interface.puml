@@ -2,10 +2,23 @@
 
 namespace mw_com {
   namespace lola_binding {
-    interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
-      CreateInShm()
-      Subscribe()
-      Unsubscribe()
+    ' interface "MethodControl" as lola_method_control_interface <<interface>> {
+    '   ' CreateInShm()
+    '   ' Subscribe()
+    '   ' Unsubscribe()
+
+
+
+
+    '   FindEmptyQueueIndex(): queue_index[0..1]
+    '   MarkQueueSlotInUse(queue_index)
+    '   MarkQueueSlotFree(queue_index)
+    ' }
+
+    interface "MethodData" as lola_method_data_interface <<interface>> {
+      ConstructMethodDataInShm()
+      GetInArgValueStorage(queue_index)
+      GetReturnValueStorage(queue_index)
     }
 
   }

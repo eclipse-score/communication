@@ -29,6 +29,7 @@ namespace mw_com {
     interface "LolaSkeletonMethod" as lola_skeleton_method_interface <<interface>> {
       Create()
       RegisterMethodHandler(method_handler)
+      OnMethodCalled(queue_index)
     }
   }
 }
