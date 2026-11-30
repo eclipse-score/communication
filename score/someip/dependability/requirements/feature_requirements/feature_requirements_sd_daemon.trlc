@@ -21,3 +21,31 @@ ScoreReq.FeatReq FEAT_SdDaemonService {
     derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
     version = 1
 }
+
+ScoreReq.FeatReq FEAT_PemAclDecision {
+    description = "The SOME/IP-SD daemon shall determine whether a service discovery operation is authorized by matching its service ID and instance ID, and the remote IP address when the operation involves a remote ECU, against the static access control list configured for the local ECU."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemClientMessageAuthorization {
+    description = "The SOME/IP-SD daemon shall authorize a service discovery operation requested by a local client before forwarding the operation for processing."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemNetworkMessageAuthorization {
+    description = "The SOME/IP-SD daemon shall authorize each incoming or outgoing network service discovery message before processing or sending the message."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemRouteAuthorization {
+    description = "The SOME/IP-SD daemon shall send an event-module routing command only for service discovery operations explicitly permitted by the access control list."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
