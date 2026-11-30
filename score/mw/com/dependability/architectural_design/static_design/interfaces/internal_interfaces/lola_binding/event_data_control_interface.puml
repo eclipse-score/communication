@@ -16,8 +16,8 @@
 namespace mw_com {
   namespace lola_binding {
     interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
-      CreateInShm()
-      Subscribe()
+      CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
+      Subscribe(max_sample_count) : Result
       Unsubscribe()
     }
 
@@ -27,8 +27,8 @@ namespace mw_com {
       OpenQmServiceDataControlInShm()
       OpenAsilBServiceDataControlInShm()
 
-      CreateQmEventDataControlInShm()
-      CreateAsilBEventDataControlInShm()
+      CreateQmEventDataControlInShm(element_fq_id : ElementFqId)
+      CreateAsilBEventDataControlInShm(element_fq_id : ElementFqId)
       OpenQmEventDataControlInShm()
       OpenAsilBEventDataControlInShm()
 
@@ -41,17 +41,18 @@ namespace mw_com {
       FindNextAvailableSlot(): slot_index[0..1]
       IncrementRefCount(slot_index)
       DecrementRefCount(slot_index)
-    }    
+      CheckEventExistsInServiceDataControl(event_name) : bool
+    }
 
     interface "EventData" as lola_event_data_interface <<interface>> {
       CreateServiceDataStorageInShm()
       OpenServiceDataStorageInShm()
 
-      CreateEventDataStorageInShm()
+      CreateEventDataStorageInShm(element_fq_id : ElementFqId)
       OpenEventDataStorageInShm()
 
       GetPointerToSample(slot_index): TypeErasedPointerToSample
-    }    
+    }
   }
 }
 

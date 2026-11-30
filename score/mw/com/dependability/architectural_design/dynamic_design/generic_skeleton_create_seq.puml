@@ -36,7 +36,7 @@ deactivate runtime
 generic_skeleton_and_service_elements -> mw_com_binding_factories: CreateGenericSkeletonBinding(InstanceIdentifier)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: lola::Skeleton::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeleton::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::Skeleton>
@@ -51,7 +51,7 @@ loop for all events in GenericSkeletonServiceElementInfo
 generic_skeleton_and_service_elements -> mw_com_binding_factories: CreateGenericSkeletonEventBinding(InstanceIdentifier, SkeletonBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: lola::SkeletonEvent::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEvent::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonEvent>
@@ -60,12 +60,13 @@ deactivate lola_skeleton_and_service_elements
 mw_com_binding_factories --> generic_skeleton_and_service_elements: return: std::unique_ptr<GenericSkeletonEventBinding>
 deactivate mw_com_binding_factories
 
-generic_skeleton_and_service_elements -> generic_skeleton_and_service_elements: emplace(stable_name, GenericSkeletonEvent)
-note right of generic_skeleton_and_service_elements: Store in internal events_ map
+note right of generic_skeleton_and_service_elements
+  Store GenericSkeletonEvent under stable_name in the internal events_ map.
+end note
 
 end
 
-generic_skeleton_and_service_elements --> Process: return: GenericSkeleton instance
+generic_skeleton_and_service_elements --> Process: return: Result<GenericSkeleton>
 deactivate generic_skeleton_and_service_elements
 
 deactivate Process

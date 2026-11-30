@@ -1,0 +1,239 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml skeleton_crash_restart_seq
+title "Lola Skeleton Crash Restart Sequence"
+hide footbox
+
+actor "SkeletonExternalEndpoint" as SkeletonProcess
+participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
+participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+participant "mw_com::lola_binding::message_passing_service" as message_passing_service
+participant "mw_com::lola_binding::partial_restart" as partial_restart
+participant "mw_com::lola_binding::event_data_control" as event_data_control
+participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
+participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
+actor "ProxyExternalEndpoint" as ProxyProcess
+
+activate SkeletonProcess
+activate ProxyProcess
+
+' Start message passing thread
+SkeletonProcess -> message_passing_service: Construct
+activate message_passing_service
+
+message_passing_service -> message_passing_service: Start message reception thread
+note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
+
+== Create Skeleton and OfferService ==
+
+' Create Skeleton
+SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
+deactivate skeleton_and_service_elements
+
+' Offer service
+SkeletonProcess -> skeleton_and_service_elements: OfferService()
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferService()
+activate lola_skeleton_and_service_elements
+
+lola_skeleton_and_service_elements -> partial_restart: TransactionLogSet::CreateInShm()
+activate partial_restart
+
+partial_restart --> lola_skeleton_and_service_elements
+deactivate partial_restart
+
+lola_skeleton_and_service_elements --> skeleton_and_service_elements
+deactivate lola_skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result
+deactivate skeleton_and_service_elements
+
+== Create Proxy and subscribe ==
+
+' Create Proxy
+ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+activate proxy_and_service_elements
+
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
+activate mw_com_binding_factories
+
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
+activate lola_proxy_and_service_elements
+
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::OpenInShm()
+activate partial_restart
+
+partial_restart --> lola_proxy_and_service_elements: return TransactionLogSet
+deactivate partial_restart
+
+mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
+deactivate lola_proxy_and_service_elements
+
+mw_com_binding_factories --> proxy_and_service_elements: return: unique_ptr<ProxyBinding>
+deactivate mw_com_binding_factories
+
+proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
+deactivate proxy_and_service_elements
+
+
+' Step 1: ProxyEvent subscribing
+ProxyProcess -> proxy_and_service_elements: ProxyEvent::Subscribe(max_sample_count)
+activate proxy_and_service_elements
+
+proxy_and_service_elements -> lola_proxy_and_service_elements: LolaProxyEvent::Subscribe(max_sample_count)
+activate lola_proxy_and_service_elements
+
+note right of lola_proxy_and_service_elements
+    Generate TransactionLogId from ApplicationId 
+    (which uniquely identifies application across 
+    restarts e.g. UID)
+end note
+
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::Register(TransactionLogId)
+activate partial_restart
+
+partial_restart --> lola_proxy_and_service_elements: return TransactionLog
+deactivate partial_restart
+
+note right of lola_proxy_and_service_elements
+    Use the registered TransactionLog for all subscription
+    / slot reference operations for this ProxyEvent instance.
+end note
+
+lola_proxy_and_service_elements -> partial_restart: TransactionLog::RecordSubscription(max_sample_count)
+activate partial_restart
+
+partial_restart --> lola_proxy_and_service_elements
+deactivate partial_restart
+
+lola_proxy_and_service_elements --> proxy_and_service_elements: return: Result
+deactivate lola_proxy_and_service_elements
+
+proxy_and_service_elements --> ProxyProcess: return: Result
+deactivate proxy_and_service_elements
+
+== Send Data ==
+
+SkeletonProcess -> skeleton_and_service_elements: Allocate()
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result<SampleAllocateePtr>
+deactivate skeleton_and_service_elements
+
+' Send SampleAllocateePtr
+SkeletonProcess -> skeleton_and_service_elements: Send(sample_allocatee_ptr)
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result<Integer>
+deactivate skeleton_and_service_elements
+
+== Receive data ==
+
+ProxyProcess -> proxy_and_service_elements: GetNewSamples(receiver, max_num_samples)
+activate proxy_and_service_elements
+
+proxy_and_service_elements -> lola_proxy_and_service_elements: GetNewSamples(receiver, max_num_samples)
+activate lola_proxy_and_service_elements
+
+loop While new samples are available
+
+lola_proxy_and_service_elements -> event_data_control: FindNextAvailableSlot()
+activate event_data_control
+
+event_data_control --> lola_proxy_and_service_elements: slot_index
+deactivate event_data_control
+
+lola_proxy_and_service_elements -> event_data_control: IncrementRefCount(slot_index)
+activate event_data_control
+
+event_data_control -> partial_restart: TransactionLog::RecordReferenceTransaction(slot_index)
+activate partial_restart
+
+partial_restart --> event_data_control
+deactivate partial_restart
+
+event_data_control --> lola_proxy_and_service_elements
+deactivate event_data_control
+
+end
+
+lola_proxy_and_service_elements --> proxy_and_service_elements: return: Result<Integer>
+deactivate lola_proxy_and_service_elements
+
+proxy_and_service_elements --> ProxyProcess: return: Result<Integer>
+deactivate proxy_and_service_elements
+
+note right of ProxyProcess
+    Proxy process crashes and restarts
+end note
+
+deactivate ProxyProcess
+
+' There is currently a bug in plantuml which prevents decativating and reactivating the same participant correctly. This
+' is fixed in a recent release of PlantUML (https://github.com/plantuml/plantuml/issues/2729). Until then, this workaround 
+' fixes the issue.
+skinparam ArrowColor white
+proxy_and_service_elements --> ProxyProcess:
+skinparam ArrowColor black
+
+activate ProxyProcess
+
+== Recreate Proxy and resubscribe ==
+
+' Create Proxy
+ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+activate proxy_and_service_elements
+
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
+activate mw_com_binding_factories
+
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
+activate lola_proxy_and_service_elements
+
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::OpenInShm()
+activate partial_restart
+
+partial_restart --> lola_proxy_and_service_elements: return TransactionLogSet
+deactivate partial_restart
+
+note right of lola_proxy_and_service_elements
+    Generate TransactionLogId from ApplicationId 
+    (which uniquely identifies application across 
+    restarts e.g. UID)
+end note
+
+lola_proxy_and_service_elements -> partial_restart: TransactionLog::RollbackTransactions(TransactionLogId)
+activate partial_restart
+
+partial_restart --> lola_proxy_and_service_elements
+deactivate partial_restart
+
+mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
+deactivate lola_proxy_and_service_elements
+
+mw_com_binding_factories --> proxy_and_service_elements: return: unique_ptr<ProxyBinding>
+deactivate mw_com_binding_factories
+
+proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
+deactivate proxy_and_service_elements
+
+deactivate ProxyProcess
+deactivate SkeletonProcess
+
+@enduml

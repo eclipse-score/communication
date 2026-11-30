@@ -15,18 +15,20 @@
 title "LoLa Method Call Sequence"
 hide footbox
 
-actor "ExternalEndpoint" as Process
+actor "ProxyExternalEndpoint" as ProxyProcess
 participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::binding_independent::sample_management_pointers" as sample_management_pointers
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+actor "SkeletonExternalEndpoint" as SkeletonProcess
 
-activate Process
+activate SkeletonProcess
+activate ProxyProcess
 
 ' Start message passing thread
-Process -> message_passing_service: Construct
+SkeletonProcess -> message_passing_service: Construct
 activate message_passing_service
 
 message_passing_service -> message_passing_service: Start message reception thread
@@ -34,44 +36,44 @@ note right of message_passing_service: We currently have no official way of repr
 
 == Set Up Skeleton ==
 
-Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
+SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process: return: SkeletonWrapperClass<Interface>
+skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
 deactivate skeleton_and_service_elements
 
 loop For each method
 
-    Process -> skeleton_and_service_elements: RegisterMethodHandler(method_handler)
+    SkeletonProcess -> skeleton_and_service_elements: RegisterMethodHandler(method_handler)
     activate skeleton_and_service_elements
 
-    skeleton_and_service_elements --> Process
+    skeleton_and_service_elements --> SkeletonProcess: return: Result
     deactivate skeleton_and_service_elements
 end
 
-Process -> skeleton_and_service_elements: OfferService()
+SkeletonProcess -> skeleton_and_service_elements: OfferService()
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process
+skeleton_and_service_elements --> SkeletonProcess: return: Result
 deactivate skeleton_and_service_elements
 
 == Set Up Proxy ==
 
-Process -> proxy_and_service_elements: FindService(InstanceSpecifier)
+ProxyProcess -> proxy_and_service_elements: FindService(InstanceSpecifier)
 activate proxy_and_service_elements
 
-proxy_and_service_elements --> Process: return: ServiceHandleContainer<HandleType>
+proxy_and_service_elements --> ProxyProcess: return: Result<ServiceHandleContainer<HandleType>>
 deactivate proxy_and_service_elements
 
-Process -> proxy_and_service_elements: CreateProxy(HandleType)
+ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
 activate proxy_and_service_elements
 
-proxy_and_service_elements --> Process: return: Result<Proxy>
+proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
 deactivate proxy_and_service_elements
 
 == Call Method ==
 
-Process -> proxy_and_service_elements: Allocate()
+ProxyProcess -> proxy_and_service_elements: Allocate()
 activate proxy_and_service_elements
 
 proxy_and_service_elements -> proxy_and_service_elements: MethodControl::FindEmptyQueueIndex()
@@ -87,14 +89,14 @@ loop For each method input argument
     proxy_and_service_elements -> sample_management_pointers: Construct MethodInArgPtr(in_arg_storage, queue_index)
     activate sample_management_pointers
 
-    sample_management_pointers --> proxy_and_service_elements: return: MethodInArgPtr
+    sample_management_pointers --> proxy_and_service_elements: return: MethodInArgTypePtr
     deactivate sample_management_pointers
 end
 
-proxy_and_service_elements --> Process: return: MethodInArgTypePtrs
+proxy_and_service_elements --> ProxyProcess: return: Result<MethodInArgTypePtrs>
 deactivate proxy_and_service_elements
 
-Process -> proxy_and_service_elements: ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>::\nInvoke(MethodInArgTypePtrs)
+ProxyProcess -> proxy_and_service_elements: ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>::\nInvoke(MethodInArgTypePtrs)
 activate proxy_and_service_elements
 
 proxy_and_service_elements -> lola_proxy_and_service_elements: DoCall(queue_index)
@@ -106,9 +108,9 @@ activate message_passing_service
 message_passing_service -> lola_skeleton_and_service_elements: OnMethodCalled(queue_index)
 activate lola_skeleton_and_service_elements
 
-lola_skeleton_and_service_elements -> Process: Call registered method handler(in_arg_storage, return_value_storage)
+lola_skeleton_and_service_elements -> SkeletonProcess: MethodHandler::Invoke(return_value, args)
 
-Process --> lola_skeleton_and_service_elements
+SkeletonProcess --> lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements --> message_passing_service
 deactivate lola_skeleton_and_service_elements
@@ -128,13 +130,14 @@ deactivate lola_proxy_and_service_elements
 proxy_and_service_elements -> sample_management_pointers: Construct MethodReturnValuePtr(return_value_storage, queue_index)
 activate sample_management_pointers
 
-sample_management_pointers --> proxy_and_service_elements: return: MethodReturnValuePtr
+sample_management_pointers --> proxy_and_service_elements: return: MethodReturnTypePtr
 deactivate sample_management_pointers
 
-proxy_and_service_elements --> Process: return: MethodReturnValuePtr
+proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
 deactivate proxy_and_service_elements
 
 deactivate message_passing_service
-deactivate Process
+deactivate SkeletonProcess
+deactivate ProxyProcess
 
 @enduml

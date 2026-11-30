@@ -2,27 +2,28 @@
 
 namespace mw_com {
   interface "Binding_factories" as binding_factories_interface <<interface>> {
-      CreateProxyBinding()
-      CreateProxyEventBinding()
+      CreateProxyBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyBinding>
+      CreateProxyEventBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyEventBinding>
+      CreateProxyFieldBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyEventBinding>
       CreateProxyFieldEventBinding()
       CreateProxyFieldSetBinding()
       CreateProxyFieldGetBinding()
-      CreateProxyMethodBinding()
+      CreateProxyMethodBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyMethodBinding>
+      CreateProxyMethodBinding(handle : HandleType, proxy_binding : ProxyBinding, method_kind) : unique_ptr<ProxyMethodBinding>
       
-      CreateSkeletonBinding()
-      CreateSkeletonEventBinding()
-      CreateSkeletonFieldEventBinding()
-      CreateSkeletonFieldSetBinding()
-      CreateSkeletonFieldGetBinding()
-      CreateSkeletonMethodBinding()
-
-      CreateGenericProxyBinding()
-      CreateGenericProxyEventBinding()
+      CreateSkeletonBinding(instance_identifier : InstanceIdentifier) : std::unique_ptr<SkeletonBinding>
+      CreateSkeletonEventBinding(instance_identifier : InstanceIdentifier, skeleton_binding : SkeletonBinding) : std::unique_ptr<SkeletonEventBinding>
+      CreateSkeletonFieldEventBinding(instance_identifier : InstanceIdentifier, skeleton_binding : SkeletonBinding) : std::unique_ptr<SkeletonEventBinding>
+      CreateSkeletonFieldSetBinding() : std::unique_ptr<SkeletonMethodBinding>
+      CreateSkeletonFieldGetBinding() : std::unique_ptr<SkeletonMethodBinding>
+      CreateSkeletonMethodBinding(instance_identifier : InstanceIdentifier, skeleton_binding : SkeletonBinding) : std::unique_ptr<SkeletonMethodBinding>
+      CreateGenericProxyBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyBinding>
+      CreateGenericProxyEventBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyEventBinding>
       CreateGenericProxyFieldBinding()
       CreateGenericProxyMethodBinding()
       
-      CreateGenericSkeletonBinding()
-      CreateGenericSkeletonEventBinding()
+      CreateGenericSkeletonBinding(instance_identifier : InstanceIdentifier) : std::unique_ptr<SkeletonBinding>
+      CreateGenericSkeletonEventBinding(instance_identifier : InstanceIdentifier, skeleton_binding : SkeletonBinding) : std::unique_ptr<GenericSkeletonEventBinding>
       CreateGenericSkeletonFieldBinding()
       CreateGenericSkeletonMethodBinding()
   }
