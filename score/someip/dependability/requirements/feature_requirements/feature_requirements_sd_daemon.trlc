@@ -21,3 +21,59 @@ ScoreReq.FeatReq FEAT_SdDaemonService {
     derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
     version = 1
 }
+
+ScoreReq.FeatReq FEAT_PemPolicyContext {
+    description = "The SOME/IP-SD daemon shall provide the selected policy implementation with the service and instance identifiers, operation, direction, local role, and relevant peer context for each service-discovery interaction."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemClientMessageAuthorization {
+    description = "The SOME/IP-SD daemon shall obtain policy authorization for each local service-discovery interaction before allowing it to take effect."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 2
+}
+
+ScoreReq.FeatReq FEAT_PemNetworkMessageAuthorization {
+    description = "The SOME/IP-SD daemon shall obtain policy authorization for each incoming or outgoing network service-discovery interaction before allowing it to be processed or transmitted."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemRouteAuthorization {
+    description = "The SOME/IP-SD daemon shall obtain policy authorization for service and subscription routing actions before allowing them to take effect."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemCleanupAuthorization {
+    description = "The SOME/IP-SD daemon shall support removal of established interactions through cleanup operations without treating them as new service-discovery requests."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemDeniedInteractionEffects {
+    description = "The SOME/IP-SD daemon shall prevent a denied service-discovery interaction from changing service-discovery or routing state or producing a notification, response, or routing action."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemDefaultPolicy {
+    description = "When no OEM-specific policy is selected, the SOME/IP-SD daemon shall use an allow-all policy and preserve its existing service-discovery behavior."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_PemPolicySelection {
+    description = "The SOME/IP-SD daemon shall use an OEM-specific policy only when it is explicitly selected; linking its library alone shall not activate it."
+    safety = ScoreReq.Asil.QM
+    derived_from = [Communication.ASR_SecureCommunication@1]
+    version = 1
+}
