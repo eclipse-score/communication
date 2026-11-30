@@ -89,8 +89,13 @@ packages are only checked in code review.
 
 The jobs [Build everything and run unit tests (x86-64 linux)](#build-everything-and-run-unit-tests-x86-64-linux) and
 [Run C++ unit tests under address, UB, and leak sanitizers (x86-64 linux)](#run-c-unit-tests-under-address-ub-and-leak-sanitizers-x86-64-linux)
-run their commands a second time with `--config=activate_all_experimental_features`. The second run is done in the same job,
-so that it reuses the same Bazel cache. All other jobs only run with the defaults.
+are run a second time with `--config=activate_all_experimental_features`, as a matrix entry named `(all experimental features)`.
+Each matrix entry runs on its own runner (running both configurations one after the other on one runner exhausts its disk space)
+and has its own Bazel disk cache (the name of the disk cache has the suffix `_experimental`). All other jobs only run with the defaults.
+
+The [nightly cache recreation](./.github/workflows/nightly_cache_recreation.yml) fetches the dependencies of both configurations
+in one job per workflow, sequentially, so that the repository cache is complete. The disk caches of the two configurations are separate,
+so the builds of both configurations are heated concurrently.
 
 A failure can be reproduced locally with e.g. `bazel test --config=activate_all_experimental_features //...`.
 
@@ -165,12 +170,12 @@ To ensure that the job is fast, the targets should be built with the right combi
 compilation but still keeping a fast enough execution. To ensure that the job is robust, a failing test
 will be retried up to 3 times.
 
-This job additionally runs its commands with [all experimental features activated](#feature-flags).
+This job additionally runs as a separate matrix entry with [all experimental features activated](#feature-flags).
 
 #### Run C++ unit tests under address, UB, and leak sanitizers (x86-64 linux)
 
 Runs all C++ unit tests under address, undefined behavior (UB), and leak sanitizers.
-This job additionally runs its commands with [all experimental features activated](#feature-flags).
+This job additionally runs as a separate matrix entry with [all experimental features activated](#feature-flags).
 
 Each unit test target also has a maximum run time [as the job for unit tests without sanitizers](./CI.md#build-everything-and-run-unit-tests-host)
 and the same stability design where a test is rerun 3 times in case of failure.
