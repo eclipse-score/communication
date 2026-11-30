@@ -1,0 +1,44 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml binding_independent_sample_management_pointers
+skinparam linetype ortho
+title "Binding Independent Sample Management Pointers Interfaces"
+
+component binding_independent <<component>> {
+  component sample_management_pointers as binding_independent_sample_management_pointers <<unit>>
+  component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
+}
+
+component lola_binding <<component>> {
+  component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
+  component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
+}
+
+interface "SamplePtr" as sample_ptr_internal_interface <<interface>>
+lola_binding_proxy_and_service_elements -up-( sample_ptr_internal_interface
+binding_independent_sample_management_pointers -down- sample_ptr_internal_interface
+
+interface "SampleAllocateePtr" as sample_allocatee_ptr_internal_interface <<interface>>
+lola_binding_skeleton_and_service_elements -up-( sample_allocatee_ptr_internal_interface
+binding_independent_sample_management_pointers -down- sample_allocatee_ptr_internal_interface
+
+interface "MethodInArgTypePtr" as method_in_arg_type_ptr_internal_interface <<interface>>
+binding_independent_proxy_and_service_elements --( method_in_arg_type_ptr_internal_interface
+binding_independent_sample_management_pointers -down- method_in_arg_type_ptr_internal_interface
+
+interface "MethodReturnTypePtr" as method_return_type_ptr_internal_interface <<interface>>
+binding_independent_proxy_and_service_elements --( method_return_type_ptr_internal_interface
+binding_independent_sample_management_pointers -down- method_return_type_ptr_internal_interface
+
+@enduml

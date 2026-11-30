@@ -11,8 +11,8 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-@startuml skeleton_crash_restart_seq
-title "Lola Skeleton Crash Restart Sequence"
+@startuml proxy_auto_reconnect_seq
+title "Lola Proxy Auto-Reconnect After Skeleton Restart Sequence"
 hide footbox
 
 actor "SkeletonExternalEndpoint" as SkeletonProcess
@@ -22,7 +22,6 @@ participant "mw_com::lola_binding::event_data_control" as event_data_control
 participant "memory::shared::memory_shared" as memory_shared <<external>>
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::binding_independent::service_discovery" as service_discovery
-' participant "mw_com::lola_binding::partial_restart" as partial_restart
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
@@ -35,17 +34,14 @@ activate ProxyProcess
 SkeletonProcess -> message_passing_service: Construct
 activate message_passing_service
 
-message_passing_service -> message_passing_service: Start message reception thread
 note right of message_passing_service 
     We currently have no official way of representing a thread. 
     For now, this is represented by the lifetime of the 
     Message Passing Service.
 end note
 
-SkeletonProcess -> service_discovery: Construct
 activate service_discovery
 
-service_discovery -> service_discovery: Start service discovery thread
 note right of service_discovery 
     We currently have no official way of representing a thread.
     For now, this is represented by the lifetime of the
@@ -64,18 +60,6 @@ deactivate skeleton_and_service_elements
 ' Offer service
 SkeletonProcess -> skeleton_and_service_elements: OfferService()
 activate skeleton_and_service_elements
-
-' skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferService()
-' activate lola_skeleton_and_service_elements
-
-' lola_skeleton_and_service_elements -> partial_restart: TransactionLogSet::CreateInShm()
-' activate partial_restart
-
-' partial_restart --> lola_skeleton_and_service_elements
-' deactivate partial_restart
-
-' lola_skeleton_and_service_elements --> skeleton_and_service_elements
-' deactivate lola_skeleton_and_service_elements
 
 skeleton_and_service_elements --> SkeletonProcess: return: Result
 deactivate skeleton_and_service_elements
@@ -100,7 +84,7 @@ note right of service_discovery
     so proxy is notified when skeleton service offer status changes
 end note
 
-service_discovery --> lola_proxy_and_service_elements: return: Result
+service_discovery --> lola_proxy_and_service_elements: return: Result<FindServiceHandle>
 deactivate service_discovery
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
@@ -218,7 +202,7 @@ deactivate service_discovery
 skeleton_and_service_elements --> SkeletonProcess: return: Result
 deactivate skeleton_and_service_elements
 
-service_discovery -> lola_proxy_and_service_elements: Call find service handler
+service_discovery -> lola_proxy_and_service_elements: ServiceAvailabilityChangeHandler(is_service_instance_available)
 activate lola_proxy_and_service_elements
 
 note right of lola_proxy_and_service_elements
@@ -231,5 +215,6 @@ deactivate lola_proxy_and_service_elements
 deactivate message_passing_service
 deactivate service_discovery
 deactivate SkeletonProcess
+deactivate ProxyProcess
 
 @enduml

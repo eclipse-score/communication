@@ -17,9 +17,7 @@ hide footbox
 
 actor "ExternalEndpoint" as Process
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
-participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
-participant "mw_com::lola_binding::event_data_control" as event_data_control
 participant "memory::shared::memory_shared" as memory_shared <<external>>
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::binding_independent::service_discovery" as service_discovery
@@ -30,7 +28,6 @@ activate Process
 Process -> message_passing_service: Construct
 activate message_passing_service
 
-message_passing_service -> message_passing_service: Start message reception thread
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Create and OfferService ==
@@ -63,7 +60,7 @@ deactivate service_discovery
 
 loop for all events
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: StopOfferSkeletonEvent()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEvent::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
@@ -73,7 +70,7 @@ end loop
 
 loop for all fields
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: StopOfferSkeletonField()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEvent::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
@@ -81,7 +78,7 @@ deactivate lola_skeleton_and_service_elements
 
 end loop
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: StopOfferSkeleton()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeleton::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> message_passing_service: UnregisterQmOnServiceMethodSubscribedHandler()
@@ -137,9 +134,10 @@ end
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
 deactivate lola_skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process: return: Result
+skeleton_and_service_elements --> Process
 deactivate skeleton_and_service_elements
 
 deactivate Process
+deactivate message_passing_service
 
 @enduml

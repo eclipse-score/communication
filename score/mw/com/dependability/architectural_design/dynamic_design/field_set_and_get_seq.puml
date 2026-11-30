@@ -17,22 +17,12 @@ hide footbox
 
 actor "ProxyExternalEndpoint" as ProxyProcess
 participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
-participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
-participant "mw_com::binding_independent::sample_management_pointers" as sample_management_pointers
-participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 actor "SkeletonExternalEndpoint" as SkeletonProcess
 
 activate SkeletonProcess
 activate ProxyProcess
-
-' Start message passing thread
-SkeletonProcess -> message_passing_service: Construct
-activate message_passing_service
-
-message_passing_service -> message_passing_service: Start message reception thread
-note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Set Up Skeleton ==
 
@@ -42,7 +32,7 @@ activate skeleton_and_service_elements
 skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
 deactivate skeleton_and_service_elements
 
-SkeletonProcess -> skeleton_and_service_elements: RegisterFieldSetHandler(set_handler)
+SkeletonProcess -> skeleton_and_service_elements: RegisterSetHandler(set_handler)
 activate skeleton_and_service_elements
 
 skeleton_and_service_elements --> SkeletonProcess: return: Result
@@ -68,7 +58,7 @@ activate proxy_and_service_elements
 proxy_and_service_elements --> ProxyProcess: return: Result<ServiceHandleContainer<HandleType>>
 deactivate proxy_and_service_elements
 
-ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+ProxyProcess -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
@@ -92,7 +82,6 @@ note right of proxy_and_service_elements: Dispatch to the contained getter metho
 proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
 deactivate proxy_and_service_elements
 
-deactivate message_passing_service
 deactivate SkeletonProcess
 deactivate ProxyProcess
 
