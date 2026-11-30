@@ -27,9 +27,11 @@ architectural_design(
         "dynamic_design/generic_proxy_create_seq.puml",
         "dynamic_design/method_call.puml",
         "dynamic_design/method_setup.puml",
+        "dynamic_design/event_subscription.puml",
+        "dynamic_design/event_send_and_receive_data.puml",
     ],
     internal_api = [
-        "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces"
+        "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces",
     ],
     maturity = "development",
     package = "mw_com_api",

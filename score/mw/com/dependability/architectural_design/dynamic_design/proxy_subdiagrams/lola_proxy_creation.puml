@@ -18,9 +18,9 @@ hide footbox
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::lola_binding::event_data_control" as event_data_control
-participant "memory::shared::memory_shared" as memory_shared
+participant "memory::shared::memory_shared" as memory_shared <<external>>
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxy()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
 activate lola_proxy_and_service_elements
 
 lola_proxy_and_service_elements -> memory_shared: OpenLockFile(service_instance_usage_marker_file_path)
@@ -36,7 +36,7 @@ memory_shared --> lola_proxy_and_service_elements: bool
 deactivate memory_shared
 
 alt Could not share flock marker file
-lola_proxy_and_service_elements -> mw_com_binding_factories: Return nullptr
+lola_proxy_and_service_elements --> mw_com_binding_factories: return: nullptr
 end
 
 lola_proxy_and_service_elements -> event_data_control: OpenQmServiceDataControlInShm()

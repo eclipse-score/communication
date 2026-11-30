@@ -20,7 +20,7 @@ participant "mw_com::binding_independent::skeleton_and_service_elements" as skel
 participant "mw_com::binding_independent::runtime" as runtime
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
-participant "memory::shared::memory_shared" as memory_shared
+participant "memory::shared::memory_shared" as memory_shared <<external>>
 
 activate Process
 
@@ -37,7 +37,7 @@ deactivate runtime
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonBinding(InstanceIdentifier)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: lola::Skeleton::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeleton::Create()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> memory_shared: CreateOrOpenLockFile(service_instance_existence_marker_file_path)
@@ -53,7 +53,7 @@ memory_shared --> lola_skeleton_and_service_elements: bool
 deactivate memory_shared
 
 alt Could not exclusively flock marker file
-lola_skeleton_and_service_elements -> mw_com_binding_factories: Return nullptr
+lola_skeleton_and_service_elements --> mw_com_binding_factories: return: nullptr
 end
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::Skeleton>
@@ -144,7 +144,7 @@ deactivate mw_com_binding_factories
 
 end
 
-skeleton_and_service_elements --> Process: return: SkeletonWrapperClass<Interface>
+skeleton_and_service_elements --> Process: return: Result<Skeleton>
 deactivate skeleton_and_service_elements
 
 deactivate Process
