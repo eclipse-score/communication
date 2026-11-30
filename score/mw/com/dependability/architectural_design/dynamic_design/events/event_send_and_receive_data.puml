@@ -109,7 +109,7 @@ activate event_data_control
 event_data_control --> lola_skeleton_and_service_elements: return: type_erased_pointer_to_sample
 deactivate event_data_control
 
-lola_skeleton_and_service_elements -> lola_sample_management_pointers: Construct SampleAllocateePtr(type_erased_pointer_to_sample, slot_index)
+lola_skeleton_and_service_elements -> lola_sample_management_pointers: ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index)
 activate lola_sample_management_pointers
 
 lola_sample_management_pointers --> lola_skeleton_and_service_elements: return: lola_sample_allocatee_ptr
@@ -213,13 +213,13 @@ activate event_data_control
 event_data_control --> lola_proxy_and_service_elements
 deactivate event_data_control
 
-lola_proxy_and_service_elements -> event_data_control: GetPointerToSample(slot_index)
+lola_proxy_and_service_elements -> event_data_control: EventData::GetPointerToSample(slot_index)
 activate event_data_control
 
 event_data_control --> lola_proxy_and_service_elements: pointer_to_sample
 deactivate event_data_control
 
-lola_proxy_and_service_elements -> lola_sample_management_pointers: Construct LolaSamplePtr(pointer_to_sample, slot_index)
+lola_proxy_and_service_elements -> lola_sample_management_pointers: ConstructSamplePtr(pointer_to_sample, slot_index)
 activate lola_sample_management_pointers
 
 lola_sample_management_pointers --> lola_proxy_and_service_elements: Return lola_sample_ptr

@@ -3,21 +3,24 @@
 namespace mw_com {
   namespace lola_binding {
     interface "LolaProxy" as lola_proxy_interface <<interface>> {
-      Create() : unique_ptr<lola::Proxy>
+      LolaProxy::Create() : unique_ptr<lola::Proxy>
       SetupMethodsInShm()
       ' PrepareDeinitialize()
       ' FinalizeDeinitialize()
       IsEventProvided(event_name) : bool
+      ServiceAvailabilityChangeHandler(is_service_instance_available)
     }
 
     interface "LolaProxyEvent" as lola_proxy_event_interface <<interface>> {
-      Create() : unique_ptr<lola::ProxyEvent>
+      LolaProxyEvent::Create() : unique_ptr<lola::ProxyEvent>
       Subscribe(max_sample_count) : Result
+      ' TODO: Remove duplicate Subscribe method when tooling supports accessing methods with fully qualified names
+      LolaProxyEvent::Subscribe(max_sample_count) : Result
       Unsubscribe()
       ' GetSubscriptionState()
       ' GetNumNewSamplesAvailable()
       GetNewSamples(receiver, max_num_samples) : Result<Integer>
-      SetReceiveHandler(callback) : Result
+      LolaProxyEvent::SetReceiveHandler(callback) : Result
       UnsetReceiveHandler()
       SetSubscriptionStateChangeHandler()
       UnsetSubscriptionStateChangeHandler()
@@ -30,7 +33,7 @@ namespace mw_com {
     }
 
     interface "LolaProxyMethod" as lola_proxy_method_interface <<interface>> {
-      Create() : unique_ptr<lola::ProxyMethod>
+      LolaProxyMethod::Create() : unique_ptr<lola::ProxyMethod>
       ' SetInArgsAndReturnStorages(in_arg_values_storage, return_value_storage)
       GetInArgStorage(queue_index) : in_arg_storage
       GetReturnValueStorage(queue_index) : return_value_storage

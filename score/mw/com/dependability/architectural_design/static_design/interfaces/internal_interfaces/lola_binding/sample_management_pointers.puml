@@ -23,7 +23,7 @@ namespace mw_com {
 
     interface "SampleAllocateePtr" as lola_sample_allocatee_ptr_interface <<interface>> {
       +ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index) : SampleAllocateePtr
-      +WriteSample(type_erased_sample_value)
+      +SampleAllocateePtr::WriteSample(type_erased_sample_value)
       +Release()
       GetSlotIndex() : slot_index
     }
