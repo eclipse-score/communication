@@ -1,0 +1,99 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml field_set_and_get
+title "LoLa Field Set and Get Sequence"
+hide footbox
+
+actor "ProxyExternalEndpoint" as ProxyProcess
+participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
+participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+participant "mw_com::binding_independent::sample_management_pointers" as sample_management_pointers
+participant "mw_com::lola_binding::message_passing_service" as message_passing_service
+participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
+participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+actor "SkeletonExternalEndpoint" as SkeletonProcess
+
+activate SkeletonProcess
+activate ProxyProcess
+
+' Start message passing thread
+SkeletonProcess -> message_passing_service: Construct
+activate message_passing_service
+
+message_passing_service -> message_passing_service: Start message reception thread
+note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
+
+== Set Up Skeleton ==
+
+SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
+deactivate skeleton_and_service_elements
+
+SkeletonProcess -> skeleton_and_service_elements: RegisterFieldSetHandler(set_handler)
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result
+deactivate skeleton_and_service_elements
+
+SkeletonProcess -> skeleton_and_service_elements: OfferService()
+activate skeleton_and_service_elements
+
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: RegisterMethodHandler(get_handler)
+activate lola_skeleton_and_service_elements
+
+lola_skeleton_and_service_elements --> skeleton_and_service_elements
+deactivate lola_skeleton_and_service_elements
+
+skeleton_and_service_elements --> SkeletonProcess: return: Result
+deactivate skeleton_and_service_elements
+
+== Set Up Proxy ==
+
+ProxyProcess -> proxy_and_service_elements: FindService(InstanceSpecifier)
+activate proxy_and_service_elements
+
+proxy_and_service_elements --> ProxyProcess: return: Result<ServiceHandleContainer<HandleType>>
+deactivate proxy_and_service_elements
+
+ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+activate proxy_and_service_elements
+
+proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
+deactivate proxy_and_service_elements
+
+== Call Set and Get ==
+
+ProxyProcess -> proxy_and_service_elements: Set(new_field_value)
+activate proxy_and_service_elements
+
+note right of proxy_and_service_elements: Dispatch to the contained setter method. TODO: How to we display this? Because it's calling another class in the same unit. We want it to reference the method call sequence diagram.
+
+proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
+deactivate proxy_and_service_elements
+
+ProxyProcess -> proxy_and_service_elements: Get()
+activate proxy_and_service_elements
+
+note right of proxy_and_service_elements: Dispatch to the contained getter method. TODO: How to we display this? Because it's calling another class in the same unit. We want it to reference the method call sequence diagram.
+
+proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
+deactivate proxy_and_service_elements
+
+deactivate message_passing_service
+deactivate SkeletonProcess
+deactivate ProxyProcess
+
+@enduml

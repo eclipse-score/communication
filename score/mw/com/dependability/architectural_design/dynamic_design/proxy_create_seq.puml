@@ -19,7 +19,7 @@ participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_a
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::binding_independent::service_discovery" as service_discovery
-participant "memory::shared::memory_shared" as memory_shared
+participant "memory::shared::memory_shared" as memory_shared <<external>>
 
 activate Process
 
@@ -30,20 +30,20 @@ activate proxy_and_service_elements
 proxy_and_service_elements -> service_discovery: FindService(InstanceSpecifier)
 activate service_discovery
 
-proxy_and_service_elements <-- service_discovery: return: ServiceHandleContainer<HandleType>
+proxy_and_service_elements <-- service_discovery: return: Result<ServiceHandleContainer<HandleType>>
 deactivate service_discovery
 
-Process <-- proxy_and_service_elements: return: ServiceHandleContainer<HandleType>
+Process <-- proxy_and_service_elements: return: Result<ServiceHandleContainer<HandleType>>
 deactivate proxy_and_service_elements
 
 ' Create Proxy and binding
-Process -> proxy_and_service_elements: CreateProxy(HandleType)
+Process -> proxy_and_service_elements: CreateProxy(Handle)
 activate proxy_and_service_elements
 
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(HandleType, ProxyBinding&)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxy()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
@@ -55,11 +55,11 @@ deactivate mw_com_binding_factories
 ' Create event bindings
 loop for all events
 
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyEventBinding(HandleType, ProxyBinding&)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyEventBinding(Handle, ProxyBinding&)
 activate mw_com_binding_factories
 
 ' Create Lola ProxyEvent binding
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyEvent()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyEvent::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyEvent>
@@ -73,11 +73,11 @@ end
 ' Create field bindings
 loop for all fields
 
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyFieldBinding(HandleType, ProxyBinding&)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyFieldBinding(Handle, ProxyBinding&)
 activate mw_com_binding_factories
 
 ' Create Lola ProxyEvent binding
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyEvent()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyEvent::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyEvent>
@@ -87,10 +87,10 @@ mw_com_binding_factories --> proxy_and_service_elements: return: unique_ptr<Prox
 deactivate mw_com_binding_factories
 
 alt if Setter enabled
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(HandleType, ProxyBinding&, ::score::mw::com::impl::kSet)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kSet)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyMethod()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyMethod::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyMethod>
@@ -102,10 +102,10 @@ deactivate mw_com_binding_factories
 end
 
 alt if Getter enabled
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(HandleType, ProxyBinding&, ::score::mw::com::impl::kGet)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kGet)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyMethod()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyMethod::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyMethod>
@@ -121,10 +121,10 @@ end
 ' Create method bindings
 loop for all methods
 
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(HandleType, ProxyBinding&)
+proxy_and_service_elements -> mw_com_binding_factories: CreateProxyMethodBinding(Handle, ProxyBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyMethod()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyMethod::Create()
 activate lola_proxy_and_service_elements
 
 mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyMethod>
@@ -142,7 +142,7 @@ activate lola_proxy_and_service_elements
 lola_proxy_and_service_elements -> memory_shared: CreateShm()
 activate memory_shared
 
-memory_shared -> lola_proxy_and_service_elements: std::shared_ptr<ManagedMemoryResource>
+memory_shared --> lola_proxy_and_service_elements: std::shared_ptr<ManagedMemoryResource>
 deactivate memory_shared
 
 lola_proxy_and_service_elements --> proxy_and_service_elements

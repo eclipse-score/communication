@@ -16,15 +16,21 @@
 namespace mw_com {
   namespace lola_binding {
     interface "MessagePassingService" as lola_message_passing_service_interface <<interface>> {
+      +Construct()
+      +RegisterEventNotificationHandler(callback)
+      +UnregisterEventNotificationHandler()
       +NotifyNewEventWritten()
       +NotifyNewEventReceived()
 
       +SubscribeServiceMethod()
       +RegisterMethodCallHandler()
+      +UnregisterMethodCallHandler()
       +RegisterAsilBOnServiceMethodSubscribedHandler()
       +RegisterQmOnServiceMethodSubscribedHandler()
+      +UnregisterAsilBOnServiceMethodSubscribedHandler()
+      +UnregisterQmOnServiceMethodSubscribedHandler()
 
-      +CallMethod()
+      +CallMethod(queue_index)
     }
 
   }

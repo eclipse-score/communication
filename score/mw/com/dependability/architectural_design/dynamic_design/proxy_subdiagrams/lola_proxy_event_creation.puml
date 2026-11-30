@@ -19,7 +19,7 @@ participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::lola_binding::event_data_control" as event_data_control
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: CreateLolaProxyEvent()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyEvent::Create()
 activate lola_proxy_and_service_elements
 
 lola_proxy_and_service_elements -> event_data_control: OpenQmEventDataControlInShm()

@@ -17,8 +17,8 @@ namespace mw_com {
 
     interface "MethodData" as lola_method_data_interface <<interface>> {
       ConstructMethodDataInShm()
-      GetInArgValueStorage(queue_index)
-      GetReturnValueStorage(queue_index)
+      GetInArgValuesStorage(queue_index) : in_arg_values_storage
+      GetReturnValueStorage(queue_index) : return_value_storage
     }
 
   }

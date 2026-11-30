@@ -18,12 +18,12 @@ hide footbox
 actor "ExternalEndpoint" as Process
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
-participant "memory::shared::memory_shared" as memory_shared
+participant "memory::shared::memory_shared" as memory_shared <<external>>
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::lola_binding::method_data_control" as method_data_control
 participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
-participant "filesystem" as filesystem
+participant "filesystem" as filesystem <<external>>
 
 activate Process
 
@@ -40,7 +40,7 @@ note right of message_passing_service: We currently have no official way of repr
 Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process: return: SkeletonWrapperClass<Interface>
+skeleton_and_service_elements --> Process: return: Result<Skeleton>
 deactivate skeleton_and_service_elements
 
 == Perform required setup before offering service ==
@@ -56,7 +56,7 @@ activate lola_skeleton_and_service_elements
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
 deactivate lola_skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process
+skeleton_and_service_elements --> Process: return: Result
 deactivate skeleton_and_service_elements
 
 end
@@ -64,7 +64,7 @@ end
 == OfferService ==
 
 ' Offer service
-Process -> skeleton_and_service_elements: OfferService
+Process -> skeleton_and_service_elements: OfferService()
 activate skeleton_and_service_elements
 
 skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
@@ -95,7 +95,7 @@ activate lola_skeleton_and_service_elements
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
 deactivate lola_skeleton_and_service_elements
 
-skeleton_and_service_elements --> Process
+skeleton_and_service_elements --> Process: return: Result
 deactivate skeleton_and_service_elements
 
 == Find service and create proxy ==
@@ -104,18 +104,18 @@ deactivate skeleton_and_service_elements
 Process -> proxy_and_service_elements: FindService(InstanceSpecifier)
 activate proxy_and_service_elements
 
-Process <-- proxy_and_service_elements: return: ServiceHandleContainer<HandleType>
+Process <-- proxy_and_service_elements: return: Result<ServiceHandleContainer<HandleType>>
 deactivate proxy_and_service_elements
 
 ' Create Proxy and binding
-Process -> proxy_and_service_elements: CreateProxy(HandleType)
+Process -> proxy_and_service_elements: CreateProxy(Handle)
 activate proxy_and_service_elements
 
 ' Setup methods
 proxy_and_service_elements -> lola_proxy_and_service_elements: SetupMethodsInShm()
 activate lola_proxy_and_service_elements
 
-lola_proxy_and_service_elements --> filesystem: Exists(method_shm_path)
+lola_proxy_and_service_elements -> filesystem: Exists(method_shm_path)
 activate filesystem
 
 filesystem --> lola_proxy_and_service_elements: return: bool
@@ -134,7 +134,7 @@ end
 lola_proxy_and_service_elements -> memory_shared: CreateShm(method_shm_path)
 activate memory_shared
 
-memory_shared -> lola_proxy_and_service_elements: std::shared_ptr<ManagedMemoryResource>
+memory_shared --> lola_proxy_and_service_elements: std::shared_ptr<ManagedMemoryResource>
 deactivate memory_shared
 
 loop for each method
@@ -157,7 +157,9 @@ activate method_data_control
 method_data_control --> lola_proxy_and_service_elements: return return_value_storage
 deactivate method_data_control
 
-lola_proxy_and_service_elements -> lola_proxy_and_service_elements: Store in_arg_values_storage and return_value_storage pointers
+note right of lola_proxy_and_service_elements
+  Store in_arg_values_storage and return_value_storage pointers.
+end note
 end
 
 lola_proxy_and_service_elements -> message_passing_service: SubscribeServiceMethod()
