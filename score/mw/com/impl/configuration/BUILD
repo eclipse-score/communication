@@ -219,6 +219,7 @@ cc_library(
     hdrs = ["configuration_flatbuffer_parsing_strategy.h"],
     implementation_deps = [
         ":config_validate",
+        ":e2e_event_type_deployment",
         ":lola_service_instance_deployment",
         ":quality_type",
         ":service_type_deployment",

@@ -21,6 +21,7 @@
 #if defined(SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED)
 
 #include "score/mw/com/impl/configuration/config_validate.h"
+#include "score/mw/com/impl/configuration/e2e_event_type_deployment.h"
 
 #include "score/mw/com/impl/configuration/lola_method_instance_deployment.h"
 #include "score/mw/com/impl/configuration/lola_service_instance_deployment.h"
@@ -185,6 +186,27 @@ auto ParseShmSizeCalcMode(fbs::ShmSizeCalcMode mode) -> ShmSizeCalculationMode
             return ShmSizeCalculationMode::kSimulation;  // LCOV_EXCL_LINE defensive programming:
                                                          // SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD never returns
     }
+}
+
+auto ParseE2EProfile(fbs::E2EProfile profile) -> E2EProfile
+{
+    switch (profile)
+    {
+        case fbs::E2EProfile::P04:
+            return E2EProfile::kP4;
+        default:
+            score::mw::log::LogFatal("lola") << "Unsupported E2E profile. Terminating.";
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
+            return E2EProfile::kP4;  // LCOV_EXCL_LINE defensive programming:
+                                     // SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD never returns
+    }
+}
+
+auto ParseE2EEventTypeDeployment(const fbs::E2EEventConfig& e2e) -> E2EEventTypeDeployment
+{
+    return E2EEventTypeDeployment{ParseE2EProfile(RequireValue(e2e.profile(), "e2e.profile")),
+                                  RequireValue(e2e.dataId(), "e2e.dataId"),
+                                  RequireValue(e2e.maxDeltaCounter(), "e2e.maxDeltaCounter")};
 }
 
 auto ParseStrictPermissions(fbs::PermissionChecks permission_checks) -> bool
@@ -589,7 +611,16 @@ void ParseEventTypeDeployments(const fbs::ServiceTypeBinding& binding, BindingSe
         auto event_name = CopyString(event->eventName(), "eventName");
         const auto event_id = NarrowOrFatal<typename BindingServiceTypeDeployment::EventIdMapping::mapped_type>(
             RequireValue(event->eventId(), "eventId"), "eventId");
-        EmplaceOrFatal(service.events_, std::move(event_name), event_id, "An event");
+        EmplaceOrFatal(service.events_, event_name, event_id, "An event");
+
+        const auto* e2e = event->e2e();
+        if (e2e != nullptr)
+        {
+            EmplaceOrFatal(service.e2e_events_,
+                           std::move(event_name),
+                           ParseE2EEventTypeDeployment(*e2e),
+                           "An E2E event deployment");
+        }
     }
 }
 

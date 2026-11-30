@@ -1680,6 +1680,25 @@ TEST_P(ConfigurationParsingStrategyTest, ServiceInstanceWithMultipleEventsAndFie
     EXPECT_EQ(deploymentInfo.fields_.size(), 2U);
 }
 
+TEST_P(ConfigurationParsingStrategyTest, EventsWithoutE2EConfigurationHaveNoE2EDeployment)
+{
+    // Given a JSON with a service type containing two events, none of which configures e2e
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "multiple_events_and_fields");
+
+    // Then the events are present, but no E2E event deployment is created for them
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+    const auto& service_deployment = config.GetServiceTypeDeployment(deployment.service_).value().get();
+    const auto* const lola_service_type_deployment =
+        std::get_if<LolaServiceTypeDeployment>(&service_deployment.binding_info_);
+    ASSERT_NE(lola_service_type_deployment, nullptr);
+    EXPECT_EQ(lola_service_type_deployment->events_.size(), 2U);
+    EXPECT_TRUE(lola_service_type_deployment->e2e_events_.empty());
+}
+
 TEST_P(ConfigurationParsingStrategyTest, MultipleDeploymentsPerServiceInstanceWillDie)
 {
     // Given a JSON with a service instance which has two deployments in its `instances` list

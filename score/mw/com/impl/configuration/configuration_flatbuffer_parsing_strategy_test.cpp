@@ -33,9 +33,12 @@ namespace score::mw::com::impl::configuration
 namespace
 {
 
+using ::score::mw::com::impl::E2EEventTypeDeployment;
+using ::score::mw::com::impl::E2EProfile;
 using ::score::mw::com::impl::InstanceSpecifier;
 using ::score::mw::com::impl::LolaServiceInstanceDeployment;
 using ::score::mw::com::impl::LolaServiceInstanceId;
+using ::score::mw::com::impl::LolaServiceTypeDeployment;
 using ::score::mw::com::impl::QualityType;
 
 const std::string kExampleBin{"converter/mw_com_config.bin"};
@@ -123,6 +126,9 @@ enum class RequiredScalar : std::uint8_t
     kServiceTypeBinding,
     kServiceId,
     kEventId,
+    kE2EProfile,
+    kE2EDataId,
+    kE2EMaxDeltaCounter,
     kFieldId,
     kMethodId,
     kServiceInstanceVersionMajor,
@@ -131,9 +137,9 @@ enum class RequiredScalar : std::uint8_t
     kServiceInstanceBinding,
 };
 
-// Builds a minimal valid configuration (one service type with an event, a field and a method, and one service
-// instance of it), leaving out only the given required scalar.
-std::vector<std::uint8_t> BuildConfigurationWithout(const RequiredScalar omitted)
+// Builds a minimal valid configuration (one service type with an E2E protected event, a field and a method, and one
+// service instance of it), leaving out only the given required scalar. The event's E2E profile is e2e_profile.
+std::vector<std::uint8_t> BuildConfiguration(const RequiredScalar omitted, const fbs::E2EProfile e2e_profile)
 {
     ::flatbuffers::FlatBufferBuilder fbb{};
 
@@ -150,6 +156,21 @@ std::vector<std::uint8_t> BuildConfigurationWithout(const RequiredScalar omitted
         return version.Finish();
     };
 
+    fbs::E2EEventConfigBuilder e2e{fbb};
+    if (omitted != RequiredScalar::kE2EProfile)
+    {
+        e2e.add_profile(e2e_profile);
+    }
+    if (omitted != RequiredScalar::kE2EDataId)
+    {
+        e2e.add_dataId(58U);
+    }
+    if (omitted != RequiredScalar::kE2EMaxDeltaCounter)
+    {
+        e2e.add_maxDeltaCounter(2U);
+    }
+    const auto e2e_offset = e2e.Finish();
+
     const auto event_name = fbb.CreateString("Event");
     fbs::ServiceTypeEventBuilder event{fbb};
     event.add_eventName(event_name);
@@ -157,6 +178,7 @@ std::vector<std::uint8_t> BuildConfigurationWithout(const RequiredScalar omitted
     {
         event.add_eventId(1U);
     }
+    event.add_e2e(e2e_offset);
     const auto events = fbb.CreateVector(std::vector<::flatbuffers::Offset<fbs::ServiceTypeEvent>>{event.Finish()});
 
     const auto field_name = fbb.CreateString("Field");
@@ -234,6 +256,11 @@ std::vector<std::uint8_t> BuildConfigurationWithout(const RequiredScalar omitted
     return {fbb.GetBufferPointer(), fbb.GetBufferPointer() + fbb.GetSize()};
 }
 
+std::vector<std::uint8_t> BuildConfigurationWithout(const RequiredScalar omitted)
+{
+    return BuildConfiguration(omitted, fbs::E2EProfile::P04);
+}
+
 // Proves BuildConfigurationWithout() yields a valid configuration, so that in RequiredScalarTest the omitted
 // scalar is the only reason for termination.
 TEST_F(ConfigurationFlatbufferParsingStrategyFixture, ConfigurationWithAllRequiredScalarsParses)
@@ -246,6 +273,24 @@ TEST_F(ConfigurationFlatbufferParsingStrategyFixture, ConfigurationWithAllRequir
     const auto& deployment = config.GetServiceInstanceDeployment(instance_specifier).value().get();
     EXPECT_EQ(deployment.asilLevel_, QualityType::kASIL_QM);
     EXPECT_EQ(deployment.service_, make_ServiceIdentifierType("/test/Service", 1U, 0U));
+
+    const auto& service_deployment = config.GetServiceTypeDeployment(deployment.service_).value().get();
+    const auto* const lola_service_type_deployment =
+        std::get_if<LolaServiceTypeDeployment>(&service_deployment.binding_info_);
+    ASSERT_NE(lola_service_type_deployment, nullptr);
+    ASSERT_EQ(lola_service_type_deployment->e2e_events_.size(), 1U);
+    EXPECT_EQ(lola_service_type_deployment->e2e_events_.at("Event"),
+              (E2EEventTypeDeployment{E2EProfile::kP4, 58U, 2U}));
+}
+
+// flatc only emits known enum values and the FlatBuffers verifier does not check them, so an unknown E2E profile
+// can only come from a corrupted or hand-crafted buffer. It must terminate instead of being mapped to some profile.
+TEST_F(ConfigurationFlatbufferParsingStrategyFixture, UnknownE2EProfileWillDie)
+{
+    const auto buffer = BuildConfiguration(RequiredScalar::kNone, static_cast<fbs::E2EProfile>(42U));
+
+    SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(
+        ConfigurationFlatbufferParsingStrategy{}.Parse(score::cpp::span<const std::uint8_t>{buffer}));
 }
 
 class RequiredScalarTest : public ::testing::TestWithParam<RequiredScalar>
@@ -267,6 +312,9 @@ INSTANTIATE_TEST_SUITE_P(ConfigurationFlatbufferParsingStrategy,
                                            RequiredScalar::kServiceTypeBinding,
                                            RequiredScalar::kServiceId,
                                            RequiredScalar::kEventId,
+                                           RequiredScalar::kE2EProfile,
+                                           RequiredScalar::kE2EDataId,
+                                           RequiredScalar::kE2EMaxDeltaCounter,
                                            RequiredScalar::kFieldId,
                                            RequiredScalar::kMethodId,
                                            RequiredScalar::kServiceInstanceVersionMajor,
