@@ -1,0 +1,138 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml serialization_skeleton_buffer_handling
+title "Buffer Handling - event creation, allocation, sending and release"
+
+actor User
+participant "SkeletonEvent<Sample>" as Event
+participant "SampleAllocateeTracker" as Tracker
+participant "SerializerRegistry" as Registry
+participant "TypedSerializerContext<Sample>" as TypedCtx
+participant "SerializerContext" as Ctx
+participant "ISerializer" as Ser
+participant "SourceBufferPool<Sample>" as Pool
+participant "Binding" as Binding
+
+== Event creation ==
+note over Event, Binding : only on the SOME/IP binding; LoLa events have no TypedSerializerContext
+Event -> Registry : GetSerializerContext(structural_hash, attribute_hash)
+Registry -> Registry : lock, find / create entry in serializer_contexts_
+Registry --> Event : SerializerContext&
+Event -> Ctx : GetMaxSerializedSize()
+Ctx -> Ser : GetMaxSerializedSize()
+Ser --> Ctx : size (bounded)
+Ctx --> Event : max_serialized_size
+create Binding
+Event -> Binding : create(DataTypeSizeInfo{max_serialized_size, 1})
+note right : binding adds header and E2E size\nand handles the payload offset (open point);\nAllocate() returns get() at the payload
+create TypedCtx
+Event -> TypedCtx : create(SerializerContext&, number_of_sample_slots, binding)
+TypedCtx -> Ctx : GetMaxSerializedSize()
+TypedCtx -> TypedCtx : store max_serialized_size
+create Pool
+TypedCtx -> Pool : create number_of_sample_slots entries
+
+== Allocate ==
+note over Event, TypedCtx : Not thread-safe (AoU)
+User -> Event : Allocate()
+Event -> Tracker : Allocate()
+Tracker --> Event : SampleAllocateeGuard
+Event -> TypedCtx : Allocate(guard)
+TypedCtx -> Pool : allocate source buffer
+alt no free entry
+  Pool --> TypedCtx : none
+  TypedCtx --> Event : kSampleAllocationFailure
+  Event --> User : kSampleAllocationFailure
+end
+Pool --> TypedCtx : source buffer (Sample default-constructed)
+TypedCtx -> Binding : Allocate(std::move(guard))
+alt no free slot
+  Binding --> TypedCtx : error
+  TypedCtx -> Pool : release source buffer (Sample destroyed)
+  TypedCtx --> Event : kSampleAllocationFailure
+  Event --> User : kSampleAllocationFailure
+end
+Binding --> TypedCtx : SampleAllocateePtr<void> (slot, guard)
+TypedCtx -> TypedCtx : source buffer stores slot
+TypedCtx --> Event : SampleAllocateePtr<Sample> (source buffer)
+Event --> User : SampleAllocateePtr<Sample>
+
+== Send(SampleAllocateePtr) - serialize from source buffer ==
+User -> User : write Sample
+User -> Event : Send(std::move(ptr))
+alt not offered
+  Event -> TypedCtx : release ptr (source buffer released, slot freed)
+  Event --> User : kNotOffered
+end
+Event -> TypedCtx : Serialize(std::move(ptr))
+TypedCtx -> TypedCtx : payload = span{slot.get(), max_serialized_size}
+TypedCtx -> Ctx : Serialize(&sample, payload)
+Ctx -> Ser : Serialize(sample, payload)
+Ser --> Ctx : bytes written
+Ctx --> TypedCtx : bytes written
+TypedCtx -> Pool : release source buffer (Sample destroyed,\nslot moved out)
+alt serialization failed
+  TypedCtx --> Event : error (slot destroyed and freed)
+  Event --> User : kBindingFailure
+end
+TypedCtx --> Event : SampleAllocateePtr<void> (slot), bytes written
+Event -> Binding : Send(std::move(slot), bytes written)
+note right : new binding interface Send(sample, serialized_length);\npayload starts at get()
+
+== Send(const Sample&) - serialize from user data, no source buffer ==
+User -> Event : Send(sample)
+note left : user keeps sample alive\nuntil Send returns
+Event -> Tracker : Allocate()
+Tracker --> Event : SampleAllocateeGuard
+Event -> TypedCtx : Serialize(sample, std::move(guard))
+TypedCtx -> Binding : Allocate(std::move(guard))
+alt no free slot
+  Binding --> TypedCtx : error
+  TypedCtx --> Event : kSampleAllocationFailure
+  Event --> User : kSampleAllocationFailure
+end
+Binding --> TypedCtx : SampleAllocateePtr<void> (slot, guard)
+TypedCtx -> TypedCtx : payload = span{slot.get(), max_serialized_size}
+TypedCtx -> Ctx : Serialize(&sample, payload)
+Ctx -> Ser : Serialize(sample, payload)
+Ser --> Ctx : bytes written
+Ctx --> TypedCtx : bytes written
+alt serialization failed
+  TypedCtx --> Event : error (slot destroyed and freed)
+  Event --> User : kBindingFailure
+end
+TypedCtx --> Event : SampleAllocateePtr<void> (slot), bytes written
+Event -> Binding : Send(std::move(slot), bytes written)
+
+== Release without Send (SampleAllocateePtr<Sample> dropped) ==
+User -> TypedCtx : SampleAllocateePtr<Sample> destroyed
+TypedCtx -> Pool : release source buffer (Sample destroyed,\nslot destroyed)
+note right : slot freed and guard released by\nthe destructor of SampleAllocateePtr<void>
+
+== Stop offer ==
+User -> Event : StopOffer()
+Event -> Binding : PrepareStopOffer()
+note right
+  pool untouched; outstanding SampleAllocateePtr
+  stay valid, their slot stays valid
+  until sent or destroyed
+end note
+
+== Event destruction ==
+Event -> Tracker : destroy (LogFatal if SampleAllocateePtr still alive)
+Event -> TypedCtx : destroy
+TypedCtx -> Pool : destroy
+destroy Pool
+destroy TypedCtx
+@enduml
