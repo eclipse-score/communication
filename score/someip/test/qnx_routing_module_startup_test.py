@@ -13,8 +13,6 @@
 
 """Test the io-sock module's UDP receive path."""
 
-import time
-
 import pytest
 
 from score.someip.test.rx_scenarios import test_basic_udp_notification as test_basic_udp_notification
@@ -64,12 +62,6 @@ def test_startup(loaded_module, record_property):
     record_property("lobster-tracing", "RoutingModule.CR_RoutingModule_IoSockModule")
     record_property("given", "a QNX io-sock process and a configured routing module")
     record_property("when", "the routing module is loaded")
-    record_property("then", "the module starts and its C and C++ messages reach slog2")
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        _, output = loaded_module.execute("slog2info")
-        if b"Routing module started with LoLa configuration" in output and b"kernel thread started" in output:
-            break
-        time.sleep(0.1)
-    else:
-        raise AssertionError(output.decode(errors="replace"))
+    record_property("then", "the module starts and routes a UDP notification to LoLa")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe")
+    assert exit_code == 0, output.decode(errors="replace")

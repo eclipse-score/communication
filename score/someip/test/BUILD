@@ -32,10 +32,7 @@ cc_binary(
         "//score/someip/routing_control_protocol",
         "//score/someip/routing_module/lola_mapping",
         "@score_baselibs//score/filesystem",
-    ] + select({
-        "@platforms//os:qnx": ["@score_logging//score/mw/log/backend:slog"],
-        "//conditions:default": [],
-    }),
+    ],
 )
 
 pkg_files(

@@ -69,7 +69,6 @@ cc_shared_library(
     deps = [
         ":routing_bridge_entry",
         "//score/someip/routing_module/udp_transport:platform_transport",
-        "@score_logging//score/mw/log/backend:slog",
     ],
 )
 
