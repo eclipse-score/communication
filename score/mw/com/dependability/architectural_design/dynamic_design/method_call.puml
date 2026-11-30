@@ -31,7 +31,6 @@ activate ProxyProcess
 SkeletonProcess -> message_passing_service: Construct
 activate message_passing_service
 
-message_passing_service -> message_passing_service: Start message reception thread
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Set Up Skeleton ==
@@ -44,7 +43,7 @@ deactivate skeleton_and_service_elements
 
 loop For each method
 
-    SkeletonProcess -> skeleton_and_service_elements: RegisterMethodHandler(method_handler)
+    SkeletonProcess -> skeleton_and_service_elements: RegisterHandler(method_handler)
     activate skeleton_and_service_elements
 
     skeleton_and_service_elements --> SkeletonProcess: return: Result
@@ -65,7 +64,7 @@ activate proxy_and_service_elements
 proxy_and_service_elements --> ProxyProcess: return: Result<ServiceHandleContainer<HandleType>>
 deactivate proxy_and_service_elements
 
-ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+ProxyProcess -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
@@ -86,7 +85,7 @@ loop For each method input argument
     lola_proxy_and_service_elements --> proxy_and_service_elements: return: in_arg_storage
     deactivate lola_proxy_and_service_elements
 
-    proxy_and_service_elements -> sample_management_pointers: Construct MethodInArgPtr(in_arg_storage, queue_index)
+    proxy_and_service_elements -> sample_management_pointers: ConstructMethodInArgTypePtr(in_arg_storage, queue_index)
     activate sample_management_pointers
 
     sample_management_pointers --> proxy_and_service_elements: return: MethodInArgTypePtr
@@ -127,7 +126,7 @@ activate lola_proxy_and_service_elements
 lola_proxy_and_service_elements --> proxy_and_service_elements: return: return_value_storage
 deactivate lola_proxy_and_service_elements
 
-proxy_and_service_elements -> sample_management_pointers: Construct MethodReturnValuePtr(return_value_storage, queue_index)
+proxy_and_service_elements -> sample_management_pointers: ConstructMethodReturnTypePtr(return_value_storage, queue_index)
 activate sample_management_pointers
 
 sample_management_pointers --> proxy_and_service_elements: return: MethodReturnTypePtr

@@ -33,13 +33,12 @@ activate ProxyProcess
 SkeletonProcess -> message_passing_service: Construct
 activate message_passing_service
 
-message_passing_service -> message_passing_service: Start message reception thread
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Setup Skeleton / Proxy ==
 
 ' Create and offer Skeleton
-SkeletonProcess -> skeleton_and_service_elements: CreateSkeleton(InstanceSpecifier)
+SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
 skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
@@ -58,7 +57,7 @@ ProxyProcess <-- proxy_and_service_elements: return: Result<ServiceHandleContain
 deactivate proxy_and_service_elements
 
 ' Create Proxy
-ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+ProxyProcess -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
@@ -116,7 +115,7 @@ activate lola_sample_management_pointers
 lola_sample_management_pointers --> lola_skeleton_and_service_elements: return: lola_sample_allocatee_ptr
 deactivate lola_sample_management_pointers
 
-lola_skeleton_and_service_elements -> sample_management_pointers: Construct SampleAllocateePtr(lola_sample_allocatee_ptr)
+lola_skeleton_and_service_elements -> sample_management_pointers: ConstructSampleAllocateePtr(lola_sample_allocatee_ptr)
 activate sample_management_pointers
 
 sample_management_pointers --> lola_skeleton_and_service_elements: return: sample_allocatee_ptr
@@ -129,10 +128,10 @@ skeleton_and_service_elements --> SkeletonProcess: return: Result<SampleAllocate
 deactivate skeleton_and_service_elements
 
 ' Write to SampleAllocateePtr
-SkeletonProcess -> sample_management_pointers: SampleAllocateePtr<SampleType>::WriteSample(sample_allocatee_ptr, SampleValue)
+SkeletonProcess -> sample_management_pointers: SampleAllocateePtr<SampleType>::WriteSample(SampleValue)
 activate sample_management_pointers
 
-sample_management_pointers -> lola_sample_management_pointers: mw_com::lola_binding::SampleAllocateePtr::\nWriteSample(lola_sample_allocatee_ptr, type_erased_sample_value)
+sample_management_pointers -> lola_sample_management_pointers: SampleAllocateePtr::WriteSample(type_erased_sample_value)
 activate lola_sample_management_pointers
 
 lola_sample_management_pointers --> sample_management_pointers
@@ -145,7 +144,7 @@ deactivate sample_management_pointers
 SkeletonProcess -> skeleton_and_service_elements: Send(sample_allocatee_ptr)
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: Send(sample_allocatee_ptr, trace_callback)
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: Send(sample_allocatee_ptr)
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> sample_management_pointers: GetSlotIndex()
@@ -226,7 +225,7 @@ activate lola_sample_management_pointers
 lola_sample_management_pointers --> lola_proxy_and_service_elements: Return lola_sample_ptr
 deactivate lola_sample_management_pointers
 
-lola_proxy_and_service_elements -> sample_management_pointers: Construct SamplePtr(lola_sample_ptr)
+lola_proxy_and_service_elements -> sample_management_pointers: ConstructSamplePtr(lola_sample_ptr)
 activate sample_management_pointers
 
 sample_management_pointers --> lola_proxy_and_service_elements: Return sample_ptr
@@ -247,13 +246,11 @@ deactivate lola_sample_management_pointers
 sample_management_pointers --> ProxyProcess: sample_value
 deactivate sample_management_pointers
 
-ProxyProcess -> sample_management_pointers: Destruct()
+ProxyProcess -> sample_management_pointers: Release()
 activate sample_management_pointers
 
-sample_management_pointers -> lola_sample_management_pointers: Destruct()
+sample_management_pointers -> lola_sample_management_pointers: Release()
 activate lola_sample_management_pointers
-
-lola_sample_management_pointers -> lola_sample_management_pointers: Release()
 
 lola_sample_management_pointers -> event_data_control: DecrementRefCount(slot_index)
 activate event_data_control

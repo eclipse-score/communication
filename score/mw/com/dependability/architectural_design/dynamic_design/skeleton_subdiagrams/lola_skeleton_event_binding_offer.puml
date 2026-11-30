@@ -12,7 +12,7 @@
 ' *******************************************************************************
 
 @startuml lola_skeleton_event_binding_offer
-title "Lola Skeleton Event Binding Creation Sequence"
+title "Lola Skeleton Event Binding Offer Sequence"
 hide footbox
 
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements

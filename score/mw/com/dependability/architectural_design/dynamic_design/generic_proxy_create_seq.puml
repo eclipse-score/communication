@@ -20,7 +20,6 @@ participant "mw_com::binding_independent::generic_proxy_and_service_elements" as
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::lola_binding::event_data_control" as event_data_control
-participant "memory::shared::memory_shared" as memory_shared <<external>>
 participant "mw_com::binding_independent::service_discovery" as service_discovery
 
 activate Process
@@ -39,7 +38,7 @@ generic_proxy_and_service_elements --> Process: return: Result<ServiceHandleCont
 deactivate generic_proxy_and_service_elements
 
 ' Create Generic Proxy
-Process -> generic_proxy_and_service_elements: CreateGenericProxy(Handle)
+Process -> generic_proxy_and_service_elements: Create(Handle)
 activate generic_proxy_and_service_elements
 
 generic_proxy_and_service_elements -> mw_com_binding_factories: CreateGenericProxyBinding(Handle, ProxyBinding&)

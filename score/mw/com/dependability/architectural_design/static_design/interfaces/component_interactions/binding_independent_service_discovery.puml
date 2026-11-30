@@ -1,0 +1,38 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml binding_independent_service_discovery
+skinparam linetype ortho
+title "Binding Independent Service Discovery Interface"
+
+component binding_independent <<component>> {
+  component service_discovery as binding_independent_service_discovery <<unit>>
+  component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
+  component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
+  component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
+  component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
+}
+
+component lola_binding <<component>> {
+  component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
+}
+
+interface "ServiceDiscovery" as service_discovery_interface <<interface>>
+binding_independent_proxy_and_service_elements --( service_discovery_interface
+binding_independent_generic_proxy_and_service_elements --( service_discovery_interface
+binding_independent_skeleton_and_service_elements --( service_discovery_interface
+binding_independent_generic_skeleton_and_service_elements --( service_discovery_interface
+lola_binding_proxy_and_service_elements -up-( service_discovery_interface
+binding_independent_service_discovery -down- service_discovery_interface
+
+@enduml

@@ -14,7 +14,7 @@ activate SkeletonProcess
 activate ProxyProcess
 
 ' Create and offer Skeleton
-SkeletonProcess -> skeleton_and_service_elements: CreateSkeleton(InstanceSpecifier)
+SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
 skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
@@ -23,7 +23,7 @@ deactivate skeleton_and_service_elements
 SkeletonProcess -> skeleton_and_service_elements: OfferService()
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferService()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> event_data_control: EventSubscriptionControl::CreateInShm(\nmax_slot_count, max_subscribers, enforce_max_samples)
@@ -45,7 +45,7 @@ ProxyProcess <-- proxy_and_service_elements: return: Result<ServiceHandleContain
 deactivate proxy_and_service_elements
 
 ' Create Proxy
-ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+ProxyProcess -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>

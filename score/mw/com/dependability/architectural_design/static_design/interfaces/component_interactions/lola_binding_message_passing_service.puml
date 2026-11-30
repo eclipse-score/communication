@@ -1,0 +1,29 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml lola_binding_message_passing_service
+skinparam linetype ortho
+title "Lola Message Passing Service Interface"
+
+component lola_binding <<component>> {
+  component message_passing_service as lola_binding_message_passing_service <<unit>>
+  component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
+  component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
+
+  interface "MessagePassingService" as lola_message_passing_service_interface <<interface>>
+  lola_binding_proxy_and_service_elements -up-( lola_message_passing_service_interface
+  lola_binding_skeleton_and_service_elements -up-( lola_message_passing_service_interface
+  lola_binding_message_passing_service -down- lola_message_passing_service_interface
+}
+
+@enduml
