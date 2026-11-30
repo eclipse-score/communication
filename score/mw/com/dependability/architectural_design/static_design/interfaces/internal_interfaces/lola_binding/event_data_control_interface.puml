@@ -16,8 +16,8 @@
 namespace mw_com {
   namespace lola_binding {
     interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
-      CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
-      Subscribe(max_sample_count) : Result
+      EventSubscriptionControl::CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
+      EventSubscriptionControl::Subscribe(max_sample_count) : Result
       Unsubscribe()
     }
 
@@ -33,7 +33,7 @@ namespace mw_com {
       OpenAsilBEventDataControlInShm()
 
       ' Skeleton
-      AllocateNextSlot(): slot_index
+      EventControl::AllocateNextSlot(): slot_index
       MarkInWriting()
       MarkReadyForReading(slot_index)
 
@@ -51,7 +51,7 @@ namespace mw_com {
       CreateEventDataStorageInShm(element_fq_id : ElementFqId)
       OpenEventDataStorageInShm()
 
-      GetPointerToSample(slot_index): TypeErasedPointerToSample
+      EventData::GetPointerToSample(slot_index): TypeErasedPointerToSample
     }
   }
 }

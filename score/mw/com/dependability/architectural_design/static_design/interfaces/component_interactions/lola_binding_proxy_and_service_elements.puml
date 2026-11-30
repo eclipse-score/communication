@@ -18,6 +18,7 @@ title "lola_to_impl_generic_proxy_interfaces"
 component mw_com_binding_factories <<unit>>
 
 component binding_independent <<component>> {
+  component service_discovery as binding_independent_service_discovery <<unit>>
   component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
   component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
 }
@@ -29,6 +30,7 @@ component lola_binding <<component>> {
 
 interface "LolaProxy" as lola_proxy_interface <<interface>>
 mw_com_binding_factories -up-( lola_proxy_interface
+binding_independent_service_discovery -up-( lola_proxy_interface
 binding_independent_proxy_and_service_elements -up-( lola_proxy_interface
 binding_independent_generic_proxy_and_service_elements -up-( lola_proxy_interface
 lola_binding_proxy_and_service_elements -down- lola_proxy_interface
