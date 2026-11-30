@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace
 {
@@ -34,9 +35,9 @@ using score::someip::routing_module::RoutingBridge;
 
 constexpr auto kLogContext{"SRTM"};
 #if defined(__QNXNTO__)
-constexpr char kModulePath[]{"/opt/someip_routing/bin/mods-someip-routing.so"};
+constexpr std::string_view kModulePath{"/opt/someip_routing/bin/mods-someip-routing.so"};
 #else
-constexpr char kModulePath[]{"/opt/someip_routing/bin/linux_routing_module"};
+constexpr std::string_view kModulePath{"/opt/someip_routing/bin/linux_routing_module"};
 #endif
 
 std::optional<RoutingBridge>& Bridge() noexcept
@@ -46,7 +47,7 @@ std::optional<RoutingBridge>& Bridge() noexcept
 }
 
 /// Installed path of the platform-specific routing module binary.
-std::string ModulePath()
+std::string_view ModulePath() noexcept
 {
     // TODO: module path is needed to discover logging and mw_com config.
     // currently this is a static path, but it may need to be discovered dynamically
