@@ -3,19 +3,19 @@
 namespace mw_com {
   namespace lola_binding {
     interface "LolaSkeleton" as lola_skeleton_interface <<interface>> {
-        Create() : std::unique_ptr<lola::Skeleton>
+        LolaSkeleton::Create() : std::unique_ptr<lola::Skeleton>
         OfferSkeleton()
-        StopOffer()
+        LolaSkeleton::StopOffer()
         VerifyAllMethodHandlersRegistered()
         OnServiceMethodSubscribed(proxy_instance_identifier)
     }
 
     interface "LolaSkeletonEvent" as lola_skeleton_event_interface <<interface>> {
-      Create() : std::unique_ptr<lola::SkeletonEvent>
+      LolaSkeletonEvent::Create() : std::unique_ptr<lola::SkeletonEvent>
       Send(sample_allocatee_ptr) : Result
       Allocate() : Result<SampleAllocateePtr>
       OfferSkeletonEvent()
-      StopOffer()
+      LolaSkeletonEvent::StopOffer()
     }
 
     interface "LolaSkeletonField" as lola_skeleton_field_interface <<interface>> {

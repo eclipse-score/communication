@@ -12,6 +12,18 @@
 # *******************************************************************************
 filegroup(
     name = "component_interactions",
-    srcs = glob(["**/*.puml"]),
+    srcs = [
+        "binding_independent_runtime.puml",
+        "binding_independent_sample_management_pointers.puml",
+        "binding_independent_service_discovery.puml",
+        "lola_binding_event_data_control.puml",
+        "lola_binding_message_passing_service.puml",
+        "lola_binding_method_data_control.puml",
+        "lola_binding_partial_restart.puml",
+        "lola_binding_proxy_and_service_elements.puml",
+        "lola_binding_sample_management_pointers.puml",
+        "lola_binding_skeleton_and_service_elements.puml",
+        "mw_com_binding_factories.puml",
+    ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )
