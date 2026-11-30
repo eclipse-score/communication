@@ -12,7 +12,7 @@
 ' *******************************************************************************
 
 @startuml lola_skeleton_binding_offer
-title "Lola Skeleton Binding Creation"
+title "Lola Skeleton Binding Offer"
 hide footbox
 
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
@@ -38,7 +38,7 @@ activate memory_shared
 memory_shared --> lola_skeleton_and_service_elements: bool
 deactivate memory_shared
 
-alt  Could exclusively flock marker file - First service offering, reoffering or restarting after crash - No proxies are connected to previous offer
+alt Could not exclusively flock marker file - Reoffering or restarting after crash - Proxies still connected to previous offer
 
 lola_skeleton_and_service_elements -> event_data_control: OpenQmServiceDataControlInShm()
 activate event_data_control
@@ -80,7 +80,7 @@ deactivate memory_shared
 event_data_control --> lola_skeleton_and_service_elements
 deactivate event_data_control
 
-else Could not exclusively flock marker file - Reoffering or restarting after crash - Proxies still connected to previous offer
+else Could exclusively flock marker file - First service offering, reoffering or restarting after crash - No proxies are connected to previous offer
 
 lola_skeleton_and_service_elements -> memory_shared: RemoveStaleArtefacts()
 activate memory_shared

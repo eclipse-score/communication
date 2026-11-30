@@ -31,7 +31,6 @@ activate Process
 Process -> message_passing_service: Construct
 activate message_passing_service
 
-message_passing_service -> message_passing_service: Start message reception thread
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Create Skeleton ==
@@ -47,7 +46,7 @@ deactivate skeleton_and_service_elements
 ' Register method handlers
 loop for all methods
 
-Process -> skeleton_and_service_elements: RegisterMethodHandler(method_handler)
+Process -> skeleton_and_service_elements: RegisterHandler(method_handler)
 activate skeleton_and_service_elements
 
 skeleton_and_service_elements -> lola_skeleton_and_service_elements: RegisterMethodHandler(method_handler)
@@ -108,7 +107,7 @@ Process <-- proxy_and_service_elements: return: Result<ServiceHandleContainer<Ha
 deactivate proxy_and_service_elements
 
 ' Create Proxy and binding
-Process -> proxy_and_service_elements: CreateProxy(Handle)
+Process -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 ' Setup methods

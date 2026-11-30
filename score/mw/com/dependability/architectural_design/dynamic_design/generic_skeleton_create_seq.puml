@@ -24,7 +24,7 @@ participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skelet
 activate Process
 
 ' Create Generic Skeleton
-Process -> generic_skeleton_and_service_elements: CreateGenericSkeleton(InstanceSpecifier, GenericSkeletonServiceElementInfo)
+Process -> generic_skeleton_and_service_elements: Create(InstanceSpecifier, GenericSkeletonServiceElementInfo)
 activate generic_skeleton_and_service_elements
 
 generic_skeleton_and_service_elements -> runtime: resolve(InstanceSpecifier)

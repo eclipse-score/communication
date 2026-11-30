@@ -29,6 +29,10 @@ architectural_design(
         "dynamic_design/method_setup.puml",
         "dynamic_design/event_subscription.puml",
         "dynamic_design/event_send_and_receive_data.puml",
+        "dynamic_design/field_set_and_get_seq.puml",
+        "dynamic_design/skeleton_stop_offer_seq.puml",
+        "dynamic_design/partial_restart/proxy_auto_reconnect_seq.puml",
+        "dynamic_design/partial_restart/proxy_crash_restart_seq.puml",
     ],
     internal_api = [
         "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces",
@@ -41,6 +45,7 @@ architectural_design(
         "static_design/binding_independent.puml",
         "static_design/lola_binding.puml",
         "static_design/mock_binding.puml",
+        "//score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions",
     ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )

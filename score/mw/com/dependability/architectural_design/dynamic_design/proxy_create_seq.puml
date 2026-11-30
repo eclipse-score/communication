@@ -37,7 +37,7 @@ Process <-- proxy_and_service_elements: return: Result<ServiceHandleContainer<Ha
 deactivate proxy_and_service_elements
 
 ' Create Proxy and binding
-Process -> proxy_and_service_elements: CreateProxy(Handle)
+Process -> proxy_and_service_elements: Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)

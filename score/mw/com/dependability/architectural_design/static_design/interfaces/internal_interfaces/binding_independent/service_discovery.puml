@@ -18,6 +18,8 @@ namespace mw_com {
     namespace service_discovery {
       interface "ServiceDiscovery" as service_discovery_interface <<interface>> {
         FindService(specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
+        StartFindService(handler : FindServiceHandler, instance_identifier : InstanceIdentifier) : Result<FindServiceHandle>
+        StopOfferService(instance_identifier : InstanceIdentifier) : Result
         OfferService(instance_identifier : InstanceIdentifier) : Result
       }
     }

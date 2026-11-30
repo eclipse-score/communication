@@ -11,14 +11,13 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-@startuml skeleton_crash_restart_seq
-title "Lola Skeleton Crash Restart Sequence"
+@startuml proxy_crash_restart_seq
+title "Lola Proxy Crash Restart Sequence"
 hide footbox
 
 actor "SkeletonExternalEndpoint" as SkeletonProcess
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
-participant "mw_com::lola_binding::message_passing_service" as message_passing_service
 participant "mw_com::lola_binding::partial_restart" as partial_restart
 participant "mw_com::lola_binding::event_data_control" as event_data_control
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
@@ -28,13 +27,6 @@ actor "ProxyExternalEndpoint" as ProxyProcess
 
 activate SkeletonProcess
 activate ProxyProcess
-
-' Start message passing thread
-SkeletonProcess -> message_passing_service: Construct
-activate message_passing_service
-
-message_passing_service -> message_passing_service: Start message reception thread
-note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Create Skeleton and OfferService ==
 
@@ -140,7 +132,7 @@ deactivate skeleton_and_service_elements
 SkeletonProcess -> skeleton_and_service_elements: Send(sample_allocatee_ptr)
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements --> SkeletonProcess: return: Result<Integer>
+skeleton_and_service_elements --> SkeletonProcess: return: Result
 deactivate skeleton_and_service_elements
 
 == Receive data ==
@@ -162,7 +154,7 @@ deactivate event_data_control
 lola_proxy_and_service_elements -> event_data_control: IncrementRefCount(slot_index)
 activate event_data_control
 
-event_data_control -> partial_restart: TransactionLog::RecordReferenceTransaction(slot_index)
+event_data_control -> partial_restart: TransactionLog::RecordReferenceTransaction()
 activate partial_restart
 
 partial_restart --> event_data_control
@@ -218,7 +210,7 @@ note right of lola_proxy_and_service_elements
     restarts e.g. UID)
 end note
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLog::RollbackTransactions(TransactionLogId)
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::RollbackTransactions(TransactionLogId)
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements
