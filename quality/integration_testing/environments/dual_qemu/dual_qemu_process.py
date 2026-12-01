@@ -10,10 +10,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Process wrapper that extends :class:`QemuProcess` with ivshmem and boot-retry logic.
+"""Process wrapper that launches a QEMU VM with ivshmem and boot-retry logic.
 
-Subclasses ``QemuProcess`` and replaces its internal ``_qemu`` with an
-:class:`IvshmemQemu` instance so the VM is launched with an ``ivshmem-plain`` device.
+Owns an :class:`IvshmemQemu` instance so the VM is launched with an ``ivshmem-plain``
+device, and exposes the VM through a small SSH-based target.
 
 The ``start()`` method is self-healing: it waits for stable SSH and restarts the QEMU
 process up to ``max_boot_attempts`` times if sshd never comes up.
@@ -22,8 +22,9 @@ process up to ``max_boot_attempts`` times if sshd never comes up.
 import logging
 import time
 
-from score.itf.plugins.qemu.qemu_process import QemuProcess
-from score.itf.plugins.qemu.qemu_target import QemuTarget
+from score.itf.packs.ping.ping import ping
+from score.itf.packs.ssh.files import Sftp
+from score.itf.packs.ssh.session import Ssh
 
 from .ivshmem_qemu import IvshmemQemu
 
@@ -37,7 +38,7 @@ def _wait_for_ssh(target, total_timeout: int = 180, interval: int = 1, stable_su
     """Wait until the VM *stably* serves SSH.
 
     Early-boot sshd is briefly unstable, so require several consecutive successes to
-    avoid the ``pre_tests_phase`` (5 retries) failing in that window.
+    avoid the first SSH commands (5 retries) failing in that window.
     """
     deadline = time.monotonic() + total_timeout
     last_error = None
@@ -59,8 +60,46 @@ def _wait_for_ssh(target, total_timeout: int = 180, interval: int = 1, stable_su
     raise TimeoutError(f"VM never became stably reachable via SSH within {total_timeout}s: {last_error}")
 
 
-class DualQemuProcess(QemuProcess):
-    """A :class:`QemuProcess` subclass with ivshmem support and self-healing boot.
+class VmTarget:
+    """SSH access to one VM, described by its :class:`QemuConfigModel`."""
+
+    def __init__(self, vm_config):
+        self._host = vm_config.networks[0].ip_address
+        self._port = vm_config.ssh_port
+        auth = vm_config.ssh_auth
+        self._login = {
+            "username": auth.username or "root",
+            "password": auth.password or "",
+            "pkey_path": auth.pkey_path,
+        }
+
+    def ssh(self, timeout=15, port=None, n_retries=5, retry_interval=1):
+        """A new SSH connection to the VM."""
+        return Ssh(
+            target_ip=self._host,
+            port=port or self._port,
+            timeout=timeout,
+            n_retries=n_retries,
+            retry_interval=retry_interval,
+            **self._login,
+        )
+
+    def sftp(self, ssh_connection=None):
+        """SFTP over ``ssh_connection``, else over a new connection to the VM."""
+        return Sftp(ssh_connection, self._host, self._port, **self._login)
+
+    def ping(self, timeout, wait_ms_precision=None):
+        return ping(address=self._host, timeout=timeout, wait_ms_precision=wait_ms_precision)
+
+    def execute(self, command: str):
+        """Run ``command`` over SSH; returns ``(exit_code, stdout)`` with -1 when it runs longer than 180 s."""
+        with self.ssh(timeout=30) as ssh:
+            code, stdout, _ = ssh.execute_command_output(command, timeout=30, max_exec_time=180)
+        return code, "".join(stdout).encode()
+
+
+class DualQemuProcess:
+    """A QEMU VM with ivshmem support and self-healing boot.
 
     Use as a context manager::
 
@@ -84,18 +123,6 @@ class DualQemuProcess(QemuProcess):
         boot_timeout=100,
         intervm_address=None,
     ):
-        super().__init__(
-            path_to_qemu_image,
-            available_ram,
-            available_cores,
-            network_adapters=[],
-            port_forwarding=port_forwarding,
-            machine=vm_config.qemu_machine,
-            rootfs=None,
-            kernel_cmdline=vm_config.qemu_kernel_cmdline,
-            disk=None,
-        )
-        # Replace the base's default Qemu with our ivshmem-capable subclass.
         self._qemu = IvshmemQemu(
             path_to_qemu_image,
             available_ram,
@@ -112,15 +139,34 @@ class DualQemuProcess(QemuProcess):
         self._max_boot_attempts = max_boot_attempts
         self._boot_timeout = boot_timeout
         self._intervm_address = intervm_address
+        self._process = None
         self._target = None
+
+    @property
+    def console(self):
+        """The VM's serial console (available after ``start()``)."""
+        return self._process.console if self._process is not None else None
+
+    def stop(self):
+        self._qemu.stop()
+
+    def restart(self):
+        self.stop()
+        return self.start()
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.stop()
 
     def start(self):
         """Boot the VM, retrying up to ``max_boot_attempts`` times if sshd never serves."""
         last_error = None
         for attempt in range(1, self._max_boot_attempts + 1):
-            super().start()
+            self._process = self._qemu.start()
             try:
-                self._target = QemuTarget(self, self._vm_config)
+                self._target = VmTarget(self._vm_config)
                 self._wait_for_console()
                 if self._intervm_address:
                     logger.info("VM %d booted; using serial console for test control", self._vm_index)
@@ -198,5 +244,5 @@ class DualQemuProcess(QemuProcess):
 
     @property
     def target(self):
-        """The ``QemuTarget`` for this VM (available after ``start()``)."""
+        """The ``VmTarget`` for this VM (available after ``start()``)."""
         return self._target
