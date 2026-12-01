@@ -1,0 +1,59 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml sd_facade_subscribe_sequence
+
+participant ExternalEndpoint
+participant SdFacade
+
+note over ExternalEndpoint, SdFacade
+  message_passing thread: a client sends a subscribe message.
+  SdFacade decodes it and posts it to the message loop
+  (multiplexer thread); invalid messages are logged and dropped.
+end note
+
+ExternalEndpoint -> SdFacade : HandleClientMessage(client_id, message)
+activate SdFacade
+note right of SdFacade
+  records the subscription; the SOME/IP-SD subscribe is only
+  passed to the ServiceManager (OnInternalMessage) while the
+  service instance is available
+end note
+SdFacade --> ExternalEndpoint
+deactivate SdFacade
+
+note over ExternalEndpoint, SdFacade
+  The ServiceManager reports the offer of the instance to the client
+  (send_internal_message); SdOnlyRouter passes it to the handler of
+  SdFacade, which posts it to the message loop again.
+end note
+
+ExternalEndpoint -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
+activate SdFacade
+note right of SdFacade
+  notifies the client of the availability (kAvailability),
+  passes the pending subscribe to the ServiceManager
+end note
+SdFacade --> ExternalEndpoint
+deactivate SdFacade
+
+ExternalEndpoint -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
+activate SdFacade
+note right of SdFacade
+  subscribe acknowledgement: notifies the client of the
+  subscription state (kSubscriptionState, flag 1)
+end note
+SdFacade --> ExternalEndpoint
+deactivate SdFacade
+
+@enduml
