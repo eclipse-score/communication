@@ -67,7 +67,7 @@ deactivate skeleton_and_service_elements
 == Create Proxy and subscribe ==
 
 ' Create Proxy
-ProxyProcess -> proxy_and_service_elements: CreateProxy(Handle)
+ProxyProcess -> proxy_and_service_elements: Proxy<Interface>::Create(Handle)
 activate proxy_and_service_elements
 
 proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
