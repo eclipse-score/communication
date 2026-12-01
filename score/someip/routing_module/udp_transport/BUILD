@@ -49,7 +49,7 @@ cc_library(
     name = "log",
     srcs = ["log.c"],
     hdrs = ["log.h"],
-    local_defines = ["_QNX_SOURCE"],
+    defines = ["_QNX_SOURCE"],
     visibility = ["//score/someip/routing_module:__subpackages__"],
 )
 

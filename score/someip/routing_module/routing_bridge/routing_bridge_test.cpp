@@ -356,6 +356,20 @@ TEST(RoutingBridgeEntryTest, StartsAndStopsWithReadableLoLaConfiguration)
     someip_routing_stop();
 }
 
+TEST_F(RoutingBridgeTest, PropagatesControlServerStartupError)
+{
+    auto failing_server = score::cpp::pmr::make_unique<NiceMock<ServerMock>>(score::cpp::pmr::get_default_resource());
+    EXPECT_CALL(*failing_server, StartListening(_, _, _, _))
+        .WillOnce(Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EADDRINUSE))));
+    EXPECT_CALL(server_factory_, Create(_, _)).WillOnce(Return(::testing::ByMove(std::move(failing_server))));
+
+    const auto started = bridge_.Start();
+
+    ASSERT_FALSE(started.has_value());
+    EXPECT_EQ(started.error().GetOsDependentErrorCode(), EADDRINUSE);
+}
+
+#if defined(__linux__)
 TEST_F(RoutingBridgeTest, ReturnsAddressInUseWhenControlServerIsAlreadyActive)
 {
     score::message_passing::ServerFactory active_server_factory{};
@@ -367,6 +381,7 @@ TEST_F(RoutingBridgeTest, ReturnsAddressInUseWhenControlServerIsAlreadyActive)
 
     EXPECT_EQ(error, EADDRINUSE);
 }
+#endif
 
 TEST(RoutingBridgeEntryTest, PreparesLoggingFromTheFixedModulePath)
 {
