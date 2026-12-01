@@ -20,3 +20,168 @@ ScoreReq.CompReq CR_SdDaemon_DaemonApplication {
     derived_from = [ SomeipSdDaemon.FEAT_SdDaemonService@1 ]
     version = 1
 }
+
+ScoreReq.CompReq CR_SdDaemon_Configuration {
+    description = "The SD daemon shall take its unicast address, the SD port, the SD multicast group and the service instances from the configuration file given as its only command-line argument."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRemoteDiscovery@1 ]
+    note = "The configuration file uses the lg-someip JSON format."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_ClientInterface {
+    description = "The SD daemon shall accept connections of local clients through score::message_passing on the service identifier of the SD control protocol."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_ClientRegistration {
+    description = "The SD daemon shall assign a unique client id to each client connection and return it in the reply to a register request."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_InvalidClientMessage {
+    description = "The SD daemon shall discard and log a client message that cannot be decoded or that carries an opcode not sent by clients, and shall keep the client connection."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    note = "A request with reply other than register is rejected."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RequestService {
+    description = "The SD daemon shall find a service instance requested by a client and notify the client of every change of the availability of that service instance."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_ReleaseService {
+    description = "The SD daemon shall end all subscriptions of a client to a service instance and stop finding it when the client releases the service instance."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_Subscribe {
+    description = "The SD daemon shall subscribe an eventgroup requested by a client whenever the service instance becomes available."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    note = "A subscription requested while the instance is unavailable is sent once it becomes available; a subscription lost with the instance is sent again on its next offer."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_SubscriptionState {
+    description = "The SD daemon shall notify a client of the acknowledgement of its subscription and of the loss of its subscription when the service instance becomes unavailable."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_Unsubscribe {
+    description = "The SD daemon shall end the subscription of an eventgroup when the client unsubscribes it."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_OfferService {
+    description = "The SD daemon shall offer a service instance via SOME/IP-SD from the offer of a client until the client stops that offer or disconnects."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    note = "Repeated offers of the same service instance by a client are ignored, as is a stop offer without preceding offer."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RemoteSubscriptionAcceptance {
+    description = "The SD daemon shall acknowledge a remote subscription to an eventgroup of a service instance on behalf of the client that offers the service instance."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRemoteDiscovery@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_ClientDisconnect {
+    description = "The SD daemon shall stop all offers of a disconnected client and remove its service discovery state."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_SdTransport {
+    description = "The SD daemon shall send and receive SOME/IP-SD messages over UDP on the configured SD port, both via the configured multicast group and via its configured unicast address."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRemoteDiscovery@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_SdMessageFilter {
+    description = "The SD daemon shall process only received SOME/IP-SD messages that are well-formed, were sent from the configured SD port and were not sent by the SD daemon itself."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRemoteDiscovery@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RebootDetection {
+    description = "The SD daemon shall detect the reboot of a remote node from the reboot flag and the session id of its SOME/IP-SD messages."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRemoteDiscovery@1 ]
+    note = "A reboot is detected when the reboot flag is set again, or when the session id does not increase while the reboot flag stays set."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RoutingCommands {
+    description = "The SD daemon shall send the routing module a routing command for each remote service instance found or lost, each local service instance offered or stopped, and each local or remote subscription added or removed."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRoutingControl@1 ]
+    note = "The routing commands are defined by the routing control protocol."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RoutingConfiguration {
+    description = "The SD daemon shall take the events, the fields, the major version and the local UDP port of a service instance in a routing command from its configuration."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRoutingControl@1 ]
+    note = "A service instance without configuration, without local UDP port or with more events than a routing command can hold is not forwarded."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RoutingIpv4Udp {
+    description = "The SD daemon shall forward only service instances and subscriptions with IPv4 UDP endpoints to the routing module and log all others."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRoutingControl@1 ]
+    note = "Multicast eventgroups, TCP and IPv6 are not supported by the routing module yet."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_RoutingModuleUnavailable {
+    description = "The SD daemon shall drop and log routing commands that cannot be delivered to the routing module, without blocking service discovery."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRoutingControl@1 ]
+    note = "There is no resynchronization, see SomeipSdDaemon.AoU_SdDaemon_RoutingModuleRestart."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_GracefulShutdown {
+    description = "The SD daemon shall announce its shutdown to the routing module when it is terminated by SIGINT or SIGTERM."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdRoutingControl@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_Serialization {
+    description = "The SD daemon shall process all inputs of the SOME/IP-SD state machine from clients and from the network on a single thread."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdDaemonService@1 ]
+    note = "Exception: lg-someip's ServiceManager adds routes on its own worker thread, so the router serializes its route bookkeeping with a mutex."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdDaemon_ExceptionContainment {
+    description = "The SD daemon shall catch and log every exception thrown by the SOME/IP-SD state machine, continue operation after startup and terminate with an error during startup."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdDaemonService@1 ]
+    note = "lg-someip reports errors with exceptions; S-CORE code does not use exceptions for error handling (Communication.ASR_ErrorHandling)."
+    version = 1
+}

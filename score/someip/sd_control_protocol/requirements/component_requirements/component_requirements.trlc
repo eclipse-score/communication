@@ -1,0 +1,60 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package SdControlProtocol
+
+import ScoreReq
+import SomeipSdDaemon
+
+ScoreReq.CompReq CR_SdControlProtocol_Messages {
+    description = "The SD control protocol shall provide messages to register a client, to request and release a service instance, to subscribe and unsubscribe an eventgroup, to offer and stop offering a service instance, and to notify the availability of a service instance and the state of a subscription."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_WireFormat {
+    description = "The SD control protocol shall encode every message in a fixed 16-byte little-endian wire layout that starts with the protocol version and the opcode."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_Versioning {
+    description = "The SD control protocol shall reject a received message whose protocol version differs from the supported version."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_Lossless {
+    description = "The SD control protocol shall decode an encoded message into a message equal to the encoded one."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_RejectMalformed {
+    description = "The SD control protocol shall reject a message whose size, opcode or flag does not match the wire layout."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    note = "Applies to encoding (opcode, flag) and decoding (size, opcode, flag)."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_RobustDecoding {
+    description = "The SD control protocol shall return either a valid message or an error for any received byte sequence."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
+    note = "Encoding and decoding neither throw exceptions nor allocate memory."
+    version = 1
+}
