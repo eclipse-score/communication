@@ -16,6 +16,7 @@ title "Generic Skeleton OfferService Sequence"
 hide footbox
 
 actor "ExternalEndpoint" as Process
+participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::binding_independent::generic_skeleton_and_service_elements" as generic_skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 participant "mw_com::binding_independent::service_discovery" as service_discovery
@@ -23,6 +24,12 @@ participant "mw_com::binding_independent::service_discovery" as service_discover
 activate Process
 
 ' Create Generic Skeleton
+Process -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
+
 Process -> generic_skeleton_and_service_elements: Create(InstanceSpecifier, GenericSkeletonServiceElementInfo)
 activate generic_skeleton_and_service_elements
 

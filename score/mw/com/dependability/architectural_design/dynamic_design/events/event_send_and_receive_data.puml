@@ -16,6 +16,7 @@ title "Event Send and Receive Data Flow"
 hide footbox
 
 actor "SkeletonExternalEndpoint" as SkeletonProcess
+participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 participant "mw_com::binding_independent::sample_management_pointers" as sample_management_pointers
@@ -38,6 +39,12 @@ note right of message_passing_service: We currently have no official way of repr
 == Setup Skeleton / Proxy ==
 
 ' Create and offer Skeleton
+SkeletonProcess -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> SkeletonProcess: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
+
 SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
@@ -49,6 +56,12 @@ activate skeleton_and_service_elements
 
 skeleton_and_service_elements --> SkeletonProcess: return: Result
 deactivate skeleton_and_service_elements
+
+ProxyProcess -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> ProxyProcess: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
 
 ProxyProcess -> proxy_and_service_elements: FindService(InstanceSpecifier)
 activate proxy_and_service_elements
