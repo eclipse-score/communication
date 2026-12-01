@@ -129,6 +129,10 @@ build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=sign-conver
 build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
 build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
 
+# dlt_daemon (pulled in by score_itf) does not compile cleanly under -Werror.
+build --per_file_copt=external/.*dlt_daemon.*@-w
+build --host_per_file_copt=external/.*dlt_daemon.*@-w
+
 # Enable the experimental FlatBuffers configuration path.
 build:flatbuffers --//score/mw/com/flags:experimental_enable_flatbuffers_configuration=True
 
