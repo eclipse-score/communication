@@ -19,7 +19,7 @@ dependable_element(
         "//score/someip/sd_daemon:sd_daemon",
         "//score/someip/routing_module:routing_module",
         "//score/someip/routing_control_protocol:routing_control",
-        "//score/someip:sd_control_protocol",
+        "//score/someip/sd_control_protocol:sd_control",
     ],
     dependability_analysis = [],
     integrity_level = "QM",
