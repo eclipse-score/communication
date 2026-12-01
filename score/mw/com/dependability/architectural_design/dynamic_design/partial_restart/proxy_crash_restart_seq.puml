@@ -16,6 +16,7 @@ title "Lola Proxy Crash Restart Sequence"
 hide footbox
 
 actor "SkeletonExternalEndpoint" as SkeletonProcess
+participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 participant "mw_com::lola_binding::partial_restart" as partial_restart
@@ -31,6 +32,12 @@ activate ProxyProcess
 == Create Skeleton and OfferService ==
 
 ' Create Skeleton
+SkeletonProcess -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> SkeletonProcess: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
+
 SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 

@@ -29,3 +29,44 @@ component binding_independent <<component>> {
 }
 
 @enduml
+
+
+      ' [1] [Design] Interface "runtime" is defined more than once in the component diagram.
+      ' Interface             : "runtime"
+      ' Parent                : mw_com.binding_independent
+      ' Component source file : "score/mw/com/dependability/architectural_design/static_design/binding_independent.puml"
+      ' Component source line : 19
+      ' Duplicate source file : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_runtime.puml"
+      ' Duplicate source line : 23
+      ' Fix                   : Keep only one interface "runtime" under "mw_com.binding_independent", or rename one of the duplicate entities.
+
+
+' [33] [Interface] Public API interface(s) "BindingFactories", "LolaProxy", "LolaProxyEvent", "LolaProxyMethod", "LolaSkeleton", "LolaSkeletonEvent", "LolaSkeletonField", "LolaSkeletonMethod", "MethodInArgTypePtr", "MethodReturnTypePtr", "SampleAllocateePtr", "SamplePtr", "ServiceDiscovery" in the static diagram have no relationship to the SEooC.
+'       Public APIs                                  : "BindingFactories", "LolaProxy", "LolaProxyEvent", "LolaProxyMethod", "LolaSkeleton", "LolaSkeletonEvent", "LolaSkeletonField", "LolaSkeletonMethod", "MethodInArgTypePtr", "MethodReturnTypePtr", "SampleAllocateePtr", "SamplePtr", "ServiceDiscovery"
+'       Static source file for "BindingFactories"   : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/mw_com_binding_factories.puml"
+'       Static source line for "BindingFactories"   : 27
+'       Static source file for "LolaProxy"           : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_proxy_and_service_elements.puml"
+'       Static source line for "LolaProxy"           : 31
+'       Static source file for "LolaProxyEvent"      : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_proxy_and_service_elements.puml"
+'       Static source line for "LolaProxyEvent"      : 38
+'       Static source file for "LolaProxyMethod"     : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_proxy_and_service_elements.puml"
+'       Static source line for "LolaProxyMethod"     : 45
+'       Static source file for "LolaSkeleton"        : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_skeleton_and_service_elements.puml"
+'       Static source line for "LolaSkeleton"        : 30
+'       Static source file for "LolaSkeletonEvent"   : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_skeleton_and_service_elements.puml"
+'       Static source line for "LolaSkeletonEvent"   : 37
+'       Static source file for "LolaSkeletonField"   : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_skeleton_and_service_elements.puml"
+'       Static source line for "LolaSkeletonField"   : 43
+'       Static source file for "LolaSkeletonMethod"  : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/lola_binding_skeleton_and_service_elements.puml"
+'       Static source line for "LolaSkeletonMethod"  : 47
+'       Static source file for "MethodInArgTypePtr"  : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_sample_management_pointers.puml"
+'       Static source line for "MethodInArgTypePtr"  : 36
+'       Static source file for "MethodReturnTypePtr" : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_sample_management_pointers.puml"
+'       Static source line for "MethodReturnTypePtr" : 40
+'       Static source file for "SampleAllocateePtr"  : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_sample_management_pointers.puml"
+'       Static source line for "SampleAllocateePtr"  : 32
+'       Static source file for "SamplePtr"           : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_sample_management_pointers.puml"
+'       Static source line for "SamplePtr"           : 28
+'       Static source file for "ServiceDiscovery"    : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_service_discovery.puml"
+'       Static source line for "ServiceDiscovery"    : 30
+'       Fix                                          : Connect public API interface(s) "BindingFactories", "LolaProxy", "LolaProxyEvent", "LolaProxyMethod", "LolaSkeleton", "LolaSkeletonEvent", "LolaSkeletonField", "LolaSkeletonMethod", "MethodInArgTypePtr", "MethodReturnTypePtr", "SampleAllocateePtr", "SamplePtr", "ServiceDiscovery" from the SEooC boundary in the static diagram, or remove those interface declarations if they are not intended to be public.

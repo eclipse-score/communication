@@ -16,6 +16,7 @@ title "Lola Skeleton StopOfferService Sequence"
 hide footbox
 
 actor "ExternalEndpoint" as Process
+participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 participant "memory::shared::memory_shared" as memory_shared <<external>>
@@ -33,6 +34,12 @@ note right of message_passing_service: We currently have no official way of repr
 == Create and OfferService ==
 
 ' Create Skeleton
+Process -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
+
 Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 

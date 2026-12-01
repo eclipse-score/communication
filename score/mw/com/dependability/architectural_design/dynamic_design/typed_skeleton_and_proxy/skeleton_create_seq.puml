@@ -16,6 +16,7 @@ title "Lola Skeleton Creation Sequence"
 hide footbox
 
 actor "ExternalEndpoint" as Process
+participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::binding_independent::runtime" as runtime
 participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
@@ -25,6 +26,12 @@ participant "memory::shared::memory_shared" as memory_shared <<external>>
 activate Process
 
 ' Create Skeleton and binding
+Process -> service_instance_identifiers: Create(instance_specifier_string)
+activate service_instance_identifiers
+
+service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
+deactivate service_instance_identifiers
+
 Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
 activate skeleton_and_service_elements
 
