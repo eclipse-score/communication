@@ -176,6 +176,7 @@ wrapper still selects no QNX implementation and does not execute the native suit
 ```sh
 bazel test //score/message_passing/dependability/assumed_system/... //score/message_passing/dependability/requirements/...
 bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design
+bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design_render
 ```
 
 The requirement command runs generated TRLC verification tests. The optional
@@ -191,7 +192,11 @@ cat bazel-bin/score/message_passing/dependability/software_architectural_design/
 
 Development maturity permits findings without a failing build. Use the actual
 findings and their scope, not just the exit code. For changed diagrams, also
-check real PlantUML rendering; its accepted syntax differs from `puml_cli`.
+run the separate architecture render target: it checks the public API and all
+six sequence diagrams with real PlantUML, whose accepted syntax differs from
+`puml_cli`. The [sequence-validation research](integration-sequence-validation-research.md#tooling-310-readiness)
+records the current seven-finding pilot baseline and strict implementation-only
+checks; these are not C++ runtime or argument-type validation.
 
 ## Explicit SEooC Checks and Reports
 

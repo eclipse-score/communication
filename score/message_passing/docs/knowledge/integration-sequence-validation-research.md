@@ -13,20 +13,22 @@
 
 # Integration Sequence Validation Research
 
-Status: proposals and historical evidence requiring revalidation
+Status: tooling 3.1.0 revalidated; API-object and IPC gaps remain
 Scope: integration/API sequence modeling and upstream tooling capabilities
-Evidence: pilot observations dated 2026-10-23; not rerun by this relocation
+Evidence: 2026-11-30 and 2026-12-01 command reproduction; older experiments are dated below
 
-The findings and implementation details below describe the historical pilot,
-not a newly verified baseline for the currently pinned tooling or tooling main.
+The 3.1.0 readiness section records the current pinned-tooling checks; the
+historical sections retain their original scope, not evidence about tooling main.
 Use [the tooling guide](tooling.md) to resolve the actual dependency before
 reproduction. This research is developer knowledge, not a design contract.
 
 ## Purpose And Scope
 
-This document proposes improvements for the team maintaining `score_tooling`.
-It does not change that tooling or prescribe its implementation. The SEooC and
-tooling can evolve together while `maturity = "development"` is in use.
+This document records compatibility experiments, reproduction and behavioral
+grounding. The current [problem statement and solution proposal](issues/tooling-api-object-sequence-validation.md)
+owns the proposed upstream changes and acceptance cases, replacing the
+preliminary capability proposals previously collected here. Neither document
+changes the tooling or claims that development maturity is validation acceptance.
 
 The concrete example is
 [the integration pilot](../../dependability/software_architectural_design/client_server_async_integration.puml): setup and one
@@ -45,9 +47,10 @@ request/reply, and the per-connection-handler alternative are outside this pilot
   is not interchangeable with the listening server object.
 - Public API contracts include both library-provided operations and
   application-provided callbacks. In [the static view](../../dependability/software_architectural_design/static_design.puml), the
-    latter are required interfaces. In [the public API view](../../dependability/software_architectural_design/public_api.puml),
-  `<<callback>>` and `operator()` describe existing `score::cpp::callback` type
-  aliases, not new C++ virtual interfaces or new callback method names.
+  latter are required interfaces. In [the public API view](../../dependability/software_architectural_design/public_api.puml),
+  `<<callback>>` and UML `operator()` operations abstract existing
+  `score::cpp::callback` type aliases and their C++ `operator()`, not new
+  C++ virtual interfaces or implementation method names.
 - Callback calls are solid arrows to the application that supplied the callable.
   Their labels name the public callable contract; registration arguments retain
   the real C++ variable names. Dashed arrows return from a C++ call. `IPC:` labels
@@ -134,105 +137,90 @@ does not exempt transport requests. Dashed replies are skipped, not verified
 transport interactions. No dummy units or invented IPC methods were added.
 
 Unwrapping the existing parenthesized API calls in the five implementation
-sequences was tested but deferred: it increased the 3.0.2 findings from 37 to
-54. Those existing labels remain for compatibility and still bypass method
-checking. After the tooling update, remove their outer parentheses, express
-slash-separated operation alternatives separately, and revalidate and render
-the diagrams. Until then, absence of findings does not mean those calls were
-checked. The pilot's calls remain unwrapped.
+sequences was tested but deferred on 3.0.2: it increased the findings from 37 to
+54. Those labels were retained until the 3.1.0 recheck below. They are now
+unwrapped, slash-separated operation alternatives are separate calls, and
+narrative annotations are notes rather than part of the operation name.
 
-## Original Proposed Capabilities
+## Tooling 3.1.0 Readiness
 
-The proposals below predate PR #548. Its implemented subset and the remaining
-gaps are recorded above; they are not all still missing capabilities.
+Reproduced on 2026-11-30 with the repository's pinned `score_tooling` 3.1.0,
+introduced by [communication commit febc573](https://github.com/eclipse-score/communication/commit/febc57344612b3724c3934283abbe6146289a202).
+No module override or external tooling edits were used.
 
-### 1. Explicit External Actors And Integration Views
-
-Recognize multiple distinct external actors through explicit metadata, such as
-the pilot's `<<external>>`, rather than a single magic alias. Preserve their
-identities in parsing, validation, and rendering. External actors should be
-exempt from internal-unit membership checks, not from public-contract checks.
-
-Allow a sequence to describe an integration/API view rather than a unit view.
-Resolve API object lifelines using their declared types and the public API
-index. Multiple instances of one type must remain distinct lifelines. Keep
-internal-unit naming and completeness checks for implementation views; do not
-require an integrator-facing sequence to expose all implementation units.
-
-### 2. Boundary Calls And Callable Bindings
-
-Check application-to-library calls against the receiving object's public
-interface, including the required/provided direction at the SEooC boundary.
-Finding the same method name on another interface must not satisfy that check.
-For example, `Reply()` is valid on `IServerConnection`, not on `IServer`.
-
-Resolve callable values through registration and parameter types. The pilot
-requires these bindings:
-
-| Registration | Callable value | Invocation contract |
-| --- | --- | --- |
-| `IClientConnection.Start` | `state_callback` | `IClientConnection::StateCallback::operator()` |
-| `IClientConnection.Start` | `notify_callback` | `IClientConnection::NotifyCallback::operator()` |
-| `IClientConnection.SendWithCallback` | `reply_callback`, supplied as parameter `callback` | `IClientConnection::ReplyCallback::operator()` |
-| `IServer.StartListening` | `connect_callback` | `ConnectCallback::operator()` |
-| `IServer.StartListening` | `disconnect_callback` | `DisconnectCallback::operator()` |
-| `IServer.StartListening` | `sent_callback`, `sent_with_reply_callback` | `MessageCallback::operator()` |
-
-Support explicit binding annotations if types and registration cannot be
-resolved unambiguously from the sequence. Do not require the public API to
-invent methods literally named `state_callback` or `sent_with_reply_callback`.
-The callback's application owner supplies the callable; the library consumes it.
-
-Preserve callable identity when normalizing `operator()`. A call to one
-callback must not count as exercising all callback contracts. Any public-API
-coverage policy should apply to a declared scenario set, not demand every
-operation in this deliberately narrow pilot. Argument and result checks should
-use normalized types when the diagram supplies enough type information.
-
-### 3. Distinguish Calls, Returns, And Transport Messages
-
-Preserve interaction kind in the sequence model. Do not treat returned values
-as method names, and do not require a C++ shared-interface connection for an
-explicitly identified IPC message. The IPC reply is still a transport message,
-even though a dashed arrow is used to draw it.
-
-The tooling team should choose a supported annotation for transport messages;
-the pilot's `IPC:` text merely makes the intended distinction explicit today.
-Callbacks remain ordinary callable invocations for signature/direction checks,
-even when execution happens on an unspecified thread.
-
-### 4. Report What Was Actually Checked
-
-Distinguish successfully checked calls from unsupported or unresolved
-interactions. Do not silently equate an empty extracted method name with a
-verified interaction. Existing outer-parenthesis labels bypass method checking;
-the pilot intentionally does not use that workaround or duplicate public
-operations into the private API.
-
-Consistent API models do not prove callback scheduling, lifetime safety, or
-message delivery. Those need source review and behavioral tests. The validator
-should not infer guarantees from one sequence's vertical ordering.
-
-## Suggested Acceptance Cases
-
-| Case | Expected result |
+| Check | Observed result |
 | --- | --- |
-| Two distinctly named external application actors | Both are accepted and remain separate lifelines |
-| Two client objects implementing `IClientConnection` | Both resolve to the public contract without becoming the same object |
-| Registered `state_callback(State::kReady)` called by the library | Resolves to the required `StateCallback` contract |
-| `Reply(reply)` on the connection passed to the connect callback | Resolves to `IServerConnection.Reply` |
-| Dashed `void`, `expected` and `UserData` returns | No method lookup or method-coverage contribution |
-| Explicit IPC request/reply messages | Not mistaken for internal C++ calls |
-| Misspelled or unbound `state_callbak(...)` | Rejected as an unresolved callable |
-| Application invokes its state callback as a library-provided operation | Rejected for incorrect contract ownership/direction |
-| `Reply(reply)` addressed to `server : IServer` | Rejected even though another public interface declares `Reply` |
-| Reply callback receives a state enum instead of its expected result type | Rejected when type information is available |
-| One `operator()` invocation used to claim every callback is covered | Rejected or reported as incomplete coverage |
-| Existing internal call with a missing interface or reversed role | Still rejected by the existing internal checks |
+| Unchanged message-passing architecture on 3.1.0 | Seven findings: three Naming, two Interface and two Method, all in the integration pilot |
+| UML public API plus unwrapped implementation calls | Exactly the same validation log; no new findings |
+| Five implementation sequences, strict validation without the pilot | Zero findings; exit 0 without `--warn-on-errors` |
+| All six callback contract names with UML `operator()` declarations | Accepted in the correct required-interface scope |
+| Misspelled operation, wrong provided interface, reversed callback direction, wrong callback unit, misspelled callback | Each rejected with one Method finding and strict exit 1 |
+| Dashed reply carrying a non-operation label | Accepted as a reply, not checked as an operation |
+| Wrong argument type and unregistered callback argument to `SendWithCallback` | Accepted: validation remains name-based, not signature/binding validation |
+| Generated public API | 31 `ApiMethod` records retained; `in`/`inout` and constructor overloads preserved |
+| Real PlantUML rendering | Public API and all six sequences render as SVG |
+| Unchanged mw::com UML reference target | Architecture build succeeds |
 
-A possible PR sequence is external-actor recognition and return classification,
-then API-object/boundary validation, then callable binding and coverage. The
-specific API and syntax remain decisions for the tooling owners.
+The public API uses `Message` for borrowed byte storage and `Result<T>` for
+fallible results; notes retain ownership and C++ mappings. Callback operations
+are modeled as `operator()` so their generated IDs use the `_operator_call`
+suffix expected by the handwritten TRLC references. Other generated operation
+IDs are unchanged. Generated display signatures retain return-type-first
+formatting even for UML source parameters.
+
+The remaining seven findings have the same causes as in the PR #548 experiment:
+public API-object lifelines do not resolve to architectural units, and solid
+`IPC:` messages are treated as operation calls. Do not add dummy units, invent
+IPC operations, mark library objects external, or turn requests into dashed
+replies to silence them. The full target remains in development maturity and
+must not be described as passing semantic validation.
+
+Reproduce the full check and independent rendering from repository root:
+
+```sh
+bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design_render
+bazel build //score/mw/com/dependability/architectural_design:software_architectural_design
+```
+
+Inspect the fresh architecture `validation.log`, not only the build exit code.
+The strict implementation-only check uses the same `validation_cli` command
+as the architecture action, without `--warn-on-errors`, and a temporary copy
+of `validation_inputs.json` with only the pilot removed from `sequence_diagrams`.
+Obtain the active command with:
+
+```sh
+bazel aquery 'mnemonic("ArchitecturalDesignValidate", //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design)'
+```
+
+The negative probes add a parsed sequence export to those five inputs; they do
+not change the registered scenario set. These checks establish UML authoring,
+extraction, rendering and scoped method-name validation, not API-object/IPC
+support, argument correctness, QNX extraction, runtime behavior or safety
+acceptance.
+
+## Participant Renaming Experiments
+
+Reproduced on 2026-12-01 with the pinned tooling 3.1.0 parser and strict
+architectural-design validator. Only temporary copies of the pilot were changed;
+the registered diagram and architecture were not modified.
+
+| Temporary change | Observed result |
+| --- | --- |
+| None | Seven findings: three Naming, two Interface and two Method |
+| Rename only the `client_api` alias and its references | Same seven findings |
+| Rename declared `IClientConnection` to `client_connection` | Six findings: two Naming, two Interface and two Method |
+| Also rename both server object declarations to `qnx_dispatch_server`, keeping distinct aliases | Resolver failure: `duplicate sequence participant id qnx_dispatch_server` |
+
+The single-client rename is a valid identity alignment at unit level. The
+two-server rename is not: the listener and connection are distinct objects
+implemented by one backend unit, not two copies of that architectural element's
+identifier. These experiments do not establish that an arbitrary pair of
+different architectural names would preserve the pilot's meaning.
+
+See the [solution proposal](issues/tooling-api-object-sequence-validation.md)
+for separate instance/type/ownership identities, typed operation checks,
+explicit signal semantics and acceptance cases. Renaming does not supply a
+missing transport contract or validate IPC labels as C++ methods.
 
 ## Behavioral Grounding
 
