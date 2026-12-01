@@ -19,7 +19,10 @@ cc_library(
     name = "lola_mapping",
     srcs = ["lola_mapping.cpp"],
     hdrs = ["lola_mapping.h"],
-    visibility = ["//visibility:public"],
+    visibility = [
+        "//score/mw/com:__subpackages__",
+        "//score/someip:__subpackages__",
+    ],
 )
 
 cc_unit_test(
