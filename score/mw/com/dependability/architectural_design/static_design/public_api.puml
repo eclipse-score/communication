@@ -83,7 +83,7 @@ namespace score::mw::com {
         end note
 
         interface "FindServiceHandler<ServiceHandleType>" as mw_com_binding_independent_service_discovery_FindServiceHandler <<interface>> <<callback>> {
-            +Invoke(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
+            +operator()(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
         }
 
         interface "ServiceHandleContainer<ServiceHandleType>" as mw_com_binding_independent_service_discovery_ServiceHandleContainer <<interface>> <<datatype>>
@@ -274,11 +274,11 @@ namespace score::mw::com {
         end note
 
         interface "EventReceiveHandler" as mw_com_binding_independent_proxy_and_service_elements_EventReceiveHandler <<interface>> <<callback>> {
-            +Invoke()
+            +operator()()
         }
 
         interface "SampleReceiver<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_SampleReceiver <<interface>> <<callback>> {
-            +Invoke(in sample : SamplePtr)
+            +operator()(in sample : SamplePtr)
         }
 
         interface "WithGetter" as mw_com_binding_independent_proxy_and_service_elements_WithGetter <<interface>> <<tag>>
@@ -364,11 +364,11 @@ namespace score::mw::com {
         end note
 
         interface "SetHandler<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SetHandler <<interface>> <<callback>> {
-            +Invoke(inout new_value : FieldType)
+            +operator()(inout new_value : FieldType)
         }
 
         interface "MethodHandler<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_MethodHandler <<interface>> <<callback>> {
-            +Invoke(out return_value : ReturnType, in args : ArgTypes[1..*])
+            +operator()(out return_value : ReturnType, in args : ArgTypes[1..*])
         }
 
         note bottom of mw_com_binding_independent_skeleton_and_service_elements_MethodHandler
@@ -420,7 +420,7 @@ namespace score::mw::com {
         end note
 
         interface "TypeErasedSampleReceiver" as mw_com_binding_independent_generic_proxy_and_service_elements_TypeErasedSampleReceiver <<interface>> <<callback>> {
-            +Invoke(in sample : TypeErasedSamplePtr)
+            +operator()(in sample : TypeErasedSamplePtr)
         }
 
         ' --- relationships inside generic_proxy_and_service_elements ---
