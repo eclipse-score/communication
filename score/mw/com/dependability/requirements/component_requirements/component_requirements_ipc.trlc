@@ -1036,6 +1036,27 @@ section "com" {
             version = 1
         }
 
+        ScoreReq.CompReq NotificationsToQmConsumersShallBeQueued {
+            description = '''Notifications sent by an ASIL B process to a QM process shall be queued and transmitted asynchronously, so that the sending ASIL B thread is never blocked by the QM receiver.'''
+            safety = ScoreReq.Asil.B
+            derived_from = [Communication.FEAT_NonBlockingCommunication@1]
+            version = 1
+        }
+
+        ScoreReq.CompReq LocalReceiveHandlersShallBeDecoupledFromProvider {
+            description = '''Event receive handlers of consumers in the same process as the provider shall be decoupled, so that sending an event does not block on handler execution.'''
+            safety = ScoreReq.Asil.B
+            derived_from = [Communication.FEAT_NonBlockingCommunication@1]
+            version = 1
+        }
+
+        ScoreReq.CompReq RemoteReceiveHandlersShallBeDecoupledFromProvider {
+            description = '''Event receive handlers of consumers in different processes than the provider shall be decoupled, so that sending an event does not block on handler execution.'''
+            safety = ScoreReq.Asil.B
+            derived_from = [Communication.FEAT_NonBlockingCommunication@1]
+            version = 1
+        }
+
         /* broken_link_c/issue/5899052 */
         ScoreReq.CompReq UserDataShallBeProvidedInASeparateReadOnlySharedMemorySegment {
             description = '''User data (see User data shall be exchanged via Shared Memory) shall be provided in a separate read-only shared memory segment.'''
@@ -1239,14 +1260,6 @@ section "com" {
             description = '''A control slot shall contain all necessary data information for synchronizing data access'''
             safety = ScoreReq.Asil.B
             derived_from = [Communication.FEAT_SupportForPollingBasedArchitecture@1]
-            version = 1
-        }
-
-        /* broken_link_c/issue/5899292 */
-        ScoreReq.CompReq AProducerShallAlwaysBeAbleToStoreNewData {
-            description = '''A producer shall always be able to store new data'''
-            safety = ScoreReq.Asil.B
-            derived_from = [Communication.FEAT_NonBlockingCommunication@1]
             version = 1
         }
 

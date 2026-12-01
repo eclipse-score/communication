@@ -336,13 +336,13 @@ ScoreReq.FeatReq FEAT_BoundedResourceUsage {
 ScoreReq.FeatReq FEAT_NonBlockingCommunication {
     description = "A communication partner shall not be blocked by the behaviour of another communication partner."
     safety = ScoreReq.Asil.B
-    derived_from = [ Communication.ASR_SafeCommunication@1, Communication.ASR_SupportForPollingBasedArchitectures@1 ]
+    derived_from = [ Communication.ASR_SafeCommunication@1, Communication.ASR_SupportForPollingBasedArchitectures@1, Communication.ASR_SupportForDataDrivenArchitecture@1 ]
     version = 1
 }
 
 ScoreReq.FeatReq FEAT_CoexistenceWithAdaptiveAutosar {
     description = "The communication framework shall be operable in the same process as an adaptive AUTOSAR communication stack."
     safety = ScoreReq.Asil.B
-    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
+    derived_from = [ Communication.ASR_InterProcessCommunication@1, Communication.ASR_ExternalCommunicationSomeip@1 ]
     version = 1
 }

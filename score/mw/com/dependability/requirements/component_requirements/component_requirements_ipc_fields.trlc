@@ -29,14 +29,6 @@ section "com" {
         }
 
 
-        ScoreReq.CompReq NoSupportForNotificationInSharedMemoryBinding {
-
-            description = """For the field implementation in our shared-memory-binding implementation, the setting for "support for a notification" specified in [[FieldGetAndSetInterfaceDefinition]] shall be ignored. This is because, in the shared-memory-binding implementation support for update notification does not imply any performance drawbacks, unlike, for example a network binding."""
-            safety = ScoreReq.Asil.B
-            derived_from = [Communication.FEAT_FieldAccess@1, Communication.FEAT_MultiBindingSupport@1]
-            version = 1
-        }
-
     }
 
     section "Field_member_representation_at_the_Proxy_side" {
@@ -81,7 +73,8 @@ section "com" {
         }
 
         ScoreReq.CompReq SetMethodReturnValue {
-                description="""`Set` method shall return the provider’s latest updated field value as a `MethodReturnTypePtr` on success."""
+                description="""`Set` method shall return the provider’s latest updated field value as a `MethodReturnTypePtr` on success.
+                Each `Set` call shall additionally trigger a notification of this value to all receive handlers registered for the field (see [[FieldGetAndSetInterfaceDefinition]])."""
                 safety = ScoreReq.Asil.B
                 derived_from = [Communication.FEAT_FieldAccess@1, Communication.FEAT_ProducerConsumerPattern@1]
                 version = 1
@@ -135,7 +128,7 @@ section "com" {
         }
 
         ScoreReq.CompReq SetHandlerTypeDefinition {
-            description="""The `SetHandlerType` shall be a callable of this type: using SetHandlerType = score::cpp::callback<void(SampleDataType&)>;`"""
+            description="""The `SetHandlerType` shall be a callable (e.g. `std::function`, `score::cpp::callback`, or a lambda) with the signature `void(SampleDataType& new_value)`."""
             safety = ScoreReq.Asil.B
             derived_from = [Communication.FEAT_FieldAccess@1]
             version = 1
@@ -152,7 +145,7 @@ section "com" {
         ScoreReq.CompReq SetHandlerReturnValueAndNotification {
             description="""After the user provided `SetHandler` has returned, the (potentially updated) field value has to:
 - be stored as the latest value.
-- if notification has been enabled as per the interface definition (see [[FieldGetAndSetInterfaceDefinition]]), notifier for the updated value has to be called to inform subscribers of the field about the updated value.
+- if notification has been enabled as per the interface definition (see [[FieldGetAndSetInterfaceDefinition]]), notifier for the latest value has to be called to inform subscribers of the field about the updated value.
 - be returned as the result of the `get()` method call to the proxy side."""
             safety = ScoreReq.Asil.B
             derived_from = [Communication.FEAT_FieldAccess@1, Communication.FEAT_ProducerConsumerPattern@1]

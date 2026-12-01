@@ -15,10 +15,10 @@ package Communication
 import ScoreReq
 
 ScoreReq.AssumedSystemReq ASR_ErrorHandling {
-    description = "The platform shall report errors to the caller so that the caller can decide how to react to them."
+    description = "The platform shall report every error defined in its public API to the caller as a return value, without throwing an exception."
+    note = "Exceptions raised by underlying libraries, e.g. the C++ standard library, are not errors defined in the public API. They are not reported to the caller; if one occurs, the affected process terminates and the platform behaves according to ASR_SafeState."
     safety = ScoreReq.Asil.B
-    rationale = """Terminating a process on an error (e.g. via an unhandled C++ exception) reduces availability of the S-CORE platform; the caller decides how to react to a reported error.
-    ASIL-B because ASIL-B software elements rely on the reported errors."""
+    rationale = "Exceptions introduce hidden control flow, which ISO 26262-6 discourages for software unit design, and may be disabled in safety builds. Reporting errors as return values lets the caller decide how to react."
     version = 1
 }
 
@@ -103,8 +103,7 @@ ScoreReq.AssumedSystemReq ASR_SafeState {
     description = "The platform shall stop delivering data, instead of delivering possibly corrupted data, when it detects an unrecoverable communication error (safe-silent)."
     safety = ScoreReq.Asil.B
     rationale = """Only fail-safe systems are in scope; losing the communication function is less critical than acting on corrupted data.
-    Consumers detect the absence of data (e.g. via timeouts) and transition to their own safe state.
-    ASIL-B because ASIL-B software elements rely on this reaction."""
+    Consumers detect the absence of data (e.g. via timeouts) and transition to their own safe state."""
     version = 1
 }
 
