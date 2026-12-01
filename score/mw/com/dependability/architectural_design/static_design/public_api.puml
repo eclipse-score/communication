@@ -56,6 +56,7 @@ namespace score::mw::com {
 
         interface "runtime" as mw_com_binding_independent_runtime_runtime <<interface>> <<free_functions>> {
             +InitializeRuntime(in configuration : RuntimeConfiguration)
+            +ResolveInstanceIdentifiers(instance_specifier: InstanceSpecifier): InstanceIdentifier[0..*]
         }
 
         interface "RuntimeConfiguration" as mw_com_binding_independent_runtime_RuntimeConfiguration <<interface>> <<datatype>>
