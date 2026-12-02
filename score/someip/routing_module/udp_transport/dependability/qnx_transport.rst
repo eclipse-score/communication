@@ -46,10 +46,13 @@ Sending
   storage, one mbuf per memory page, because drivers require physically contiguous buffers.
 - The datagram is sent with non-blocking ``sosend()``, which consumes the mbuf chain also on failure.
 - The free callback of the payload mbufs calls ``someip_routing_release_payload()`` after the last of them is freed,
-  on the thread that frees it. When that happens depends on the network driver.
+  on the thread that frees it. When that happens depends on the network driver. The release handler shall be
+  thread-safe and non-blocking; it shall not release a LoLa sample directly from this callback thread.
 - An empty payload is released before the call returns.
 
 The transport contract test uses a fake release callback and does not verify io-sock mbuf or driver behavior.
+The host-side page-fragment test verifies fragment sizing at virtual page boundaries, not physical contiguity or NIC
+behavior.
 
 Sequences
 """""""""

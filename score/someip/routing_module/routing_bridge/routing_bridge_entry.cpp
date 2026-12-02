@@ -125,3 +125,9 @@ extern "C" void someip_routing_datagram(const unsigned short local_port,
     std::copy_n(sender_ip, sender.address.size(), sender.address.begin());
     Bridge()->OnUdpDatagram(local_port, sender, packet, size);
 }
+
+extern "C" void someip_routing_release_payload(void* const context)
+{
+    const auto* const release_context = static_cast<const someip_payload_release_context*>(context);
+    release_context->release(release_context->owner);
+}

@@ -46,6 +46,11 @@
 
 extern "C" void someip_routing_log_with_unknown_severity(void);
 
+extern "C" void CountPayloadReleases(void* const owner)
+{
+    ++*static_cast<std::size_t*>(owner);
+}
+
 namespace
 {
 
@@ -361,6 +366,20 @@ TEST_F(RoutingBridgeTest, RejectsUnsupportedTransmitCommands)
     EXPECT_EQ(bridge_.RemoveLocalService(service_instance), CommandResult::kRejected);
     EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
     EXPECT_EQ(bridge_.RemoveRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
+}
+
+TEST(PayloadReleaseDispatcherTest, CallsTheRoutingOwnedReleaseHandler)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "a routing-owned payload release descriptor",
+          "the transport invokes the payload release dispatcher",
+          "the descriptor release handler receives its owner context");
+    std::size_t release_count{0U};
+    someip_payload_release_context context{CountPayloadReleases, &release_count};
+
+    someip_routing_release_payload(&context);
+
+    EXPECT_EQ(release_count, 1U);
 }
 
 TEST(ModuleConfigDirectoryTest, IsTheEtcDirectoryNextToTheModuleDirectory)
