@@ -63,6 +63,12 @@ cc_library(
 )
 
 cc_library(
+    name = "qnx_page_fragments",
+    hdrs = ["qnx/page_fragments.h"],
+    visibility = ["//score/someip/routing_module:__subpackages__"],
+)
+
+cc_library(
     name = "qnx_transport",
     srcs = ["qnx/transport.c"],
     hdrs = ["qnx/transport.h"],
@@ -72,6 +78,7 @@ cc_library(
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":log",
+        ":qnx_page_fragments",
         ":qnx_wakeup_signal",
         ":udp_transport_api",
     ],
@@ -188,6 +195,12 @@ cc_unit_test(
     ],
 )
 
+cc_unit_test(
+    name = "qnx_page_fragments_test",
+    srcs = ["qnx_page_fragments_test.cpp"],
+    deps = [":qnx_page_fragments"],
+)
+
 unit(
     name = "udp_transport",
     design_name = "UdpTransport",
@@ -197,10 +210,11 @@ unit(
     tests = select({
         "@platforms//os:linux": [
             ":linux_transport_test_linux",
+            ":qnx_page_fragments_test_linux",
             ":udp_packet_reader_test_linux",
             ":udp_transport_send_contract_test_linux",
         ],
-        "//conditions:default": [],
+        "//conditions:default": [":qnx_page_fragments_test_linux"],
     }),
     unit_design = ["//score/someip/routing_module/udp_transport/dependability:udp_transport_unit_design"],
     visibility = [

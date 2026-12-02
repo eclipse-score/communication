@@ -501,7 +501,15 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitAttachment
     version: '1'
     description: The routing module shall attach LoLa payload storage to network packets without a module-level payload copy.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/QnxPageFragmentTest:LeavesAnInPagePayloadInOneFragment
+        given: a payload that fits within one memory page
+        when: the QNX transport determines its page-bounded fragment
+        then: the fragment covers the full payload
+      - uid: //score/someip/routing_module/QnxPageFragmentTest:SplitsAFragmentAtTheNextPageBoundary
+        given: a payload beginning three bytes before a 4096-byte page boundary
+        when: the QNX transport determines the next page-bounded fragment
+        then: the first fragment is three bytes and the remaining bytes start at the next page
   - id: RoutingModule.CR_RoutingModule_TransmitBacklog
     version: '1'
     description: If a local event has more new LoLa samples than the routing module can still hold for that event, the routing module shall send the newest of these samples and skip the older ones.
@@ -518,6 +526,10 @@ requirements:
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
     test_cases:
+      - uid: //score/someip/routing_module/PayloadReleaseDispatcherTest:CallsTheRoutingOwnedReleaseHandler
+        given: a routing-owned payload release descriptor
+        when: the transport invokes the payload release dispatcher
+        then: the descriptor release handler receives its owner context
       - uid: //score/someip/routing_module/UdpTransportSendContractTest:AllowsReleaseFromAnotherThread
         given: a send whose network release callback may run on another thread
         when: the fake network stack releases the retained payload from a worker thread
