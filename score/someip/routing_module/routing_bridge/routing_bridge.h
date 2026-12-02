@@ -13,9 +13,9 @@
 #ifndef SCORE_SOMEIP_ROUTING_MODULE_ROUTING_BRIDGE_ROUTING_BRIDGE_H
 #define SCORE_SOMEIP_ROUTING_MODULE_ROUTING_BRIDGE_ROUTING_BRIDGE_H
 
-#include "score/someip/routing_module/notification_handler/notification_handler.h"
 #include "score/someip/routing_module/routing_manager/i_routing_command_handler.h"
 #include "score/someip/routing_module/routing_manager/routing_manager.h"
+#include "score/someip/routing_module/rx_handler/rx_handler.h"
 
 #include "score/message_passing/i_server_factory.h"
 #include "score/os/errno.h"
@@ -30,11 +30,12 @@ namespace score::someip::routing_module
 {
 
 /// Connects the C transport with the C++ routing module; routing state is accessed on the data-path thread only.
-class RoutingBridge final
+/// Applies the routing commands of the RoutingManager to the RX and TX handlers.
+class RoutingBridge final : public IRoutingCommandHandler
 {
   public:
     explicit RoutingBridge(score::message_passing::IServerFactory& server_factory) noexcept;
-    ~RoutingBridge() noexcept;
+    ~RoutingBridge() noexcept override;
     RoutingBridge(const RoutingBridge&) = delete;
     RoutingBridge(RoutingBridge&&) = delete;
     RoutingBridge& operator=(const RoutingBridge&) = delete;
@@ -52,8 +53,22 @@ class RoutingBridge final
                        const void* packet,
                        std::uint32_t size) noexcept;
 
+    CommandResult AddRemoteService(const routing_control_protocol::Message& command) noexcept override;
+    CommandResult RemoveRemoteService(ServiceInstance service_instance) noexcept override;
+    CommandResult AddLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept override;
+    CommandResult RemoveLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept override;
+    CommandResult AddLocalService(const routing_control_protocol::Message& command) noexcept override;
+    CommandResult RemoveLocalService(ServiceInstance service_instance) noexcept override;
+    CommandResult AddRemoteSubscription(ServiceInstance service_instance,
+                                        std::uint16_t event,
+                                        Endpoint subscriber) noexcept override;
+    CommandResult RemoveRemoteSubscription(ServiceInstance service_instance,
+                                           std::uint16_t event,
+                                           Endpoint subscriber) noexcept override;
+    void RemoveAll() noexcept override;
+
   private:
-    NotificationHandler notification_handler_;
+    RxHandler rx_handler_;
     RoutingManager routing_manager_;
 };
 

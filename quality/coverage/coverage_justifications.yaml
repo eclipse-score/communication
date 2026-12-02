@@ -204,7 +204,7 @@ justifications:
       has used binding_ (or on the mock path, which returns earlier), and is cleared on move. So binding_ is never
       null here and the assert-failure path is unreachable.
 
-  - id: notification-handler-invalid-lola-specifier
+  - id: rx-handler-invalid-lola-specifier
     category: defensive_programming
     platforms: [linux, qnx]
     reason: >-
@@ -212,11 +212,11 @@ justifications:
       the canonical someip/<service>/<instance> form. Those typed inputs cannot produce an invalid specifier, so this
       defensive error path is unreachable without changing the mapping contract.
 
-  - id: notification-handler-offer-service-failure
+  - id: rx-handler-offer-service-failure
     category: other
     platforms: [linux, qnx]
     reason: >-
-      NotificationHandler owns a concrete GenericSkeleton and has no injection point for making OfferService() fail.
+      RxHandler owns a concrete GenericSkeleton and has no injection point for making OfferService() fail.
       GenericSkeletonTest.OfferServiceReturnsErrorIfBindingFails verifies that OfferService() propagates a binding
       failure. Exercising this caller branch would require adding a test-only skeleton factory seam, so the existing
       lower-level failure test is accepted for this defensive propagation path.
@@ -255,7 +255,7 @@ justifications:
       branch is a defensive fallback to the previous timestamp for an OS clock-call failure; deterministically
       triggering it would require interposing the system call or adding clock injection to this low-level C helper.
 
-  - id: notification-handler-lola-event-map-miss
+  - id: rx-handler-lola-event-map-miss
     category: defensive_programming
     platforms: [linux, qnx]
     reason: >-
@@ -263,11 +263,11 @@ justifications:
       GetEvents() exposes that same event map, so a requested event missing from the map is unreachable unless the
       GenericSkeleton contract is violated.
 
-  - id: notification-handler-unoffered
+  - id: rx-handler-unoffered
     category: other
     platforms: [linux, qnx]
     reason: >-
-      These guards handle a RemoteService retained after OfferService() fails. NotificationHandler owns a concrete
+      These guards handle a RemoteService retained after OfferService() fails. RxHandler owns a concrete
       GenericSkeleton and cannot inject that failure; the handler-level offer failure is already justified separately,
       and GenericSkeleton tests cover lower-level failure propagation. Reaching these follow-on states would require
       introducing the same test-only injection seam.

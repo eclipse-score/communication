@@ -326,6 +326,43 @@ TEST_F(RoutingBridgeTest, AppliesRoutingCommandsOnPollAndForwardsReceivedNotific
     EXPECT_EQ(payloads.front(), payload);
 }
 
+TEST_F(RoutingBridgeTest, AppliesReceiveCommandsToTheRxHandler)
+{
+    Trace("RoutingModule.CR_RoutingModule_AddRemoteService,RoutingModule.CR_RoutingModule_RemoveRemoteService",
+          "a routing bridge",
+          "remote services and a local subscription are added and removed, also by removing all routing state",
+          "the remote service is offered in LoLa while it is added and its offer stops with each removal");
+    const ServiceInstance service_instance{Service(), kInstance};
+
+    ASSERT_EQ(bridge_.AddRemoteService(AddRemoteService()), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.AddLocalSubscription(service_instance, kEvent), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveLocalSubscription(service_instance, kEvent), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 1U);
+    EXPECT_EQ(bridge_.RemoveRemoteService(service_instance), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 0U);
+
+    ASSERT_EQ(bridge_.AddRemoteService(AddRemoteService()), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 1U);
+    bridge_.RemoveAll();
+    EXPECT_EQ(FindLolaOffers(), 0U);
+}
+
+TEST_F(RoutingBridgeTest, RejectsUnsupportedTransmitCommands)
+{
+    Trace("RoutingModule.CR_RoutingModule_InvalidControl",
+          "a routing module whose transmit commands are not supported",
+          "the controller requests local service and remote subscription changes",
+          "each unsupported command is rejected");
+    routing_control_protocol::Message local_service = AddRemoteService();
+    local_service.opcode = routing_control_protocol::Opcode::kAddLocalService;
+    const ServiceInstance service_instance{Service(), kInstance};
+
+    EXPECT_EQ(bridge_.AddLocalService(local_service), CommandResult::kRejected);
+    EXPECT_EQ(bridge_.RemoveLocalService(service_instance), CommandResult::kRejected);
+    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
+    EXPECT_EQ(bridge_.RemoveRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
+}
+
 TEST(ModuleConfigDirectoryTest, IsTheEtcDirectoryNextToTheModuleDirectory)
 {
     EXPECT_EQ(ModuleConfigDirectory("/opt/someip/bin/mods-someip-routing.so"), "/opt/someip/bin/../etc");

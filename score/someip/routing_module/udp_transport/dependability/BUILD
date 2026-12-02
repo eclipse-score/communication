@@ -15,12 +15,14 @@ load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit_design")
 unit_design(
     name = "udp_transport_unit_design",
     dynamic = [
-        "linux_transport_sequence.puml",
-        "udp_transport_receive_sequence.puml",
+        "linux_transport_receive_sequence.puml",
+        "qnx_transport_receive_sequence.puml",
+        "qnx_transport_send_sequence.puml",
     ],
     static = [
         "udp_transport_class.puml",
         "udp_transport_class.rst",
+        "qnx_transport.rst",
         "linux_transport.rst",
     ],
     visibility = ["//score/someip/routing_module/udp_transport:__pkg__"],

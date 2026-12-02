@@ -22,7 +22,11 @@ requirements:
     version: '1'
     description: The routing module shall install a receive path for a valid remote service supplied by the controller.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerTest:OffersARemoteServiceAsLolaServiceInstance
+      - uid: //score/someip/routing_module/RoutingBridgeTest:AppliesReceiveCommandsToTheRxHandler
+        given: a routing bridge
+        when: remote services and a local subscription are added and removed, also by removing all routing state
+        then: the remote service is offered in LoLa while it is added and its offer stops with each removal
+      - uid: //score/someip/routing_module/RxHandlerTest:OffersARemoteServiceAsLolaServiceInstance
         given: a remote service instance whose LoLa service instance is configured
         when: the controller adds the remote service
         then: its local UDP port is opened and someip/<service>/<instance> is offered in LoLa with one LoLa event per SOME/IP event
@@ -34,7 +38,7 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: one datagram carries empty, maximum-size and short notifications
         then: all three notifications are delivered in order with their original payloads
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a UDP datagram with an empty notification, a response, a 1400-byte notification and a 3-byte notification is received
         then: the three notifications are forwarded into LoLa in order and the response is skipped
@@ -110,10 +114,6 @@ requirements:
     version: '1'
     description: The routing module shall remove its complete routing state when the controller disconnects.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerTest:StopsTheLolaOfferOfRemovedRemoteServices
-        given: two remote service instances offered in LoLa
-        when: the controller removes one of them, adds it again, and then all routing state is removed
-        then: the removed instance is not offered in LoLa until it is added again, and removing all routing state stops both LoLa offers
       - uid: //score/someip/routing_module/RoutingManagerMessagePassingTest:AppliesCommandsReceivedOverMessagePassing
         given: a started routing manager and an SD daemon client using score::message_passing
         when: the client sends two routing commands, the commands are processed, and the client then disconnects
@@ -130,6 +130,10 @@ requirements:
         given: a connected SD daemon with two queued routing commands
         when: the daemon disconnects without announcing its shutdown and the pending commands are processed
         then: the queued commands are discarded and all routing state is removed
+      - uid: //score/someip/routing_module/RxHandlerTest:StopsTheLolaOfferOfRemovedRemoteServices
+        given: two remote service instances offered in LoLa
+        when: the controller removes one of them, adds it again, and then all routing state is removed
+        then: the removed instance is not offered in LoLa until it is added again, and removing all routing state stops both LoLa offers
   - id: RoutingModule.CR_RoutingModule_ControllerShutdown
     version: '1'
     description: The routing module shall remove its complete routing state when the controller announces its shutdown, and shall log an announced shutdown differently from an unexpected disconnect.
@@ -142,11 +146,11 @@ requirements:
     version: '1'
     description: The routing module shall copy each accepted RX payload directly from network packet storage into its allocated LoLa sample.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:DropsNotificationWhenPayloadCopyFails
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:DropsNotificationWhenPayloadCopyFails
         given: a subscribed event and a fake UDP packet whose payload read fails
         when: a notification is received, then a later payload read succeeds
         then: the failed payload is not published and the later notification is delivered unchanged
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa and a fake UDP packet
         when: a UDP datagram with a notification of the event is received
         then: a LoLa sample carries payload length, session ID, interface version, message type and the unchanged payload, copied once from the fake packet
@@ -166,7 +170,7 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: one datagram carries empty, maximum-size and short notifications
         then: all three notifications are delivered in order with their original payloads
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a UDP datagram with an empty notification, a response, a 1400-byte notification and a 3-byte notification is received
         then: the three notifications are forwarded into LoLa in order and the response is skipped
@@ -182,14 +186,14 @@ requirements:
     version: '1'
     description: The routing module shall log recurring errors as aggregated occurrences at a configurable maximum frequency per error condition.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:LimitsEachDropReasonIndependently
-        given: a subscribed event and fixed per-reason RX drop log limiters
-        when: bursts of notifications with different drop reasons are received
-        then: one warning or error is logged per reason and no sample is forwarded
       - uid: //score/someip/routing_module/RoutingLogLimiterTest:SuppressionCountSaturatesAndClockRollbackStaysSuppressed
         given: an initialized routing log limiter with a one-second interval
         when: repeated events arrive inside the interval, including after the clock moves backwards
         then: logging remains suppressed, the suppression count saturates, and the next interval reports it
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:LimitsEachDropReasonIndependently
+        given: a subscribed event and fixed per-reason RX drop log limiters
+        when: bursts of notifications with different drop reasons are received
+        then: one warning or error is logged per reason and no sample is forwarded
   - id: RoutingModule.CR_RoutingModule_FieldCacheRelease
     version: '1'
     description: The routing module shall release its cached field values when their local service is removed.
@@ -202,19 +206,7 @@ requirements:
     version: '1'
     description: The routing module shall reject invalid routing commands without changing routing state.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
-        given: a remote service instance offered in LoLa
-        when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
-        then: repeated additions and the removal are applied, the other subscriptions are rejected
-      - uid: //score/someip/routing_module/NotificationHandlerTest:RejectsInvalidRemoteServices
-        given: remote services with UDP port 0, without a configured LoLa service instance, or whose local UDP port cannot be opened
-        when: the controller adds them
-        then: each command is rejected and no LoLa service instance is offered
-      - uid: //score/someip/routing_module/NotificationHandlerTest:RejectsRemoteServiceWhenItsLolaInstanceIsAlreadyOffered
-        given: the configured LoLa service instance is already offered by another skeleton
-        when: the controller adds a remote service for that instance
-        then: the routing command is rejected and no routing service is offered
-      - uid: //score/someip/routing_module/NotificationHandlerTest:RejectsUnsupportedTransmitCommands
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RejectsUnsupportedTransmitCommands
         given: a routing module whose transmit commands are not supported
         when: the controller requests local service and remote subscription changes
         then: each unsupported command is rejected
@@ -226,6 +218,18 @@ requirements:
         given: a routing command handler that rejects the first of two routing commands
         when: the pending commands are processed
         then: the second command is applied as well
+      - uid: //score/someip/routing_module/RxHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
+        given: a remote service instance offered in LoLa
+        when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
+        then: repeated additions and the removal are applied, the other subscriptions are rejected
+      - uid: //score/someip/routing_module/RxHandlerTest:RejectsInvalidRemoteServices
+        given: remote services with UDP port 0, without a configured LoLa service instance, or whose local UDP port cannot be opened
+        when: the controller adds them
+        then: each command is rejected and no LoLa service instance is offered
+      - uid: //score/someip/routing_module/RxHandlerTest:RejectsRemoteServiceWhenItsLolaInstanceIsAlreadyOffered
+        given: the configured LoLa service instance is already offered by another skeleton
+        when: the controller adds a remote service for that instance
+        then: the routing command is rejected and no routing service is offered
   - id: RoutingModule.CR_RoutingModule_InvalidFraming
     version: '1'
     description: The routing module shall reject malformed SOME/IP notification framing.
@@ -234,11 +238,11 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: a notification with an invalid SOME/IP length arrives
         then: it is dropped and a later matching notification is delivered
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:DropsFailedHeaderReadAndInvalidHeader
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:DropsFailedHeaderReadAndInvalidHeader
         given: a locally subscribed event and a fake UDP packet
         when: the header copy fails or a complete header has an invalid protocol version
         then: neither notification is forwarded
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:DropsOversizedPayloadsAndTheRestOfMalformedDatagrams
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:DropsOversizedPayloadsAndTheRestOfMalformedDatagrams
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a datagram with a 1401-byte notification followed by a valid one, and a datagram with a valid notification followed by a truncated SOME/IP header are received
         then: the oversized notification and the truncated rest are dropped, the valid notifications are forwarded
@@ -286,18 +290,18 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: the subscription is removed and later restored
         then: notifications are dropped while unsubscribed and delivered after restoration
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
-        given: a locally subscribed SOME/IP event of a remote service offered in LoLa
-        when: notifications arrive on another local UDP port, from another IPv4 address or UDP port, for another service, for an event the remote service does not have or a not subscribed event, after the local subscription is removed, and after the remote service is removed
-        then: none of them is forwarded into LoLa, while a matching notification is
-      - uid: //score/someip/routing_module/NotificationHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
-        given: a remote service instance offered in LoLa
-        when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
-        then: repeated additions and the removal are applied, the other subscriptions are rejected
       - uid: //score/someip/routing_module/RoutingBridgeTest:AppliesRoutingCommandsOnPollAndForwardsReceivedNotificationsIntoLola
         given: a started routing bridge with a connected SD daemon
         when: the SD daemon adds a remote service and a local subscription of one of its events, the data-path thread polls, and a UDP datagram with a notification of the event is received
         then: each routing command wakes the data-path thread, the commands take effect with the poll only, and the notification is published in LoLa
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
+        given: a locally subscribed SOME/IP event of a remote service offered in LoLa
+        when: notifications arrive on another local UDP port, from another IPv4 address or UDP port, for another service, for an event the remote service does not have or a not subscribed event, after the local subscription is removed, and after the remote service is removed
+        then: none of them is forwarded into LoLa, while a matching notification is
+      - uid: //score/someip/routing_module/RxHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
+        given: a remote service instance offered in LoLa
+        when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
+        then: repeated additions and the removal are applied, the other subscriptions are rejected
   - id: RoutingModule.CR_RoutingModule_LolaMapping
     version: '1'
     description: The routing module shall map notifications to configured LoLa service-instance events in both RX and TX directions.
@@ -310,11 +314,11 @@ requirements:
         given: SOME/IP service, instance and event IDs
         when: their LoLa instance specifier and event name are formed
         then: the IDs appear as four-digit lowercase hexadecimal numbers
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa and a fake UDP packet
         when: a UDP datagram with a notification of the event is received
         then: a LoLa sample carries payload length, session ID, interface version, message type and the unchanged payload, copied once from the fake packet
-      - uid: //score/someip/routing_module/NotificationHandlerTest:OffersARemoteServiceAsLolaServiceInstance
+      - uid: //score/someip/routing_module/RxHandlerTest:OffersARemoteServiceAsLolaServiceInstance
         given: a remote service instance whose LoLa service instance is configured
         when: the controller adds the remote service
         then: its local UDP port is opened and someip/<service>/<instance> is offered in LoLa with one LoLa event per SOME/IP event
@@ -334,7 +338,7 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: a SOME/IP response arrives
         then: it is dropped and a later matching notification is delivered
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a UDP datagram with an empty notification, a response, a 1400-byte notification and a 3-byte notification is received
         then: the three notifications are forwarded into LoLa in order and the response is skipped
@@ -354,7 +358,7 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: a notification with a 1401-byte payload arrives
         then: it is dropped and a later matching notification is delivered
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:DropsOversizedPayloadsAndTheRestOfMalformedDatagrams
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:DropsOversizedPayloadsAndTheRestOfMalformedDatagrams
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a datagram with a 1401-byte notification followed by a valid one, and a datagram with a valid notification followed by a truncated SOME/IP header are received
         then: the oversized notification and the truncated rest are dropped, the valid notifications are forwarded
@@ -366,7 +370,7 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: one datagram carries empty, maximum-size and short notifications
         then: all three notifications are delivered in order with their original payloads
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsConcatenatedEmptyAndMaximumSizeNotifications
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a UDP datagram with an empty notification, a response, a 1400-byte notification and a 3-byte notification is received
         then: the three notifications are forwarded into LoLa in order and the response is skipped
@@ -378,7 +382,7 @@ requirements:
         given: a Linux UDP transport with a remote service and local event subscription
         when: a matching SOME/IP notification arrives over loopback UDP
         then: the routing bridge publishes the original payload and metadata into LoLa
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa and a fake UDP packet
         when: a UDP datagram with a notification of the event is received
         then: a LoLa sample carries payload length, session ID, interface version, message type and the unchanged payload, copied once from the fake packet
@@ -394,7 +398,7 @@ requirements:
         given: a Linux UDP transport with a remote service and local event subscription
         when: a matching SOME/IP notification arrives over loopback UDP
         then: the routing bridge publishes the original payload and metadata into LoLa
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsTheNotificationMetadataAndPayloadIntoLola
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa and a fake UDP packet
         when: a UDP datagram with a notification of the event is received
         then: a LoLa sample carries payload length, session ID, interface version, message type and the unchanged payload, copied once from the fake packet
@@ -422,11 +426,11 @@ requirements:
         given: a subscribed event with an active Linux UDP receive route
         when: a notification arrives from a different source port
         then: it is dropped and a later matching notification is delivered
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: notifications arrive on another local UDP port, from another IPv4 address or UDP port, for another service, for an event the remote service does not have or a not subscribed event, after the local subscription is removed, and after the remote service is removed
         then: none of them is forwarded into LoLa, while a matching notification is
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:SelectsTheMatchingReceivePathAmongServiceInstances
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:SelectsTheMatchingReceivePathAmongServiceInstances
         given: two LoLa-offered instances of one SOME/IP service with distinct UDP receive routes
         when: a notification arrives on the second instance's local port and sender endpoint
         then: only the second instance receives the notification
@@ -434,7 +438,7 @@ requirements:
     version: '1'
     description: The routing module shall drop a received notification when no LoLa sample slot is available.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:DropsNotificationsWhileNoLolaSampleSlotIsFree
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:DropsNotificationsWhileNoLolaSampleSlotIsFree
         given: a LoLa consumer that holds all sample slots of a locally subscribed event
         when: another notification of the event is received, then the consumer releases its samples and one more notification is received
         then: the notification without free slot is dropped and the one after the release is forwarded
@@ -450,11 +454,15 @@ requirements:
     version: '1'
     description: The routing module shall stop RX delivery from a remote service when the controller removes it.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
+      - uid: //score/someip/routing_module/RoutingBridgeTest:AppliesReceiveCommandsToTheRxHandler
+        given: a routing bridge
+        when: remote services and a local subscription are added and removed, also by removing all routing state
+        then: the remote service is offered in LoLa while it is added and its offer stops with each removal
+      - uid: //score/someip/routing_module/RxHandlerReceiveTest:ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: notifications arrive on another local UDP port, from another IPv4 address or UDP port, for another service, for an event the remote service does not have or a not subscribed event, after the local subscription is removed, and after the remote service is removed
         then: none of them is forwarded into LoLa, while a matching notification is
-      - uid: //score/someip/routing_module/NotificationHandlerTest:StopsTheLolaOfferOfRemovedRemoteServices
+      - uid: //score/someip/routing_module/RxHandlerTest:StopsTheLolaOfferOfRemovedRemoteServices
         given: two remote service instances offered in LoLa
         when: the controller removes one of them, adds it again, and then all routing state is removed
         then: the removed instance is not offered in LoLa until it is added again, and removing all routing state stops both LoLa offers
@@ -466,6 +474,10 @@ requirements:
         given: an SD daemon that connected and disconnected
         when: a client connects
         then: the client is accepted
+      - uid: //score/someip/routing_module/RoutingManagerTest:IgnoresDisconnectFromClientWithoutAcceptedMarker
+        given: a connected SD daemon and a second client with no accepted user-data marker
+        when: the second client is rejected and then disconnects
+        then: the rejected client's disconnect does not remove routing state
       - uid: //score/someip/routing_module/RoutingManagerTest:RejectsSecondClientWhileTheDaemonIsConnected
         given: a connected SD daemon
         when: a second client connects and later disconnects
@@ -474,7 +486,7 @@ requirements:
     version: '1'
     description: The routing module shall treat repeated additions of an existing subscription as idempotent.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
+      - uid: //score/someip/routing_module/RxHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
         given: a remote service instance offered in LoLa
         when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
         then: repeated additions and the removal are applied, the other subscriptions are rejected
@@ -502,7 +514,11 @@ requirements:
     version: '2'
     description: The routing module shall reject a routing command that would let one received notification match more than one local service instance.
     test_cases:
-      - uid: //score/someip/routing_module/NotificationHandlerTest:RejectsRemoteServicesWhoseUdpRouteIsUsedByAnotherInstance
+      - uid: //score/someip/routing_module/RxHandlerTest:RejectsRemoteServicesWhoseUdpRouteIsUsedByAnotherInstance
         given: an offered remote service instance received on a local UDP port from a remote endpoint
         when: another instance of the service is added for the same local UDP port and remote endpoint, and then for another local UDP port
         then: the first addition is rejected without a LoLa offer, the second one is applied
+      - uid: //score/someip/routing_module/RxHandlerTest:StopsSearchingReceiveRoutesAtTheNextServiceId
+        given: two configured service IDs with a remote instance offered for the lower service ID
+        when: another instance of the lower service ID is added with a distinct receive route
+        then: the higher service ID does not cause a route collision and the new instance is offered
