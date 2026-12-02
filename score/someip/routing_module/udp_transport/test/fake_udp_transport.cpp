@@ -77,9 +77,9 @@ bool FakeUdpTransport::ReleasePending(const std::size_t index) noexcept
 }
 
 int FakeUdpTransport::Send(const unsigned short local_port,
-                           const unsigned char destination_ip[4],
+                           const unsigned char* const destination_ip,
                            const unsigned short destination_port,
-                           const unsigned char header[16],
+                           const unsigned char* const header,
                            const unsigned char* const payload,
                            const unsigned int payload_size,
                            void* const context)
@@ -120,9 +120,9 @@ FakeUdpTransport& FakeUdpTransport::Active() noexcept
 }  // namespace score::someip::routing_module::test
 
 extern "C" int someip_transport_send_datagram(const unsigned short local_port,
-                                              const unsigned char destination_ip[4],
+                                              const unsigned char* const destination_ip,
                                               const unsigned short destination_port,
-                                              const unsigned char header[16],
+                                              const unsigned char* const header,
                                               const unsigned char* const payload,
                                               const unsigned int payload_size,
                                               void* const context)

@@ -13,7 +13,7 @@
 #ifndef SCORE_SOMEIP_ROUTING_MODULE_RX_HANDLER_SOMEIP_DATAGRAM_PARSER_H
 #define SCORE_SOMEIP_ROUTING_MODULE_RX_HANDLER_SOMEIP_DATAGRAM_PARSER_H
 
-#include "score/someip/routing_module/someip_header/someip_message_header_parser.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 
 #include <score/expected.hpp>
 #include <score/span.hpp>

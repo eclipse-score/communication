@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include "score/someip/routing_module/rx_handler/someip_datagram_parser.h"
-#include "score/someip/routing_module/someip_header/someip_message_header_parser.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 
 #include <gtest/gtest.h>
 

@@ -10,7 +10,9 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/someip/routing_module/someip_header/someip_message_header_parser.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
+
+#include <limits>
 
 namespace score::someip::routing_module
 {
@@ -40,6 +42,20 @@ std::uint32_t Read32(const score::cpp::span<const std::uint8_t> bytes, const std
     return (static_cast<std::uint32_t>(bytes[offset]) << 24U) |
            (static_cast<std::uint32_t>(bytes[offset + 1U]) << 16U) |
            (static_cast<std::uint32_t>(bytes[offset + 2U]) << 8U) | static_cast<std::uint32_t>(bytes[offset + 3U]);
+}
+
+void Write16(const score::cpp::span<std::uint8_t> bytes, const std::size_t offset, const std::uint16_t value) noexcept
+{
+    bytes[offset] = static_cast<std::uint8_t>(value >> 8U);
+    bytes[offset + 1U] = static_cast<std::uint8_t>(value);
+}
+
+void Write32(const score::cpp::span<std::uint8_t> bytes, const std::size_t offset, const std::uint32_t value) noexcept
+{
+    bytes[offset] = static_cast<std::uint8_t>(value >> 24U);
+    bytes[offset + 1U] = static_cast<std::uint8_t>(value >> 16U);
+    bytes[offset + 2U] = static_cast<std::uint8_t>(value >> 8U);
+    bytes[offset + 3U] = static_cast<std::uint8_t>(value);
 }
 
 }  // namespace
@@ -78,6 +94,27 @@ score::cpp::expected<SomeipMessageHeader, SomeipHeaderParseError> SomeipMessageH
                                header[kReturnCodeOffset],
                                length + kLengthFieldSize + kLengthOffset,
                                payload_size};
+}
+
+bool SomeipMessageHeaderWriter::Write(const SomeipMessageHeader& header,
+                                      const score::cpp::span<std::uint8_t> bytes) noexcept
+{
+    if ((bytes.size() != kSomeipHeaderSize) ||
+        (header.payload_size > (std::numeric_limits<std::uint32_t>::max() - kSomeipMinimumLength)))
+    {
+        return false;
+    }
+
+    Write16(bytes, 0U, header.service_id);
+    Write16(bytes, 2U, header.method_or_event_id);
+    Write32(bytes, 4U, static_cast<std::uint32_t>(header.payload_size) + kSomeipMinimumLength);
+    Write16(bytes, 8U, header.client_id);
+    Write16(bytes, 10U, header.session_id);
+    bytes[12U] = header.protocol_version;
+    bytes[13U] = header.interface_version;
+    bytes[14U] = header.message_type;
+    bytes[15U] = header.return_code;
+    return true;
 }
 
 }  // namespace score::someip::routing_module

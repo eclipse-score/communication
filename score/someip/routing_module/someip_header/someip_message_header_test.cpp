@@ -10,12 +10,13 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/someip/routing_module/someip_header/someip_message_header_parser.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <cstdint>
+#include <limits>
 
 namespace score::someip::routing_module
 {
@@ -170,6 +171,39 @@ TEST(SomeipMessageHeaderParserTest, LeavesMessageTypeFilteringToTheCaller)
 
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(parsed->message_type, kResponseMessageType);
+}
+
+TEST(SomeipMessageHeaderWriterTest, EncodesAllFieldsInNetworkByteOrder)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitHeader",
+          "a notification with a four-byte payload and nonzero header fields",
+          "the SOME/IP header is written",
+          "all fields and the payload length are encoded in network byte order");
+    const SomeipMessageHeader message{0x1234U, 0x8001U, 0xABCDU, 0x5678U, 1U, 3U, 2U, 4U, 20U, 4U};
+    Header header{};
+
+    ASSERT_TRUE(SomeipMessageHeaderWriter::Write(message, header));
+
+    const Header expected{0x12U, 0x34U, 0x80U, 0x01U, 0U, 0U, 0U, 12U, 0xABU, 0xCDU, 0x56U, 0x78U, 1U, 3U, 2U, 4U};
+    EXPECT_EQ(header, expected);
+    const auto parsed = SomeipMessageHeaderParser::Parse(header, 20U);
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_EQ(parsed->payload_size, 4U);
+}
+
+TEST(SomeipMessageHeaderWriterTest, RejectsInvalidOutputOrLength)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitHeader",
+          "an undersized header buffer or a payload length exceeding the wire format",
+          "the SOME/IP header is written",
+          "the writer rejects the input without modifying the header buffer");
+    SomeipMessageHeader message{1U, 2U, 0U, 1U, 1U, 1U, 2U, 0U, 16U, 0U};
+    Header header{};
+    EXPECT_FALSE(SomeipMessageHeaderWriter::Write(message, {header.data(), header.size() - 1U}));
+    message.payload_size =
+        static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) - kSomeipMinimumLength + 1U;
+    EXPECT_FALSE(SomeipMessageHeaderWriter::Write(message, header));
+    EXPECT_EQ(header, Header{});
 }
 
 }  // namespace

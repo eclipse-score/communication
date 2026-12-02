@@ -21,7 +21,7 @@ cc_library(
     hdrs = ["someip_datagram_parser.h"],
     visibility = ["//score/someip/routing_module/rx_handler:__pkg__"],
     deps = [
-        "//score/someip/routing_module/someip_header:someip_message_header_parser",
+        "//score/someip/routing_module/someip_header:someip_message_header",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -31,7 +31,7 @@ cc_unit_test(
     srcs = ["someip_datagram_parser_test.cpp"],
     deps = [
         ":someip_datagram_parser",
-        "//score/someip/routing_module/someip_header:someip_message_header_parser",
+        "//score/someip/routing_module/someip_header:someip_message_header",
     ],
 )
 
@@ -46,7 +46,7 @@ cc_library(
         "//score/someip/routing_control_protocol",
         "//score/someip/routing_module/lola_mapping",
         "//score/someip/routing_module/routing_manager:i_routing_command_handler",
-        "//score/someip/routing_module/someip_header:someip_message_header_parser",
+        "//score/someip/routing_module/someip_header:someip_message_header",
         "//score/someip/routing_module/udp_transport:log",
         "//score/someip/routing_module/udp_transport:udp_packet_reader",
         "//score/someip/routing_module/udp_transport:udp_transport_api",

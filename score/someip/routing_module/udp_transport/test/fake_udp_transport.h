@@ -52,9 +52,9 @@ class FakeUdpTransport final
     [[nodiscard]] static FakeUdpTransport& Active() noexcept;
 
     int Send(unsigned short local_port,
-             const unsigned char destination_ip[4],
+             const unsigned char* destination_ip,
              unsigned short destination_port,
-             const unsigned char header[16],
+             const unsigned char* header,
              const unsigned char* payload,
              unsigned int payload_size,
              void* context);

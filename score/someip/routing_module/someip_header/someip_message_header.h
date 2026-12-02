@@ -10,8 +10,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_PARSER_H
-#define SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_PARSER_H
+#ifndef SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_H
+#define SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_H
 
 #include <score/expected.hpp>
 #include <score/span.hpp>
@@ -58,6 +58,12 @@ class SomeipMessageHeaderParser final
         std::size_t bytes_remaining_in_datagram) noexcept;
 };
 
+class SomeipMessageHeaderWriter final
+{
+  public:
+    [[nodiscard]] static bool Write(const SomeipMessageHeader& header, score::cpp::span<std::uint8_t> bytes) noexcept;
+};
+
 }  // namespace score::someip::routing_module
 
-#endif  // SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_PARSER_H
+#endif  // SCORE_SOMEIP_ROUTING_MODULE_SOMEIP_HEADER_SOMEIP_MESSAGE_HEADER_H

@@ -13,6 +13,7 @@
 #include "score/someip/routing_module/tx_handler/tx_handler.h"
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 #include "score/someip/routing_module/udp_transport/test/fake_udp_transport.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
@@ -348,6 +349,131 @@ TEST_F(TxHandlerTest, DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransp
     handler_.ProcessPendingSamples();
     EXPECT_EQ(transport_.DatagramCount(), 1U);
     EXPECT_EQ(transport_.PendingCount(), 0U);
+}
+
+TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
+{
+    Trace(
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_InitialFieldValue,"
+        "RoutingModule.CR_RoutingModule_TransmitHeader,RoutingModule.CR_RoutingModule_TransmitSessionId",
+        "an offered field provider and one remote subscriber",
+        "the field is published, a second subscriber is added and renewed, and another value is published",
+        "replay uses a new session and both subscribers get the next notification with the same session");
+    auto provider = LocalProvider::Create();
+    ASSERT_NE(provider, nullptr);
+    Message command = AddLocalService();
+    command.fields.push_back(kEvent);
+    const ServiceInstance service_instance{Service(), kInstance};
+    ASSERT_EQ(handler_.AddLocalService(command), score::someip::routing_module::CommandResult::kApplied);
+    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+    while (!provider->HasProxySubscriber() && (std::chrono::steady_clock::now() < deadline))
+    {
+        handler_.ProcessPendingSamples();
+        std::this_thread::yield();
+    }
+    ASSERT_TRUE(provider->HasProxySubscriber());
+
+    EventSample sample{};
+    sample.size = 2U;
+    sample.payload[0U] = 0xA1U;
+    sample.payload[1U] = 0xB2U;
+    ASSERT_TRUE(provider->Publish(sample));
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 1U));
+    ASSERT_EQ(transport_.DatagramCount(), 1U);
+    const auto& first = transport_.GetDatagram(0U);
+    const auto first_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
+        first.header, first.header.size() + first.payload_size);
+    ASSERT_TRUE(first_header.has_value());
+    EXPECT_EQ(first.local_port, kLocalPort);
+    EXPECT_EQ(first_header->service_id, Service());
+    EXPECT_EQ(first_header->method_or_event_id, kEvent);
+    EXPECT_EQ(first_header->client_id, 0U);
+    EXPECT_EQ(first_header->session_id, 1U);
+    EXPECT_EQ(first_header->interface_version, command.major);
+    EXPECT_EQ(first_header->message_type, score::someip::routing_module::kSomeipNotificationMessageType);
+    EXPECT_EQ(first_header->return_code, 0U);
+    EXPECT_EQ(first_header->payload_size, 2U);
+
+    const score::someip::routing_module::Endpoint second_subscriber{
+        score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
+        static_cast<std::uint16_t>(kRemotePort + 1U)};
+    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+    ASSERT_EQ(transport_.DatagramCount(), 2U);
+    const auto& replay = transport_.GetDatagram(1U);
+    const auto replay_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
+        replay.header, replay.header.size() + replay.payload_size);
+    ASSERT_TRUE(replay_header.has_value());
+    EXPECT_EQ(replay.destination_port, second_subscriber.port);
+    EXPECT_EQ(replay_header->session_id, 2U);
+    EXPECT_EQ(replay_header->payload_size, 2U);
+    EXPECT_EQ(replay.payload, first.payload);
+    EXPECT_EQ(replay.payload[0U], sample.payload[0U]);
+    EXPECT_EQ(replay.payload[1U], sample.payload[1U]);
+    EXPECT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+    EXPECT_EQ(transport_.DatagramCount(), 2U);
+
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    handler_.ProcessPendingSamples();
+    sample.payload[0U] = 0xC3U;
+    ASSERT_TRUE(provider->Publish(sample));
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 4U));
+    ASSERT_EQ(transport_.DatagramCount(), 4U);
+    const auto& first_recipient = transport_.GetDatagram(2U);
+    const auto& second_recipient = transport_.GetDatagram(3U);
+    const auto first_recipient_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
+        first_recipient.header, first_recipient.header.size() + first_recipient.payload_size);
+    const auto second_recipient_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
+        second_recipient.header, second_recipient.header.size() + second_recipient.payload_size);
+    ASSERT_TRUE(first_recipient_header.has_value());
+    ASSERT_TRUE(second_recipient_header.has_value());
+    EXPECT_EQ(first_recipient.destination_port, kRemotePort);
+    EXPECT_EQ(second_recipient.destination_port, second_subscriber.port);
+    EXPECT_EQ(first_recipient_header->session_id, 3U);
+    EXPECT_EQ(second_recipient_header->session_id, 3U);
+    EXPECT_EQ(first_recipient.payload[0U], 0xC3U);
+    EXPECT_EQ(second_recipient.payload[0U], 0xC3U);
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    handler_.ProcessPendingSamples();
+    EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
+    handler_.ProcessPendingSamples();
+    provider->Stop();
+}
+
+TEST_F(TxHandlerTest, ForwardsAnEmptyNotificationPayload)
+{
+    Trace("RoutingModule.CR_RoutingModule_EmptyPayload,RoutingModule.CR_RoutingModule_TransmitHeader",
+          "an offered local provider and a remote event subscriber",
+          "the provider sends an empty sample",
+          "a notification with zero payload and the minimum SOME/IP length is forwarded");
+    auto provider = LocalProvider::Create();
+    ASSERT_NE(provider, nullptr);
+    const ServiceInstance service_instance{Service(), kInstance};
+    ASSERT_EQ(handler_.AddLocalService(AddLocalService()), score::someip::routing_module::CommandResult::kApplied);
+    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+    const EventSample sample{};
+    ASSERT_TRUE(PublishUntilSent(*provider, handler_, transport_, sample, 1U));
+    const auto& datagram = transport_.GetDatagram(0U);
+    EXPECT_EQ(datagram.payload_size, 0U);
+    const auto header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(datagram.header, 16U);
+    ASSERT_TRUE(header.has_value());
+    EXPECT_EQ(header->message_size, 16U);
+    EXPECT_EQ(header->payload_size, 0U);
+    while (transport_.PendingCount() > 0U)
+    {
+        ASSERT_TRUE(transport_.ReleasePending(0U));
+    }
+    handler_.ProcessPendingSamples();
+    EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
+    handler_.ProcessPendingSamples();
+    provider->Stop();
 }
 
 TEST_F(TxHandlerTest, ResumesTxWhenLocalProviderOffersAgain)
