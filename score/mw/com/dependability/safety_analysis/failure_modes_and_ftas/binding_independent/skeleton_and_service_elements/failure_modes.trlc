@@ -15,6 +15,26 @@ package Communication
 import ScoreReq
 
 section "Skeleton::Create" {
+
+    // TODO: Add component requirement for lola (not implementable in someip): cannot create multiple skeletons with same instance identifier.
+    ScoreReq.FailureMode SkeletonWithSameServiceAndInstanceIdAlreadyExists {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "A Skeleton is created for a service and instance Id that is already used by another created Skeleton."
+        failureeffect = "Service discovery may expose multiple providers for the same service instance. Clients may connect to an unintended provider or receive inconsistent service data."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = ["mw.com.Skeleton.CreateWithSpecifier", "mw.com.Skeleton.CreateWithIdentifier"]
+    }
+
+    ScoreReq.FailureMode CreatedWithWrongInstanceIdentifier {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "CreateWithSpecifier returns a Skeleton bound to an InstanceIdentifier that does not correspond to the requested InstanceSpecifier."
+        failureeffect = "The service is offered under the wrong identity. Intended clients may not find it, while clients requesting a different service instance may communicate with it."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = ["mw.com.Skeleton.CreateWithSpecifier"]
+    }
+
 }
 
 section "Skeleton::OfferService" {

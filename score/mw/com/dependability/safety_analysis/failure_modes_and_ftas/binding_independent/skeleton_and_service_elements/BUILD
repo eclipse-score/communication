@@ -19,8 +19,11 @@ load(
 
 # Root Causes
 filegroup(
-    name = "root_causes",
-    srcs = [],
+    name = "ftas",
+    srcs = [
+        "created_with_wrong_instance_idenfifier.puml",
+        "skeleton_with_same_service_and_instance_id_already_exists.puml",
+    ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )
 
@@ -33,7 +36,7 @@ failure_modes(
 
 fault_trees(
     name = "mw_com_fault_trees",
-    srcs = [],
+    srcs = [":ftas"],
     fta_package = "mw_com_fta",
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
