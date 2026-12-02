@@ -71,13 +71,8 @@ auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::ReferenceNextEvent
         EventSlotStatus candidate_slot_status{last_search_time, 0U};
 
         SlotIndexType current_index = 0U;
-        // Suppres "AUTOSAR C++14 A5-3-2" finding rule. This rule states: "Null pointers shall not be dereferenced.".
-        // The "slot" variable must never be a null pointer, since DynamicArray allocates its elements when it is
-        // created.
-        // coverity[autosar_cpp14_a5_3_2_violation]
         for (const auto& slot : state_slots_)
         {
-            // coverity[autosar_cpp14_a5_3_2_violation]
             const EventSlotStatus slot_status{slot.load(std::memory_order_relaxed)};
             if (slot_status.IsTimeStampBetween(candidate_slot_status.GetTimeStamp(), upper_limit))
             {
@@ -197,12 +192,8 @@ std::size_t ConsumerEventDataControlLocalView<AtomicIndirectorType>::GetNumNewEv
     const EventSlotStatus::EventTimeStamp reference_time) const noexcept
 {
     std::size_t result{0U};
-    // Suppres "AUTOSAR C++14 A5-3-2" finding rule. This rule states: "Null pointers shall not be dereferenced.".
-    // The "slot" variable must never be a null pointer, since DynamicArray allocates its elements when it is created.
-    // coverity[autosar_cpp14_a5_3_2_violation]
     for (const auto& slot : state_slots_)
     {
-        // coverity[autosar_cpp14_a5_3_2_violation]
         const EventSlotStatus slot_status{slot.load(std::memory_order_relaxed)};
         if (slot_status.IsTimeStampBetween(reference_time, EventSlotStatus::TIMESTAMP_MAX))
         {
