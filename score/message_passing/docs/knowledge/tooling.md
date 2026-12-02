@@ -16,7 +16,8 @@
 Read when a schema, parser, generated report, or platform-analysis check fails.
 Scope: the repository's pinned `@score_tooling`; recheck on version updates.
 Evidence: public API and sequence checks rerun on 2026-11-30 with tooling 3.1.0.
-Other schema, activity and unit-analysis observations retain their dated scope.
+Unit-analysis and pointer-qualifier checks rerun on 2026-12-01 with 3.1.0.
+Other schema and activity observations retain their dated scope.
 
 ## Resolve the Actual Dependency
 
@@ -73,9 +74,11 @@ cache paths or commit generated rendering output.
 
 Preserve implementation constness rather than changing declarations to satisfy
 a checker. [The unit-design type record](issues/tooling-client-connection-unit-design-types.md#parameter-constness-and-pointer-qualifiers)
-explains lint-required parameter constness, known pointer-qualifier limitations,
-and pending upstream fixes. Keep these tooling explanations in developer
-knowledge rather than the published design artifacts.
+records lint-required parameter constness and the verified 3.1.0 qualifier
+behavior: pointer-const declarations parse, top-level parameter const is ignored,
+and meaningful pointee/member const is preserved. Qualified-name and alias
+representation findings remain separate. Keep these tooling explanations in
+developer knowledge rather than the published design artifacts.
 
 ## Sequence-Validation Boundary
 

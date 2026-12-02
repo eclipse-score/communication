@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "pages": [
+    {
+      "anchor": "qnx-dispatch-client-factory-operation-inventory",
+      "required_anchors": [
+        "qnx-dispatch-client-factory-ownership",
+        "qnx-dispatch-client-factory-lifetime",
+        "qnx-dispatch-client-factory-create",
+        "qnx-dispatch-client-factory-execution-context"
+      ],
+      "diagrams": [
+        {
+          "title": "QNX dispatch client factory - ownership",
+          "caption_targets": ["#qnx-dispatch-client-factory-lifetime", "#qnx-dispatch-client-factory-create"]
+        },
+        {
+          "title": "QnxDispatchClientFactory - construction and destruction",
+          "caption_targets": ["#qnx-dispatch-client-factory-create"]
+        },
+        {
+          "title": "QnxDispatchClientFactory - client creation",
+          "caption_targets": ["#qnx-dispatch-client-factory-ownership"]
+        }
+      ]
+    }
+  ]
+}

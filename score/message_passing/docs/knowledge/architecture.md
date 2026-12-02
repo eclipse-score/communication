@@ -161,6 +161,16 @@ The [server behavior guide](qnx-dispatch-server.md) and
 [verification inventory](qnx-dispatch-server-verification.md) keep implementation
 limits, test evidence and the pending QNX comparison outside the design artifacts.
 
+The [QNX client factory](../../dependability/software_unit_design/qnx_dispatch_client_factory.rst)
+and [server factory](../../dependability/software_unit_design/qnx_dispatch_server_factory.rst)
+unit designs each provide ownership, construction/destruction and product-creation
+views, plus an operation/context inventory. They preserve the existing units:
+engine internals and created client/server behavior are referenced, not duplicated.
+Shared engine ownership does not waive the client factory's public obligation to
+outlive active connections. Scoped render targets and manual HTML contracts cover
+three views per factory. Their host wrappers still select no QNX implementation;
+see [QNX analysis readiness](issues/tooling-qnx-unit-analysis.md).
+
 ## Integration Sequences and Limitations
 
 [The asynchronous integration pilot](../../dependability/software_architectural_design/client_server_async_integration.puml)
@@ -187,6 +197,11 @@ formal safety chain uses generated public API methods, failure modes, FTA root
 causes, and assessments. See [safety analysis](safety-analysis.md).
 
 ## Verification
+
+Unit render targets use explicit diagram lists in
+[the unit-design BUILD](../../dependability/software_unit_design/BUILD).
+When adding or removing a diagram, update its `unit_design` view and the render
+target's `srcs` together, and align the HTML contract with the published views.
 
 ```sh
 bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design

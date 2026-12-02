@@ -1,0 +1,42 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml qnx_dispatch_server_factory_lifetime_activity
+title QnxDispatchServerFactory - construction and destruction
+
+start
+if (Entry is constructor?) then (yes)
+    if (Argument is a memory resource?) then (resource)
+        :score::cpp::pmr::make_shared<QnxDispatchEngine>(resource, resource)\nAllocate and construct a new shared engine;
+        :Delegate to the shared-engine constructor;
+    else (shared engine)
+        :Use the supplied shared_ptr<QnxDispatchEngine>;
+    endif
+    :Initialize IServerFactory and copy shared ownership into engine_;
+    :Return constructed factory;
+    stop
+else (destructor)
+    :Default destruction releases engine_;
+    :Destroy the IServerFactory base subobject;
+    stop
+endif
+
+legend
+    An omitted resource argument selects get_default_resource().
+    make_shared uses the first resource for allocation and forwards the second to the engine.
+    New-engine startup belongs to QnxDispatchEngine; the shared-engine overload creates no workers.
+    Releasing engine_ destroys the engine only when its last shared owner is released.
+    The factory does not explicitly stop or destroy previously returned servers.
+endlegend
+
+@enduml
