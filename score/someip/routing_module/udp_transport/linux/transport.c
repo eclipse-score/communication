@@ -140,6 +140,93 @@ int someip_transport_open_udp_socket(unsigned short port)
     return 0;
 }
 
+static struct socket_state* find_socket_state(const unsigned short port)
+{
+    for (size_t index = 0U; index < descriptor_count; ++index)
+    {
+        if (socket_states[index].port == port)
+        {
+            return &socket_states[index];
+        }
+    }
+    return NULL;
+}
+
+static void* readonly_iovec_base(const void* buffer)
+{
+    /* POSIX iovec uses void* even when sendmsg only reads the buffer. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-qual"
+    void* const base = (void*)buffer;
+#pragma GCC diagnostic pop
+    return base;
+}
+
+int someip_transport_send_datagram(const unsigned short local_port,
+                                   const unsigned char destination_ip[4],
+                                   const unsigned short destination_port,
+                                   const unsigned char header[16],
+                                   const unsigned char* const payload,
+                                   const unsigned int payload_size,
+                                   void* const context)
+{
+    int error = 0;
+    if (wake_descriptor < 0)
+    {
+        error = EINVAL;
+    }
+    else if ((destination_ip == NULL) || (header == NULL) || ((payload_size > 0U) && (payload == NULL)))
+    {
+        error = EINVAL;
+    }
+    else
+    {
+        struct socket_state* const state = find_socket_state(local_port);
+        if (state == NULL)
+        {
+            error = ENOTCONN;
+        }
+        else
+        {
+            struct sockaddr_in destination;
+            (void)memset(&destination, 0, sizeof(destination));
+            destination.sin_family = AF_INET;
+            (void)memcpy(&destination.sin_addr.s_addr, destination_ip, sizeof(destination.sin_addr.s_addr));
+            destination.sin_port = htons(destination_port);
+
+            struct iovec buffers[2];
+            buffers[0].iov_base = readonly_iovec_base(header);
+            buffers[0].iov_len = 16U;
+            buffers[1].iov_base = readonly_iovec_base(payload);
+            buffers[1].iov_len = payload_size;
+
+            struct msghdr message;
+            (void)memset(&message, 0, sizeof(message));
+            message.msg_name = &destination;
+            message.msg_namelen = sizeof(destination);
+            message.msg_iov = buffers;
+            message.msg_iovlen = (payload_size > 0U) ? 2U : 1U;
+
+            ssize_t sent = 0;
+            do
+            {
+                sent = sendmsg(state->descriptor, &message, MSG_DONTWAIT);
+            } while ((sent < 0) && (errno == EINTR));
+            if (sent < 0)
+            {
+                error = errno;
+            }
+            else if ((size_t)sent != (16U + (size_t)payload_size))
+            {
+                error = EIO;
+            }
+        }
+    }
+
+    someip_routing_release_payload(context);
+    return error;
+}
+
 int someip_transport_copy_packet(const void* packet, unsigned int offset, unsigned int size, void* destination)
 {
     if (size == 0U)

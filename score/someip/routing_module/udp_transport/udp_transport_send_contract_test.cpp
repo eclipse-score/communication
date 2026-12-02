@@ -41,7 +41,7 @@ class UdpTransportSendContractTest : public ::testing::Test
 
 TEST_F(UdpTransportSendContractTest, RetainsEachPayloadUntilItsSendIsReleased)
 {
-    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+    Trace("RoutingModule.CR_RoutingModule_TransmitAttachment,RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
           "two sends referencing the same payload and distinct ownership contexts",
           "the sends return before the fake network stack releases either payload",
           "each context remains pending, each send preserves the original payload pointer, and each context is "
