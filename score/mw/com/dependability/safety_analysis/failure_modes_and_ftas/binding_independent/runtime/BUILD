@@ -19,7 +19,7 @@ load(
 
 # Root Causes
 filegroup(
-    name = "root_causes",
+    name = "ftas",
     srcs = [
         "adding_new_configuration_while_existing_configuration_is_accessed_fta.puml",
         "configuration_invalid_after_adding_new_configuration_fta.puml",
@@ -42,7 +42,7 @@ failure_modes(
 fault_trees(
     name = "mw_com_fault_trees",
     srcs = [":root_causes"],
-    fta_package = "mw_com_binding_independent_runtime_fta",
+    fta_package = "mw_com_fta",
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
     deps = [":mw_com_failure_modes"],
