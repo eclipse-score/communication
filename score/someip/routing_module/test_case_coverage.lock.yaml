@@ -17,7 +17,15 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_AddLocalService
     version: '1'
     description: The routing module shall start sending a local service's event notifications to the network when the controller registers that service.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RoutesTransmitCommandsToTheTxHandler
+        given: a routing bridge and a valid local service command
+        when: the service is registered twice, a remote subscription is added twice and removed, then the service is removed
+        then: the first registration and subscription apply, repeats are idempotent, and removal applies
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
   - id: RoutingModule.CR_RoutingModule_AddRemoteService
     version: '1'
     description: The routing module shall install a receive path for a valid remote service supplied by the controller.
@@ -142,6 +150,10 @@ requirements:
         given: a connected SD daemon with a queued routing command
         when: the daemon announces its shutdown, the pending commands are processed and the daemon disconnects
         then: the queued command is applied before all routing state is removed
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
+        given: a registered local service whose LoLa provider is offered and remotely subscribed
+        when: all routing state is removed and the data-path thread processes pending cleanup
+        then: the LoLa proxy unsubscribes and subsequent service or subscription commands are rejected
   - id: RoutingModule.CR_RoutingModule_DirectReceiveCopy
     version: '1'
     description: The routing module shall copy each accepted RX payload directly from network packet storage into its allocated LoLa sample.
@@ -165,7 +177,11 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_DuplicateLocalService
     version: '1'
     description: The routing module shall reject the registration of a local service that is already registered without changing its routing state.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RoutesTransmitCommandsToTheTxHandler
+        given: a routing bridge and a valid local service command
+        when: the service is registered twice, a remote subscription is added twice and removed, then the service is removed
+        then: the first registration and subscription apply, repeats are idempotent, and removal applies
   - id: RoutingModule.CR_RoutingModule_EmptyPayload
     version: '1'
     description: The routing module shall accept empty notification payloads in both RX and TX directions.
@@ -214,10 +230,6 @@ requirements:
     version: '1'
     description: The routing module shall reject invalid routing commands without changing routing state.
     test_cases:
-      - uid: //score/someip/routing_module/RoutingBridgeTest:RejectsUnsupportedTransmitCommands
-        given: a routing module whose transmit commands are not supported
-        when: the controller requests local service and remote subscription changes
-        then: each unsupported command is rejected
       - uid: //score/someip/routing_module/RoutingManagerTest:DiscardsInvalidCommandAndKeepsTheConnection
         given: a connected SD daemon
         when: it sends a malformed routing command followed by a valid one
@@ -293,7 +305,19 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_LocalProviderAvailability
     version: '1'
     description: The routing module shall send the event notifications of a registered local service whenever its local LoLa provider offers that service.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:DoesNotSendSamplesWithAnIncompatibleProviderType
+        given: a registered SOME/IP service and a LoLa provider event with an incompatible sample size and alignment
+        when: the local provider offers the event and the data-path thread processes provider discovery
+        then: the routing module does not send notifications for the incompatible event
+      - uid: //score/someip/routing_module/TxHandlerTest:ResumesTxWhenLocalProviderOffersAgain
+        given: a registered local service whose LoLa provider is offered and then replaced after stopping
+        when: the provider sends a sample, stops, is destroyed, and a fresh provider offers the same instance and sends
+        then: the TX proxy reconnects and forwards samples from the replacement provider
   - id: RoutingModule.CR_RoutingModule_LocalSubscriptions
     version: '2'
     description: The routing module shall publish a received event notification to LoLa only while a local subscription for that event is active.
@@ -461,11 +485,35 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_RemoteSubscriptions
     version: '1'
     description: The routing module shall send an event notification only to remote endpoints that are currently subscribed to that event.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RoutesTransmitCommandsToTheTxHandler
+        given: a routing bridge and a valid local service command
+        when: the service is registered twice, a remote subscription is added twice and removed, then the service is removed
+        then: the first registration and subscription apply, repeats are idempotent, and removal applies
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
+        given: a registered local service whose LoLa provider is offered and remotely subscribed
+        when: all routing state is removed and the data-path thread processes pending cleanup
+        then: the LoLa proxy unsubscribes and subsequent service or subscription commands are rejected
   - id: RoutingModule.CR_RoutingModule_RemoveLocalService
     version: '1'
     description: The routing module shall stop new TX for a local service when the controller removes it.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RoutesTransmitCommandsToTheTxHandler
+        given: a routing bridge and a valid local service command
+        when: the service is registered twice, a remote subscription is added twice and removed, then the service is removed
+        then: the first registration and subscription apply, repeats are idempotent, and removal applies
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
+        given: a registered local service whose LoLa provider is offered and remotely subscribed
+        when: all routing state is removed and the data-path thread processes pending cleanup
+        then: the LoLa proxy unsubscribes and subsequent service or subscription commands are rejected
   - id: RoutingModule.CR_RoutingModule_RemoveRemoteService
     version: '1'
     description: The routing module shall stop RX delivery from a remote service when the controller removes it.
@@ -502,6 +550,10 @@ requirements:
     version: '1'
     description: The routing module shall treat repeated additions of an existing subscription as idempotent.
     test_cases:
+      - uid: //score/someip/routing_module/RoutingBridgeTest:RoutesTransmitCommandsToTheTxHandler
+        given: a routing bridge and a valid local service command
+        when: the service is registered twice, a remote subscription is added twice and removed, then the service is removed
+        then: the first registration and subscription apply, repeats are idempotent, and removal applies
       - uid: //score/someip/routing_module/RxHandlerTest:AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices
         given: a remote service instance offered in LoLa
         when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
@@ -537,7 +589,11 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitProxyLifetime
     version: '1'
     description: The routing module shall retain a TX sample's LoLa proxy until that sample is released.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
   - id: RoutingModule.CR_RoutingModule_TransmitSampleLifetime
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
@@ -558,6 +614,14 @@ requirements:
         given: a routing-owned payload release descriptor
         when: the transport invokes the payload release dispatcher
         then: the descriptor release handler receives its owner context
+      - uid: //score/someip/routing_module/TxHandlerTest:DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransportRelease
+        given: an offered local LoLa provider and a remote subscriber before service registration
+        when: the service is registered, sends a sample, is removed, and the fake transport releases its send
+        then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:ResumesTxWhenLocalProviderOffersAgain
+        given: a registered local service whose LoLa provider is offered and then replaced after stopping
+        when: the provider sends a sample, stops, is destroyed, and a fresh provider offers the same instance and sends
+        then: the TX proxy reconnects and forwards samples from the replacement provider
       - uid: //score/someip/routing_module/UdpTransportSendContractTest:AllowsReleaseFromAnotherThread
         given: a send whose network release callback may run on another thread
         when: the fake network stack releases the retained payload from a worker thread
@@ -573,7 +637,11 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitSampleType
     version: '1'
     description: The routing module shall send no notifications of a local event whose LoLa sample type does not match the event sample of the LoLa mapping.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:DoesNotSendSamplesWithAnIncompatibleProviderType
+        given: a registered SOME/IP service and a LoLa provider event with an incompatible sample size and alignment
+        when: the local provider offers the event and the data-path thread processes provider discovery
+        then: the routing module does not send notifications for the incompatible event
   - id: RoutingModule.CR_RoutingModule_TransmitSessionId
     version: '1'
     description: The routing module shall number the sent notifications of each local event with session IDs that start at 1 when the local service is registered and wrap from 0xFFFF to 1.

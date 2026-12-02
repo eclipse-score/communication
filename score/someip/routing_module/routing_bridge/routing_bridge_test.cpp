@@ -78,6 +78,18 @@ extern "C" int someip_transport_copy_packet(const void* const packet,
     return 0;
 }
 
+extern "C" int someip_transport_send_datagram(const unsigned short,
+                                              const unsigned char[4],
+                                              const unsigned short,
+                                              const unsigned char[16],
+                                              const unsigned char*,
+                                              const unsigned int,
+                                              void* const context)
+{
+    someip_routing_release_payload(context);
+    return 0;
+}
+
 extern "C" void someip_transport_wakeup(void)
 {
     ++Wakeups();
@@ -352,20 +364,26 @@ TEST_F(RoutingBridgeTest, AppliesReceiveCommandsToTheRxHandler)
     EXPECT_EQ(FindLolaOffers(), 0U);
 }
 
-TEST_F(RoutingBridgeTest, RejectsUnsupportedTransmitCommands)
+TEST_F(RoutingBridgeTest, RoutesTransmitCommandsToTheTxHandler)
 {
-    Trace("RoutingModule.CR_RoutingModule_InvalidControl",
-          "a routing module whose transmit commands are not supported",
-          "the controller requests local service and remote subscription changes",
-          "each unsupported command is rejected");
+    Trace(
+        "RoutingModule.CR_RoutingModule_AddLocalService,RoutingModule.CR_RoutingModule_DuplicateLocalService,"
+        "RoutingModule.CR_RoutingModule_RemoteSubscriptions,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
+        "RoutingModule.CR_RoutingModule_RemoveLocalService",
+        "a routing bridge and a valid local service command",
+        "the service is registered twice, a remote subscription is added twice and removed, then the service is "
+        "removed",
+        "the first registration and subscription apply, repeats are idempotent, and removal applies");
     routing_control_protocol::Message local_service = AddRemoteService();
     local_service.opcode = routing_control_protocol::Opcode::kAddLocalService;
     const ServiceInstance service_instance{Service(), kInstance};
 
+    EXPECT_EQ(bridge_.AddLocalService(local_service), CommandResult::kApplied);
     EXPECT_EQ(bridge_.AddLocalService(local_service), CommandResult::kRejected);
-    EXPECT_EQ(bridge_.RemoveLocalService(service_instance), CommandResult::kRejected);
-    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
-    EXPECT_EQ(bridge_.RemoveRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kRejected);
+    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveLocalService(service_instance), CommandResult::kApplied);
 }
 
 TEST(PayloadReleaseDispatcherTest, CallsTheRoutingOwnedReleaseHandler)

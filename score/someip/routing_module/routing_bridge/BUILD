@@ -34,6 +34,7 @@ cc_library(
         "//score/someip/routing_module/routing_manager",
         "//score/someip/routing_module/routing_manager:i_routing_command_handler",
         "//score/someip/routing_module/rx_handler",
+        "//score/someip/routing_module/tx_handler",
         "//score/someip/routing_module/udp_transport:udp_packet_reader",
         "//score/someip/routing_module/udp_transport:udp_transport_api",
         "@score_baselibs//score/language/futurecpp",
