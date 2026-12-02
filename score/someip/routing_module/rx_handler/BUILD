@@ -16,36 +16,37 @@ load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 
 cc_library(
-    name = "someip_message_header_parser",
-    srcs = [
-        "someip_datagram_parser.cpp",
-        "someip_message_header_parser.cpp",
+    name = "someip_datagram_parser",
+    srcs = ["someip_datagram_parser.cpp"],
+    hdrs = ["someip_datagram_parser.h"],
+    visibility = ["//score/someip/routing_module/rx_handler:__pkg__"],
+    deps = [
+        "//score/someip/routing_module/someip_header:someip_message_header_parser",
+        "@score_baselibs//score/language/futurecpp",
     ],
-    hdrs = [
-        "someip_datagram_parser.h",
-        "someip_message_header_parser.h",
-    ],
-    visibility = ["//score/someip/routing_module/notification_handler:__pkg__"],
-    deps = ["@score_baselibs//score/language/futurecpp"],
 )
 
 cc_unit_test(
-    name = "someip_message_header_parser_test",
-    srcs = ["someip_message_header_parser_test.cpp"],
-    deps = [":someip_message_header_parser"],
+    name = "someip_datagram_parser_test",
+    srcs = ["someip_datagram_parser_test.cpp"],
+    deps = [
+        ":someip_datagram_parser",
+        "//score/someip/routing_module/someip_header:someip_message_header_parser",
+    ],
 )
 
 cc_library(
-    name = "notification_handler",
-    srcs = ["notification_handler.cpp"],
-    hdrs = ["notification_handler.h"],
+    name = "rx_handler",
+    srcs = ["rx_handler.cpp"],
+    hdrs = ["rx_handler.h"],
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
-        ":someip_message_header_parser",
+        ":someip_datagram_parser",
         "//score/mw/com",
         "//score/someip/routing_control_protocol",
         "//score/someip/routing_module/lola_mapping",
         "//score/someip/routing_module/routing_manager:i_routing_command_handler",
+        "//score/someip/routing_module/someip_header:someip_message_header_parser",
         "//score/someip/routing_module/udp_transport:log",
         "//score/someip/routing_module/udp_transport:udp_packet_reader",
         "//score/someip/routing_module/udp_transport:udp_transport_api",
@@ -55,11 +56,11 @@ cc_library(
 )
 
 cc_unit_test(
-    name = "notification_handler_test",
-    srcs = ["notification_handler_test.cpp"],
+    name = "rx_handler_test",
+    srcs = ["rx_handler_test.cpp"],
     tags = ["exclusive"],
     deps = [
-        ":notification_handler",
+        ":rx_handler",
         "//score/mw/com",
         "//score/someip/routing_module/lola_mapping",
         "//score/someip/routing_module/udp_transport:udp_packet_reader",
@@ -70,23 +71,23 @@ cc_unit_test(
 )
 
 unit(
-    name = "notification_handler_unit",
-    design_name = "NotificationHandler",
+    name = "rx_handler_unit",
+    design_name = "RxHandler",
     maturity = "development",
-    scope = ["//score/someip/routing_module/notification_handler:__subpackages__"],
+    scope = ["//score/someip/routing_module/rx_handler:__subpackages__"],
     tags = ["local"],  # LoLa report actions need host-unique PIDs.
     test_specs = [],
     tests = [
-        ":notification_handler_test_linux",
-        ":someip_message_header_parser_test_linux",
+        ":rx_handler_test_linux",
+        ":someip_datagram_parser_test_linux",
     ],
-    unit_design = ["//score/someip/routing_module/notification_handler/dependability:notification_handler_unit_design"],
+    unit_design = ["//score/someip/routing_module/rx_handler/dependability:rx_handler_unit_design"],
     visibility = [
         "//score/someip/dependability:__subpackages__",
         "//score/someip/routing_module:__pkg__",
     ],
     implementation = [
-        ":notification_handler",
-        ":someip_message_header_parser",
+        ":rx_handler",
+        ":someip_datagram_parser",
     ],
 )

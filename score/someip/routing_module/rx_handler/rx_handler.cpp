@@ -10,7 +10,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/someip/routing_module/notification_handler/notification_handler.h"
+#include "score/someip/routing_module/rx_handler/rx_handler.h"
 
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
@@ -37,15 +37,15 @@ bool SameEndpoint(const Endpoint& lhs, const Endpoint& rhs) noexcept
 
 }  // namespace
 
-NotificationHandler::NotificationHandler() noexcept = default;
+RxHandler::RxHandler() noexcept = default;
 
-NotificationHandler::~NotificationHandler() noexcept
+RxHandler::~RxHandler() noexcept
 {
     // Destroying an offered LoLa skeleton does not stop its LoLa offer.
     StopAllReceivePaths();
 }
 
-std::optional<std::uint64_t> NotificationHandler::ShouldLogDrop(const DropReason reason) noexcept
+std::optional<std::uint64_t> RxHandler::ShouldLogDrop(const DropReason reason) noexcept
 {
     std::uint64_t suppressed{0U};
     if (someip_log_limiter_check(&drop_log_limiters_.at(static_cast<std::size_t>(reason)), &suppressed) == 0)
@@ -55,10 +55,10 @@ std::optional<std::uint64_t> NotificationHandler::ShouldLogDrop(const DropReason
     return suppressed;
 }
 
-void NotificationHandler::LogDroppedNotification(const DropReason reason,
-                                                 const std::string_view description,
-                                                 const SomeipMessageHeader& header,
-                                                 const std::uint16_t someip_instance) noexcept
+void RxHandler::LogDroppedNotification(const DropReason reason,
+                                       const std::string_view description,
+                                       const SomeipMessageHeader& header,
+                                       const std::uint16_t someip_instance) noexcept
 {
     const auto suppressed = ShouldLogDrop(reason);
     if (!suppressed.has_value())
@@ -74,7 +74,7 @@ void NotificationHandler::LogDroppedNotification(const DropReason reason,
         << suppressed.value();
 }
 
-CommandResult NotificationHandler::AddRemoteService(const routing_control_protocol::Message& command) noexcept
+CommandResult RxHandler::AddRemoteService(const routing_control_protocol::Message& command) noexcept
 {
     if ((command.local_port == 0U) || (command.remote_port == 0U))
     {
@@ -111,7 +111,7 @@ CommandResult NotificationHandler::AddRemoteService(const routing_control_protoc
     RemoteService& remote_service = entry->second;
     if (!remote_service.lola_offered)
     {
-        // COV_JUSTIFIED_START notification-handler-offer-service-failure
+        // COV_JUSTIFIED_START rx-handler-offer-service-failure
         if (!remote_service.lola_skeleton->OfferService().has_value())
         {
             score::mw::log::LogError(kLogContext)
@@ -127,7 +127,7 @@ CommandResult NotificationHandler::AddRemoteService(const routing_control_protoc
     return CommandResult::kApplied;
 }
 
-CommandResult NotificationHandler::RemoveRemoteService(const ServiceInstance service_instance) noexcept
+CommandResult RxHandler::RemoveRemoteService(const ServiceInstance service_instance) noexcept
 {
     const auto entry =
         remote_services_.find(SomeipServiceInstance{service_instance.service, service_instance.instance});
@@ -140,8 +140,8 @@ CommandResult NotificationHandler::RemoveRemoteService(const ServiceInstance ser
     return CommandResult::kApplied;
 }
 
-CommandResult NotificationHandler::AddLocalSubscription(const ServiceInstance service_instance,
-                                                        const std::uint16_t event) noexcept
+CommandResult RxHandler::AddLocalSubscription(const ServiceInstance service_instance,
+                                              const std::uint16_t event) noexcept
 {
     RemoteEvent* const remote_event = FindLolaOfferedEvent(service_instance, event);
     if (remote_event == nullptr)
@@ -152,8 +152,8 @@ CommandResult NotificationHandler::AddLocalSubscription(const ServiceInstance se
     return CommandResult::kApplied;
 }
 
-CommandResult NotificationHandler::RemoveLocalSubscription(const ServiceInstance service_instance,
-                                                           const std::uint16_t event) noexcept
+CommandResult RxHandler::RemoveLocalSubscription(const ServiceInstance service_instance,
+                                                 const std::uint16_t event) noexcept
 {
     RemoteEvent* const remote_event = FindLolaOfferedEvent(service_instance, event);
     if (remote_event == nullptr)
@@ -164,40 +164,15 @@ CommandResult NotificationHandler::RemoveLocalSubscription(const ServiceInstance
     return CommandResult::kApplied;
 }
 
-// The TX direction is not supported yet.
-CommandResult NotificationHandler::AddLocalService(const routing_control_protocol::Message& /*command*/) noexcept
-{
-    return CommandResult::kRejected;
-}
-
-CommandResult NotificationHandler::RemoveLocalService(const ServiceInstance /*service_instance*/) noexcept
-{
-    return CommandResult::kRejected;
-}
-
-CommandResult NotificationHandler::AddRemoteSubscription(const ServiceInstance /*service_instance*/,
-                                                         const std::uint16_t /*event*/,
-                                                         const Endpoint /*subscriber*/) noexcept
-{
-    return CommandResult::kRejected;
-}
-
-CommandResult NotificationHandler::RemoveRemoteSubscription(const ServiceInstance /*service_instance*/,
-                                                            const std::uint16_t /*event*/,
-                                                            const Endpoint /*subscriber*/) noexcept
-{
-    return CommandResult::kRejected;
-}
-
-void NotificationHandler::RemoveAll() noexcept
+void RxHandler::RemoveAll() noexcept
 {
     StopAllReceivePaths();
     remote_services_.clear();
 }
 
-void NotificationHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
-                                        const Endpoint& udp_sender,
-                                        const UdpPacketReader& datagram) noexcept
+void RxHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
+                              const Endpoint& udp_sender,
+                              const UdpPacketReader& datagram) noexcept
 {
     SomeipDatagramParser parser{};
     auto message = parser.NextMessage(datagram);
@@ -234,12 +209,12 @@ void NotificationHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
     }
 }
 
-std::optional<NotificationHandler::RemoteService> NotificationHandler::CreateLolaSkeleton(
+std::optional<RxHandler::RemoteService> RxHandler::CreateLolaSkeleton(
     const routing_control_protocol::Message& command) noexcept
 {
     auto lola_specifier =
         score::mw::com::InstanceSpecifier::Create(LolaInstanceSpecifier(command.service, command.instance));
-    // COV_JUSTIFIED_START notification-handler-invalid-lola-specifier
+    // COV_JUSTIFIED_START rx-handler-invalid-lola-specifier
     if (!lola_specifier.has_value())
     {
         score::mw::log::LogError(kLogContext)
@@ -278,7 +253,7 @@ std::optional<NotificationHandler::RemoteService> NotificationHandler::CreateLol
     for (const std::uint16_t someip_event : command.events)
     {
         const auto lola_event = lola_events.find(LolaEventName(someip_event));
-        if (lola_event != lola_events.end())  // COV_JUSTIFIED notification-handler-lola-event-map-miss
+        if (lola_event != lola_events.end())  // COV_JUSTIFIED rx-handler-lola-event-map-miss
         {
             remote_service.someip_events.emplace(someip_event, RemoteEvent{&lola_event->second, false});
         }
@@ -286,7 +261,7 @@ std::optional<NotificationHandler::RemoteService> NotificationHandler::CreateLol
     return remote_service;
 }
 
-bool NotificationHandler::UdpRouteUsedByOtherInstance(const routing_control_protocol::Message& command) noexcept
+bool RxHandler::UdpRouteUsedByOtherInstance(const routing_control_protocol::Message& command) noexcept
 {
     // A notification carries no instance ID, so service ID, local UDP port and sender must identify one instance.
     const auto receive_path =
@@ -294,16 +269,16 @@ bool NotificationHandler::UdpRouteUsedByOtherInstance(const routing_control_prot
     return (receive_path != remote_services_.end()) && (receive_path->first.second != command.instance);
 }
 
-NotificationHandler::RemoteServices::iterator NotificationHandler::FindReceivePath(const std::uint16_t someip_service,
-                                                                                   const std::uint16_t udp_local_port,
-                                                                                   const Endpoint& udp_sender) noexcept
+RxHandler::RemoteServices::iterator RxHandler::FindReceivePath(const std::uint16_t someip_service,
+                                                               const std::uint16_t udp_local_port,
+                                                               const Endpoint& udp_sender) noexcept
 {
     for (auto entry = remote_services_.lower_bound(SomeipServiceInstance{someip_service, 0U});
          (entry != remote_services_.end()) && (entry->first.first == someip_service);
          ++entry)
     {
         const RemoteService& remote_service = entry->second;
-        if (remote_service.lola_offered &&  // COV_JUSTIFIED notification-handler-unoffered
+        if (remote_service.lola_offered &&  // COV_JUSTIFIED rx-handler-unoffered
             (remote_service.udp_local_port == udp_local_port) &&
             SameEndpoint(remote_service.udp_remote_endpoint, udp_sender))
         {
@@ -313,13 +288,12 @@ NotificationHandler::RemoteServices::iterator NotificationHandler::FindReceivePa
     return remote_services_.end();
 }
 
-NotificationHandler::RemoteEvent* NotificationHandler::FindLolaOfferedEvent(const ServiceInstance service_instance,
-                                                                            const std::uint16_t event) noexcept
+RxHandler::RemoteEvent* RxHandler::FindLolaOfferedEvent(const ServiceInstance service_instance,
+                                                        const std::uint16_t event) noexcept
 {
     const auto entry =
         remote_services_.find(SomeipServiceInstance{service_instance.service, service_instance.instance});
-    if ((entry == remote_services_.end()) ||
-        (!entry->second.lola_offered))  // COV_JUSTIFIED notification-handler-unoffered
+    if ((entry == remote_services_.end()) || (!entry->second.lola_offered))  // COV_JUSTIFIED rx-handler-unoffered
     {
         return nullptr;
     }
@@ -327,10 +301,10 @@ NotificationHandler::RemoteEvent* NotificationHandler::FindLolaOfferedEvent(cons
     return (remote_event != entry->second.someip_events.end()) ? &remote_event->second : nullptr;
 }
 
-void NotificationHandler::ForwardToLola(const std::uint16_t udp_local_port,
-                                        const Endpoint& udp_sender,
-                                        const SomeipMessageFrame& notification,
-                                        const UdpPacketReader& datagram) noexcept
+void RxHandler::ForwardToLola(const std::uint16_t udp_local_port,
+                              const Endpoint& udp_sender,
+                              const SomeipMessageFrame& notification,
+                              const UdpPacketReader& datagram) noexcept
 {
     const SomeipMessageHeader& header = notification.header;
     const auto receive_path = FindReceivePath(header.service_id, udp_local_port, udp_sender);
@@ -395,9 +369,9 @@ void NotificationHandler::ForwardToLola(const std::uint16_t udp_local_port,
     // COV_JUSTIFIED_STOP
 }
 
-void NotificationHandler::StopReceivePath(RemoteService& remote_service) noexcept
+void RxHandler::StopReceivePath(RemoteService& remote_service) noexcept
 {
-    if (remote_service.lola_offered)  // COV_JUSTIFIED notification-handler-unoffered
+    if (remote_service.lola_offered)  // COV_JUSTIFIED rx-handler-unoffered
     {
         remote_service.lola_skeleton->StopOfferService();
         remote_service.lola_offered = false;
@@ -408,7 +382,7 @@ void NotificationHandler::StopReceivePath(RemoteService& remote_service) noexcep
     }
 }
 
-void NotificationHandler::StopAllReceivePaths() noexcept
+void RxHandler::StopAllReceivePaths() noexcept
 {
     for (auto& entry : remote_services_)
     {

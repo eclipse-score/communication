@@ -12,12 +12,11 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-Notification Handler
-^^^^^^^^^^^^^^^^^^^^
+RX Handler
+^^^^^^^^^^
 
-``NotificationHandler`` moves SOME/IP notifications between UDP, received and sent through the platform transport, and
-LoLa. It implements ``IRoutingCommandHandler``, is only called on the data path thread and needs no locking. Commands
-of the TX direction are rejected until it is supported.
+``RxHandler`` forwards SOME/IP notifications received through the platform transport to LoLa. ``RoutingBridge`` passes
+it the RX routing commands. It is only called on the data path thread and needs no locking.
 
 The receive path of a remote service consists of its UDP route (service ID, local UDP port and remote endpoint) and
 its LoLa service instance; it is active while the LoLa service instance is offered.
@@ -45,9 +44,9 @@ service ID, local UDP port and sender endpoint match an active receive path and 
   malformed framing are warnings. Oversized payloads, unavailable LoLa sample slots, and failed copies or sends are
   errors. A malformed message stops parsing and the rest of the datagram is dropped.
 
-Destroying an offered LoLa skeleton does not stop its LoLa offer, so ``NotificationHandler`` stops all LoLa offers on
+Destroying an offered LoLa skeleton does not stop its LoLa offer, so ``RxHandler`` stops all LoLa offers on
 destruction.
 
-.. uml:: notification_handler_class.puml
+.. uml:: rx_handler_class.puml
    :align: center
-   :alt: Notification Handler Class
+   :alt: RX Handler Class

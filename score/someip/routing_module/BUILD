@@ -17,10 +17,12 @@ component(
     name = "routing_module",
     components = [
         "//score/someip/routing_module/routing_bridge:routing_bridge_unit",
-        "//score/someip/routing_module/notification_handler:notification_handler_unit",
+        "//score/someip/routing_module/rx_handler:rx_handler_unit",
         "//score/someip/routing_module/udp_transport:udp_transport",
         "//score/someip/routing_module/lola_mapping:lola_mapping_unit",
         "//score/someip/routing_module/routing_manager:routing_manager_unit",
+        "//score/someip/routing_module/tx_handler:tx_handler_unit",
+        "//score/someip/routing_module/someip_header:someip_header_unit",
     ],
     design_name = "RoutingModule",
     requirements = [
