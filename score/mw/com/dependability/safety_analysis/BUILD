@@ -15,36 +15,7 @@ load(
     "@score_tooling//bazel/rules/rules_score:rules_score.bzl",
     "assumptions_of_use",
     "dependability_analysis",
-    "failure_modes",
-    "fault_trees",
     "safety_analysis",
-)
-
-# Root Causes
-filegroup(
-    name = "root_causes",
-    srcs = [
-        "//score/mw/com/dependability/safety_analysis/root_causes:general",
-        "//score/mw/com/dependability/safety_analysis/root_causes/proxy:root_causes_proxy",
-        "//score/mw/com/dependability/safety_analysis/root_causes/skeleton:root_causes_skeleton",
-        "//score/mw/com/dependability/safety_analysis/root_causes/smart_pointer:smart_pointer_fta",
-    ],
-    visibility = ["//score/mw/com/dependability:__subpackages__"],
-)
-
-failure_modes(
-    name = "mw_com_failure_modes",
-    srcs = ["failure_modes.trlc"],
-    target_compatible_with = ["@platforms//os:linux"],
-)
-
-fault_trees(
-    name = "mw_com_fault_trees",
-    srcs = [":root_causes"],
-    fta_package = "mw_com_fta",
-    target_compatible_with = ["@platforms//os:linux"],
-    visibility = ["//score/mw/com/dependability:__subpackages__"],
-    deps = [":mw_com_failure_modes"],
 )
 
 assumptions_of_use(
@@ -57,8 +28,10 @@ assumptions_of_use(
 safety_analysis(
     name = "mw_com_safety_analysis",
     assessments = ["assessments.trlc"],
-    failure_modes = [":mw_com_failure_modes"],
-    fault_trees = ":mw_com_fault_trees",
+    failure_modes = [
+        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/runtime:mw_com_failure_modes"
+    ],
+    fault_trees = "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/runtime:mw_com_fault_trees",
     safety_measures = [":aous"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )

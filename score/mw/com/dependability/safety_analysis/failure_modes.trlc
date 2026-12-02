@@ -18,7 +18,28 @@ section "mw_com" {
     section "binding_independent" {
         section "runtime" {
             // InitializeRuntime
+            
             // ResolveInstanceIdentifiers
+            ScoreReq.FailureMode InstanceSpecifierResolvesToWrongInstanceIdentifier {
+                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+                description = "An InstanceSpecifier resolves to an InstanceIdentifier for a different service instance or binding than specified by the configuration."
+                failureeffect = "Skeletons and proxies created from the InstanceIdentifier will correspond to the incorrect service / binding. This will result in incorrect data being transferred or being transferred in the wrong way."
+                version = 1
+                safety = ScoreReq.Asil.B
+                rationale = ""
+                interface = "score.mw.com.runtime.ResolveInstanceIdentifiers"
+            }
+
+            ScoreReq.FailureMode InstanceSpecifierResolvesToSubsetOfInstanceIdentifiers {
+                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+                description = "An InstanceSpecifier resolves to a subset of InstanceIdentifiers although it should resolve to one InstanceIdentifier per supported binding."
+                failureeffect = "If an InstanceSpecifier resolves to a subset of InstanceIdentifiers then not communication will not be possible across all bindings."
+                version = 1
+                safety = ScoreReq.Asil.B
+                rationale = ""
+                interface = "score.mw.com.runtime.ResolveInstanceIdentifiers"
+            }
+
             // AddConfiguration
         }
 

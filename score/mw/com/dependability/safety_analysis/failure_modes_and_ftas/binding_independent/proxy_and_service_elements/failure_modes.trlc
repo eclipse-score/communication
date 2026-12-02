@@ -1,0 +1,87 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package Communication
+
+import ScoreReq
+
+section "Proxy::Create" {
+}
+
+section "Proxy::FindService" {
+}
+
+section "Proxy::StartFindService" {
+}
+
+section "Proxy::StopFindService" {
+}
+
+section "ProxyEvent::Subscribe" {
+}
+
+section "ProxyEvent::Unsubscribe" {
+}
+
+section "ProxyEvent::SetReceiveHandler" {
+}
+
+section "ProxyEvent::UnsetReceiveHandler" {
+}
+
+section "ProxyEvent::GetNewSamples" {
+}
+
+section "ProxyFieldWithNotifier::Subscribe" {
+}
+
+section "ProxyFieldWithNotifier::Unsubscribe" {
+}
+
+section "ProxyFieldWithNotifier::SetReceiveHandler" {
+}
+
+section "ProxyFieldWithNotifier::UnsetReceiveHandler" {
+}
+
+section "ProxyFieldWithNotifier::GetNewSamples" {
+}
+
+section "ProxyFieldWithGetter::Get" {
+}
+
+section "ProxyFieldWithSetter::Set" {
+}
+
+section "ProxyMethodWithInArgs::Allocate" {
+}
+
+section "ProxyMethodWithInArgs::Invoke" {
+}
+
+section "ProxyMethodWithInArgsAndReturn::Allocate" {
+}
+
+section "ProxyMethodWithInArgsAndReturn::Invoke" {
+}
+
+section "ProxyMethodWithReturnType::Invoke" {
+}
+
+section "ProxyMethodWithoutInArgsOrReturn::Invoke" {
+}
+
+section "EventReceiveHandler::Invoke" {
+}
+
+section "SampleReceiver::Invoke" {
+}
