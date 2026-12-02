@@ -162,6 +162,7 @@ cc_unit_test(
         "-Wl,--wrap=poll",
         "-Wl,--wrap=recv",
         "-Wl,--wrap=recvfrom",
+        "-Wl,--wrap=sendmsg",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
