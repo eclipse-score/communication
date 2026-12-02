@@ -50,7 +50,7 @@ namespace score::memory::shared {
   class ManagedMemoryResource
   class MemoryResourceProxy
 
-  package "public API of unit factory_resources" as factory_resources {
+  namespace factory_resources <<unit>> {
 
     interface SharedMemoryFactory {
       + Open(path : String, isReadWrite : Boolean, allowedProviders : UserId [0..*]) : ISharedMemoryResource [0..1]
@@ -72,7 +72,7 @@ namespace score::memory::shared {
     SharedMemoryFactory *-- "n" SharedMemoryResource : creates
   }
 
-  package "public API of unit allocator_pointer" as allocator_pointer {
+  namespace allocator_pointer <<unit>> {
 
     class "OffsetPtr<T>" as OffsetPtr {
       + DoPointerArithmetic(incrementOrDecrement : Integer) : OffsetPtr<T>
@@ -103,7 +103,7 @@ namespace score::memory::shared {
 
   }
 
-  package "public API of unit pointer_arithmetic" as pointer_arithmetic {
+  namespace pointer_arithmetic <<unit>> {
 
     interface PointerArithmeticUtil <<utility>> {
       + {static} AddOffsetToPointerAsInteger(pointerAsInteger : UnsignedInteger, offset : UnsignedInteger) : UnsignedInteger
