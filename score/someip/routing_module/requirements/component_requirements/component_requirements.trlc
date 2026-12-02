@@ -79,6 +79,22 @@ ScoreReq.CompReq CR_RoutingModule_RemoveLocalService {
     version = 1
 }
 
+ScoreReq.CompReq CR_RoutingModule_DuplicateLocalService {
+    description = "The routing module shall reject the registration of a local service that is already registered without changing its routing state."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipRoutingLifecycle@1 ]
+    note = "A registered local service is changed by removing it and registering it again."
+    version = 1
+}
+
+ScoreReq.CompReq CR_RoutingModule_LocalProviderAvailability {
+    description = "The routing module shall send the event notifications of a registered local service whenever its local LoLa provider offers that service."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipNotificationDataExchange@1, RoutingModule.FEAT_SomeipRoutingLifecycle@1 ]
+    note = "This includes a provider that starts offering after the registration and a provider that offers the service again after it stopped."
+    version = 1
+}
+
 ScoreReq.CompReq CR_RoutingModule_RemoteSubscriptions {
     description = "The routing module shall send an event notification only to remote endpoints that are currently subscribed to that event."
     safety = ScoreReq.Asil.QM
@@ -234,6 +250,14 @@ ScoreReq.CompReq CR_RoutingModule_TransmitHeader {
     version = 1
 }
 
+ScoreReq.CompReq CR_RoutingModule_TransmitSessionId {
+    description = "The routing module shall number the sent notifications of each local event with session IDs that start at 1 when the local service is registered and wrap from 0xFFFF to 1."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipNotificationDataExchange@1 ]
+    note = "All recipients of a notification receive the same session ID. A field value replayed to a new remote subscriber is a new notification."
+    version = 1
+}
+
 ScoreReq.CompReq CR_RoutingModule_ReceiveMetadata {
     description = "The routing module shall preserve received notification length, session ID, interface version, and message type in its LoLa sample metadata."
     safety = ScoreReq.Asil.QM
@@ -272,6 +296,14 @@ ScoreReq.CompReq CR_RoutingModule_OversizedPayload {
     version = 1
 }
 
+ScoreReq.CompReq CR_RoutingModule_TransmitSampleType {
+    description = "The routing module shall send no notifications of a local event whose LoLa sample type does not match the event sample of the LoLa mapping."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipNotificationDataExchange@1 ]
+    note = "Size and alignment of the provider's sample type are compared with the event sample when the provider is found."
+    version = 1
+}
+
 ScoreReq.CompReq CR_RoutingModule_InvalidFraming {
     description = "The routing module shall reject malformed SOME/IP notification framing."
     safety = ScoreReq.Asil.QM
@@ -293,6 +325,14 @@ ScoreReq.CompReq CR_RoutingModule_InvalidControl {
     safety = ScoreReq.Asil.QM
     derived_from = [ RoutingModule.FEAT_SomeipRoutingLifecycle@1 ]
     note = "Invalidity includes unsupported control versions/opcodes, malformed lengths/counts, absent referenced services/events, deployment mismatches, and ambiguous RX routing."
+    version = 1
+}
+
+ScoreReq.CompReq CR_RoutingModule_TransmitBacklog {
+    description = "If a local event has more new LoLa samples than the routing module can still hold for that event, the routing module shall send the newest of these samples and skip the older ones."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipNotificationDataExchange@1 ]
+    note = "The routing module holds at most three samples per local event, see RoutingModule.AoU_RoutingModule_TransmitSampleSlots. Skipped samples are logged as recurring warnings, see RoutingModule.CR_RoutingModule_ErrorLogRate."
     version = 1
 }
 

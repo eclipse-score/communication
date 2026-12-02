@@ -150,6 +150,10 @@ requirements:
         given: a fake 20-byte packet stored in 8-byte segments
         when: the transport copy fails
         then: the reader reports the failure
+  - id: RoutingModule.CR_RoutingModule_DuplicateLocalService
+    version: '1'
+    description: The routing module shall reject the registration of a local service that is already registered without changing its routing state.
+    test_cases: []
   - id: RoutingModule.CR_RoutingModule_EmptyPayload
     version: '1'
     description: The routing module shall accept empty notification payloads in both RX and TX directions.
@@ -269,6 +273,10 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_IoSockModule
     version: '1'
     description: The routing module shall execute notification transport inside a QNX io-sock module.
+    test_cases: []
+  - id: RoutingModule.CR_RoutingModule_LocalProviderAvailability
+    version: '1'
+    description: The routing module shall send the event notifications of a registered local service whenever its local LoLa provider offers that service.
     test_cases: []
   - id: RoutingModule.CR_RoutingModule_LocalSubscriptions
     version: '2'
@@ -482,6 +490,10 @@ requirements:
     version: '1'
     description: The routing module shall attach LoLa payload storage to network packets without a module-level payload copy.
     test_cases: []
+  - id: RoutingModule.CR_RoutingModule_TransmitBacklog
+    version: '1'
+    description: If a local event has more new LoLa samples than the routing module can still hold for that event, the routing module shall send the newest of these samples and skip the older ones.
+    test_cases: []
   - id: RoutingModule.CR_RoutingModule_TransmitHeader
     version: '1'
     description: The routing module shall generate valid SOME/IP notification headers for transmitted payloads.
@@ -493,6 +505,14 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitSampleLifetime
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
+    test_cases: []
+  - id: RoutingModule.CR_RoutingModule_TransmitSampleType
+    version: '1'
+    description: The routing module shall send no notifications of a local event whose LoLa sample type does not match the event sample of the LoLa mapping.
+    test_cases: []
+  - id: RoutingModule.CR_RoutingModule_TransmitSessionId
+    version: '1'
+    description: The routing module shall number the sent notifications of each local event with session IDs that start at 1 when the local service is registered and wrap from 0xFFFF to 1.
     test_cases: []
   - id: RoutingModule.CR_RoutingModule_UdpTransport
     version: '1'
