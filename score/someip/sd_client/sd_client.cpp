@@ -31,13 +31,21 @@ const score::message_passing::IClientFactory::ClientConfig kClientConfig{1U, 16U
 
 }  // namespace
 
-SdClient::SdClient(AvailabilityHandler availability_handler, SubscriptionStateHandler subscription_state_handler)
-    : availability_handler_{std::move(availability_handler)},
+SdClient::SdClient(score::message_passing::IClientFactory& client_factory,
+                   AvailabilityHandler availability_handler,
+                   SubscriptionStateHandler subscription_state_handler)
+    : client_factory_{client_factory},
+      availability_handler_{std::move(availability_handler)},
       subscription_state_handler_{std::move(subscription_state_handler)}
 {
 }
 
 SdClient::~SdClient()
+{
+    CloseConnection();
+}
+
+void SdClient::CloseConnection() noexcept
 {
     if (connection_)
     {
@@ -54,6 +62,11 @@ std::optional<std::uint16_t> SdClient::Connect(std::chrono::milliseconds timeout
         return std::nullopt;
     }
 
+    {
+        // Reset a state left over by a previous failed attempt.
+        std::lock_guard<std::mutex> lock{state_mutex_};
+        state_ = IClientConnection::State::kStarting;
+    }
     connection_->Start(
         [this](IClientConnection::State state) {
             {
@@ -66,34 +79,36 @@ std::optional<std::uint16_t> SdClient::Connect(std::chrono::milliseconds timeout
             OnNotify(data);
         });
 
+    bool ready{false};
     {
         std::unique_lock<std::mutex> lock{state_mutex_};
-        if (!state_condition_.wait_for(lock, timeout, [this]() {
-                return state_ != IClientConnection::State::kStarting;
-            }))
-        {
-            return std::nullopt;
-        }
-        if (state_ != IClientConnection::State::kReady)
-        {
-            return std::nullopt;
-        }
+        ready = state_condition_.wait_for(lock, timeout, [this]() {
+            return state_ != IClientConnection::State::kStarting;
+        }) && (state_ == IClientConnection::State::kReady);
+    }
+    if (!ready)
+    {
+        CloseConnection();
+        return std::nullopt;
     }
 
     protocol::Message request{};
     request.opcode = protocol::Opcode::kRegister;
     const auto request_buffer = protocol::Encode(request);
     protocol::Buffer reply_buffer{};
+    // TODO(someip-service-discovery): SendWaitReply() has no timeout, as message_passing does not support one.
     const auto reply =
         connection_->SendWaitReply(score::cpp::span<const std::uint8_t>{request_buffer.data(), request_buffer.size()},
                                    score::cpp::span<std::uint8_t>{reply_buffer.data(), reply_buffer.size()});
     if (!reply.has_value())
     {
+        CloseConnection();
         return std::nullopt;
     }
     const auto message = protocol::Decode(reply.value().data(), reply.value().size());
     if ((!message.has_value()) || (message->opcode != protocol::Opcode::kRegister))
     {
+        CloseConnection();
         return std::nullopt;
     }
     return message->client_id;

@@ -474,6 +474,7 @@ cc_library(
     hdrs = ["someip_service_id.h"],
     tags = ["FFI"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
 )
 
 cc_library(
@@ -509,6 +510,7 @@ cc_library(
     hdrs = ["someip_service_type_deployment.h"],
     tags = ["FFI"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
     deps = [
         ":binding_service_type_deployment",
         ":someip_event_id",
@@ -528,7 +530,10 @@ cc_library(
     ],
     tags = ["FFI"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
-    visibility = ["//score/mw/com/impl/bindings/someip:__pkg__"],
+    visibility = [
+        "//score/mw/com/impl/bindings/someip:__pkg__",
+        "//score/mw/com/impl/bindings/someip/test:__pkg__",
+    ],
     deps = ["@score_baselibs//score/json"],
 )
 
@@ -567,6 +572,7 @@ cc_library(
     hdrs = ["someip_service_instance_deployment.h"],
     tags = ["FFI"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
     deps = [
         ":configuration_common_resources",
         ":someip_event_instance_deployment",
@@ -597,6 +603,7 @@ cc_library(
     srcs = ["service_identifier_type.cpp"],
     hdrs = ["service_identifier_type.h"],
     tags = ["FFI"],
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
     deps = [
         ":configuration_common_resources",
         ":service_version_type",
@@ -610,6 +617,7 @@ cc_library(
     srcs = ["service_instance_deployment.cpp"],
     hdrs = ["service_instance_deployment.h"],
     tags = ["FFI"],
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
     deps = [
         ":configuration_common_resources",
         ":lola_service_instance_deployment",
@@ -646,6 +654,7 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
     ],
     tags = ["FFI"],
+    visibility = ["//score/mw/com/impl/bindings/someip/test:__pkg__"],
     deps = [
         ":configuration_common_resources",
         ":lola_service_type_deployment",
