@@ -57,14 +57,11 @@ auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::ReferenceNextEvent
     const EventSlotStatus::EventTimeStamp last_search_time,
     const EventSlotStatus::EventTimeStamp upper_limit) -> std::optional<SlotIndexType>
 {
-    // function can only finish with result, if use count was able to be increased
-    std::optional<SlotIndexType> possible_index{};
-
     // possible optimization: We can remember a history of possible candidates, then we don't need to fully reiterate
-    std::uint64_t counter = 0U;
-    for (; counter < MAX_REFERENCE_RETRIES; counter++)
+    for (std::uint64_t counter = 0U; counter < MAX_REFERENCE_RETRIES; counter++)
     {
-        possible_index.reset();
+        // function can only finish with result, if use count was able to be increased
+        std::optional<SlotIndexType> possible_index{};
 
         // initialize candidate_slot_status with last_search_time. candidate_slot_status.timestamp always reflects
         // "highest new timestamp". The sentinel, if we did find a possible candidate is always possible_index.
@@ -122,21 +119,14 @@ auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::ReferenceNextEvent
                 slot_value, candidate_slot_status_value, status_new_val, std::memory_order_acq_rel))
         {
             transaction_log_local_view_->ReferenceTransactionCommit(possible_index_value);
-            break;
+            return possible_index;
         }
         transaction_log_local_view_->ReferenceTransactionAbort(possible_index_value);
+        num_ref_retries++;
     }
-
-    num_ref_retries += counter;
-
-    if (counter < MAX_REFERENCE_RETRIES)
-    {
-        return possible_index;
-    }
-
-    ++num_ref_misses;
 
     // if this happens it means we have a wrong configuration in the system, see doc-string
+    ++num_ref_misses;
     return {};
 }
 
