@@ -126,7 +126,7 @@ sh_binary(
 
 # Public entry point for SOME/IP protocol and binding unit tests.
 test_suite(
-    name = "someip_tests",
+    name = "qualification_tests",
     tests = [
         "//score/mw/com/impl/bindings/someip/serialization/strategy:unit_tests",
         "//score/mw/com/impl/bindings/someip/test:unit_tests",
