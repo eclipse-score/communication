@@ -1,0 +1,91 @@
+/********************************************************************************
+ * Copyright (c) 2025 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package Communication
+
+import ScoreReq
+
+section "InitializeRuntime" {
+
+    ScoreReq.FailureMode InMemoryConfigurationWrong {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "The in-memory (cpp representation) does not match the on file-system JSON configuration."
+        failureeffect = "Other functionality relies on a correct configuration."
+        version = 1
+        safety = ScoreReq.Asil.B
+        rationale = "The wrong user-configuration which could cause an abnormal behavior of the mw-implementation is covered via four AoUs. The broken file is ensured via a safety-certified file system. The broken JSON is covered via a safety-certified JSON-Parser implementation. The read-in-logic to our in-memory is covered via a specific preventive measure."
+        // interface = "mw.com.Runtime.Initialize"
+    }
+
+}
+
+section "ResolveInstanceIdentifiers" {
+
+    ScoreReq.FailureMode InstanceSpecifierResolvesToWrongInstanceIdentifier {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "An InstanceSpecifier resolves to an InstanceIdentifier for a different service instance or binding than specified in the configuration."
+        failureeffect = "Skeletons and proxies created from the InstanceIdentifier will correspond to the incorrect service / binding. This will result in incorrect data being transferred or being transferred in the wrong way."
+        version = 1
+        safety = ScoreReq.Asil.B
+        //interface = [mw_com_api.mw_com_binding_independent_runtime_ResolveInstanceIdentifiers]
+    }
+
+    ScoreReq.FailureMode InstanceSpecifierDoesNotResolveToAnyInstanceIdentifier {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "An InstanceSpecifier does not resolve to an InstanceIdentifier although it has been specified in the configuration."
+        failureeffect = "A Skeleton or proxy will not be created as they require an InstanceIdentifier during construction. This will result in no data being transferred."
+        version = 1
+        safety = ScoreReq.Asil.B
+        //interface = [mw_com_api.mw_com_binding_independent_runtime_ResolveInstanceIdentifiers]
+    }
+
+}
+
+section "AddConfiguration" {
+
+    ScoreReq.FailureMode OverridesExistingConfiguration {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted ]
+        description = "Adding a configuration replaces or modifies an existing service type or service instance definition instead of preserving the existing configuration."
+        failureeffect = "Applications relying on the replaced definitions may fail to resolve or use their configured services, causing loss of communication."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Runtime.AddConfiguration"
+    }
+
+    ScoreReq.FailureMode DoesNotAddNewConfiguration {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "A valid additional configuration is not merged into the active runtime configuration."
+        failureeffect = "Applications cannot resolve or use service instances defined in the additional configuration, causing loss of communication."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Runtime.AddConfiguration"
+    }
+
+    ScoreReq.FailureMode ConfigurationInvalidAfterAddingNewConfiguration {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.LossOfFunction ]
+        description = "Merging an additional configuration leaves the active runtime configuration inconsistent or invalid."
+        failureeffect = "Service resolution or communication may fail or use incorrect service definitions, causing loss of communication or communication with an unintended service."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Runtime.AddConfiguration"
+    }
+
+    ScoreReq.FailureMode AddingNewConfigurationWhileExistingConfigurationIsAccessed {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.Corrupted ]
+        description = "An additional configuration is merged while another operation accesses the existing runtime configuration, resulting in a race or inconsistent state."
+        failureeffect = "Concurrent operations may observe inconsistent or corrupted service configuration, causing failed communication or communication with an unintended service."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Runtime.AddConfiguration"
+    }
+
+}

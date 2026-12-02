@@ -1,0 +1,27 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("Does not add new configuration", "Communication.DoesNotAddNewConfiguration")
+$OrGate("OrGate0", "Communication.DoesNotAddNewConfiguration")
+$RootCause("No attempt to add new configuration", "NoAttemptToAddNewConfiguration", "OrGate0")
+$IntermediateEvent("Incorrectly thought key already exists", "FailedToAcquireLockForAddingConfiguration", "OrGate0")
+$OrGate("OrGate1", "FailedToAcquireLockForAddingConfiguration")
+$RootCause("Key was corrupted", "KeyWasCorrupted", "OrGate1")
+$RootCause("Lookup for key incorrectly returned already exists", "LookupForKeyIncorrectlyReturnedAlreadyExists", "OrGate1")
+$TransferInGate("Communication.AddingNewConfigurationWhileExistingConfigurationIsAccessed", "OrGate1")
+
+@enduml
