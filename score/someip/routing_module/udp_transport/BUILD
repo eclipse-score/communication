@@ -184,6 +184,7 @@ cc_library(
     testonly = True,
     srcs = ["test/fake_udp_transport.cpp"],
     hdrs = ["test/fake_udp_transport.h"],
+    visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [":udp_transport_api"],
 )
 

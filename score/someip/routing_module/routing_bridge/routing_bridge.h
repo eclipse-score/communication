@@ -16,6 +16,7 @@
 #include "score/someip/routing_module/routing_manager/i_routing_command_handler.h"
 #include "score/someip/routing_module/routing_manager/routing_manager.h"
 #include "score/someip/routing_module/rx_handler/rx_handler.h"
+#include "score/someip/routing_module/tx_handler/tx_handler.h"
 
 #include "score/message_passing/i_server_factory.h"
 #include "score/os/errno.h"
@@ -69,6 +70,7 @@ class RoutingBridge final : public IRoutingCommandHandler
 
   private:
     RxHandler rx_handler_;
+    TxHandler tx_handler_;
     RoutingManager routing_manager_;
 };
 
