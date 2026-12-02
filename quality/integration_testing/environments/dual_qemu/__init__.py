@@ -12,13 +12,13 @@
 # *******************************************************************************
 """Pytest plugin that boots **two** QNX QEMU VMs sharing a QEMU ``ivshmem`` region.
 
-It is a thin extension of the single-VM ``qemu`` plugin
-(``@score_itf//score/itf/plugins/qemu``): it reuses ``QemuTarget`` / ``pre_tests_phase``
-and only adds (a) a second VM, (b) an ``ivshmem-plain`` device backed by one shared host
-file, and (c) distinct host SSH ports per VM.
+It builds on the QEMU pack of ITF (``@score_itf//score/itf/plugins/qemu``): it reuses the
+``Qemu`` process builder and the SSH/SFTP/ping helpers, and adds (a) a second VM, (b) an
+``ivshmem-plain`` device backed by one shared host file, and (c) distinct host SSH ports
+per VM.
 
 Exposed session fixtures:
-    - ``target_a`` / ``target_b`` -- the two booted VMs (``QemuTarget``).
+    - ``target_a`` / ``target_b`` -- the two booted VMs (``VmTarget``).
     - ``console_a`` / ``console_b`` -- their serial consoles.
     - ``vm_a`` / ``vm_b`` -- their ``DualQemuProcess`` wrappers.
     - ``intervm_host_port`` -- host port of the inter-VM socket.

@@ -35,13 +35,12 @@ socket-based control plane, so the data plane only needs plain shared memory.
 
 | Fixture            | Scope   | Description                                              |
 | ------------------ | ------- | ------------------------------------------------------- |
-| `target_a`         | session | First VM (`QemuTarget`).                                 |
-| `target_b`         | session | Second VM (`QemuTarget`).                                |
+| `target_a`         | session | First VM (`VmTarget`).                                   |
+| `target_b`         | session | Second VM (`VmTarget`).                                  |
 | `ivshmem_backend`  | session | Path of the shared host backing file.                   |
 | `config`           | session | Loaded `DualQemuConfigModel` + `qemu_image`.            |
 
-Both VMs run the upstream `pre_tests_phase` checks (ping / SSH / SFTP) before the tests
-start.
+Both VMs are verified to serve SSH stably before the tests start.
 
 ### Boot reliability
 
@@ -51,7 +50,7 @@ boot path, so its `sshd` never comes up and QEMU's SLIRP resets the harness conn
 To keep the test reliable the plugin:
 
 - boots the VMs **sequentially** — it starts a VM, waits until SSH is *stably* reachable
-  and runs `pre_tests_phase`, and only then starts the next one, so the two guests never
+  and waits until SSH is *stably* reachable, and only then starts the next one, so the two guests never
   initialise their devices at the same time;
 - gives each VM a single core and a **distinct NIC MAC**;
 - the `dual_qemu_integration_test` macro additionally marks the test `flaky = True` so
