@@ -53,6 +53,12 @@ test_suite(
     ],
 )
 
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)
+
 cc_library(
     name = "message_passing",
     srcs = ["message_passing.cpp"],

@@ -151,6 +151,7 @@ cc_test(
     tags = [
         "exclusive",  # Sandboxing is not properly working with LoLa message passing 2.0 (Ticket-217341)
         "unit",
+        "cpp",
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
@@ -180,6 +181,7 @@ cc_test(
     tags = [
         "exclusive",  # Sandboxing is not properly working with LoLa message passing 2.0 (Ticket-217341)
         "unit",
+        "cpp",
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
@@ -212,6 +214,7 @@ cc_test(
     tags = [
         "exclusive",  # Sandboxing is not properly working with LoLa message passing 2.0 (Ticket-217341)
         "unit",
+        "cpp",
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
@@ -230,4 +233,10 @@ cc_test(
         "@score_baselibs//score/filesystem",
         "@score_baselibs//score/language/safecpp/coverage_termination_handler",
     ],
+)
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
 )

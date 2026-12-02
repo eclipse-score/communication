@@ -73,7 +73,7 @@ cc_test(
     name = "proxy_holder_test",
     timeout = "long",  # due to long execution time when run in conj. with `memcheck`
     srcs = ["proxy_holder_test.cpp"],
-    tags = ["unit"],
+    tags = ["unit", "cpp"],
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":proxy_holder",
@@ -135,4 +135,10 @@ cc_unit_test_suites_for_host_and_qnx(
         ":proxy_holder_robustness_test",
     ],
     visibility = ["//score/mw/service/backend:__pkg__"],
+)
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
 )

@@ -134,3 +134,9 @@ cc_library(
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

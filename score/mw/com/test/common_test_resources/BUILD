@@ -471,3 +471,9 @@ cc_library(
         "@score_baselibs//score/result",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

@@ -92,3 +92,9 @@ cc_unit_test(
         "//score/mw/com/gateway/transport_layer/sample/messages:message_error",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

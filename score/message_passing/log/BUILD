@@ -56,3 +56,9 @@ cc_unit_test(
         ":log",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

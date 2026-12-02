@@ -71,3 +71,9 @@ cc_unit_test(
         "//score/mw/com/impl/mocking:test_type_utilities",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

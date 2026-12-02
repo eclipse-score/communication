@@ -34,3 +34,9 @@ cc_unit_test(
     target_compatible_with = E2E_ENABLED_ONLY,
     deps = ["//score/mw/com/impl/e2e:e2e_profile_stub"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

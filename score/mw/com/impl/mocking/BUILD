@@ -279,3 +279,9 @@ cc_unit_test(
         "//score/mw/com/impl/bindings/mock_binding",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

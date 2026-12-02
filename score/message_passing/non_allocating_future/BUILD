@@ -37,3 +37,9 @@ cc_unit_test(
         ":non_allocating_future",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

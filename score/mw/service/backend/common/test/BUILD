@@ -79,3 +79,9 @@ cc_unit_test_suites_for_host_and_qnx(
     ],
     visibility = ["//score/mw/service/backend/common:__pkg__"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

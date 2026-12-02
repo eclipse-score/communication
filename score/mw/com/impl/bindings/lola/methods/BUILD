@@ -241,3 +241,9 @@ cc_unit_test(
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

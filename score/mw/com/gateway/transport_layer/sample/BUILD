@@ -179,6 +179,7 @@ cc_test(
     ],
     tags = [
         "unit",
+        "cpp",
     ],
     target_compatible_with = [
         "@platforms//os:linux",
@@ -223,4 +224,10 @@ cc_library(
         ":i_bidirectional_transport",
         "@googletest//:gtest",
     ],
+)
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
 )

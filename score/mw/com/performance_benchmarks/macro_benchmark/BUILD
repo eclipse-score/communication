@@ -204,3 +204,9 @@ cc_unit_test(
         ":common_resources",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

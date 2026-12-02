@@ -1056,3 +1056,9 @@ filegroup(
     ],
     visibility = ["//score/mw/com:__subpackages__"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

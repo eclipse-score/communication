@@ -190,3 +190,9 @@ api_surface_test(
     tags = ["manual"],
     target = ":com_for_api_surface",
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

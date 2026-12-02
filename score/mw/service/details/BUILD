@@ -75,7 +75,7 @@ cc_test(
     features = [
         "throws_upon_exception",
     ],
-    tags = ["unit"],
+    tags = ["unit", "cpp"],
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":details",
@@ -93,4 +93,10 @@ cc_unit_test_suites_for_host_and_qnx(
         ":proxy_builder_test",
     ],
     visibility = ["//score/mw/service:__pkg__"],
+)
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
 )

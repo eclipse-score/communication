@@ -74,3 +74,9 @@ cc_unit_test(
         "@score_baselibs//score/os/mocklib/qnx:mman_mock",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

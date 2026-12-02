@@ -365,3 +365,9 @@ filegroup(
     srcs = ["example/comtrace_filter_config_small.json"],
     visibility = ["//score/mw/com/impl:__subpackages__"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

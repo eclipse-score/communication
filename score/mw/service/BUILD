@@ -253,3 +253,9 @@ clang_tidy_extra_checks(
     name = "clang_tidy_extra_checks",
     tidy_config_file = ".clang-tidy-extra",
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

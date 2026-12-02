@@ -172,3 +172,9 @@ filegroup(
     ],
     visibility = ["//score/mw/com/doc/tutorial:__pkg__"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

@@ -75,3 +75,9 @@ test_suite(
     tests = [":routing_control_protocol_test"],
     visibility = ["//visibility:public"],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

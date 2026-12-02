@@ -393,3 +393,9 @@ cc_unit_test(
         "@score_communication//score/message_passing:mock",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

@@ -76,3 +76,9 @@ cc_unit_test(
         "//score/mw/com/impl/tracing/configuration:tracing_filter_config_mock",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

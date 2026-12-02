@@ -1697,3 +1697,9 @@ cc_unit_test(
         "//score/mw/com/impl/test:runtime_mock_guard",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)

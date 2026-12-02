@@ -59,3 +59,9 @@ cc_build_error_test(
         "//score/mw/com/impl/util:arithmetic_utils",
     ],
 )
+
+test_suite(
+    name = "cpp_tests",
+    tags = ["cpp"],
+    visibility = ["//:__pkg__"],
+)
