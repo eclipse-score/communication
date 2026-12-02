@@ -71,7 +71,8 @@ thread, which releases the sample. Releasing a sample writes the transaction log
 to be used by a single thread.
 
 If an event has more new samples than free samples, only the newest are taken and the others are skipped; while all
-its samples are referenced, none are taken. Skipped samples are logged with the number reported by LoLa.
+three samples are referenced, none are taken. The pending event is retried when the transport releases a send and
+wakes the data-path thread. Skipped samples are logged with the number reported by LoLa.
 
 The transport has to release all payloads before ``TxHandler`` is destroyed. On Linux, a send releases its payload
 before it returns; on QNX, the routing module is never destroyed after it started.

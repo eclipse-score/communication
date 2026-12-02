@@ -15,6 +15,7 @@
 
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
 #include "score/someip/routing_module/routing_manager/i_routing_command_handler.h"
+#include "score/someip/routing_module/udp_transport/log.h"
 
 #include "score/message_passing/i_server.h"
 #include "score/message_passing/i_server_connection.h"
@@ -27,6 +28,7 @@
 #include <score/memory.hpp>
 #include <score/span.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -62,6 +64,14 @@ class RoutingManager final
     void ProcessPendingCommands() noexcept;
 
   private:
+    enum class LogReason : std::size_t
+    {
+        kInvalidCommand,
+        kQueueFull,
+        kRejected,
+        kCount,
+    };
+
     /// Removing all routing state is queued like a command, so that it stays ordered with commands received
     /// before and after it.
     struct QueueEntry
@@ -82,6 +92,7 @@ class RoutingManager final
     void Enqueue(const routing_control_protocol::Message& command) noexcept;
     std::optional<QueueEntry> PopEntry() noexcept;
     void Dispatch(const routing_control_protocol::Message& command) noexcept;
+    std::optional<std::uint64_t> ShouldLog(LogReason reason) noexcept;
 
     score::message_passing::IServerFactory& server_factory_;
     IRoutingCommandHandler& handler_;
@@ -94,6 +105,7 @@ class RoutingManager final
 
     std::mutex queue_mutex_;
     score::cpp::circular_buffer<QueueEntry, kCommandQueueCapacity> queue_;
+    std::array<someip_log_limiter, static_cast<std::size_t>(LogReason::kCount)> log_limiters_{};
 };
 
 }  // namespace score::someip::routing_module

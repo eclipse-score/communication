@@ -560,7 +560,13 @@ void TxHandler::SendNotification(const ServiceKey& key,
                                                          &send_context->release_context);
         if (error != 0)
         {
-            LogError(LogReason::kSend, "Sending a local LoLa sample failed");
+            const auto suppressed = ShouldLog(LogReason::kSend);
+            if (suppressed.has_value())
+            {
+                score::mw::log::LogError(kLogContext)
+                    << "Sending a local LoLa sample failed, error" << error << "local port" << service.port
+                    << "remote port" << receiver.port << "suppressed" << suppressed.value();
+            }
         }
     }
 }

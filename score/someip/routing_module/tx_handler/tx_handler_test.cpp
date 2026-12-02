@@ -383,7 +383,7 @@ TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
     ASSERT_TRUE(provider->Publish(sample));
     ASSERT_TRUE(PumpUntil(handler_, transport_, 1U));
     ASSERT_EQ(transport_.DatagramCount(), 1U);
-    const auto& first = transport_.GetDatagram(0U);
+    const auto first = transport_.GetDatagram(0U);
     const auto first_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
         first.header, first.header.size() + first.payload_size);
     ASSERT_TRUE(first_header.has_value());
@@ -466,6 +466,57 @@ TEST_F(TxHandlerTest, ForwardsAnEmptyNotificationPayload)
     ASSERT_TRUE(header.has_value());
     EXPECT_EQ(header->message_size, 16U);
     EXPECT_EQ(header->payload_size, 0U);
+    while (transport_.PendingCount() > 0U)
+    {
+        ASSERT_TRUE(transport_.ReleasePending(0U));
+    }
+    handler_.ProcessPendingSamples();
+    EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
+    handler_.ProcessPendingSamples();
+    provider->Stop();
+}
+
+TEST_F(TxHandlerTest, ResumesAfterTheRetainedSampleBudgetIsExhausted)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitBacklog,RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "three local event samples still referenced by the remote transport",
+          "another sample arrives and the transport releases one of its previous sends",
+          "the new sample waits for capacity and is forwarded after the release wakes the data path");
+    auto provider = LocalProvider::Create();
+    ASSERT_NE(provider, nullptr);
+    const ServiceInstance service_instance{Service(), kInstance};
+    ASSERT_EQ(handler_.AddLocalService(AddLocalService()), score::someip::routing_module::CommandResult::kApplied);
+    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+    while (!provider->HasProxySubscriber() && (std::chrono::steady_clock::now() < deadline))
+    {
+        handler_.ProcessPendingSamples();
+        std::this_thread::yield();
+    }
+    ASSERT_TRUE(provider->HasProxySubscriber());
+
+    EventSample sample{};
+    sample.size = 1U;
+    for (std::size_t count = 1U; count <= 3U; ++count)
+    {
+        sample.payload[0U] = static_cast<std::uint8_t>(count);
+        ASSERT_TRUE(provider->Publish(sample));
+        ASSERT_TRUE(PumpUntil(handler_, transport_, count));
+    }
+    ASSERT_EQ(transport_.PendingCount(), 3U);
+    sample.payload[0U] = 4U;
+    ASSERT_TRUE(provider->Publish(sample));
+    handler_.ProcessPendingSamples();
+    EXPECT_EQ(transport_.DatagramCount(), 3U);
+
+    const auto wakeups_before_release = wakeup_count.load(std::memory_order_acquire);
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    EXPECT_GT(wakeup_count.load(std::memory_order_acquire), wakeups_before_release);
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 4U));
+    EXPECT_EQ(transport_.GetDatagram(3U).payload[0U], 4U);
+
     while (transport_.PendingCount() > 0U)
     {
         ASSERT_TRUE(transport_.ReleasePending(0U));

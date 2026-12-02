@@ -42,6 +42,7 @@ cc_library(
         ":i_routing_command_handler",
         "//score/message_passing",
         "//score/someip/routing_control_protocol",
+        "//score/someip/routing_module/udp_transport:log",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/mw/log",
         "@score_baselibs//score/os:errno",
