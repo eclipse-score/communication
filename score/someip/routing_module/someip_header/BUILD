@@ -16,17 +16,17 @@ load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 
 cc_library(
-    name = "someip_message_header_parser",
-    srcs = ["someip_message_header_parser.cpp"],
-    hdrs = ["someip_message_header_parser.h"],
+    name = "someip_message_header",
+    srcs = ["someip_message_header.cpp"],
+    hdrs = ["someip_message_header.h"],
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = ["@score_baselibs//score/language/futurecpp"],
 )
 
 cc_unit_test(
-    name = "someip_message_header_parser_test",
-    srcs = ["someip_message_header_parser_test.cpp"],
-    deps = [":someip_message_header_parser"],
+    name = "someip_message_header_test",
+    srcs = ["someip_message_header_test.cpp"],
+    deps = [":someip_message_header"],
 )
 
 unit(
@@ -35,11 +35,11 @@ unit(
     maturity = "development",
     scope = ["//score/someip/routing_module/someip_header:__subpackages__"],
     test_specs = [],
-    tests = [":someip_message_header_parser_test_linux"],
+    tests = [":someip_message_header_test_linux"],
     unit_design = ["//score/someip/routing_module/someip_header/dependability:someip_header_unit_design"],
     visibility = [
         "//score/someip/dependability:__subpackages__",
         "//score/someip/routing_module:__pkg__",
     ],
-    implementation = [":someip_message_header_parser"],
+    implementation = [":someip_message_header"],
 )

@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include "score/someip/routing_module/tx_handler/tx_handler.h"
 
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
 #include "score/mw/log/logging.h"
@@ -30,24 +31,6 @@ namespace
 namespace com = score::mw::com;
 
 constexpr auto kLogContext{"SRTM"};
-constexpr std::uint8_t kProtocolVersion{1U};
-constexpr std::uint8_t kNotificationMessageType{0x02U};
-constexpr std::uint32_t kSomeipMinimumLength{8U};
-constexpr std::size_t kSomeipHeaderSize{16U};
-
-void Write16(unsigned char* const destination, const std::uint16_t value) noexcept
-{
-    destination[0U] = static_cast<unsigned char>(value >> 8U);
-    destination[1U] = static_cast<unsigned char>(value);
-}
-
-void Write32(unsigned char* const destination, const std::uint32_t value) noexcept
-{
-    destination[0U] = static_cast<unsigned char>(value >> 24U);
-    destination[1U] = static_cast<unsigned char>(value >> 16U);
-    destination[2U] = static_cast<unsigned char>(value >> 8U);
-    destination[3U] = static_cast<unsigned char>(value);
-}
 
 }  // namespace
 
@@ -85,7 +68,7 @@ TxHandler::SampleLease::SampleLease(std::shared_ptr<ProxyOwner> proxy_owner,
 std::optional<std::uint64_t> TxHandler::ShouldLog(const LogReason reason) noexcept
 {
     std::uint64_t suppressed{0U};
-    if (someip_log_limiter_check(&log_limiters_[static_cast<std::size_t>(reason)], &suppressed) != 0)
+    if (someip_log_limiter_check(&log_limiters_.at(static_cast<std::size_t>(reason)), &suppressed) != 0)
     {
         return suppressed;
     }
@@ -220,7 +203,8 @@ CommandResult TxHandler::AddRemoteSubscription(const ServiceInstance service_ins
     }
     const auto inserted = provided_event->second.subscribers.insert(subscriber);
 
-    /* If the subscription was successfully inserted and the event is a field with a last value, send a notification to the new subscriber */
+    /* If the subscription was successfully inserted and the event is a field with a last value, send a notification to
+     * the new subscriber */
     if (inserted.second && provided_event->second.is_field && (provided_event->second.last_value != nullptr))
     {
         std::set<Endpoint, EndpointLess> receiver{subscriber};
@@ -485,7 +469,7 @@ void TxHandler::ProcessServiceSamples(const ServiceKey& key, LocalService& servi
         const std::size_t available = available_result.value();
         if (available > limit)
         {
-            const std::uint64_t skipped = static_cast<std::uint64_t>(available - limit);
+            const auto skipped = static_cast<std::uint64_t>(available - limit);
             const std::uint64_t remaining = std::numeric_limits<std::uint64_t>::max() - provided_event.second.skipped;
             provided_event.second.skipped += std::min(skipped, remaining);
             LogWarning(LogReason::kSkipped, "Older local LoLa samples were skipped", skipped);
@@ -538,13 +522,22 @@ void TxHandler::SendNotification(const ServiceKey& key,
     event.session = (event.session == std::numeric_limits<std::uint16_t>::max())
                         ? 1U
                         : static_cast<std::uint16_t>(event.session + 1U);
-    std::array<unsigned char, kSomeipHeaderSize> header{};
-    Write32(header.data(), (static_cast<std::uint32_t>(key.first) << 16U) | event_id);
-    Write32(header.data() + 4U, kSomeipMinimumLength + event_sample->size);
-    Write16(header.data() + 10U, event.session);
-    header[12U] = kProtocolVersion;
-    header[13U] = service.major;
-    header[14U] = kNotificationMessageType;
+    std::array<std::uint8_t, kSomeipHeaderSize> header{};
+    const SomeipMessageHeader message{key.first,
+                                      event_id,
+                                      0U,
+                                      event.session,
+                                      kSomeipProtocolVersion,
+                                      service.major,
+                                      kSomeipNotificationMessageType,
+                                      0U,
+                                      kSomeipHeaderSize + event_sample->size,
+                                      event_sample->size};
+    if (!SomeipMessageHeaderWriter::Write(message, header))
+    {
+        LogError(LogReason::kSend, "Writing a local SOME/IP notification header failed");
+        return;
+    }
 
     in_flight_samples_.push_back(sample);
     for (const Endpoint& receiver : receivers)
