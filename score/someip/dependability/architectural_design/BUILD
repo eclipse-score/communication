@@ -19,7 +19,7 @@ architectural_design(
     maturity = "development",
     public_api = [],
     static = [
-        "static_design/overall.puml",
+        "static_design/someip_static_design.puml",
         "static_design/routing_module_deployment.rst",
     ],
     visibility = ["//score/someip/dependability:__subpackages__"],
