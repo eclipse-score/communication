@@ -517,7 +517,19 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitSampleLifetime
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/UdpTransportSendContractTest:AllowsReleaseFromAnotherThread
+        given: a send whose network release callback may run on another thread
+        when: the fake network stack releases the retained payload from a worker thread
+        then: the callback receives the original context exactly once
+      - uid: //score/someip/routing_module/UdpTransportSendContractTest:ReleasesPayloadBeforeReturningWhenSendFails
+        given: a send that fails synchronously
+        when: the fake network stack rejects the datagram and releases its payload before returning
+        then: the send returns the error and releases its context exactly once
+      - uid: //score/someip/routing_module/UdpTransportSendContractTest:RetainsEachPayloadUntilItsSendIsReleased
+        given: two sends referencing the same payload and distinct ownership contexts
+        when: the sends return before the fake network stack releases either payload
+        then: each context remains pending, each send preserves the original payload pointer, and each context is released once
   - id: RoutingModule.CR_RoutingModule_TransmitSampleType
     version: '1'
     description: The routing module shall send no notifications of a local event whose LoLa sample type does not match the event sample of the LoLa mapping.

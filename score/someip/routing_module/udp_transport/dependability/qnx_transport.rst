@@ -49,6 +49,8 @@ Sending
   on the thread that frees it. When that happens depends on the network driver.
 - An empty payload is released before the call returns.
 
+The transport contract test uses a fake release callback and does not verify io-sock mbuf or driver behavior.
+
 Sequences
 """""""""
 

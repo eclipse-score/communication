@@ -22,6 +22,19 @@ extern "C" {
 /* Opens a UDP socket on the port for all local IPv4 addresses; an open port succeeds. Returns 0 or an errno. */
 int someip_transport_open_udp_socket(unsigned short port);
 
+/* Sends one UDP datagram. The header, destination, and payload are read-only; the header and destination are used
+ * only during this call. Ownership of context transfers at entry, and someip_routing_release_payload(context) is
+ * called exactly once per invocation, including on failure and for an empty payload. The payload remains valid and
+ * unchanged until that callback. The callback may run before this call returns or on any thread. Returns 0 if the
+ * datagram was accepted by the local network stack, otherwise an errno; later network loss is not reported. */
+int someip_transport_send_datagram(unsigned short local_port,
+                                   const unsigned char destination_ip[4],
+                                   unsigned short destination_port,
+                                   const unsigned char header[16],
+                                   const unsigned char* payload,
+                                   unsigned int payload_size,
+                                   void* context);
+
 /* Copies a packet range into destination; returns 0 or an error. The range must lie within the packet. */
 int someip_transport_copy_packet(const void* packet, unsigned int offset, unsigned int size, void* destination);
 
@@ -47,6 +60,9 @@ void someip_routing_datagram(unsigned short local_port,
                              unsigned short sender_port,
                              const void* packet,
                              unsigned int size);
+
+/* Releases the payload context passed to someip_transport_send_datagram(); callable from any thread. */
+void someip_routing_release_payload(void* context);
 
 #ifdef __cplusplus
 }
