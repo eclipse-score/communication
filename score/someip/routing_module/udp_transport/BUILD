@@ -171,6 +171,23 @@ cc_unit_test(
     deps = [":udp_packet_reader"],
 )
 
+cc_library(
+    name = "fake_udp_transport",
+    testonly = True,
+    srcs = ["test/fake_udp_transport.cpp"],
+    hdrs = ["test/fake_udp_transport.h"],
+    deps = [":udp_transport_api"],
+)
+
+cc_unit_test(
+    name = "udp_transport_send_contract_test",
+    srcs = ["udp_transport_send_contract_test.cpp"],
+    deps = [
+        ":fake_udp_transport",
+        ":udp_transport_api",
+    ],
+)
+
 unit(
     name = "udp_transport",
     design_name = "UdpTransport",
@@ -181,6 +198,7 @@ unit(
         "@platforms//os:linux": [
             ":linux_transport_test_linux",
             ":udp_packet_reader_test_linux",
+            ":udp_transport_send_contract_test_linux",
         ],
         "//conditions:default": [],
     }),

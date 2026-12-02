@@ -43,8 +43,14 @@ Sending
 ``someip_transport_send_datagram()`` sends one UDP datagram of a 16-byte header and a payload from the socket of an
 opened local port. It uses the header only during the call and references the payload until it calls
 ``someip_routing_release_payload()`` with the context of the call. It calls it exactly once per call, also if sending
-fails, possibly before returning and from any thread. It returns 0 or the errno of a failed send; datagrams lost after
-a successful return are not reported.
+fails or the payload is empty, possibly before returning and from any thread. The payload is read-only and shall remain
+unchanged until it is released. Ownership of the context transfers when the call starts. It returns 0 or the errno of a
+failed local send; datagrams lost after a successful return are not reported.
+
+The Linux ``udp_transport_send_contract_test`` uses a fake transport to retain payload pointers and release contexts
+in a controlled order, including from another thread and before the send call returns. It verifies the interface
+contract only; platform-specific tests for QNX mbuf attachment and Linux ``sendmsg()`` will be added with their
+respective implementations.
 
 .. uml:: udp_transport_class.puml
    :align: center
