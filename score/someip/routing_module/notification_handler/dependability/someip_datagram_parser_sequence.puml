@@ -18,7 +18,7 @@ participant NotificationHandler
 participant SomeipDatagramParser as DatagramParser
 participant UdpPacketReader as PacketReader
 participant SomeipMessageHeaderParser as HeaderParser
-participant GenericSkeletonEvent as LolaEvent
+participant "mw::com::impl::GenericSkeletonEvent" as LolaEvent
 
 UdpTransport -> NotificationHandler : OnUdpDatagram(udp_local_port, udp_sender, datagram)
 activate NotificationHandler
