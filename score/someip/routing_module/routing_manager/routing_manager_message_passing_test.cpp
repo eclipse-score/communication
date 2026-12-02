@@ -157,3 +157,5 @@ TEST(RoutingManagerMessagePassingTest, AppliesCommandsReceivedOverMessagePassing
 
 }  // namespace
 }  // namespace score::someip::routing_module
+
+extern "C" void someip_routing_log(someip_log_severity, const char*) {}

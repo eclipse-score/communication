@@ -593,7 +593,11 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_TransmitBacklog
     version: '1'
     description: If a local event has more new LoLa samples than the routing module can still hold for that event, the routing module shall send the newest of these samples and skip the older ones.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:ResumesAfterTheRetainedSampleBudgetIsExhausted
+        given: three local event samples still referenced by the remote transport
+        when: another sample arrives and the transport releases one of its previous sends
+        then: the new sample waits for capacity and is forwarded after the release wakes the data path
   - id: RoutingModule.CR_RoutingModule_TransmitHeader
     version: '1'
     description: The routing module shall generate valid SOME/IP notification headers for transmitted payloads.
@@ -646,6 +650,10 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:ResumesAfterTheRetainedSampleBudgetIsExhausted
+        given: three local event samples still referenced by the remote transport
+        when: another sample arrives and the transport releases one of its previous sends
+        then: the new sample waits for capacity and is forwarded after the release wakes the data path
       - uid: //score/someip/routing_module/TxHandlerTest:ResumesTxWhenLocalProviderOffersAgain
         given: a registered local service whose LoLa provider is offered and then replaced after stopping
         when: the provider sends a sample, stops, is destroyed, and a fresh provider offers the same instance and sends

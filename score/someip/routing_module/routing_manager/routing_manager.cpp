@@ -116,6 +116,16 @@ void RoutingManager::ProcessPendingCommands() noexcept
     }
 }
 
+std::optional<std::uint64_t> RoutingManager::ShouldLog(const LogReason reason) noexcept
+{
+    std::uint64_t suppressed{0U};
+    if (someip_log_limiter_check(&log_limiters_.at(static_cast<std::size_t>(reason)), &suppressed) != 0)
+    {
+        return suppressed;
+    }
+    return std::nullopt;
+}
+
 score::cpp::expected<score::message_passing::UserData, score::os::Error> RoutingManager::OnConnect(
     score::message_passing::IServerConnection& connection) noexcept
 {
@@ -163,8 +173,13 @@ score::cpp::expected_blank<score::os::Error> RoutingManager::OnCommand(
     const auto command = routing_control_protocol::Decode(data);
     if (!command.has_value())
     {
-        score::mw::log::LogWarn(kLogContext)
-            << "Invalid routing command discarded, error" << static_cast<std::uint32_t>(command.error());
+        const auto suppressed = ShouldLog(LogReason::kInvalidCommand);
+        if (suppressed.has_value())
+        {
+            score::mw::log::LogWarn(kLogContext)
+                << "Invalid routing command discarded, error" << static_cast<std::uint32_t>(command.error())
+                << "suppressed" << suppressed.value();
+        }
         return {};
     }
     if (command.value().opcode == Opcode::kShutdown)
@@ -181,9 +196,14 @@ void RoutingManager::Enqueue(const Message& command) noexcept
         const std::lock_guard<std::mutex> lock{queue_mutex_};
         if (queue_.full())
         {
-            score::mw::log::LogError(kLogContext)
-                << "Routing command queue full, command discarded; opcode" << static_cast<std::uint32_t>(command.opcode)
-                << "service" << command.service << "instance" << command.instance;
+            const auto suppressed = ShouldLog(LogReason::kQueueFull);
+            if (suppressed.has_value())
+            {
+                score::mw::log::LogError(kLogContext)
+                    << "Routing command queue full, command discarded; opcode"
+                    << static_cast<std::uint32_t>(command.opcode) << "service" << command.service << "instance"
+                    << command.instance << "suppressed" << suppressed.value();
+            }
             return;
         }
         queue_.push_back(QueueEntry{QueueEntry::Kind::kCommand, command});
@@ -248,9 +268,14 @@ void RoutingManager::Dispatch(const Message& command) noexcept
     }
     if (result == CommandResult::kRejected)
     {
-        score::mw::log::LogWarn(kLogContext)
-            << "Routing command rejected, opcode" << static_cast<std::uint32_t>(command.opcode) << "service"
-            << command.service << "instance" << command.instance << "event" << command.event;
+        const auto suppressed = ShouldLog(LogReason::kRejected);
+        if (suppressed.has_value())
+        {
+            score::mw::log::LogWarn(kLogContext)
+                << "Routing command rejected, opcode" << static_cast<std::uint32_t>(command.opcode) << "service"
+                << command.service << "instance" << command.instance << "event" << command.event << "suppressed"
+                << suppressed.value();
+        }
     }
 }
 
