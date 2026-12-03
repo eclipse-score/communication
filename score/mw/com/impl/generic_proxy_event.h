@@ -67,6 +67,8 @@ class GenericProxyEvent : public ProxyEventBase
     /// that is available at the time of the call. Notice that the number of callback calls cannot
     /// exceed std::min(GetFreeSampleCount(), max_num_samples) times.
     ///
+    /// \details see ProxyEvent::GetNewSamples
+    ///
     /// \tparam F Callable with the signature void(SamplePtr<void>) noexcept
     /// \param receiver Callable with the appropriate signature. GetNewSamples will take ownership
     ///                 of this callable.
