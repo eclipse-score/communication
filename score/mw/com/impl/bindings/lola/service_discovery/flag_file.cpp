@@ -231,12 +231,6 @@ auto FlagFile::GetMatchingPaths(const EnrichedInstanceIdentifier& enriched_insta
     return GetMatchingFlagFilePaths(enriched_instance_identifier);
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'status.value()' in case the status
-// doesn't have value but as we check before with 'has_value()' so no way for throwing std::bad_optional_access which
-// leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFile::CreateSearchPath(const EnrichedInstanceIdentifier& enriched_instance_identifier,
                                 const filesystem::Filesystem& filesystem) -> Result<filesystem::Path>
 {

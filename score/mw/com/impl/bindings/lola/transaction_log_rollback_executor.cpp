@@ -61,12 +61,6 @@ TransactionLogRollbackExecutor::TransactionLogRollbackExecutor(
 {
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void TransactionLogRollbackExecutor::PrepareRollback(lola::IRuntime& lola_runtime) noexcept
 {
     // Register the application's unique identifier (which is the transaction_log_id_ for this context) and
