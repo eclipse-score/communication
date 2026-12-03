@@ -48,7 +48,7 @@ class SkeletonEventBase : public EnableReferenceToMoveableFromThis<SkeletonEvent
           initialize_sample_callback_{std::move(initialize_sample_callback)},
           tracing_data_{std::make_unique<tracing::SkeletonEventTracingData>()},
           service_offered_flag_{},
-          sample_allocatee_tracker_{std::make_unique<SampleAllocateeTracker>()}
+          sample_allocatee_tracker_{nullptr}
     {
     }
 
@@ -67,6 +67,8 @@ class SkeletonEventBase : public EnableReferenceToMoveableFromThis<SkeletonEvent
         {
             service_offered_flag_.Set();
         }
+
+        sample_allocatee_tracker_ = std::make_unique<SampleAllocateeTracker>();
         return result;
     }
 
@@ -78,6 +80,7 @@ class SkeletonEventBase : public EnableReferenceToMoveableFromThis<SkeletonEvent
         {
             binding_->PrepareStopOffer();
             service_offered_flag_.Clear();
+            sample_allocatee_tracker_.reset();
         }
     }
 

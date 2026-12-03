@@ -1832,8 +1832,8 @@
           "REPO_MAPPING:rules_distroless+,yq_linux_amd64 yq.bzl++yq+yq_linux_amd64",
           "FILE:@@//third_party/ubuntu24_04_sysroot/manifest.yaml 5c98cb78be7b9ab962fa9a51edff83216a6114fbc58c5a950ffad030566e3747",
           "FILE:@@//third_party/ubuntu24_04_integration_testing/manifest.yaml f5af4aaa12376117640ba0046a5aa299a8b90ffda3d9d2f9165fc51b213fa087",
-          "FILE:@@score_tooling+//third_party/docs_runtime/manifest.yaml 5baea8ba900921427f58afa7ac5306c05cf5ab5c1549517e8ef21420e8f05f08",
-          "FILE:@@score_tooling+//third_party/tooling_sysroot/manifest.yaml 0049d2fe494ca2f2d8fb07bd78fda8b13631b6b2edea6a21224fdf8b1fe6f3be"
+          "FILE:@@score_tooling+//third_party/docs_runtime/manifest.yaml e180aebb47b300f0e00e2cf96b1e5fcd2c18159de6cb43c1d8709786935b52a9",
+          "FILE:@@score_tooling+//third_party/tooling_sysroot/manifest.yaml 53c40450b055a3bf1c60466eb2f3ee29b255b82fc087491a7f388fd776726f36"
         ],
         "generatedRepoSpecs": {
           "ubuntu24_04_sysroot_base-files_13ubuntu10.4_amd64": {
