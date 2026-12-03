@@ -53,7 +53,14 @@ download_archive(
     urls = ["https://github.com/python-jsonschema/jsonschema/archive/refs/tags/v4.23.0.tar.gz"],
 )
 
-bazel_dep(name = "score_tooling", version = "3.1.0")
+bazel_dep(name = "score_tooling", version = "3.2.0")
+
+# The override applies only when this module is the root.
+git_override(
+    module_name = "score_tooling",
+    commit = "7b4e956bae3edeefb4307868bde8c5c99143bad0",
+    remote = "https://github.com/eclipse-score/tooling.git",
+)
 
 # TRLC dependency for requirements traceability
 bazel_dep(name = "trlc", version = "3.1.2")

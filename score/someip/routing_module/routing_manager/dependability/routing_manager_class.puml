@@ -15,7 +15,7 @@
 
 class RoutingManager {
     + RoutingManager(server_factory : score::message_passing::IServerFactory&, handler : IRoutingCommandHandler&, wakeup : WakeupCallback) noexcept
-    + Start() noexcept : score::cpp::expected<score::os::Error>
+    + Start() noexcept : score::cpp::expected_blank<score::os::Error>
     + Stop() noexcept : void
     + ProcessPendingCommands() noexcept : void
     - OnDisconnect(connection : score::message_passing::IServerConnection&) noexcept : void
