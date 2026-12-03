@@ -32,7 +32,13 @@ component(
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
     test_case_coverage_lock = "test_case_coverage.lock.yaml",
-    tests = [],
+    tests = [
+        "//score/someip/test:linux_tx_basic_test",
+        "//score/someip/test:linux_tx_field_test",
+        "//score/someip/test:linux_tx_lifecycle_test",
+        "//score/someip/test:linux_tx_page_crossing_test",
+        "//score/someip/test:linux_tx_rx_test",
+    ],
     visibility = ["//score/someip/dependability:__pkg__"],
 )
 

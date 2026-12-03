@@ -17,8 +17,8 @@ load("//quality/integration_testing:integration_testing.bzl", "integration_test"
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
 
 cc_binary(
-    name = "rx_probe",
-    srcs = ["rx_probe.cpp"],
+    name = "routing_probe",
+    srcs = ["routing_probe.cpp"],
     linkopts = select({
         "@platforms//os:qnx": [
             "-lsocket",
@@ -52,10 +52,10 @@ pkg_files(
 )
 
 pkg_application(
-    name = "rx_test_app",
+    name = "routing_test_app",
     app_name = "someip_routing",
     bin = [
-        ":rx_probe",
+        ":routing_probe",
         "//score/someip/routing_module:platform_routing_module",
     ],
     etc = ["mw_com_config.json"],
@@ -79,6 +79,14 @@ RX_SCENARIOS = [
     ("controller_reconnect_test", "test_service_removal_then_controller_reconnect"),
 ]
 
+TX_SCENARIOS = [
+    ("tx_basic_test", "test_local_event_is_forwarded_to_udp"),
+    ("tx_field_test", "test_tx_field_replay_and_fanout"),
+    ("tx_lifecycle_test", "test_tx_service_and_provider_restart"),
+    ("tx_page_crossing_test", "test_tx_payload_crosses_page_boundary"),
+    ("tx_rx_test", "test_simultaneous_rx_and_tx"),
+]
+
 SUPPORTED_PLATFORMS = [
     "linux",
     "qnx",
@@ -97,19 +105,28 @@ SUPPORTED_PLATFORMS = [
             "-k",
             test_case,
         ],
-        data = ["rx_scenarios.py"],
-        filesystem = ":rx_test_app",
+        data = ["routing_scenarios.py"],
+        filesystem = ":routing_test_app",
         tags = ["exclusive"],
         target_compatible_with = ["@platforms//os:" + platform],
+        visibility = ["//score/someip/routing_module:__pkg__"] if name.startswith("tx_") else [],
     )
     for platform in SUPPORTED_PLATFORMS
-    for name, test_case in RX_SCENARIOS
+    for name, test_case in RX_SCENARIOS + TX_SCENARIOS
 ]
 
 [
     test_suite(
         name = platform + "_rx_test",
         tests = [":" + platform + "_" + name for name, _ in RX_SCENARIOS],
+    )
+    for platform in SUPPORTED_PLATFORMS
+]
+
+[
+    test_suite(
+        name = platform + "_tx_test",
+        tests = [":" + platform + "_" + name for name, _ in TX_SCENARIOS],
     )
     for platform in SUPPORTED_PLATFORMS
 ]
