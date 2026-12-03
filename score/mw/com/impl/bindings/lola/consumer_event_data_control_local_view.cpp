@@ -122,11 +122,9 @@ auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::ReferenceNextEvent
             return possible_index;
         }
         transaction_log_local_view_->ReferenceTransactionAbort(possible_index_value);
-        num_ref_retries++;
     }
 
     // if this happens it means we have a wrong configuration in the system, see doc-string
-    ++num_ref_misses;
     return {};
 }
 
@@ -230,27 +228,6 @@ auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::operator[](const S
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(static_cast<std::size_t>(slot_index) < state_slots_.size());
     return static_cast<EventSlotStatus>(state_slots_[slot_index].load(std::memory_order_acquire));
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::DumpPerformanceCounters() -> void
-{
-    std::cout << "EventDataControl performance breakdown\n"
-              << "======================================\n"
-              << "\nnum_ref_misses     " << num_ref_misses << "\nnum_ref_retries:   "
-              << num_ref_retries
-              // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call the
-              // function or it shall be preceded by &". Passing std::endl to std::cout object with the stream operator
-              // follows the idiomatic way that both features in conjunction were designed in the C++ standard.
-              // coverity[autosar_cpp14_m8_4_4_violation : FALSE]
-              << std::endl;
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ConsumerEventDataControlLocalView<AtomicIndirectorType>::ResetPerformanceCounters() -> void
-{
-    num_ref_misses.store(0U);
-    num_ref_retries.store(0U);
 }
 
 template class ConsumerEventDataControlLocalView<concurrency::AtomicIndirectorReal>;
