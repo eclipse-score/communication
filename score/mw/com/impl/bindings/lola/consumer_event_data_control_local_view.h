@@ -130,10 +130,6 @@ class ConsumerEventDataControlLocalView final
         return state_slots_.size();
     }
 
-    // helper for performance indication (no production usage)
-    static void DumpPerformanceCounters();
-    static void ResetPerformanceCounters();
-
   private:
     /// \brief Sets the cached TransactionLogLocalView which is used to avoid looking up the log directly in shared
     /// memory which has performance issues.
@@ -162,10 +158,6 @@ class ConsumerEventDataControlLocalView final
     /// the TransactionLog in shared memory on demand is expensive, we create a TransactionLogLocalView once on
     /// construction.
     std::optional<TransactionLogLocalView> transaction_log_local_view_;
-
-    // helper variables to calculated performance indicators
-    static inline std::atomic_uint_fast64_t num_ref_misses{0U};
-    static inline std::atomic_uint_fast64_t num_ref_retries{0U};
 };
 
 }  // namespace score::mw::com::impl::lola
