@@ -194,6 +194,7 @@ cc_unit_test(
         ":common_resources",
         ":json_parsing_convenience_wrappers",
         "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
     ],
 )
 

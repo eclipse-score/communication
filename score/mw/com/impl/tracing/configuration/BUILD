@@ -280,6 +280,7 @@ cc_unit_test(
     deps = [
         ":tracing_filter_config",
         "//score/mw/com/impl/configuration",
+        "@score_baselibs//score/json:json_literals",
     ],
 )
 
@@ -338,6 +339,7 @@ cc_unit_test(
         ":tracing_filter_config_mock",
         ":tracing_filter_config_parser",
         "//score/mw/com/impl/test:runtime_mock_guard",
+        "@score_baselibs//score/json:json_literals",
         "@score_baselibs//score/mw/log",
         "@score_baselibs//score/mw/log:recorder_mock",
     ],

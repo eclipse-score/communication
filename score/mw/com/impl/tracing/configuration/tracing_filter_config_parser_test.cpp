@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/tracing/configuration/tracing_filter_config_parser.h"
 
+#include "score/json/json_literals.h"
+
 #include "score/mw/com/impl/configuration/config_parser.h"
 
 #include "score/mw/com/impl/test/runtime_mock_guard.h"
@@ -32,7 +34,7 @@ namespace score::mw::com::impl::tracing
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 const char* const kInstanceSpecifier = "abc/abc/TirePressurePort";
 const char* const kInstanceSpecifier2 = "abc/abc/TirePressurePort2";

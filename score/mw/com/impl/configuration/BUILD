@@ -763,6 +763,7 @@ cc_unit_test(
         ":config_parser",
         ":configuration_json_parsing_strategy",
         "//score/mw/com/flags:flatbuffers_feature",
+        "@score_baselibs//score/json:json_literals",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ] + if_flatbuffers_enabled([":configuration_flatbuffer_parsing_strategy"]),
 )
@@ -836,6 +837,7 @@ cc_unit_test(
     ],
     deps = [
         ":config_parser",
+        "@score_baselibs//score/json:json_literals",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ],
 )
@@ -849,6 +851,7 @@ cc_unit_test(
     deps = [
         ":configuration_common_resources",
         "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
         "@score_baselibs//score/language/futurecpp",
     ],
 )

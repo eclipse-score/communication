@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/configuration/config_parser.h"
 
+#include "score/json/json_literals.h"
+
 #if defined(SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED)
 #include "score/mw/com/impl/configuration/configuration_flatbuffer_parsing_strategy.h"
 #endif
@@ -35,7 +37,7 @@ namespace score::mw::com::impl
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 // The detailed parsing behaviour is verified in configuration_parsing_strategy_test.cpp. The tests here only
 // verify that the free Parse() functions delegate to ConfigurationJsonParsingStrategy or

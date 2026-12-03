@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/gateway/gateway_application/configuration/gateway_config_parser.h"
 
+#include "score/json/json_literals.h"
+
 #include "gmock/gmock.h"
 #include <gtest/gtest.h>
 
@@ -23,7 +25,7 @@ namespace score::mw::com::gateway
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 class GatewayConfigParserFixture : public ::testing::Test
 {
