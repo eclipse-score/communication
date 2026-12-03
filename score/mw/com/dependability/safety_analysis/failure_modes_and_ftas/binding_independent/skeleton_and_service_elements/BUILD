@@ -21,15 +21,15 @@ load(
 filegroup(
     name = "ftas",
     srcs = [
-        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements/creation:ftas",
-        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements/offer_service:ftas",
+        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements/skeleton/creation:ftas",
+        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements/skeleton/offer_service:ftas",
     ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )
 
 failure_modes(
     name = "mw_com_failure_modes",
-    srcs = ["failure_modes.trlc"],
+    srcs = ["skeleton/failure_modes.trlc"],
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )
@@ -40,5 +40,8 @@ fault_trees(
     fta_package = "mw_com_fta",
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
-    deps = [":mw_com_failure_modes"],
+    deps = [
+        ":mw_com_failure_modes",
+        "//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/runtime:mw_com_failure_modes",
+    ],
 )

@@ -15,6 +15,8 @@
 filegroup(
     name = "ftas",
     srcs = [
+        "created_with_wrong_instance_idenfifier.puml",
+        "skeleton_with_same_service_and_instance_id_already_exists.puml",
     ],
-    visibility = ["//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements:__package__"],
+    visibility = ["//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements:__pkg__"],
 )

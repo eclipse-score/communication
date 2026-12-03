@@ -20,10 +20,9 @@ filegroup(
         "on_restart_did_not_reuse_shared_memory_used_by_existing_consumers.puml",
         "on_restart_did_reuse_shared_memory_although_not_used_by_existing_consumers.puml",
         "only_partially_offered_fta.puml",
-        "service_offered_under_wrong_id_fta.puml",
+        "service_not_offered_with_correct_properties_by_service_discovery.puml",
         "shared_memory_not_setup_correctly.puml",
-        "skeleton_not_offered_fta.puml",
         "skeleton_not_offered_without_initial_field_value_fta.puml",
     ],
-    visibility = ["//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements:__package__"],
+    visibility = ["//score/mw/com/dependability/safety_analysis/failure_modes_and_ftas/binding_independent/skeleton_and_service_elements:__pkg__"],
 )
