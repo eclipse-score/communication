@@ -109,7 +109,7 @@ skeleton_and_service_elements --> SkeletonProcess --: return: Result
 
 message_passing_service -> message_passing_service: NotifyNewEventReceived()
 message_passing_service -> lola_proxy_and_service_elements ++: CallReceiveHandler()
-lola_proxy_and_service_elements -> ProxyProcess: EventReceiveHandler::Invoke()
+lola_proxy_and_service_elements -> ProxyProcess: EventReceiveHandler::operator()()
 ProxyProcess --> lola_proxy_and_service_elements
 lola_proxy_and_service_elements --> message_passing_service --
 
@@ -128,7 +128,7 @@ lola_proxy_and_service_elements -> lola_sample_management_pointers ++: Construct
 lola_sample_management_pointers --> lola_proxy_and_service_elements --: Return lola_sample_ptr
 lola_proxy_and_service_elements -> sample_management_pointers ++: ConstructSamplePtr(lola_sample_ptr)
 sample_management_pointers --> lola_proxy_and_service_elements --: Return sample_ptr
-lola_proxy_and_service_elements -> ProxyProcess ++: SampleReceiver::Invoke(sample_ptr)
+lola_proxy_and_service_elements -> ProxyProcess ++: SampleReceiver::operator()(sample_ptr)
 ProxyProcess -> sample_management_pointers ++: ReadSample()
 sample_management_pointers -> lola_sample_management_pointers ++: ReadSample()
 lola_sample_management_pointers --> sample_management_pointers --: sample_value
