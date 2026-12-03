@@ -15,10 +15,10 @@ load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "architectural_d
 architectural_design(
     name = "software_architectural_design",
     dynamic = [
-        "//score/mw/com/dependability/architectural_design/dynamic_design",
+        # "//score/mw/com/dependability/architectural_design/dynamic_design",
     ],
     internal_api = [
-        "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces",
+        # "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces",
     ],
     # maturity = "development",
     package = "mw_com_api",
@@ -28,7 +28,7 @@ architectural_design(
         "static_design/binding_independent.puml",
         "static_design/lola_binding.puml",
         "static_design/mock_binding.puml",
-        "//score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions",
+        # "//score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions",
     ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )

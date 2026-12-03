@@ -15,12 +15,11 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("StopOffer unlinks wrong SHM objects", "Communication.StopOfferUnlinkWrongSHMObjects")
-$OrGate("Gate1", "Communication.StopOfferUnlinkWrongSHMObjects")
-$RootCause("Wrong SHM path created", "SHMObjectWrongPath", "Gate1")
-$IntermediateEvent("Unlinked while used", "Communication.SHMObjectUnlinkedWhileUsed", "Gate1")
-$OrGate("Gate3", "Communication.SHMObjectUnlinkedWhileUsed")
-$RootCause("Service instance usage not checked", "ServiceInstanceUsageNotChecked", "Gate3")
-$RootCause("Service instance usage lock mechanism failed", "ServiceInstanceUsageLockMechanismFailed", "Gate3")
+$FailureMode("Offers already offered service", "Communication.OffersAlreadyOfferedService")
+
+$OrGate("Gate1", "Communication.OffersAlreadyOfferedService")
+
+$TransferInGate("Communication.SkeletonWithSameServiceAndInstanceIDAlreadyExists", "Gate1")
+$TransferInGate("Communication.ServiceNotOfferedWithCorrectProperties", "Gate1")
 
 @enduml

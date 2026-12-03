@@ -1,0 +1,34 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("On restart did not reuse shared memory used by existing consumers", "Communication.OnRestartDidNotReuseSharedMemoryUsedByExistingConsumers")
+
+$OrGate("Gate1", "Communication.OnRestartDidNotReuseSharedMemoryUsedByExistingConsumers")
+
+$IntermediateEvent("Created instead of reopening shared memory because we erroneously\nexclusively locked usage marker file although currently locked by consumers", "CreatedInsteadOfReopeningSharedMemory", "Gate1")
+$OrGate("Gate2", "CreatedInsteadOfReopeningSharedMemory")
+
+$RootCause("MemoryShared flock error", "OSFlockError", "Gate2")
+$RootCause("Consumers released lock on usage marker file while still connected", "ConsumersReleasedLockOnUsageMarkerFileWasStillConnected", "Gate2")
+$IntermediateEvent("Usage marker file is not derived from InstanceIdentifier", "UsageMarkerFileNotDerivedFromInstanceIdentifier", "Gate2")
+
+$TransferInGate("Communication.InMemoryConfigurationWrong", "UsageMarkerFileNotDerivedFromInstanceIdentifier")
+
+$IntermediateEvent("Opened shared memory with path not derived from InstanceIdentifier", "OpenedWrongSharedMemory", "Gate1")
+$TransferInGate("Communication.InMemoryConfigurationWrong", "OpenedWrongSharedMemory")
+
+@enduml

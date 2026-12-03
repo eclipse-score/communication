@@ -1,0 +1,32 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("StopOffer unlinks shared memory objects which are still used by consumers", "Communication.StopOfferUnlinkSHMObjectsWhileUsed")
+
+$OrGate("Gate1", "Communication.StopOfferUnlinkSHMObjectsWhileUsed")
+
+$RootCause("Unlinked without checking for connected consumers", "UnlinkedWithoutCheckingForConnectedConsumers", "Gate1")
+
+$IntermediateEvent("Unlinked Shm objects which are still used by consumers because could\nexclusively lock usage marker file although consumers currently connected", "Communication.SHMObjectUnlinkedWhileUsed", "Gate1")
+$OrGate("Gate2", "Communication.SHMObjectUnlinkedWhileUsed")
+
+$RootCause("Consumers released lock on usage marker file while still connected", "ConsumersReleasedLockOnUsageMarkerFileWasStillConnected", "Gate2")
+$IntermediateEvent("Usage marker file is not derived from InstanceIdentifier", "UsageMarkerFileNotDerivedFromInstanceIdentifier", "Gate2")
+
+$TransferInGate("Communication.InMemoryConfigurationWrong", "UsageMarkerFileNotDerivedFromInstanceIdentifier")
+
+@enduml

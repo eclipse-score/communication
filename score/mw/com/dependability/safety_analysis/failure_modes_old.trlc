@@ -53,180 +53,18 @@ section "LoLa" {
 
         section "Creation" {
 
-            // ID: 6165662
-            ScoreReq.FailureMode CreationOfSkeletonNotPossible {
-                guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "It is not possible to create a skeleton instance"
-                failureeffect = "No communication possible."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "We added an AoU that no Safety-goal shall be harmed, if a service is not offered. Thus, this failure cannot have any safety-related bad effect."
-                // interface = "mw.com.Skeleton.Create"
-            }
+          
         }
 
         section "OfferAService" {
 
-            // ID: 31544607
-            ScoreReq.FailureMode ServiceOfferedWithoutInitialFieldValue {
-                guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "A service is offered, although at least one of its field has no initial value set by the provider."
-                failureeffect = "A user expects after seeing a service offered, in a call to GetNewSamples(), that he would at least get one new sample. This could hinder the expected semantics on user side, and thus affect any safety goal."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "By explicitly requesting this case in our requirements and testing the requirement we make sure that the error case is tackled. The not working update functionality is covered already by other FMEA elements in Section SendAnEventOrField"
-                // interface = "mw.com.Skeleton.OfferService"
-            }
-
-            // ID: 6156955
-            ScoreReq.FailureMode ServiceNotOffered {
-                guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "A skeleton service is offering a service, but the service is silently not offered. Note: offered in this case means, that it is also connectable"
-                failureeffect = "No communication between process will happen, thus no information can be exchanged, thus any overall system functionality can stop."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "We added an AoU that no Safety-goal shall be harmed, if a service is not offered. Thus, this failure cannot have any safety-related bad effect."
-                // interface = "mw.com.Skeleton.OfferService"
-            }
-
-            // ID: 6164063
-            ScoreReq.FailureMode ServiceOfferedOnWrongBinding {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "A skeleton is offering a service on the wrong binding. Meaning, the service is not offered on the intended binding, but on an unintended one."
-                failureeffect = "No communication between processes will happen, thus, no information can be exchanged, thus, any overall system functionality can malfunction. The point that a service is offered on another binding should not have any effect, since no consumer will expect the service on this binding."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "If a service is offered on the wrong binding, then it will not be visible on the expected binding. Thus, we can handle this part as if the service would not be offered at all. For the wrong binding, where the service is offered, no consumer expects the service, thus, no bad influence can happen."
-                // interface = "mw.com.Skeleton.OfferService"
-            }
-
-            // ID: 6164070
-            ScoreReq.FailureMode ServiceOfferedUnderWrongIds {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "A skeleton is offering a service with wrong identifiers. This can include a service id, a instance id or also the service version."
-                failureeffect = "The actual intended communication will not happen, thus potential causing a complete loss of system functionality. In the worst case, the wrong identifiers are used by another service. In that case a wrong consumer could think that he found the right service, leading to a case where garbage data is transmitted, causing any potential issues in the whole system functionality (e.g. violating the top level safety goal)."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "If a service is offered on a wrong binding, then the initial service is not offered. Covered by our AoU (\"No guarantee in availability of services\"). It looks different if we overwrite this way another service. This is prevented with explicit preventive measures for each root cause. The Service Discovery Marker files are already handled in the failure mode \"ServiceNotOffered\""
-                // interface = "mw.com.Skeleton.OfferService"
-            }
-
-            // ID: 6164082
-            ScoreReq.FailureMode OffersAlreadyOfferedService {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "A skeleton offers a service that was already offered. Either by another process or by itself."
-                failureeffect = "Already existing communication could break up. Or data could be overwritten while transmitted. In any case this could cause potential garbage data, which could cause a complete malfunction of the system."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "We avoid to overwrite shared memory segments of different processes by having ownership by a single UID which is assigned to a process. (This was in place before the FMEA) In addition we support partial restart, which is implemented and traced according to ASIL-B which enables to re-offer a previously offered service in a sane manner. To identify already offered services, control measures via marker files have been introduced."
-                // interface = "mw.com.Skeleton.OfferService"
-            }
-
-            // ID: 6164086
-            ScoreReq.FailureMode ServiceOnlyPartiallyOffered {
-                guidewords = [ ScoreReq.Guideword.PartialFunction ]
-                description = "A skeleton offers a service, which is not visible to all consumers, but only to parts of them."
-                failureeffect = "This is equal to the case service not offered, thus no information can be exchanged, thus any overall system functionality can stop."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Since both sub-trees (config is wrong, no ASIL level) are captured via different fault trees, we only need to ensure that all events are actually always registered. This is ensured via an preventive measure."
-                // interface = "mw.com.Skeleton.OfferService"
-            }
+          
         }
 
-        section "StopOfferAService" {
-            ScoreReq.FailureMode StopOfferNotStoppedInSD {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "A service instance was offered via service discovery, but it wasn't withdrawn from service discovery in the stop offer."
-                failureeffect = "Either a service is found by a consumer, even though it shall no longer be found or an event/field subscription state stays in SUBSCRIBED although it isn't."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Consumers might expect, that they will still get event or field data updates, although they won't happen. They also might expect, they can successfully call a method, which they can't."
-            }
-
-            ScoreReq.FailureMode StopOfferWrongInstanceStoppedInSD {
-                 guidewords = [ ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.LossOfFunction ]
-                 description = "Same as in StopOfferNotStoppedInSD. Additionally another service instance, which is still being offered, is withdrawn from service discovery."
-                 failureeffect = "Same as in StopOfferNotStoppedInSD. In addition: Consumers using this service instance will not be able to find it anymore or would see subscription state changes of subscribed events/fields from SUBSCRIBED to SUBSCRIPTION_PENDING."
-                 version = 1
-                 safety = ScoreReq.Asil.B
-                 rationale = "Same as in StopOfferNotStoppedInSD. In addition: Other consumers might falsely deduce, that they won't receive any new data from the service instance"
-            }
-
-            ScoreReq.FailureMode StopOfferUnlinkWrongSHMObjects {
-                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                 description = "Skeleton instance did unlink shared memory objects which do not belong to the service instance being stop offered."
-                 failureeffect = "Consumers finding the service instance of which the shared memory objects have been falsely unlinked, will fail to create a proxy instance and thus will not be able to communicate with the service instance."
-                 version = 1
-                 safety = ScoreReq.Asil.B
-                 rationale = "From the consumer's point of view, this is an unexpected failure when creating a proxy instance from a handle, eventually leading to a termination."
-            }
-
-            ScoreReq.FailureMode StopOfferInconsistent {
-                 guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction ]
-                 description = "Skeleton instance is in an inconsistent state after stop offering: Either the stop offer was not forwarded to the binding or failed at the binding. Or it wasn't forwarded to the dependent service elements or their bindings or failed at them."
-                 failureeffect = "The stop offer is incomplete and thus incoming service method calls may be still dispatched to handlers. Or doing a later StartOfferService may fail because the skeleton instance is in an inconsistent state."
-                 version = 1
-                 safety = ScoreReq.Asil.B
-                 rationale = "The user might see unexpected errors from later calls to StartOfferService. The user might see unexpected calls to his service method handlers."
-            }
         }
 
         section "AllocateAnEventOrField" {
 
-            // ID: 6164265
-            ScoreReq.FailureMode MemoryAllocatedInWrongSection {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "The memory for an event is allocated in the wrong memory section (e.g. in Heap, another Shared Memory segment or the stack)."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Any user faults are covered by the AoU, that no user provided types shall be used with the mw::com. The following faults * \"Middleware provided type is wrong\" * \"Shared memory resource not forwarded\" * \"Shared Memory Factory returns wrong memory resource\" * \"Shared Memory resource returns wrong proxy\" * \"Forwarded wrong shared memory segment from the beginning\" * \"Shared Memory Resource opens wrong shared memory segment\" * Stack allocations are prevented by ensure correct working functionality assigned by single requirements. ProxyID overwritten is the most critical part, which needs another safety mechanism. An accidentally overwrite will be covered by additional checks (e.g. CRC). An OffsetPTR corruption would be covered by our active bound checking, so this is no new issue that could occur."
-            }
-
-            // ID: 6164791
-            ScoreReq.FailureMode TooFewMemoryAllocated {
-                guidewords = [ ScoreReq.Guideword.PartialFunction ]
-                description = "The event allocation allocates too few memory (including no memory at all)."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "1. \"Literally wrong number of slots reserved\": Covered by preventive measure \"reserve configured number of slots\" 2. \"More than one SampleAllocateePtr in parallel\": Covered by AoUs (\"one producer, one allocatee ptr\", \"no-copy on send, while holding allocatee ptr\", since copy-send calls allocate implicitly) 3. \"Holds more sample ptr than announced\": Covered by \"a proxy instance shall not retrieve more sample ptr...\" 4. \"Holds more sample ptr than configured\": Covered by AoUs (\"configured maximum number of subscriber\", \" configured maximum number of elements\") 5. \"slot allocation logic broken\": Covered by \"Slot allocation synchronisation\" 6. \"Mapping of wrong EventId\": Covered by \"EventFqId shall be constructed from the associated configuration values\" 7. \"Shared memory truncation fails\": Is controlled by \" A process shall terminate, if the truncation of a shared memory segment fails.\" by transitioning into a safe state. 8. The necessary size calculation cannot fail, since it is just a sizeof() 9. \"Allocate claims to few memory\": Is covered by \"SharedMemoryResource shall allocate the requested memory on an allocate call\" Note: A Proxy can either be a \"regular\" proxy, or an \"ipc tracing\" proxy."
-                // interface = "mw.com.Event.Allocate"
-            }
-
-            // ID: 6164809
-            ScoreReq.FailureMode WronglyAlignedMemoryAllocated {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "The memory for an event/field is allocated in a wrongly aligned manner."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "We ensure with our preventive measure that wrong alignment could happen."
-                // interface = "score.mw.com.SkeletonEvent.Allocate"
-            }
-
-            // ID: 6164821
-            ScoreReq.FailureMode TooMuchMemoryAllocated {
-                guidewords = [ ScoreReq.Guideword.ExceedingFunction ]
-                description = "There is too much memory allocated for one event/field"
-                failureeffect = "While to much memory has no immediate bad effect, this could cause an overall resource exhaustion within the system."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Basically the same faults and reactions as on [ISSUE:Failuremode TooFewMemoryAllocated] apply. There is no benefit to duplicate all the information also within this fault"
-                // potentialcause = "The possible causes are the same as [ISSUE:Failuremode TooFewMemoryAllocated]"
-            }
-
-            // ID: 6164832
-            ScoreReq.FailureMode AllocatesAlreadyAllocatedMemory {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "The memory for an event/field is allocated from already allocated memory (not free memory)."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Our preventive measure ensure that the allocation within a Shared Memory Resource works as expected."
-                // potentialcause = "The only possibility is a mistake in the allocation strategy of a Shared Memory Resource."
-            }
         }
 
         section "SendAnEventOrField" {

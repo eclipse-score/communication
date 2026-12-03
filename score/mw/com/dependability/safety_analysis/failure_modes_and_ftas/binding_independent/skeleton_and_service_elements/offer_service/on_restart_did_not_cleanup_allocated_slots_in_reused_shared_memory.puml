@@ -15,10 +15,8 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Service Offer stopped for wrong instance in SD", "Communication.StopOfferWrongInstanceStoppedInSD")
+$FailureMode("On restart did not cleanup allocated slots in reused shared memory", "Communication.OnRestartDidNotCleanupAllocatedSlotsInReusedSharedMemory")
 
-$OrGate("Gate1", "Communication.StopOfferWrongInstanceStoppedInSD")
-$RootCause("Service Discovery Client deletes wrong marker file", "SDClientWrongMarkerFile", "Gate1")
-$RootCause("inotify notifies wrong FD", "SDNotifyWrongFD", "Gate1")
+$RootCause("Did not cleanup allocated slots in reused shared memory", "DidNotCleanupAllocatedSlotsInReusedSharedMemory", "Communication.OnRestartDidNotCleanupAllocatedSlotsInReusedSharedMemory")
 
 @enduml

@@ -41,7 +41,7 @@ failure_modes(
 
 fault_trees(
     name = "mw_com_fault_trees",
-    srcs = [":root_causes"],
+    srcs = [":ftas"],
     fta_package = "mw_com_fta",
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],

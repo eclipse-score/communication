@@ -38,12 +38,196 @@ section "Skeleton::Create" {
 }
 
 section "Skeleton::OfferService" {
+
+    // ID: 31544607
+    ScoreReq.FailureMode ServiceOfferedWithoutInitialFieldValue {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "A service is offered, although at least one of its field has no initial value set by the provider."
+        failureeffect = """A user expects after seeing a service offered, in a call to GetNewSamples(), that he would at least get one new sample. 
+                           This could hinder the expected semantics on user side, and thus affect any safety goal."""
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "By explicitly requesting this case in our requirements and testing the requirement we make sure that the error case is tackled. The not working update functionality is covered already by other FMEA elements in Section SendAnEventOrField"
+        // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    // ID: 6164070
+    ScoreReq.FailureMode ServiceNotOfferedWithCorrectPropertiesByServiceDiscovery {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.LossOfFunction ]
+        description = "A skeleton is offering a service with wrong service or instance ids or quality level (qm or asil B)."
+        failureeffect = "Consumer may not find the service provider or could connect to the provider of a different service. This could result in missing data or receiving data from an unrelated service."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "If a service is offered on a wrong binding, then the initial service is not offered. Covered by our AoU (\"No guarantee in availability of services\"). It looks different if we overwrite this way another service. This is prevented with explicit preventive measures for each root cause. The Service Discovery Marker files are already handled in the failure mode \"ServiceNotOffered\""
+        // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    ScoreReq.FailureMode SharedMemoryNotSetupCorrectly {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "The shared-memory region required by the service is not created, opened, or initialized correctly when the Skeleton offers the service."
+        failureeffect = "Consumers can't open shared memory or it's not initialized correctly preventing them from receiving valid data."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    // ID: 6164082
+    ScoreReq.FailureMode OffersAlreadyOfferedService {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "A skeleton offers a service that was already offered. Either by another process or by itself."
+        failureeffect = "Already existing communication could break up. Or data could be overwritten while transmitted. In any case this could cause potential garbage data, which could cause a complete malfunction of the system."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "We avoid to overwrite shared memory segments of different processes by having ownership by a single UID which is assigned to a process. (This was in place before the FMEA) In addition we support partial restart, which is implemented and traced according to ASIL-B which enables to re-offer a previously offered service in a sane manner. To identify already offered services, control measures via marker files have been introduced."
+        // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    // ID: 6164086
+    ScoreReq.FailureMode ServiceOnlyPartiallyOffered {
+        guidewords = [ ScoreReq.Guideword.PartialFunction ]
+        description = "A skeleton offers a service but only offers a subset of its service elements."
+        failureeffect = "Consumers can only receive data from a subset of service elements leading to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    ScoreReq.FailureMode OnRestartDidNotReuseSharedMemoryUsedByExistingConsumers {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "On restart while consumers still use the existing shared-memory region, the Skeleton creates a new region instead of reopening the region those consumers use."
+        failureeffect = "Existing consumers will no longer receive data from the skeleton which violates the guarantees of proxy auto reconnect."
+        version = 1
+        safety = ScoreReq.Asil.B
+       // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    ScoreReq.FailureMode OnRestartDidReuseSharedMemoryAlthoughNotUsedByExistingConsumers {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "After restart, the Skeleton reuses the existing shared-memory region even though no consumers are using it, instead of recreating it."
+        failureeffect = "If no consumers are currently connected, creator may have crashed during initialization under lock. The lock may still exist preventing us from opening the shared memory."
+        version = 1
+        safety = ScoreReq.Asil.B
+       // interface = "mw.com.Skeleton.OfferService"
+    }
+
+    ScoreReq.FailureMode OnRestartDidNotCleanupAllocatedSlotsInReusedSharedMemory {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "After a crash, the Skeleton reuses shared memory without clearing slots left in the writing state by the previous instance."
+        failureeffect = "Slots left allocated reduce the available buffer capacity and can prevent the Skeleton from publishing new samples preventing sending of data."
+        version = 1
+        safety = ScoreReq.Asil.B
+       // interface = "mw.com.Skeleton.OfferService"
+    }
+
 }
 
 section "Skeleton::StopOfferService" {
+
+    ScoreReq.FailureMode ServiceNotStopOfferedByServiceDiscovery {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "A service instance was offered via service discovery, but it wasn't withdrawn from service discovery in the stop offer."
+        failureeffect = "Either a service is found by a consumer, even though it shall no longer be found or an event/field subscription state stays in SUBSCRIBED although it isn't."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "Consumers might expect, that they will still get event or field data updates, although they won't happen. They also might expect, they can successfully call a method, which they can't."
+        // interface = "mw.com.Skeleton.StopOfferService"
+    }
+
+    ScoreReq.FailureMode WrongInstanceStopOfferedByServiceDiscovery {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.LossOfFunction ]
+        description = "Same as in StopOfferNotStoppedInSD. Additionally another service instance, which is still being offered, is withdrawn from service discovery."
+        failureeffect = "Same as in StopOfferNotStoppedInSD. In addition: Consumers using this service instance will not be able to find it anymore or would see subscription state changes of subscribed events/fields from SUBSCRIBED to SUBSCRIPTION_PENDING."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "Same as in StopOfferNotStoppedInSD. In addition: Other consumers might falsely deduce, that they won't receive any new data from the service instance"
+        // interface = "mw.com.Skeleton.StopOfferService"
+    }
+
+    ScoreReq.FailureMode UnlinkedWrongShmObjects {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "Skeleton instance did unlink shared memory objects which do not belong to the service instance being stop offered."
+        failureeffect = "Consumers finding the service instance of which the shared memory objects have been falsely unlinked, will fail to create a proxy instance and thus will not be able to communicate with the service instance."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "From the consumer's point of view, this is an unexpected failure when creating a proxy instance from a handle, eventually leading to a termination."
+        // interface = "mw.com.Skeleton.StopOfferService"
+    }
+
+    ScoreReq.FailureMode UnlinkedShmObjectsWhichAreStillUsedByConsumers {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "Skeleton instance did unlink shared memory objects which do not belong to the service instance being stop offered."
+        failureeffect = "Consumers finding the service instance of which the shared memory objects have been falsely unlinked, will fail to create a proxy instance and thus will not be able to communicate with the service instance."
+        version = 1
+        safety = ScoreReq.Asil.B   
+        // interface = "mw.com.Skeleton.StopOfferService"
+    }
+
+    ScoreReq.FailureMode DidNotUnregisterMethodCallHandler {
+        guidewords = [ ScoreReq.Guideword.ExceedingFunction ]
+        description = "A skeleton stop offers a service but does not unregister the method call handler."
+        failureeffect = "Method of this service can still be called by connected ProxyMethods although the service is no longer offered."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Skeleton.StopOfferService"
+        //rationale = "The user might see unexpected errors from later calls to OfferService. The user might see unexpected calls to his service method handlers."
+    }
+
+    ScoreReq.FailureMode ServiceOnlyPartiallyStopOffered {
+        guidewords = [ ScoreReq.Guideword.PartialFunction ]
+        description = "A skeleton stop offers a service but only stop offers a subset of its events and fields."
+        failureeffect = "The events and fields can still be used although the service is no longer offered and resources such as shared memory may have already been cleaned up."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = "mw.com.Skeleton.StopOfferService"
+    }
+
 }
 
 section "SkeletonEvent::Allocate" {
+
+    // ID: 6164265
+    ScoreReq.FailureMode MemoryAllocatedInWrongPlace {
+        guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+        description = "The memory for an event is allocated in the wrong memory section (e.g. in Heap, another Shared Memory segment or the stack)."
+        failureeffect = "This could cause transmitting garbage data between processes."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "Any user faults are covered by the AoU, that no user provided types shall be used with the mw::com. The following faults * \"Middleware provided type is wrong\" * \"Shared memory resource not forwarded\" * \"Shared Memory Factory returns wrong memory resource\" * \"Shared Memory resource returns wrong proxy\" * \"Forwarded wrong shared memory segment from the beginning\" * \"Shared Memory Resource opens wrong shared memory segment\" * Stack allocations are prevented by ensure correct working functionality assigned by single requirements. ProxyID overwritten is the most critical part, which needs another safety mechanism. An accidentally overwrite will be covered by additional checks (e.g. CRC). An OffsetPTR corruption would be covered by our active bound checking, so this is no new issue that could occur."
+        // interface = [ Event.Allocate, Field.Allocate ]
+    }
+
+    // ID: 6164791
+    ScoreReq.FailureMode FailedToAllocateAlthoughFreeSlotExists {
+        guidewords = [ ScoreReq.Guideword.PartialFunction ]
+        description = "The event fails to allocate a slot although there is a unused slot available."
+        failureeffect = "Could fail to send data to consumers leading to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // rationale = "1. \"Literally wrong number of slots reserved\": Covered by preventive measure \"reserve configured number of slots\" 2. \"More than one SampleAllocateePtr in parallel\": Covered by AoUs (\"one producer, one allocatee ptr\", \"no-copy on send, while holding allocatee ptr\", since copy-send calls allocate implicitly) 3. \"Holds more sample ptr than announced\": Covered by \"a proxy instance shall not retrieve more sample ptr...\" 4. \"Holds more sample ptr than configured\": Covered by AoUs (\"configured maximum number of subscriber\", \" configured maximum number of elements\") 5. \"slot allocation logic broken\": Covered by \"Slot allocation synchronisation\" 6. \"Mapping of wrong EventId\": Covered by \"EventFqId shall be constructed from the associated configuration values\" 7. \"Shared memory truncation fails\": Is controlled by \" A process shall terminate, if the truncation of a shared memory segment fails.\" by transitioning into a safe state. 8. The necessary size calculation cannot fail, since it is just a sizeof() 9. \"Allocate claims to few memory\": Is covered by \"SharedMemoryResource shall allocate the requested memory on an allocate call\" Note: A Proxy can either be a \"regular\" proxy, or an \"ipc tracing\" proxy."
+        // interface = [ Event.Allocate, Field.Allocate ]
+    }
+
+    // ID: 6164821
+    ScoreReq.FailureMode AllocatedSlotCurrentlyInUse {
+        guidewords = [ ScoreReq.Guideword.ExceedingFunction ]
+        description = "The event allocates a slot which is currently in use."
+        failureeffect = "While to much memory has no immediate bad effect, this could cause an overall resource exhaustion within the system."
+        version = 1
+        safety = ScoreReq.Asil.B
+        rationale = "Basically the same faults and reactions as on [ISSUE:Failuremode TooFewMemoryAllocated] apply. There is no benefit to duplicate all the information also within this fault"
+        // potentialcause = "The possible causes are the same as [ISSUE:Failuremode TooFewMemoryAllocated]"
+        // interface = [ Event.Allocate, Field.Allocate ]
+    }
+
+    ScoreReq.FailureMode AllocatesSlotWithoutReturningValidSampleAllocateePtr {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "The event allocates a slot without creating and returning a SampleAllocateePtr referencing the slot so the slot will never be freed."
+        failureeffect = "Since a SampleAllocateePtr referencing the slot is not created, the slot will never be freed potentially leading to resource exhaustion."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [ Event.Allocate, Field.Allocate ]
+    }
+
 }
 
 section "SkeletonEvent::Send" {

@@ -1,0 +1,42 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("Shared Memory not setup correctly", "Communication.SharedMemoryNotSetupCorrectly")
+$OrGate("Gate1", "Communication.SharedMemoryNotSetupCorrectly")
+
+$IntermediateEvent("Shared Memory segments were not created", "SharedMemorySegmentNotCreated", "Gate1")
+$OrGate("Gate3", "SharedMemorySegmentNotCreated")
+$RootCause("Does not try to create segments at all", "DoesNotTryToCreateSegmentsAtAll", "Gate3")
+$RootCause("OS related functionality failed", "OsRelatedFunctionalityFailed", "Gate3")
+
+$IntermediateEvent("Shared Memory segments are created under wrong name", "SharedMemorySegmentsAreCreatedUnderWrongName", "Gate1")
+$OrGate("Gate4", "SharedMemorySegmentsAreCreatedUnderWrongName")
+$RootCause("OS created segments with name different to the provided one", "OSFailedToCreateSegments", "Gate4")
+$IntermediateEvent("Did not create segments with correct path", "SharedMemorySegmentsIncorrectlyNamed", "Gate4")
+$OrGate("Gate5", "SharedMemorySegmentsIncorrectlyNamed")
+$IntermediateEvent("InstanceIdentifier contains wrong values", "InstanceIdentifierContainsWrongValues", "Gate5")
+$TransferInGate("Communication.InMemoryConfigurationWrong", "InstanceIdentifierContainsWrongValues")
+$RootCause("Did not create segments with path derived from InstanceIdentifier", "DidNotCreateSegmentsWithPathDerivedFromInstanceIdentifier", "Gate5")
+
+$IntermediateEvent("Shared Memory segments have incorrect permissions", "SharedMemorySegmentsHaveIncorrectPermissions", "Gate1")
+$OrGate("Gate6", "SharedMemorySegmentsHaveIncorrectPermissions")
+$RootCause("MemoryShared created segments with permissions different to those provided", "MemorySharedCreatedSegmentsWithIncorrectPermissions", "Gate6")
+$RootCause("Did not handover correct permissions to MemoryShared", "DidNotHandoverCorrectPermissionsToMemoryShared", "Gate6")
+
+' TODO: Add ACLs to sequence diagrams
+
+@enduml

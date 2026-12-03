@@ -315,7 +315,8 @@ namespace score::mw::com {
     namespace mw_com::binding_independent::skeleton_and_service_elements <<unit>> {
 
         interface "Skeleton<Interface>" as mw_com_binding_independent_skeleton_and_service_elements_Skeleton <<interface>> {
-            +Create(in specifier : InstanceSpecifier) : Result<Skeleton>
+            +CreateWithSpecifier(in specifier : InstanceSpecifier) : Result<Skeleton>
+            +CreateWithIdentifier(in identifier : InstanceIdentifier) : Result<Skeleton>
             +OfferService() : Result
             +StopOfferService()
         }
