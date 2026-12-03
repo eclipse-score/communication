@@ -42,11 +42,8 @@ skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
 
 loop For each method
 
-    SkeletonProcess -> skeleton_and_service_elements: RegisterHandler(method_handler)
-    activate skeleton_and_service_elements
-
-    skeleton_and_service_elements --> SkeletonProcess: return: Result
-    deactivate skeleton_and_service_elements
+    SkeletonProcess -> skeleton_and_service_elements ++: RegisterHandler(method_handler)
+    skeleton_and_service_elements --> SkeletonProcess --: return: Result
 end
 
 SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
@@ -68,25 +65,20 @@ proxy_and_service_elements -> proxy_and_service_elements: MethodControlInterface
 
 loop For each method input argument
 
-    proxy_and_service_elements -> lola_proxy_and_service_elements: GetInArgStorage(queue_index)
-    activate lola_proxy_and_service_elements
+    proxy_and_service_elements -> lola_proxy_and_service_elements ++: GetInArgStorage(queue_index)
+    lola_proxy_and_service_elements --> proxy_and_service_elements --: return: in_arg_storage
 
-    lola_proxy_and_service_elements --> proxy_and_service_elements: return: in_arg_storage
-    deactivate lola_proxy_and_service_elements
-
-    proxy_and_service_elements -> sample_management_pointers: ConstructMethodInArgTypePtr(in_arg_storage, queue_index)
-    activate sample_management_pointers
-
-    sample_management_pointers --> proxy_and_service_elements: return: MethodInArgTypePtr
-    deactivate sample_management_pointers
+    create sample_management_pointers
+    proxy_and_service_elements -> sample_management_pointers ++: ConstructMethodInArgTypePtr(in_arg_storage, queue_index)
+    sample_management_pointers --> proxy_and_service_elements --: return: MethodInArgTypePtr
 end
 
 proxy_and_service_elements --> ProxyProcess --: return: Result<MethodInArgTypePtrs>
-ProxyProcess -> proxy_and_service_elements ++: ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>::\nInvoke(MethodInArgTypePtrs)
+ProxyProcess -> proxy_and_service_elements ++: ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>::operator()(MethodInArgTypePtrs)
 proxy_and_service_elements -> lola_proxy_and_service_elements ++: DoCall(queue_index)
 lola_proxy_and_service_elements -> message_passing_service ++: CallMethod(queue_index)
 message_passing_service -> lola_skeleton_and_service_elements ++: OnMethodCalled(queue_index)
-lola_skeleton_and_service_elements -> SkeletonProcess: MethodHandler::Invoke(return_value, args)
+lola_skeleton_and_service_elements -> SkeletonProcess: MethodHandler::operator()(return_value, args)
 SkeletonProcess --> lola_skeleton_and_service_elements
 lola_skeleton_and_service_elements --> message_passing_service --
 message_passing_service --> lola_proxy_and_service_elements --
@@ -96,6 +88,7 @@ lola_proxy_and_service_elements --> proxy_and_service_elements --: return: retur
 proxy_and_service_elements -> sample_management_pointers ++: ConstructMethodReturnTypePtr(return_value_storage, queue_index)
 sample_management_pointers --> proxy_and_service_elements --: return: MethodReturnTypePtr
 proxy_and_service_elements --> ProxyProcess --: return: Result<MethodReturnTypePtr>
+destroy sample_management_pointers
 
 deactivate message_passing_service
 deactivate SkeletonProcess

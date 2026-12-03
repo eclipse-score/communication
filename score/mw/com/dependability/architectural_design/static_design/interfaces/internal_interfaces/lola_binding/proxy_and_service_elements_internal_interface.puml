@@ -12,15 +12,13 @@ namespace mw_com {
     }
 
     interface "LolaProxyEventInterface" as lola_proxy_event_interface <<interface>> {
-      LolaProxyEvent::Create() : unique_ptr<lola::ProxyEvent>
+      Create() : unique_ptr<lola::ProxyEvent>
       Subscribe(max_sample_count) : Result
-      ' TODO: Remove duplicate Subscribe method when tooling supports accessing methods with fully qualified names
-      LolaProxyEvent::Subscribe(max_sample_count) : Result
       Unsubscribe()
       ' GetSubscriptionState()
       ' GetNumNewSamplesAvailable()
       GetNewSamples(receiver, max_num_samples) : Result<Integer>
-      LolaProxyEvent::SetReceiveHandler(callback) : Result
+      SetReceiveHandler(callback) : Result
       UnsetReceiveHandler()
       SetSubscriptionStateChangeHandler()
       UnsetSubscriptionStateChangeHandler()
@@ -33,7 +31,7 @@ namespace mw_com {
     }
 
     interface "LolaProxyMethodInterface" as lola_proxy_method_interface <<interface>> {
-      LolaProxyMethod::Create() : unique_ptr<lola::ProxyMethod>
+      Create() : unique_ptr<lola::ProxyMethod>
       ' SetInArgsAndReturnStorages(in_arg_values_storage, return_value_storage)
       GetInArgStorage(queue_index) : in_arg_storage
       GetReturnValueStorage(queue_index) : return_value_storage
