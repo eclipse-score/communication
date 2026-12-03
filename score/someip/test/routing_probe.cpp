@@ -20,6 +20,8 @@
 #include "score/mw/com/runtime_configuration.h"
 #include "score/mw/com/types.h"
 
+#include <score/bit.hpp>
+
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -274,6 +276,91 @@ void PublishTransmit(com::GenericSkeletonEvent& event, const std::vector<std::ui
     Require(event.Send(std::move(slot)).has_value(), "publishing TX sample failed");
 }
 
+void RunPageCrossingTransmit(com::GenericSkeletonEvent& event, const int receiver)
+{
+    const long page_size = ::sysconf(_SC_PAGESIZE);
+    Require(page_size > 0, "querying page size failed");
+    const auto page_bytes = static_cast<std::uintptr_t>(page_size);
+    std::vector<com::SampleAllocateePtr<void>> slots{};
+    slots.reserve(4U);
+    const auto allocation_deadline = std::chrono::steady_clock::now() + 5s;
+    while ((slots.size() < 4U) && (std::chrono::steady_clock::now() < allocation_deadline))
+    {
+        auto allocation = event.Allocate();
+        if (allocation.has_value())
+        {
+            slots.push_back(std::move(allocation).value());
+        }
+        else
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+    }
+    Require(slots.size() == 4U, "allocating TX page-crossing candidates failed");
+    const std::vector<std::uint8_t> maximum(1400U, 0xD5U);
+    bool published{false};
+    for (auto& slot : slots)
+    {
+        auto* const sample = static_cast<EventSample*>(slot.Get());
+        const auto payload_address = score::cpp::bit_cast<std::uintptr_t>(sample->payload.data());
+        if ((payload_address % page_bytes) + maximum.size() > page_bytes)
+        {
+            *sample = EventSample{};
+            sample->size = static_cast<std::uint32_t>(maximum.size());
+            std::copy(maximum.begin(), maximum.end(), sample->payload.begin());
+            Require(event.Send(std::move(slot)).has_value(), "publishing page-crossing TX sample failed");
+            published = true;
+            break;
+        }
+    }
+    Require(published, "no TX sample payload crosses a page boundary");
+    ReceiveNotification(receiver, 2U, maximum);
+}
+
+void RunSimultaneousReceiveAndTransmit(score::message_passing::IClientConnection& connection,
+                                       com::GenericSkeletonEvent& event,
+                                       const int receiver,
+                                       const std::vector<std::uint8_t>& payload)
+{
+    protocol::Message remote_service{};
+    remote_service.opcode = protocol::Opcode::kAddRemoteService;
+    remote_service.service = kService;
+    remote_service.instance = 2U;
+    remote_service.local_port = kLocalPort;
+    remote_service.remote_ip = {127U, 0U, 0U, 1U};
+    remote_service.remote_port = kOtherPort;
+    remote_service.events.push_back(kEvent);
+    SendCommand(connection, remote_service);
+    Subscriber subscriber{};
+    subscriber.Connect("someip/1234/0002");
+    protocol::Message local_subscription{};
+    local_subscription.opcode = protocol::Opcode::kAddLocalSubscription;
+    local_subscription.service = kService;
+    local_subscription.instance = 2U;
+    local_subscription.event = kEvent;
+    SendCommand(connection, local_subscription);
+    const int sender = OpenSender(kOtherPort);
+    const auto notification = Notification(0x42U, payload);
+    SendDatagram(sender, kLocalPort, notification);
+    PublishTransmit(event, payload);
+    ReceiveNotification(receiver, 2U, payload);
+    bool received_sample{false};
+    const auto receive_deadline = std::chrono::steady_clock::now() + 5s;
+    while (!received_sample && (std::chrono::steady_clock::now() < receive_deadline))
+    {
+        SendDatagram(sender, kLocalPort, notification);
+        const auto samples = WaitForSamples(subscriber, 1U, 100ms);
+        if (!samples.empty())
+        {
+            CheckSample(samples.front(), 0x42U, payload);
+            received_sample = true;
+        }
+    }
+    Require(received_sample, "RX notification missing during TX");
+    ::close(sender);
+    subscriber.Disconnect();
+}
+
 void RunTransmit(score::message_passing::IClientConnection& connection, const std::string_view scenario)
 {
     const auto specifier = com::InstanceSpecifier::Create("someip/1234/0001");
@@ -417,83 +504,11 @@ void RunTransmit(score::message_passing::IClientConnection& connection, const st
     }
     else if (scenario == "tx-page-crossing")
     {
-        const long page_size = ::sysconf(_SC_PAGESIZE);
-        Require(page_size > 0, "querying page size failed");
-        const auto page_bytes = static_cast<std::uintptr_t>(page_size);
-        std::vector<com::SampleAllocateePtr<void>> slots{};
-        slots.reserve(4U);
-        const auto allocation_deadline = std::chrono::steady_clock::now() + 5s;
-        while ((slots.size() < 4U) && (std::chrono::steady_clock::now() < allocation_deadline))
-        {
-            auto allocation = event.Allocate();
-            if (allocation.has_value())
-            {
-                slots.push_back(std::move(allocation).value());
-            }
-            else
-            {
-                std::this_thread::sleep_for(10ms);
-            }
-        }
-        Require(slots.size() == 4U, "allocating TX page-crossing candidates failed");
-        const std::vector<std::uint8_t> maximum(1400U, 0xD5U);
-        bool published{false};
-        for (auto& slot : slots)
-        {
-            auto* const sample = static_cast<EventSample*>(slot.Get());
-            const auto payload_address = reinterpret_cast<std::uintptr_t>(sample->payload.data());
-            if ((payload_address % page_bytes) + maximum.size() > page_bytes)
-            {
-                *sample = EventSample{};
-                sample->size = static_cast<std::uint32_t>(maximum.size());
-                std::copy(maximum.begin(), maximum.end(), sample->payload.begin());
-                Require(event.Send(std::move(slot)).has_value(), "publishing page-crossing TX sample failed");
-                published = true;
-                break;
-            }
-        }
-        Require(published, "no TX sample payload crosses a page boundary");
-        ReceiveNotification(receiver, 2U, maximum);
+        RunPageCrossingTransmit(event, receiver);
     }
     else if (scenario == "tx-rx")
     {
-        protocol::Message remote_service{};
-        remote_service.opcode = protocol::Opcode::kAddRemoteService;
-        remote_service.service = kService;
-        remote_service.instance = 2U;
-        remote_service.local_port = kLocalPort;
-        remote_service.remote_ip = {127U, 0U, 0U, 1U};
-        remote_service.remote_port = kOtherPort;
-        remote_service.events.push_back(kEvent);
-        SendCommand(connection, remote_service);
-        Subscriber subscriber{};
-        subscriber.Connect("someip/1234/0002");
-        protocol::Message local_subscription{};
-        local_subscription.opcode = protocol::Opcode::kAddLocalSubscription;
-        local_subscription.service = kService;
-        local_subscription.instance = 2U;
-        local_subscription.event = kEvent;
-        SendCommand(connection, local_subscription);
-        const int sender = OpenSender(kOtherPort);
-        const auto notification = Notification(0x42U, payload);
-        SendDatagram(sender, kLocalPort, notification);
-        PublishTransmit(event, payload);
-        ReceiveNotification(receiver, 2U, payload);
-        bool received_sample{false};
-        const auto receive_deadline = std::chrono::steady_clock::now() + 5s;
-        while (!received_sample && (std::chrono::steady_clock::now() < receive_deadline))
-        {
-            SendDatagram(sender, kLocalPort, notification);
-            const auto samples = WaitForSamples(subscriber, 1U, 100ms);
-            if (!samples.empty())
-            {
-                CheckSample(samples.front(), 0x42U, payload);
-                received_sample = true;
-            }
-        }
-        Require(received_sample, "RX notification missing during TX");
-        ::close(sender);
-        subscriber.Disconnect();
+        RunSimultaneousReceiveAndTransmit(connection, event, receiver, payload);
     }
     ::close(receiver);
     skeleton.StopOfferService();
