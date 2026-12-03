@@ -105,13 +105,6 @@ deactivate proxy_and_service_elements
 
 deactivate SkeletonProcess
 
-' There is currently a bug in plantuml which prevents decativating and reactivating the same participant correctly. This
-' is fixed in a recent release of PlantUML (https://github.com/plantuml/plantuml/issues/2729). Until then, this workaround 
-' fixes the issue.
-skinparam ArrowColor white
-skeleton_and_service_elements --> SkeletonProcess:
-skinparam ArrowColor black
-
 note right of SkeletonProcess
     Skeleton process crashes and restarts
 end note
