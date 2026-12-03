@@ -164,6 +164,10 @@ OpenSharedMemory(const LolaServiceInstanceDeployment& instance_deployment,
         // no provider is accepted. Without strict, an absent allowedProvider means no restriction (nullopt).
         providers = std::make_optional(score::cpp::span<const uid_t>{});
     }
+    else
+    {
+        // No restriction on providers: providers stays std::nullopt.
+    }
 
     ShmPathBuilder shm_path_builder{lola_service_deployment.service_id_};
     const auto control_shm = shm_path_builder.GetControlChannelShmName(lola_service_instance_id.GetId(), quality_type);
@@ -385,7 +389,8 @@ std::unique_ptr<Proxy> Proxy::Create(const HandleType& handle)
     }
 
     const auto proxy_instance_counter_result =
-        safe_atomics::TryAtomicAdd<ProxyInstanceIdentifier::ProxyInstanceCounter>(current_proxy_instance_counter_, 1U);
+        safe_atomics::TryAtomicAdd<ProxyInstanceIdentifier::ProxyInstanceCounter>(
+            current_proxy_instance_counter_, ProxyInstanceIdentifier::ProxyInstanceCounter{1U});
     if (!(proxy_instance_counter_result.has_value()))
     {
         score::mw::log::LogError("lola")
@@ -534,6 +539,10 @@ void Proxy::ServiceAvailabilityChangeHandler(const bool is_service_available)
                 proxy_method.second.get().MarkSubscribed();
             }
         }
+    }
+    else
+    {
+        // Other states require no action on the ProxyMethods.
     }
 }
 

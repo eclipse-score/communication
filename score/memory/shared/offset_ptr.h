@@ -180,7 +180,7 @@ class OffsetPtr
 
     OffsetPtr(const OffsetPtr<PointedType>& other);
     OffsetPtr& operator=(pointer ptr);
-    OffsetPtr& operator=(const OffsetPtr& other);
+    OffsetPtr& operator=(const OffsetPtr& other) &;
 
     // Suppress "AUTOSAR C++14 A12-1-4" rule finding: "All constructors that are callable with a single argument of
     // fundamental type shall be declared explicit.
@@ -448,7 +448,7 @@ auto OffsetPtr<PointedType>::operator=(pointer ptr) -> OffsetPtr&
 
 template <typename PointedType>
 // coverity[autosar_cpp14_a6_2_1_violation]: See rationale for copy constructor autosar_cpp14_a12_8_1_violation above
-auto OffsetPtr<PointedType>::operator=(const OffsetPtr& other) -> OffsetPtr&
+auto OffsetPtr<PointedType>::operator=(const OffsetPtr& other) & -> OffsetPtr&
 {
     if (this == &other)
     {
@@ -697,7 +697,7 @@ auto OffsetPtr<PointedType>::operator-=(difference_type offset) -> OffsetPtr&
 template <typename PointedType>
 auto OffsetPtr<PointedType>::operator++() -> OffsetPtr&
 {
-    IncrementOffset(1U);
+    IncrementOffset(std::size_t{1U});
     return *this;
 }
 
@@ -705,14 +705,14 @@ template <typename PointedType>
 auto OffsetPtr<PointedType>::operator++(std::int32_t) -> OffsetPtr
 {
     const OffsetPtr<PointedType> tmp(*this);
-    IncrementOffset(1U);
+    IncrementOffset(std::size_t{1U});
     return tmp;
 }
 
 template <typename PointedType>
 auto OffsetPtr<PointedType>::operator--() -> OffsetPtr&
 {
-    DecrementOffset(1U);
+    DecrementOffset(std::size_t{1U});
     return *this;
 }
 
@@ -720,7 +720,7 @@ template <typename PointedType>
 auto OffsetPtr<PointedType>::operator--(std::int32_t) -> OffsetPtr
 {
     const OffsetPtr<PointedType> tmp(*this);
-    DecrementOffset(1U);
+    DecrementOffset(std::size_t{1U});
     return tmp;
 }
 
@@ -765,7 +765,7 @@ template <typename T>
 // coverity[autosar_cpp14_a13_5_5_violation] See rationale for autosar_cpp14_a13_5_5_violation above
 inline bool operator==(const OffsetPtr<T>& offset_ptr1, const std::nullptr_t /*null_ptr2*/) noexcept
 {
-    return !static_cast<bool>(offset_ptr1);
+    return !offset_ptr1.operator bool();
 }
 
 template <typename T>
@@ -773,7 +773,7 @@ template <typename T>
 // coverity[autosar_cpp14_a7_1_8_violation : FALSE] See rationale for autosar_cpp14_a7_1_8_violation above
 inline bool operator==(const std::nullptr_t /*null_ptr1*/, const OffsetPtr<T>& offset_ptr2) noexcept
 {
-    return !static_cast<bool>(offset_ptr2);
+    return !offset_ptr2.operator bool();
 }
 
 template <typename T1,

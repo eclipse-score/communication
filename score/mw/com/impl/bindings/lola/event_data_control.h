@@ -42,9 +42,15 @@ class EventDataControl
         containers::DynamicArray<ControlSlotType, memory::shared::PolymorphicOffsetPtrAllocator<ControlSlotType>>;
 
     EventDataControl(const SlotIndexType max_slots, score::memory::shared::ManagedMemoryResource& resource)
-        : state_slots_{max_slots, resource}
+        : state_slots_{static_cast<std::size_t>(max_slots), resource}
     {
     }
+
+    ~EventDataControl() noexcept = default;
+    EventDataControl(const EventDataControl&) = delete;
+    EventDataControl(EventDataControl&&) noexcept = delete;
+    EventDataControl& operator=(const EventDataControl&) & = delete;
+    EventDataControl& operator=(EventDataControl&&) & noexcept = delete;
 
     EventControlSlots state_slots_;
 };

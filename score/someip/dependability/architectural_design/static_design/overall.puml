@@ -15,13 +15,15 @@
 package someip <<SEooC>> {
 
   component SDControlProtocol <<unit>>
-  component RouterControlProtocol <<unit>>
+  component RoutingControlProtocol <<component>> {
+    component RoutingControlCodec <<unit>>
+  }
 
 
   interface sd_protocol
-  interface router_control_protocol
+  interface routing_control_protocol
 
-  RouterControlProtocol -u- router_control_protocol
+  RoutingControlProtocol -u- routing_control_protocol
   SDControlProtocol -d- sd_protocol
 
   component SDDaemon <<component>> {
@@ -37,15 +39,22 @@ package someip <<SEooC>> {
     SDFacade --( ServiceRouterApi
     ServiceManager -l-( ServiceRouterApi
     SDOnlyRouter -r- ServiceRouterApi
-    SDOnlyRouter --( router_control_protocol
+    SDOnlyRouter --( routing_control_protocol
     SDFacade -l-( sd_protocol
   }
 
   component RoutingModule <<component>> {
-    component EventHandler <<unit>>
+    component NotificationHandler <<unit>>
     component RoutingManager <<unit>>
+    component UdpTransport <<unit>>
+    component RoutingBridge <<unit>>
+    component LolaMapping <<unit>>
 
-    RoutingManager --( router_control_protocol
+    interface RoutingCommands
+
+    NotificationHandler -u- RoutingCommands
+    RoutingManager --( RoutingCommands
+    RoutingManager --( routing_control_protocol
   }
 }
 

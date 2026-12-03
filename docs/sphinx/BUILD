@@ -86,6 +86,7 @@ sphinx_module(
         "//:contributing_md",
         "//score/mw/com:readme_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
+        "//score/mw/com/gateway/transport_layer:transport_h_doc",
     ],
     exec_compatible_with = ["@platforms//os:linux"],
     extra_opts = [
@@ -98,5 +99,6 @@ sphinx_module(
     ],
     index = "index.rst",
     target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//score/message_passing/dependability/software_unit_design:__pkg__"],
     deps = [],
 )

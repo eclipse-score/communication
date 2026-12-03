@@ -14,5 +14,290 @@ package MemoryShared
 
 import ScoreReq
 
-// Intentionally empty: no FailureMode records yet. Wiring this
-// empty source is sufficient to activate the Public API coverage check.
+section "factory_resources" {
+
+    section "SharedMemoryFactory" {
+
+        section "Create" {
+
+            ScoreReq.FailureMode CreateAppliesWrongPermissions {
+                guidewords = [ ScoreReq.Guideword.Corrupted ]
+                description = "The shared memory object is created with wrong permissions."
+                failureeffect = "This can lead to untrusted/unsafe processes opening the shared memory object and corrupting the data in it."
+                version = 1
+                // interface = [dependable_element_memory_shared.memory_shared.SharedMemoryFactory.Create]
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateOverwritesExistingShmObject {
+                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
+                description = "The shared memory object is not newly created under the given name, but a previously existing shared memory object with this name is overwritten."
+                failureeffect = "This can lead to other processes, which already had opened the shared memory with the given name, to lose existing data and now access unexpected/corrupted data."
+                version = 1
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateWithWrongPath {
+                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.UnintendedFunction ]
+                description = "The shared memory object is created under a wrong path."
+                failureeffect = "This can lead to other processes opening and accessing the shared memory object under false assumptions about its content. This can lead to unexpected/corrupted data being read and written."
+                version = 1
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateWithWrongCreatorUid {
+                guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction ]
+                description = "The shared memory object is created under a wrong owner uid."
+                failureeffect = "This can lead to other processes opening either falsely rejecting or accepting the shared memory object. The latter can lead to unexpected/corrupted data being read."
+                version = 1
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateReturnedSharedMemoryResourceDoesNotPointToTheExpectedRegion {
+                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
+                description = "The SharedMemoryResource being returned is not pointing to the expected region (address plus size)"
+                failureeffect = "This can lead to the creator process to write to/read from the wrong memory address, which can lead to unexpected/corrupted data being read and written."
+                version = 1
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateShmObjectIncorrectlyInitialized {
+                 guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
+                 description = "The SharedMemoryResource being returned has not been correctly initialized."
+                 failureeffect = "This can lead to the creator and consumer processes to write to/read from the wrong memory address, which can lead to unexpected/corrupted data being read and written."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateShmObjectDoesNotHandleLockFileMechanismCorrectly {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Creation of the shared memory object does not use the lock file mechanism correctly for synchronization between creating/opening shared memory."
+                 failureeffect = "This can lead to consumer processes accessing invalid/uninitialized data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateShmObjectDoesNotRegisterMemoryBoundsCorrectly {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Creation of the shared memory object does not register the memory bounds correctly. Therefore, the bounds checking mechanism does not work correctly."
+                 failureeffect = "This can lead to consumer processes accessing invalid/uninitialized data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+        }
+
+        section "Open" {
+            // ToDo
+        }
+
+        section "CreateOrOpen" {
+            // ToDo - maybe not needed, as CreateOrOpen is implemented via Create and Open? Check whether additional failure modes are needed for CreateOrOpen.
+        }
+
+        section "Remove" {
+            // ToDo
+        }
+    }
+
+    section "SharedMemoryResource" {
+
+        section "allocate" {
+            // ToDo
+        }
+
+        section "deallocate" {
+            // ToDo
+        }
+
+        section "getPath" {
+            // ToDo
+        }
+
+        section "getOwnerUid" {
+            // ToDo
+        }
+
+        section "getMemoryResourceProxy" {
+            // ToDo
+        }
+
+        section "UnlinkFilesystemEntry" {
+            // ToDo
+        }
+
+        section "IsInTypedMemory" {
+            // ToDo
+        }
+    }
+}
+
+section "allocator_pointer" {
+
+    section "OffsetPtr" {
+
+        section "DoPointerArithmetic" {
+            // No failure modes defined for DoPointerArithmetic, as it is basically only incrementing/decrementing the
+            // offset part of the OffsetPtr. In this context no visible failure effects can come up as only an internal/
+            // private member is changed. Failure effects only can take place later, when the OffsetPtr is dereferenced.
+            // Thus, the failure modes for dereferencing the OffsetPtr are defined in the section "DoPointerTargetAccess".
+            //
+            // We also explicitly left out sequence-diagrams for DoPointerArithmetic related APIs, as they are internal
+            // implementations not interacting with other components.
+        }
+
+        section "DoPointerTargetAccess" {
+
+            ScoreReq.FailureMode TargetAccessDoneWithoutCheckingBounds {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Dereferencing the OffsetPtr or retrieving a raw pointer without checking bounds, although bounds checking is enabled."
+                 failureeffect = "This can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode TargetAccessDoneCheckingWrongBounds {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Dereferencing the OffsetPtr, while bounds checking is enabled, but using wrong bounds."
+                 failureeffect = "This can lead to consumer processes reading invalid or corrupting valid data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            // Note: We explicitly left out a failure mode for dereferencing the OffsetPtr with wrong pointer value (TargetAccessDoneCheckingWrongPointerValue)
+            // here, because it ends up in being a check with wrong bounds, which is addressed above. If one checks the
+            // FTA for TargetAccessDoneCheckingWrongBounds, one can see, that there is a branch, which deals with the case of a wrong pointer value.
+
+        }
+
+        section "IsValid" {
+
+            ScoreReq.FailureMode OffsetPtrIsValidReturnsTrueForInvalidPointer {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "The validity check returns true for an OffsetPtr, although it isn't valid, which means it doesn't point to a valid object."
+                 failureeffect = "This can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            // Note: For the opposite case, where IsValid returns false for a valid OffsetPtr, we don't define a failure mode here,
+            // as this would only lead to a LossOfFunction, which is not safety critical.
+            // @ToDo: Check whether this is correct, or whether we need to define a failure mode for this case as well (AoU?).
+        }
+
+        section "EnableOffsetPtrBoundsChecking" {
+
+            ScoreReq.FailureMode BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Enabling of bounds-checking for OffsetPtr does not enable bounds-checking as expected."
+                 failureeffect = "If enabling fails, it can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "Enabling of bounds-checking for OffsetPtr returns the wrong previous state for bounds-checking."
+                 failureeffect = """Users of the EnableOffsetPtrBoundsChecking API can make wrong assumptions about the current state of bounds-checking.
+                 They can falsely assume, that bounds-checking wasn't enabled before they called the API and thus might to leave out re-enabling it after their change.
+                 This can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."""
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+        }
+    }
+
+    section "PolymorphicOffsetPtrAllocator" {
+
+        section "allocate" {
+
+            ScoreReq.FailureMode AllocatorAllocatesFromWrongMemoryResource {
+                 guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction ]
+                 description = "PolymorphicOffsetPtrAllocator allocates from a wrong memory resource, which is not the one, which was passed to the allocator during construction."
+                 failureeffect = "The memory claimed by the allocator from the wrong memory resource is then not available for the intended users, which can lead to a loss of function for these users."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorAllocatesAlreadyAllocatedMemory {
+                 guidewords = [ ScoreReq.Guideword.Corrupted]
+                 description = "PolymorphicOffsetPtrAllocator allocates previously allocated memory, which has not yet been deallocated."
+                 failureeffect = "The memory allocated multiple times by the allocator can lead to several activities writing to the same memory, which can lead to unexpected/corrupted data being read and written."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorAllocatesLessMemory {
+                 guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.Corrupted ]
+                 description = "PolymorphicOffsetPtrAllocator allocates less memory than requested."
+                 failureeffect = """The caller of the allocator can assume that the allocated memory is of the requested size so he will access memory behind the allocated region,
+                 which can lead to unexpected/corrupted data being read and written."""
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorAllocatesMoreMemory {
+                 guidewords = [ ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction ]
+                 description = "PolymorphicOffsetPtrAllocator allocates more memory than requested."
+                 failureeffect = """The additional memory claimed by the allocator is then not available for the intended users,
+                 which can lead to a loss of function for these users."""
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorAllocatesUnalignedMemory {
+                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+                 description = "PolymorphicOffsetPtrAllocator allocates unaligned memory."
+                 failureeffect = "UB: The allocated memory is not aligned to the requested alignment, which can lead to undefined behavior when accessing the allocated memory."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+        }
+
+        section "deallocate" {
+
+            // The following failure modes for deallocation are commented out right now, because in our implementation
+            // (SharedMemoryResource with monotonic bump allocation) deallocation is not supported.
+            // If we change the implementation to support deallocation, we need to define these failure modes.
+            /*
+            ScoreReq.FailureMode AllocatorDeallocatesLessMemoryThanRequested {
+                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+                 description = "PolymorphicOffsetPtrAllocator deallocates less memory than requested."
+                 failureeffect = "Further calls to allocate memory from the allocator can lead to a loss of function for the users, as the memory is not available for them."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorDeallocatesMoreMemoryThanRequested {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "PolymorphicOffsetPtrAllocator deallocates more memory than requested."
+                 failureeffect = "Memory still in use by the users can be deallocated, which can lead to unexpected/corrupted data being read and written."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode AllocatorDeallocatesFromWrongMemoryResource {
+                 guidewords = [ ScoreReq.Guideword.Corrupted ]
+                 description = "PolymorphicOffsetPtrAllocator deallocates more memory than requested."
+                 failureeffect = "Memory still in use by the users can be deallocated, which can lead to unexpected/corrupted data being read and written."
+                 version = 1
+                 safety = ScoreReq.Asil.B
+            }
+            */
+        }
+
+        section "getMemoryResourceProxy" {
+
+            // this API has been removed from public_api.puml as it was never intended to be public.
+            // whether we will make it private in code right now or deprecate it is under consideration.
+        }
+    }
+}
+
+section "pointer_arithmetic" {
+
+    section "PointerArithmeticUtil" {
+
+        // ToDo: The APIs of PointerArithmeticUtil are currently too fine-grained and shall be aggregated into fewer APIs.
+        // Then, the failure modes can be defined for these aggregated APIs.
+    }
+}

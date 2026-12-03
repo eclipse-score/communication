@@ -30,7 +30,7 @@ namespace
 // Handles race condition between concurrent SamplePtr destruction and creation for the same slot.
 // Thread A may be suspended between decrementing refcount and clearing the transaction-END bit.
 // This allows Thread A to complete its dereference transaction before proceeding.
-void WaitForTransactionEndToBecomeFalse(TransactionLogSlot& slot) noexcept
+void WaitForTransactionEndToBecomeFalse(const TransactionLogSlot& slot) noexcept
 {
     constexpr std::uint32_t kRetryCount = 10U;
     constexpr std::chrono::milliseconds kRetryInterval(10);
@@ -234,6 +234,10 @@ Result<void> TransactionLogLocalView::RollbackIncrementTransactions(
                    "decrementing a control slot.";
             return MakeUnexpected(ComErrc::kCouldNotRestartProxy);
         }
+        else
+        {
+            // Slot is not in use and no transaction was interrupted: nothing to roll back.
+        }
     }
     return {};
 }
@@ -263,6 +267,10 @@ Result<void> TransactionLogLocalView::RollbackSubscribeTransactions(const Unsubs
         score::mw::log::LogError("lola")
             << "Could not rollback transaction log as previous service element crashed while calling Unsubscribe.";
         return MakeUnexpected(ComErrc::kCouldNotRestartProxy);
+    }
+    else
+    {
+        // No subscribe transaction was recorded: nothing to roll back.
     }
     return {};
 }

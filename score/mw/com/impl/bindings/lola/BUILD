@@ -284,8 +284,6 @@ cc_library(
         "//score/mw/com/impl/bindings/lola/test_doubles:__pkg__",
     ],
     deps = [
-        "//score/memory/shared:managed_memory_resource",
-        "//score/memory/shared:polymorphic_offset_ptr_allocator",
         "@score_baselibs//score/containers:non_relocatable_vector",
     ],
 )
@@ -724,6 +722,7 @@ cc_library(
         ":event_slot_status",
         ":provider_event_data_control_local_view",
         "@score_baselibs//score/concurrency:atomic_indirector",
+        "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/language/safecpp/safe_math",
     ],
 )
@@ -1394,6 +1393,7 @@ cc_unit_test(
     deps = [
         ":linear_search_map",
         "//score/memory/shared:new_delete_delegate_resource",
+        "//score/memory/shared:polymorphic_offset_ptr_allocator",
         "@score_baselibs//score/mw/log",
     ],
 )
