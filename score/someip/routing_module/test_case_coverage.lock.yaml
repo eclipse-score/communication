@@ -150,6 +150,10 @@ requirements:
         given: a connected SD daemon with a queued routing command
         when: the daemon announces its shutdown, the pending commands are processed and the daemon disconnects
         then: the queued command is applied before all routing state is removed
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
+        given: a cached field sample sent to two remote subscribers with both sends outstanding
+        when: all routing state is removed and the sends are released in reverse order
+        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
       - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
         given: a registered local service whose LoLa provider is offered and remotely subscribed
         when: all routing state is removed and the data-path thread processes pending cleanup
@@ -225,7 +229,11 @@ requirements:
   - id: RoutingModule.CR_RoutingModule_FieldCacheRelease
     version: '1'
     description: The routing module shall release its cached field values when their local service is removed.
-    test_cases: []
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
+        given: a cached field sample sent to two remote subscribers with both sends outstanding
+        when: all routing state is removed and the sends are released in reverse order
+        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
   - id: RoutingModule.CR_RoutingModule_InitialFieldValue
     version: '1'
     description: The routing module shall replay the latest cached field value to a newly added remote subscription when a cached value exists.
@@ -374,6 +382,14 @@ requirements:
     version: '1'
     description: For each local LoLa event sample, the routing module shall send a SOME/IP event notification to every active remote subscription configured for that event.
     test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:ContinuesFanoutWhenOneTransportSubmissionFails
+        given: a local provider with two remote subscribers and a transport that rejects the first submission
+        when: the provider publishes a sample and the transport releases each submission immediately
+        then: both subscribers are attempted and the failed submission does not prevent the second send
+      - uid: //score/someip/routing_module/TxHandlerTest:ContinuesFanoutWhenSendContextAllocationFails
+        given: a local provider with two remote subscribers
+        when: allocation of the first send context fails
+        then: the first recipient is skipped and the second recipient still receives the notification
       - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
         given: an offered field provider and one remote subscriber
         when: the field is published, a second subscriber is added and renewed, and another value is published
@@ -410,6 +426,10 @@ requirements:
         given: a locally subscribed SOME/IP event of a remote service offered in LoLa
         when: a datagram with a 1401-byte notification followed by a valid one, and a datagram with a valid notification followed by a truncated SOME/IP header are received
         then: the oversized notification and the truncated rest are dropped, the valid notifications are forwarded
+      - uid: //score/someip/routing_module/TxHandlerTest:DropsOversizedSampleAndForwardsTheFollowingValidSample
+        given: a local event provider and a remote subscriber
+        when: the provider publishes a sample with an invalid size followed by a valid sample
+        then: the invalid sample is dropped and only the valid notification is sent
   - id: RoutingModule.CR_RoutingModule_PayloadCapacity
     version: '1'
     description: The routing module shall forward payloads in both RX and TX directions of varying size.
@@ -626,6 +646,10 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
+        given: a cached field sample sent to two remote subscribers with both sends outstanding
+        when: all routing state is removed and the sends are released in reverse order
+        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
   - id: RoutingModule.CR_RoutingModule_TransmitSampleLifetime
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
@@ -650,6 +674,10 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
+        given: a cached field sample sent to two remote subscribers with both sends outstanding
+        when: all routing state is removed and the sends are released in reverse order
+        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
       - uid: //score/someip/routing_module/TxHandlerTest:ResumesAfterTheRetainedSampleBudgetIsExhausted
         given: three local event samples still referenced by the remote transport
         when: another sample arrives and the transport releases one of its previous sends

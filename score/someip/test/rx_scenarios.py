@@ -14,6 +14,72 @@
 """Shared UDP receive scenarios for the routing module."""
 
 
+def test_local_event_is_forwarded_to_udp(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_TransmitHeader",
+    )
+    record_property("given", "a local LoLa provider and a remote UDP subscriber")
+    record_property("when", "the provider publishes a sample")
+    record_property("then", "the subscriber receives its SOME/IP notification header and payload")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe tx-basic")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_field_replay_and_fanout(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_InitialFieldValue,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_TransmitSessionId,"
+        "RoutingModule.CR_RoutingModule_EmptyPayload,RoutingModule.CR_RoutingModule_PayloadCapacity,"
+        "RoutingModule.CR_RoutingModule_OversizedPayload,RoutingModule.CR_RoutingModule_RemoteSubscriptions",
+    )
+    record_property("given", "a local field provider and a remote UDP subscriber")
+    record_property("when", "the field is published, a second subscriber is added, renewed and removed")
+    record_property(
+        "then", "replay and valid notifications reach the expected subscribers, and an oversized sample is dropped"
+    )
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe tx-field")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_service_and_provider_restart(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_RemoveLocalService,RoutingModule.CR_RoutingModule_LocalProviderAvailability,"
+        "RoutingModule.CR_RoutingModule_TransmitSessionId,RoutingModule.CR_RoutingModule_ControllerLoss",
+    )
+    record_property("given", "a local provider and a connected routing controller")
+    record_property(
+        "when", "the service is removed and re-registered, the provider re-offers, and the controller reconnects"
+    )
+    record_property("then", "TX resumes after each lifecycle transition with a reset session after registration")
+    for scenario in ("tx-lifecycle", "tx-basic"):
+        exit_code, output = loaded_module.execute(f"timeout -s TERM 20 /opt/someip_routing/bin/rx_probe {scenario}")
+        assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_simultaneous_rx_and_tx(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_ReceiveRouteMatch",
+    )
+    record_property("given", "a local provider and a remote service on the same UDP port")
+    record_property("when", "the local provider publishes while UDP notifications arrive")
+    record_property("then", "TX reaches the remote subscriber and RX reaches the local LoLa subscriber")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe tx-rx")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_payload_crosses_page_boundary(loaded_module, record_property):
+    record_property("lobster-tracing", "RoutingModule.CR_RoutingModule_TransmitAttachment")
+    record_property("given", "a LoLa event sample whose payload crosses a memory page boundary")
+    record_property("when", "the provider publishes a maximum-sized payload")
+    record_property("then", "the remote subscriber receives the complete notification payload")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe tx-page-crossing")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
 def test_basic_udp_notification(loaded_module, record_property):
     record_property("lobster-tracing", "RoutingModule.CR_RoutingModule_UdpTransport")
     record_property("given", "a started routing module and a configured LoLa event")

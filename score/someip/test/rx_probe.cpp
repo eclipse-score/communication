@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <iostream>
@@ -85,9 +86,9 @@ class Subscriber
         }
     }
 
-    void Connect()
+    void Connect(const std::string_view instance = "someip/1234/0001")
     {
-        const auto specifier = com::InstanceSpecifier::Create("someip/1234/0001");
+        const auto specifier = com::InstanceSpecifier::Create(std::string{instance});
         Require(specifier.has_value(), "invalid instance specifier");
         const auto deadline = std::chrono::steady_clock::now() + 5s;
         while (std::chrono::steady_clock::now() < deadline)
@@ -243,6 +244,262 @@ void WaitForOffer(const std::string_view instance, const bool offered)
     throw std::runtime_error{"LoLa offer did not reach expected state"};
 }
 
+void ReceiveNotification(const int receiver, const std::uint16_t session, const std::vector<std::uint8_t>& payload)
+{
+    std::array<std::uint8_t, 1500U> received{};
+    ssize_t size = -1;
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while ((size < 0) && (std::chrono::steady_clock::now() < deadline))
+    {
+        size = ::recv(receiver, received.data(), received.size(), MSG_DONTWAIT);
+        if (size < 0)
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+    }
+    const auto expected = Notification(session, payload);
+    Require(size == static_cast<ssize_t>(expected.size()), "TX UDP notification missing or wrong size");
+    Require(std::equal(expected.begin(), expected.end(), received.begin()), "TX UDP notification mismatch");
+}
+
+void PublishTransmit(com::GenericSkeletonEvent& event, const std::vector<std::uint8_t>& payload)
+{
+    auto allocation = event.Allocate();
+    Require(allocation.has_value(), "allocating TX sample failed");
+    auto slot = std::move(allocation).value();
+    auto* const sample = static_cast<EventSample*>(slot.Get());
+    *sample = EventSample{};
+    sample->size = static_cast<std::uint32_t>(payload.size());
+    std::copy(payload.begin(), payload.end(), sample->payload.begin());
+    Require(event.Send(std::move(slot)).has_value(), "publishing TX sample failed");
+}
+
+void RunTransmit(score::message_passing::IClientConnection& connection, const std::string_view scenario)
+{
+    const auto specifier = com::InstanceSpecifier::Create("someip/1234/0001");
+    Require(specifier.has_value(), "invalid TX instance specifier");
+    const com::EventInfo event_info{"event_8001", com::DataTypeMetaInfo{sizeof(EventSample), alignof(EventSample)}};
+    com::GenericSkeletonServiceElementInfo elements{};
+    elements.events = score::cpp::span<const com::EventInfo>{&event_info, 1U};
+    std::atomic<bool> subscribed{false};
+    auto skeleton_result = com::GenericSkeleton::Create(specifier.value(), elements);
+    Require(skeleton_result.has_value(), "creating TX provider failed");
+    auto skeleton = std::move(skeleton_result).value();
+    auto events = skeleton.GetEvents();
+    const auto found = events.find("event_8001");
+    Require(found != events.end(), "TX provider event missing");
+    auto& event = found->second;
+    Require(event
+                .SetReceiveHandlerRegistrationChangedHandler([&subscribed](const bool registered) noexcept {
+                    subscribed.store(registered, std::memory_order_release);
+                })
+                .has_value(),
+            "setting TX provider subscription handler failed");
+    Require(skeleton.OfferService().has_value(), "offering TX provider failed");
+
+    const int receiver = OpenSender(kSenderPort);
+    protocol::Message service{};
+    service.opcode = protocol::Opcode::kAddLocalService;
+    service.service = kService;
+    service.instance = kInstance;
+    service.local_port = kLocalPort;
+    service.major = 3U;
+    service.events.push_back(kEvent);
+    if (scenario == "tx-field")
+    {
+        service.fields.push_back(kEvent);
+    }
+    SendCommand(connection, service);
+    protocol::Message subscription{};
+    subscription.opcode = protocol::Opcode::kAddRemoteSubscription;
+    subscription.service = kService;
+    subscription.instance = kInstance;
+    subscription.event = kEvent;
+    subscription.remote_ip = {127U, 0U, 0U, 1U};
+    subscription.remote_port = kSenderPort;
+    SendCommand(connection, subscription);
+
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while (!subscribed.load(std::memory_order_acquire) && (std::chrono::steady_clock::now() < deadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    Require(subscribed.load(std::memory_order_acquire), "TX proxy did not subscribe");
+    const std::vector<std::uint8_t> payload{0xAAU, 0xBBU, 0xCCU};
+    PublishTransmit(event, payload);
+    ReceiveNotification(receiver, 1U, payload);
+
+    if (scenario == "tx-field")
+    {
+        const int second_receiver = OpenSender(kOtherPort);
+        subscription.remote_port = kOtherPort;
+        SendCommand(connection, subscription);
+        ReceiveNotification(second_receiver, 2U, payload);
+        SendCommand(connection, subscription);
+        std::this_thread::sleep_for(200ms);
+        std::array<std::uint8_t, 1500U> extra{};
+        Require(::recv(second_receiver, extra.data(), extra.size(), MSG_DONTWAIT) < 0,
+                "renewing TX subscription replayed the field");
+        const std::vector<std::uint8_t> maximum(1400U, 0xABU);
+        PublishTransmit(event, maximum);
+        ReceiveNotification(receiver, 3U, maximum);
+        ReceiveNotification(second_receiver, 3U, maximum);
+        const std::vector<std::uint8_t> empty{};
+        PublishTransmit(event, empty);
+        ReceiveNotification(receiver, 4U, empty);
+        ReceiveNotification(second_receiver, 4U, empty);
+        subscription.opcode = protocol::Opcode::kRemoveRemoteSubscription;
+        SendCommand(connection, subscription);
+        std::this_thread::sleep_for(200ms);
+        auto oversized_allocation = event.Allocate();
+        Require(oversized_allocation.has_value(), "allocating oversized TX sample failed");
+        auto oversized_slot = std::move(oversized_allocation).value();
+        auto* const oversized_sample = static_cast<EventSample*>(oversized_slot.Get());
+        *oversized_sample = EventSample{};
+        oversized_sample->size = static_cast<std::uint32_t>(oversized_sample->payload.size() + 1U);
+        Require(event.Send(std::move(oversized_slot)).has_value(), "publishing oversized TX sample failed");
+        PublishTransmit(event, payload);
+        ReceiveNotification(receiver, 5U, payload);
+        std::this_thread::sleep_for(200ms);
+        Require(::recv(second_receiver, extra.data(), extra.size(), MSG_DONTWAIT) < 0,
+                "removed TX subscriber received a notification");
+        ::close(second_receiver);
+    }
+    else if (scenario == "tx-lifecycle")
+    {
+        protocol::Message remove{};
+        remove.opcode = protocol::Opcode::kRemoveLocalService;
+        remove.service = kService;
+        remove.instance = kInstance;
+        SendCommand(connection, remove);
+        const auto removal_deadline = std::chrono::steady_clock::now() + 5s;
+        while (subscribed.load(std::memory_order_acquire) && (std::chrono::steady_clock::now() < removal_deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        Require(!subscribed.load(std::memory_order_acquire), "removed TX service remained subscribed");
+        SendCommand(connection, service);
+        SendCommand(connection, subscription);
+        const auto reconnect_deadline = std::chrono::steady_clock::now() + 5s;
+        while (!subscribed.load(std::memory_order_acquire) && (std::chrono::steady_clock::now() < reconnect_deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        Require(subscribed.load(std::memory_order_acquire), "re-registered TX service did not subscribe");
+        PublishTransmit(event, payload);
+        ReceiveNotification(receiver, 1U, payload);
+        skeleton.StopOfferService();
+        Require(skeleton.OfferService().has_value(), "re-offering TX provider failed");
+        const auto restart_deadline = std::chrono::steady_clock::now() + 5s;
+        bool received_after_restart{false};
+        std::array<std::uint8_t, 64U> received{};
+        const auto expected = Notification(2U, payload);
+        while (!received_after_restart && (std::chrono::steady_clock::now() < restart_deadline))
+        {
+            auto allocation = event.Allocate();
+            if (allocation.has_value())
+            {
+                auto slot = std::move(allocation).value();
+                auto* const sample = static_cast<EventSample*>(slot.Get());
+                *sample = EventSample{};
+                sample->size = static_cast<std::uint32_t>(payload.size());
+                std::copy(payload.begin(), payload.end(), sample->payload.begin());
+                static_cast<void>(event.Send(std::move(slot)));
+            }
+            const auto size = ::recv(receiver, received.data(), received.size(), MSG_DONTWAIT);
+            if (size == static_cast<ssize_t>(expected.size()))
+            {
+                received_after_restart = std::equal(expected.begin(), expected.end(), received.begin());
+            }
+            std::this_thread::sleep_for(10ms);
+        }
+        Require(received_after_restart, "TX did not resume after provider re-offer");
+    }
+    else if (scenario == "tx-page-crossing")
+    {
+        const long page_size = ::sysconf(_SC_PAGESIZE);
+        Require(page_size > 0, "querying page size failed");
+        const auto page_bytes = static_cast<std::uintptr_t>(page_size);
+        std::vector<com::SampleAllocateePtr<void>> slots{};
+        slots.reserve(4U);
+        const auto allocation_deadline = std::chrono::steady_clock::now() + 5s;
+        while ((slots.size() < 4U) && (std::chrono::steady_clock::now() < allocation_deadline))
+        {
+            auto allocation = event.Allocate();
+            if (allocation.has_value())
+            {
+                slots.push_back(std::move(allocation).value());
+            }
+            else
+            {
+                std::this_thread::sleep_for(10ms);
+            }
+        }
+        Require(slots.size() == 4U, "allocating TX page-crossing candidates failed");
+        const std::vector<std::uint8_t> maximum(1400U, 0xD5U);
+        bool published{false};
+        for (auto& slot : slots)
+        {
+            auto* const sample = static_cast<EventSample*>(slot.Get());
+            const auto payload_address = reinterpret_cast<std::uintptr_t>(sample->payload.data());
+            if ((payload_address % page_bytes) + maximum.size() > page_bytes)
+            {
+                *sample = EventSample{};
+                sample->size = static_cast<std::uint32_t>(maximum.size());
+                std::copy(maximum.begin(), maximum.end(), sample->payload.begin());
+                Require(event.Send(std::move(slot)).has_value(), "publishing page-crossing TX sample failed");
+                published = true;
+                break;
+            }
+        }
+        Require(published, "no TX sample payload crosses a page boundary");
+        ReceiveNotification(receiver, 2U, maximum);
+    }
+    else if (scenario == "tx-rx")
+    {
+        protocol::Message remote_service{};
+        remote_service.opcode = protocol::Opcode::kAddRemoteService;
+        remote_service.service = kService;
+        remote_service.instance = 2U;
+        remote_service.local_port = kLocalPort;
+        remote_service.remote_ip = {127U, 0U, 0U, 1U};
+        remote_service.remote_port = kOtherPort;
+        remote_service.events.push_back(kEvent);
+        SendCommand(connection, remote_service);
+        Subscriber subscriber{};
+        subscriber.Connect("someip/1234/0002");
+        protocol::Message local_subscription{};
+        local_subscription.opcode = protocol::Opcode::kAddLocalSubscription;
+        local_subscription.service = kService;
+        local_subscription.instance = 2U;
+        local_subscription.event = kEvent;
+        SendCommand(connection, local_subscription);
+        const int sender = OpenSender(kOtherPort);
+        const auto notification = Notification(0x42U, payload);
+        SendDatagram(sender, kLocalPort, notification);
+        PublishTransmit(event, payload);
+        ReceiveNotification(receiver, 2U, payload);
+        bool received_sample{false};
+        const auto receive_deadline = std::chrono::steady_clock::now() + 5s;
+        while (!received_sample && (std::chrono::steady_clock::now() < receive_deadline))
+        {
+            SendDatagram(sender, kLocalPort, notification);
+            const auto samples = WaitForSamples(subscriber, 1U, 100ms);
+            if (!samples.empty())
+            {
+                CheckSample(samples.front(), 0x42U, payload);
+                received_sample = true;
+            }
+        }
+        Require(received_sample, "RX notification missing during TX");
+        ::close(sender);
+        subscriber.Disconnect();
+    }
+    ::close(receiver);
+    skeleton.StopOfferService();
+    static_cast<void>(event.UnsetReceiveHandlerRegistrationChangedHandler());
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): Keep each CLI scenario's flow visible in this test probe.
 void Run(const std::string_view scenario)
 {
@@ -263,6 +520,14 @@ void Run(const std::string_view scenario)
     }
     Require(connection->GetState() == score::message_passing::IClientConnection::State::kReady,
             "routing client not ready");
+
+    if ((scenario == "tx-basic") || (scenario == "tx-field") || (scenario == "tx-lifecycle") || (scenario == "tx-rx") ||
+        (scenario == "tx-page-crossing"))
+    {
+        RunTransmit(*connection, scenario);
+        connection->Stop();
+        return;
+    }
 
     protocol::Message service{};
     service.opcode = protocol::Opcode::kAddRemoteService;
@@ -435,7 +700,9 @@ int main(const int argc, char* argv[])
         Require((scenario == "basic") || (scenario == "wrong-event") || (scenario == "wrong-service") ||
                     (scenario == "wrong-type") || (scenario == "wrong-sender") || (scenario == "wrong-port") ||
                     (scenario == "malformed") || (scenario == "oversized") || (scenario == "concatenated") ||
-                    (scenario == "remove-subscription") || (scenario == "remove-service") || (scenario == "disconnect"),
+                    (scenario == "remove-subscription") || (scenario == "remove-service") ||
+                    (scenario == "disconnect") || (scenario == "tx-basic") || (scenario == "tx-field") ||
+                    (scenario == "tx-lifecycle") || (scenario == "tx-rx") || (scenario == "tx-page-crossing"),
                 "unknown RX scenario");
         Run(scenario);
         return 0;
