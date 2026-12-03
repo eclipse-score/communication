@@ -32,7 +32,7 @@ activate SkeletonProcess
 activate ProxyProcess
 
 ' Start message passing thread
-SkeletonProcess -> message_passing_service ++: Construct
+SkeletonProcess -> message_passing_service ++
 
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
@@ -74,8 +74,10 @@ proxy_and_service_elements --> ProxyProcess --: return: Result
 ' Step 2: Skeleton sends data
 SkeletonProcess -> skeleton_and_service_elements ++: Allocate()
 skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: Allocate()
-lola_skeleton_and_service_elements -> event_data_control ++: EventControlInterface::AllocateNextSlot()
+lola_skeleton_and_service_elements -> event_data_control ++: EventControlInterface::GetNextFreeSlot()
 event_data_control --> lola_skeleton_and_service_elements --: return: slot_index
+lola_skeleton_and_service_elements -> event_data_control ++: EventControlInterface::MarkInWriting(slot_index)
+event_data_control --> lola_skeleton_and_service_elements --
 lola_skeleton_and_service_elements -> event_data_control ++: EventDataInterface::GetPointerToSample(slot_index)
 event_data_control --> lola_skeleton_and_service_elements --: return: type_erased_pointer_to_sample
 lola_skeleton_and_service_elements -> lola_sample_management_pointers ++: ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index)
@@ -109,8 +111,8 @@ skeleton_and_service_elements --> SkeletonProcess --: return: Result
 
 message_passing_service -> message_passing_service: NotifyNewEventReceived()
 message_passing_service -> lola_proxy_and_service_elements ++: CallReceiveHandler()
-lola_proxy_and_service_elements -> ProxyProcess: EventReceiveHandler::operator()()
-ProxyProcess --> lola_proxy_and_service_elements
+lola_proxy_and_service_elements -> proxy_and_service_elements ++: EventReceiveHandler::operator()()
+proxy_and_service_elements --> lola_proxy_and_service_elements --
 lola_proxy_and_service_elements --> message_passing_service --
 
 ProxyProcess -> proxy_and_service_elements ++: GetNewSamples(receiver, max_num_samples)
@@ -128,18 +130,18 @@ lola_proxy_and_service_elements -> lola_sample_management_pointers ++: Construct
 lola_sample_management_pointers --> lola_proxy_and_service_elements --: Return lola_sample_ptr
 lola_proxy_and_service_elements -> sample_management_pointers ++: ConstructSamplePtr(lola_sample_ptr)
 sample_management_pointers --> lola_proxy_and_service_elements --: Return sample_ptr
-lola_proxy_and_service_elements -> ProxyProcess ++: SampleReceiver::operator()(sample_ptr)
-ProxyProcess -> sample_management_pointers ++: ReadSample()
+lola_proxy_and_service_elements -> proxy_and_service_elements ++: SampleReceiver::operator()(sample_ptr)
+proxy_and_service_elements -> sample_management_pointers ++: ReadSample()
 sample_management_pointers -> lola_sample_management_pointers ++: ReadSample()
 lola_sample_management_pointers --> sample_management_pointers --: sample_value
-sample_management_pointers --> ProxyProcess --: sample_value
-ProxyProcess -> sample_management_pointers ++: Release()
+sample_management_pointers --> proxy_and_service_elements --: sample_value
+proxy_and_service_elements -> sample_management_pointers ++: Release()
 sample_management_pointers -> lola_sample_management_pointers ++: Release()
 lola_sample_management_pointers -> event_data_control ++: DecrementRefCount(slot_index)
 event_data_control --> lola_sample_management_pointers --
 lola_sample_management_pointers --> sample_management_pointers --
-sample_management_pointers --> ProxyProcess --
-ProxyProcess --> lola_proxy_and_service_elements --
+sample_management_pointers --> proxy_and_service_elements --
+proxy_and_service_elements --> lola_proxy_and_service_elements --
 
 end
 

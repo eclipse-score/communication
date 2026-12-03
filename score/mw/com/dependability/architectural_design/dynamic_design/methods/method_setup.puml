@@ -29,7 +29,7 @@ participant "filesystem" as filesystem <<external>>
 activate Process
 
 ' Start message passing thread
-Process -> message_passing_service ++: Construct
+Process -> message_passing_service ++
 
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 

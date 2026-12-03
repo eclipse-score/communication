@@ -27,6 +27,10 @@ namespace mw_com {
       RegisterMethodHandler(method_handler)
       OnMethodCalled(queue_index)
     }
+
+    interface "BindingMethodHandler" as method_handler <<interface>> {
+      +operator()(QualityType, type_erased_in_args, type_erased_return)
+    }
   }
 }
 

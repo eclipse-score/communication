@@ -14,18 +14,18 @@ namespace mw_com {
     interface "LolaProxyEventInterface" as lola_proxy_event_interface <<interface>> {
       Create() : unique_ptr<lola::ProxyEvent>
       Subscribe(max_sample_count) : Result
-      Unsubscribe()
+      ' Unsubscribe()
       ' GetSubscriptionState()
       ' GetNumNewSamplesAvailable()
       GetNewSamples(receiver, max_num_samples) : Result<Integer>
       SetReceiveHandler(callback) : Result
-      UnsetReceiveHandler()
-      SetSubscriptionStateChangeHandler()
-      UnsetSubscriptionStateChangeHandler()
+      ' UnsetReceiveHandler()
+      ' SetSubscriptionStateChangeHandler()
+      ' UnsetSubscriptionStateChangeHandler()
       ' GetMaxSampleCount()
       ' GetBindingType()
-      GetSampleSize()
-      HasSerializedFormat()
+      ' GetSampleSize()
+      ' HasSerializedFormat()
 
       CallReceiveHandler()
     }

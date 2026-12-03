@@ -21,15 +21,15 @@ participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_a
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::binding_independent::sample_management_pointers" as sample_management_pointers
 participant "mw_com::lola_binding::message_passing_service" as message_passing_service
-participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+participant "mw_com::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 actor "SkeletonExternalEndpoint" as SkeletonProcess
 
 activate SkeletonProcess
 activate ProxyProcess
 
 ' Start message passing thread
-SkeletonProcess -> message_passing_service ++: Construct
+SkeletonProcess -> message_passing_service ++
 
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
@@ -78,8 +78,8 @@ ProxyProcess -> proxy_and_service_elements ++: ProxyMethodWithInArgsAndReturn<Re
 proxy_and_service_elements -> lola_proxy_and_service_elements ++: DoCall(queue_index)
 lola_proxy_and_service_elements -> message_passing_service ++: CallMethod(queue_index)
 message_passing_service -> lola_skeleton_and_service_elements ++: OnMethodCalled(queue_index)
-lola_skeleton_and_service_elements -> SkeletonProcess: MethodHandler::operator()(return_value, args)
-SkeletonProcess --> lola_skeleton_and_service_elements
+lola_skeleton_and_service_elements -> skeleton_and_service_elements ++: MethodHandler::operator()(return_value, args)
+skeleton_and_service_elements --> lola_skeleton_and_service_elements --
 lola_skeleton_and_service_elements --> message_passing_service --
 message_passing_service --> lola_proxy_and_service_elements --
 lola_proxy_and_service_elements --> proxy_and_service_elements --

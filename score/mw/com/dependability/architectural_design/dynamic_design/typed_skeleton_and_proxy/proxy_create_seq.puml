@@ -54,7 +54,7 @@ end
 ' Create field bindings
 loop for all fields
 
-proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyFieldBinding(Handle, ProxyBinding&)
+proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyFieldEventBinding(Handle, ProxyBinding&)
 
 ' Create Lola ProxyEvent binding
 mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyEventInterface::Create()
@@ -62,7 +62,7 @@ mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_
 mw_com_binding_factories --> proxy_and_service_elements --: return: unique_ptr<ProxyEventBinding>
 
 alt if Setter enabled
-proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyMethodBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kSet)
+proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyFieldSetBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kSet)
 mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyMethodInterface::Create()
 mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::ProxyMethod>
 mw_com_binding_factories --> proxy_and_service_elements --: return: unique_ptr<ProxyMethodBinding>
@@ -70,7 +70,7 @@ mw_com_binding_factories --> proxy_and_service_elements --: return: unique_ptr<P
 end
 
 alt if Getter enabled
-proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyMethodBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kGet)
+proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyFieldGetBinding(Handle, ProxyBinding&, ::score::mw::com::impl::kGet)
 mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyMethodInterface::Create()
 mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::ProxyMethod>
 mw_com_binding_factories --> proxy_and_service_elements --: return: unique_ptr<ProxyMethodBinding>

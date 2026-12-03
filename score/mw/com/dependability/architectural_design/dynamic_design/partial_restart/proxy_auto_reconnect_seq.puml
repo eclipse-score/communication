@@ -32,7 +32,7 @@ activate SkeletonProcess
 activate ProxyProcess
 
 ' Start message passing thread
-SkeletonProcess -> message_passing_service ++: Construct
+SkeletonProcess -> message_passing_service ++
 
 note right of message_passing_service 
     We currently have no official way of representing a thread. 

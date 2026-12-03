@@ -18,7 +18,7 @@ namespace mw_com {
     interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>> {
       CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
       Subscribe(max_sample_count) : Result
-      Unsubscribe()
+      ' Unsubscribe()
     }
 
     interface "EventControlInterface" as lola_event_control_interface <<interface>> {
@@ -33,8 +33,8 @@ namespace mw_com {
       OpenAsilBEventDataControlInShm()
 
       ' Skeleton
-      AllocateNextSlot(): slot_index
-      MarkInWriting()
+      GetNextFreeSlot(): slot_index
+      MarkInWriting(slot_index)
       MarkReadyForReading(slot_index)
 
       ' Proxy
