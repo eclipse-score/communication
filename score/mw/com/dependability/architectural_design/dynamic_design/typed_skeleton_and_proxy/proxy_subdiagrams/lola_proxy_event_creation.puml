@@ -19,32 +19,19 @@ participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
 participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
 participant "mw_com::lola_binding::event_data_control" as event_data_control
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyEventInterface::Create()
-activate lola_proxy_and_service_elements
-
-lola_proxy_and_service_elements -> event_data_control: OpenQmEventDataControlInShm()
-activate event_data_control
-
-event_data_control --> lola_proxy_and_service_elements
-deactivate event_data_control
+mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyEventInterface::Create()
+lola_proxy_and_service_elements -> event_data_control ++: OpenQmEventDataControlInShm()
+event_data_control --> lola_proxy_and_service_elements --
 
 alt Process is AsilB
 
-lola_proxy_and_service_elements -> event_data_control: OpenAsilBEventDataControlInShm()
-activate event_data_control
-
-event_data_control --> lola_proxy_and_service_elements
-deactivate event_data_control
+lola_proxy_and_service_elements -> event_data_control ++: OpenAsilBEventDataControlInShm()
+event_data_control --> lola_proxy_and_service_elements --
 
 end
 
-lola_proxy_and_service_elements -> event_data_control: OpenEventDataStorageInShm()
-activate event_data_control
-
-event_data_control --> lola_proxy_and_service_elements
-deactivate event_data_control
-
-mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyEvent>
-deactivate lola_proxy_and_service_elements
+lola_proxy_and_service_elements -> event_data_control ++: OpenEventDataStorageInShm()
+event_data_control --> lola_proxy_and_service_elements --
+mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::ProxyEvent>
 
 @enduml

@@ -24,27 +24,17 @@ participant "mw_com::binding_independent::service_discovery" as service_discover
 activate Process
 
 ' Create Skeleton
-Process -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process: return: Result<Skeleton>
-deactivate skeleton_and_service_elements
+Process -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> Process --: return: Result<InstanceSpecifier>
+Process -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> Process --: return: Result<Skeleton>
 
 == Perform required setup before offering service ==
 ' Register method handlers
 loop for all methods
 
-Process -> skeleton_and_service_elements: RegisterHandler(method_handler)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process: return: Result
-deactivate skeleton_and_service_elements
+Process -> skeleton_and_service_elements ++: RegisterHandler(method_handler)
+skeleton_and_service_elements --> Process --: return: Result
 
 end
 
@@ -53,46 +43,33 @@ loop for all fields
 
 alt if setter enabled
 
-Process -> skeleton_and_service_elements: RegisterSetHandler(set_handler)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process: return: Result
-deactivate skeleton_and_service_elements
+Process -> skeleton_and_service_elements ++: RegisterSetHandler(set_handler)
+skeleton_and_service_elements --> Process --: return: Result
 
 end
 
-Process -> skeleton_and_service_elements: Update(initial_field_value)
-activate skeleton_and_service_elements
+Process -> skeleton_and_service_elements ++: Update(initial_field_value)
 
 note right of skeleton_and_service_elements
   Cache the value of initial_field_sample for OfferService().
 end note
 
-skeleton_and_service_elements --> Process: return: Result
-deactivate skeleton_and_service_elements
+skeleton_and_service_elements --> Process --: return: Result
 
 end
 
 == OfferService ==
 
 ' Offer service
-Process -> skeleton_and_service_elements: OfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+Process -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeleton()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 ' Offer service for all events
 loop for all events
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeletonEvent()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeletonEvent()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 end loop
 
@@ -101,25 +78,15 @@ loop for all fields
 
 alt if getter enabled
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: RegisterMethodHandler(get_handler)
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: RegisterMethodHandler(get_handler)
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 end
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeletonEvent()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
-
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: Update(initial_field_value)
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeletonEvent()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: Update(initial_field_value)
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 note right of skeleton_and_service_elements
   Update sends the cached initial field value that was set by the user in the Update call before the service was offered.
@@ -127,20 +94,11 @@ end note
 
 end loop
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: VerifyAllMethodHandlersRegistered()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
-
-skeleton_and_service_elements -> service_discovery: OfferService(InstanceIdentifier)
-activate service_discovery
-
-service_discovery --> skeleton_and_service_elements
-deactivate service_discovery
-
-skeleton_and_service_elements --> Process: return: Result
-deactivate skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: VerifyAllMethodHandlersRegistered()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
+skeleton_and_service_elements -> service_discovery ++: OfferService(InstanceIdentifier)
+service_discovery --> skeleton_and_service_elements --
+skeleton_and_service_elements --> Process --: return: Result
 
 deactivate Process
 

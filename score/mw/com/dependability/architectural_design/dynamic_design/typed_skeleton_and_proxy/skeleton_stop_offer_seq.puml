@@ -26,123 +26,72 @@ participant "mw_com::binding_independent::service_discovery" as service_discover
 activate Process
 
 ' Start message passing thread
-Process -> message_passing_service: Construct
-activate message_passing_service
+Process -> message_passing_service ++: Construct
 
 note right of message_passing_service: We currently have no official way of representing a thread. \nFor now, this is represented by the lifetime of the \nMessage Passing Service.
 
 == Create and OfferService ==
 
 ' Create Skeleton
-Process -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-Process -> skeleton_and_service_elements: Create(InstanceSpecifier)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process: return: Result<Skeleton>
-deactivate skeleton_and_service_elements
+Process -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> Process --: return: Result<InstanceSpecifier>
+Process -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> Process --: return: Result<Skeleton>
 
 ' Offer service
-Process -> skeleton_and_service_elements: OfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process: return: Result
-deactivate skeleton_and_service_elements
+Process -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements --> Process --: return: Result
 
 == StopOfferService ==
 
 ' Stop offering service
-Process -> skeleton_and_service_elements: StopOfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements -> service_discovery: StopOfferService(instance_identifier)
-activate service_discovery
-
-service_discovery --> skeleton_and_service_elements
-deactivate service_discovery
+Process -> skeleton_and_service_elements ++: StopOfferService()
+skeleton_and_service_elements -> service_discovery ++: StopOfferService(instance_identifier)
+service_discovery --> skeleton_and_service_elements --
 
 loop for all events
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::StopOffer()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: LolaSkeletonEventInterface::StopOffer()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 end loop
 
 loop for all fields
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::StopOffer()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: LolaSkeletonEventInterface::StopOffer()
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 end loop
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonInterface::StopOffer()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements -> message_passing_service: UnregisterQmOnServiceMethodSubscribedHandler()
-activate message_passing_service
-
-message_passing_service --> lola_skeleton_and_service_elements
-deactivate message_passing_service
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: LolaSkeletonInterface::StopOffer()
+lola_skeleton_and_service_elements -> message_passing_service ++: UnregisterQmOnServiceMethodSubscribedHandler()
+message_passing_service --> lola_skeleton_and_service_elements --
 
 alt if asil B
 
-lola_skeleton_and_service_elements -> message_passing_service: UnregisterAsilBOnServiceMethodSubscribedHandler()
-activate message_passing_service
-
-message_passing_service --> lola_skeleton_and_service_elements
-deactivate message_passing_service
+lola_skeleton_and_service_elements -> message_passing_service ++: UnregisterAsilBOnServiceMethodSubscribedHandler()
+message_passing_service --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements -> message_passing_service: UnregisterMethodCallHandler()
-activate message_passing_service
-
-message_passing_service --> lola_skeleton_and_service_elements
-deactivate message_passing_service
-
-lola_skeleton_and_service_elements -> memory_shared: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements: bool
-deactivate memory_shared
+lola_skeleton_and_service_elements -> message_passing_service ++: UnregisterMethodCallHandler()
+message_passing_service --> lola_skeleton_and_service_elements --
+lola_skeleton_and_service_elements -> memory_shared ++: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
+memory_shared --> lola_skeleton_and_service_elements --: bool
 
 alt  Could exclusively flock marker file - No proxies are connected to Skeleton
 
-lola_skeleton_and_service_elements -> memory_shared: Remove(data_control_qm_path)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements
-deactivate memory_shared
-
-lola_skeleton_and_service_elements -> memory_shared: Remove(data_control_asil_b_path)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements
-deactivate memory_shared
-
-lola_skeleton_and_service_elements -> memory_shared: Remove(data_storage_path)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements
-deactivate memory_shared
+lola_skeleton_and_service_elements -> memory_shared ++: Remove(data_control_qm_path)
+memory_shared --> lola_skeleton_and_service_elements --
+lola_skeleton_and_service_elements -> memory_shared ++: Remove(data_control_asil_b_path)
+memory_shared --> lola_skeleton_and_service_elements --
+lola_skeleton_and_service_elements -> memory_shared ++: Remove(data_storage_path)
+memory_shared --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
-
-skeleton_and_service_elements --> Process
-deactivate skeleton_and_service_elements
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
+skeleton_and_service_elements --> Process --
 
 deactivate Process
 deactivate message_passing_service

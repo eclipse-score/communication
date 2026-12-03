@@ -15,7 +15,6 @@
 title "Generic Proxy Creation Sequence"
 hide footbox
 
-
 actor "ProxyExternalEndpoint" as ProxyProcess
 actor "SkeletonExternalEndpoint" as SkeletonProcess
 participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
@@ -37,18 +36,10 @@ activate SkeletonProcess
 '    client.send()
 ' callback called is other process upon message reception
 
-
-
 SkeletonProcess -> runtime ++: InitializeRuntime()
-
-
 runtime -> lola_runtime ++: Construct MessagePassingService
-
 lola_runtime --> runtime --
-
 runtime --> SkeletonProcess
-
-
 
 deactivate SkeletonProcess
 

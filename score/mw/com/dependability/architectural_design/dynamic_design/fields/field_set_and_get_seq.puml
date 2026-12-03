@@ -27,73 +27,38 @@ activate ProxyProcess
 
 == Set Up Skeleton ==
 
-SkeletonProcess -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> SkeletonProcess: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
-deactivate skeleton_and_service_elements
-
-SkeletonProcess -> skeleton_and_service_elements: RegisterSetHandler(set_handler)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result
-deactivate skeleton_and_service_elements
-
-SkeletonProcess -> skeleton_and_service_elements: OfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: RegisterMethodHandler(get_handler)
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result
-deactivate skeleton_and_service_elements
+SkeletonProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> SkeletonProcess --: return: Result<InstanceSpecifier>
+SkeletonProcess -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
+SkeletonProcess -> skeleton_and_service_elements ++: RegisterSetHandler(set_handler)
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
+SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: RegisterMethodHandler(get_handler)
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
 
 == Set Up Proxy ==
 
-ProxyProcess -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> ProxyProcess: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-ProxyProcess -> proxy_and_service_elements: FindService(InstanceSpecifier)
-activate proxy_and_service_elements
-
-proxy_and_service_elements --> ProxyProcess: return: Result<ServiceHandleContainer<HandleType>>
-deactivate proxy_and_service_elements
-
-ProxyProcess -> proxy_and_service_elements: Create(Handle)
-activate proxy_and_service_elements
-
-proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
-deactivate proxy_and_service_elements
+ProxyProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> ProxyProcess --: return: Result<InstanceSpecifier>
+ProxyProcess -> proxy_and_service_elements ++: FindService(InstanceSpecifier)
+proxy_and_service_elements --> ProxyProcess --: return: Result<ServiceHandleContainer<HandleType>>
+ProxyProcess -> proxy_and_service_elements ++: Create(Handle)
+proxy_and_service_elements --> ProxyProcess --: return: Result<Proxy>
 
 == Call Set and Get ==
 
-ProxyProcess -> proxy_and_service_elements: Set(new_field_value)
-activate proxy_and_service_elements
+ProxyProcess -> proxy_and_service_elements ++: Set(new_field_value)
 
 note right of proxy_and_service_elements: Dispatch to the contained setter method. TODO: How to we display this? Because it's calling another class in the same unit. We want it to reference the method call sequence diagram.
 
-proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
-deactivate proxy_and_service_elements
-
-ProxyProcess -> proxy_and_service_elements: Get()
-activate proxy_and_service_elements
+proxy_and_service_elements --> ProxyProcess --: return: Result<MethodReturnTypePtr>
+ProxyProcess -> proxy_and_service_elements ++: Get()
 
 note right of proxy_and_service_elements: Dispatch to the contained getter method. TODO: How to we display this? Because it's calling another class in the same unit. We want it to reference the method call sequence diagram.
 
-proxy_and_service_elements --> ProxyProcess: return: Result<MethodReturnTypePtr>
-deactivate proxy_and_service_elements
+proxy_and_service_elements --> ProxyProcess --: return: Result<MethodReturnTypePtr>
 
 deactivate SkeletonProcess
 deactivate ProxyProcess
