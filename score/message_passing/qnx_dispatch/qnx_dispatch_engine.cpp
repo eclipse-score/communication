@@ -48,33 +48,18 @@ auto ValueOrTerminate(const score::cpp::expected<T, score::os::Error> expected, 
 {
     if (!expected.has_value())
     {
-        std::cerr << "QnxDispatchEngine: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "QnxDispatchEngine: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
     return expected.value();
 }
 
 template <typename T>
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: namespace-scoped function, not a global (Ticket-234468)
 void IfUnexpectedTerminate(const score::cpp::expected<T, score::os::Error> expected, const std::string_view error_text)
 {
     if (!expected.has_value())
     {
-        std::cerr << "QnxDispatchEngine: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "QnxDispatchEngine: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
 }
@@ -178,8 +163,6 @@ void QnxDispatchEngine::InitClientThread() noexcept
 // Justification: raw pointers are used in method signatures to maintain compatibility with the QNX API,
 // which provides parameters as raw pointers.
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::TimerPulseCallback(message_context_t* /*ctp*/,
                                           int /*code*/,
                                           unsigned /*flags*/,
@@ -195,8 +178,6 @@ int QnxDispatchEngine::TimerPulseCallback(message_context_t* /*ctp*/,
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::SelectPulseCallback(message_context_t* ctp,
                                            int /*code*/,
                                            unsigned /*flags*/,
@@ -233,8 +214,6 @@ int QnxDispatchEngine::SelectPulseCallback(message_context_t* ctp,
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::CoidDeathPulseCallback(message_context_t* ctp,
                                               int /*code*/,
                                               unsigned /*flags*/,
@@ -285,7 +264,6 @@ QnxDispatchEngine::~QnxDispatchEngine() noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected<std::int32_t, score::os::Error> QnxDispatchEngine::TryOpenClientConnection(
     std::string_view identifier) noexcept
 {
@@ -301,7 +279,6 @@ void QnxDispatchEngine::CloseClientConnection(std::int32_t client_fd) noexcept
     score::cpp::ignore = os_resources_.unistd->close(client_fd);
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
@@ -390,7 +367,6 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
@@ -399,7 +375,6 @@ void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) no
     UnselectEndpoint(endpoint);
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::UnselectEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     const auto found =
@@ -436,7 +411,6 @@ void QnxDispatchEngine::UnselectEndpoint(PosixEndpointEntry& endpoint) noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::EnqueueCommand(CommandQueueEntry& entry,
                                        const TimePoint until,
                                        CommandCallback callback,
@@ -472,7 +446,6 @@ void QnxDispatchEngine::CleanUpOwner(const void* const owner) noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::SendProtocolMessage(
     const std::int32_t fd,
     std::uint8_t code,
@@ -502,7 +475,6 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::SendProtocolMess
     return score::cpp::make_unexpected(result_expected.error());
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> QnxDispatchEngine::ReceiveProtocolMessage(
     const std::int32_t fd,
     std::uint8_t& code) noexcept
@@ -582,7 +554,6 @@ void QnxDispatchEngine::SetupResourceManagerCallbacks() noexcept
     io_funcs_.msg = &io_msg;
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(ResourceManagerServer& server,
                                                                             const QnxResourcePath& path) noexcept
 {
