@@ -32,6 +32,7 @@ cc_binary(
         "//score/someip/routing_control_protocol",
         "//score/someip/routing_module/lola_mapping",
         "@score_baselibs//score/filesystem",
+        "@score_baselibs//score/language/futurecpp",
     ],
 )
 
