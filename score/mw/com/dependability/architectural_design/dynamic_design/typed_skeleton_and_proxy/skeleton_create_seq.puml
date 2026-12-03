@@ -44,7 +44,7 @@ deactivate runtime
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonBinding(InstanceIdentifier)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeleton::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonInterface::Create()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> memory_shared: CreateOrOpenLockFile(service_instance_existence_marker_file_path)
@@ -75,7 +75,7 @@ loop for all events
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonEventBinding(InstanceIdentifier, SkeletonBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEvent::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonEvent>
@@ -92,7 +92,7 @@ loop for all fields
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonFieldEventBinding(InstanceIdentifier, SkeletonBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEvent::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonEvent>
@@ -105,7 +105,7 @@ alt if Setter enabled
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonFieldSetBinding()
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethod::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethodInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonMethod>
@@ -121,7 +121,7 @@ alt if Getter enabled
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonFieldGetBinding()
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethod::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethodInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonMethod>
@@ -140,7 +140,7 @@ loop for all methods
 skeleton_and_service_elements -> mw_com_binding_factories: CreateSkeletonMethodBinding(InstanceIdentifier, SkeletonBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethod::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonMethodInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonMethod>

@@ -80,7 +80,7 @@ activate proxy_and_service_elements
 proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyInterface::Create()
 activate lola_proxy_and_service_elements
 
 lola_proxy_and_service_elements -> service_discovery: StartFindService(instance_identifier_from_handle)

@@ -15,13 +15,13 @@
 
 namespace mw_com {
   namespace lola_binding {
-    interface "SamplePtr" as lola_sample_ptr_interface <<interface>> {
+    interface "SamplePtrInterface" as lola_sample_ptr_interface <<interface>> {
       +ConstructSamplePtr(pointer_to_sample, slot_index) : SamplePtr
       +ReadSample() : type_erased_sample_value
       +Release()
     }
 
-    interface "SampleAllocateePtr" as lola_sample_allocatee_ptr_interface <<interface>> {
+    interface "SampleAllocateePtrInterface" as lola_sample_allocatee_ptr_interface <<interface>> {
       +ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index) : SampleAllocateePtr
       +SampleAllocateePtr::WriteSample(type_erased_sample_value)
       +Release()

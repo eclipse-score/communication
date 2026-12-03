@@ -51,7 +51,7 @@ activate skeleton_and_service_elements
 skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferService()
 activate lola_skeleton_and_service_elements
 
-lola_skeleton_and_service_elements -> partial_restart: TransactionLogSet::CreateInShm()
+lola_skeleton_and_service_elements -> partial_restart: TransactionLogSetInterface::CreateInShm()
 activate partial_restart
 
 partial_restart --> lola_skeleton_and_service_elements
@@ -72,10 +72,10 @@ activate proxy_and_service_elements
 proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyInterface::Create()
 activate lola_proxy_and_service_elements
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::OpenInShm()
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSetInterface::OpenInShm()
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements: return TransactionLogSet
@@ -95,7 +95,7 @@ deactivate proxy_and_service_elements
 ProxyProcess -> proxy_and_service_elements: ProxyEvent::Subscribe(max_sample_count)
 activate proxy_and_service_elements
 
-proxy_and_service_elements -> lola_proxy_and_service_elements: LolaProxyEvent::Subscribe(max_sample_count)
+proxy_and_service_elements -> lola_proxy_and_service_elements: LolaProxyEventInterface::Subscribe(max_sample_count)
 activate lola_proxy_and_service_elements
 
 note right of lola_proxy_and_service_elements
@@ -104,7 +104,7 @@ note right of lola_proxy_and_service_elements
     restarts e.g. UID)
 end note
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::Register(TransactionLogId)
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSetInterface::Register(TransactionLogId)
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements: return TransactionLog
@@ -115,7 +115,7 @@ note right of lola_proxy_and_service_elements
     / slot reference operations for this ProxyEvent instance.
 end note
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLog::RecordSubscription(max_sample_count)
+lola_proxy_and_service_elements -> partial_restart: TransactionLogInterface::RecordSubscription(max_sample_count)
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements
@@ -161,7 +161,7 @@ deactivate event_data_control
 lola_proxy_and_service_elements -> event_data_control: IncrementRefCount(slot_index)
 activate event_data_control
 
-event_data_control -> partial_restart: TransactionLog::RecordReferenceTransaction()
+event_data_control -> partial_restart: TransactionLogInterface::RecordReferenceTransaction()
 activate partial_restart
 
 partial_restart --> event_data_control
@@ -202,10 +202,10 @@ activate proxy_and_service_elements
 proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxy::Create()
+mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyInterface::Create()
 activate lola_proxy_and_service_elements
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::OpenInShm()
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSetInterface::OpenInShm()
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements: return TransactionLogSet
@@ -217,7 +217,7 @@ note right of lola_proxy_and_service_elements
     restarts e.g. UID)
 end note
 
-lola_proxy_and_service_elements -> partial_restart: TransactionLogSet::RollbackTransactions(TransactionLogId)
+lola_proxy_and_service_elements -> partial_restart: TransactionLogSetInterface::RollbackTransactions(TransactionLogId)
 activate partial_restart
 
 partial_restart --> lola_proxy_and_service_elements
