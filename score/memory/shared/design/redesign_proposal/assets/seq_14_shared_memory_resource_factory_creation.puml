@@ -1,0 +1,37 @@
+@startuml seq_14_shared_memory_resource_factory_creation
+title SharedMemoryFactory: Creation
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign center
+
+actor "User" as User
+participant "SharedMemoryFactory: instance" as shared_memory_factory
+participant "MappedRegionFactory: instance" as mapped_region_factory
+participant "MappedRegionRegistry: instance" as mapped_region_registry
+
+activate User
+
+Create mapped_region_registry
+User -> mapped_region_registry : make_unique<MappedRegionRegistry>()
+activate mapped_region_registry
+
+mapped_region_registry --> User : Return mapped_region_registry
+deactivate mapped_region_registry
+
+Create mapped_region_factory
+User -> mapped_region_factory : Construct(move(mapped_region_registry))
+activate mapped_region_factory
+
+mapped_region_factory --> User : Return mapped_region_factory
+deactivate mapped_region_factory
+
+Create shared_memory_factory
+User -> shared_memory_factory : Construct(move(mapped_region_factory))
+activate shared_memory_factory
+
+shared_memory_factory --> User : Return shared_memory_factory
+deactivate shared_memory_factory
+
+deactivate shared_memory_factory
+deactivate User
+
+@enduml
