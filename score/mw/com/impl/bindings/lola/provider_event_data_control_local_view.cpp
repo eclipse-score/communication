@@ -58,11 +58,9 @@ auto ProviderEventDataControlLocalView<AtomicIndirectorType>::AllocateNextSlot()
 
         if (TryAllocateSlot(*oldest_unused_slot_info_result).has_value())
         {
-            LogPerformanceMetrics(retry_counter);
             return oldest_unused_slot_info_result->slot_index;
         }
     }
-    LogPerformanceMetrics(retry_counter);
     return {};
 }
 
@@ -203,39 +201,6 @@ auto ProviderEventDataControlLocalView<AtomicIndirectorType>::RemoveAllocationsF
             }
         }
     }
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ProviderEventDataControlLocalView<AtomicIndirectorType>::DumpPerformanceCounters() -> void
-{
-    std::cout << "EventDataControl performance breakdown\n"
-              << "======================================\n"
-              << "\nnum_alloc_misses:  " << num_alloc_misses << "\nnum_alloc_retries: "
-              << num_alloc_retries
-              // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-              // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-              // operator follows the idiomatic way that both features in conjunction were designed in the C++
-              // standard. coverity[autosar_cpp14_m8_4_4_violation : FALSE]
-              << std::endl;
-}
-
-template <template <class> class AtomicIndirectorType>
-void ProviderEventDataControlLocalView<AtomicIndirectorType>::LogPerformanceMetrics(
-    std::uint64_t retry_counter) noexcept
-{
-    score::cpp::ignore = num_alloc_retries.fetch_add(retry_counter);
-
-    if ((retry_counter >= 100U))
-    {
-        ++num_alloc_misses;
-    }
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ProviderEventDataControlLocalView<AtomicIndirectorType>::ResetPerformanceCounters() -> void
-{
-    num_alloc_misses.store(0U);
-    num_alloc_retries.store(0U);
 }
 
 template class ProviderEventDataControlLocalView<concurrency::AtomicIndirectorReal>;
