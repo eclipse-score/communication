@@ -241,7 +241,7 @@ namespace score::mw::com {
 
         interface "ProxyMethodWithInArgs<ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgs <<interface>> {
             +Allocate() : Result<MethodInArgTypePtrs>
-            +Invoke(in args : MethodInArgTypePtr[1..*]) : Result
+            +operator()(in args : MethodInArgTypePtr[1..*]) : Result
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgs
@@ -250,7 +250,7 @@ namespace score::mw::com {
 
         interface "ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgsAndReturn <<interface>> {
             +Allocate() : Result<MethodInArgTypePtrs>
-            +Invoke(in args : MethodInArgTypePtr[1..*]) : Result<MethodReturnTypePtr>
+            +operator()(in args : MethodInArgTypePtr[1..*]) : Result<MethodReturnTypePtr>
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgsAndReturn
@@ -258,7 +258,7 @@ namespace score::mw::com {
         end note
 
         interface "ProxyMethodWithReturnType<ReturnType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithReturnType <<interface>> {
-            +Invoke() : Result<MethodReturnTypePtr>
+            +operator()() : Result<MethodReturnTypePtr>
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithReturnType
@@ -266,7 +266,7 @@ namespace score::mw::com {
         end note
 
         interface "ProxyMethodWithoutInArgsOrReturn" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithoutInArgsOrReturn <<interface>> {
-            +Invoke() : Result
+            +operator()() : Result
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithoutInArgsOrReturn
@@ -375,10 +375,10 @@ namespace score::mw::com {
           MethodHandler callable passed to SkeletonMethod::RegisterHandler().
           Its signature follows the method
           signature category, mirroring the ProxyMethod* classes above:
-            ReturnType(ArgTypes...)  ->  Invoke(out return_value, in args)
-            ReturnType()             ->  Invoke(out return_value)
-            void(ArgTypes...)        ->  Invoke(in args)
-            void()                   ->  Invoke()
+            ReturnType(ArgTypes...)  ->  operator()(out return_value, in args)
+            ReturnType()             ->  operator()(out return_value)
+            void(ArgTypes...)        ->  operator()(in args)
+            void()                   ->  operator()()
         end note
 
         ' --- relationships inside skeleton_and_service_elements ---
