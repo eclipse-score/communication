@@ -13,95 +13,850 @@
 package MessagePassing
 
 import ScoreReq
+import message_passing_api
 
-// ---------------------------------------------------------------------------
-// Channel availability (includes startup failures)
-// ---------------------------------------------------------------------------
+section "Factory Create" {
 
-ScoreReq.FailureMode IpcChannelUnavailable {
-    guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.PartialFunction, ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.TooEarly, ScoreReq.Guideword.TooLate]
-    description = "The IPC channel between client and server cannot be established or maintained"
-    failureeffect = "Clients cannot send or receive messages."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - A successful Create will return a valid IClientConnection/IServer instance
+    // - The provided configuration parameters will be applied in the correct way
+
+    ScoreReq.FailureMode CreateReturnsNullAlthoughSuccessful {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Create returns a null pointer although the operation was successful and a valid IClientConnection/IServer instance should have been returned."
+        failureeffect = "The user would invoke Create operations on this null pointer, assuming it is valid, which would lead to an application crash."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientFactory_Create, message_passing_api.score_message_passing_IServerFactory_Create]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// Message delivery failures
-// ---------------------------------------------------------------------------
+section "No heap memory allocating operations" {
 
-ScoreReq.FailureMode MessageNotDeliveredCorrectly {
-    guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.PartialFunction, ScoreReq.Guideword.Corrupted]
-    description = "A message sent via the IPC channel is not, only partially with corrupted content delivered."
-    failureeffect = "The receiver processes no data, incomplete data, or incorrect data; messages may also be routed to an unintended server instance. Application behavior may be incorrect or a safety goal may be violated."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - IClientConnection::Send will not allocate any memory as all heap memory is pre-allocated
+    // - IClientConnection::SendWaitReply will not allocate any memory as all heap memory is pre-allocated
+    // - IClientConnection::SendWithCallback will not allocate any memory as all heap memory is pre-allocated
+    // - IServerConnection::Reply will not allocate any heap memory as all heap memory is pre-allocated
+    // - IServerConnection::Notify will not allocate any heap memory as all heap memory is pre-allocated
+
+    ScoreReq.FailureMode SendAllocatesHeapMemory {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "An operation is allocating new heap memory although all memory should be pre-allocated."
+        failureeffect = "The operation allocates new heap memory, which could lead to memory exhaustion and break the component's expectations."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send, message_passing_api.score_message_passing_IClientConnection_SendWaitReply, message_passing_api.score_message_passing_IClientConnection_SendWithCallback, message_passing_api.score_message_passing_IServerConnection_Reply, message_passing_api.score_message_passing_IServerConnection_Notify]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// Notification delivery failures (server -> client)
-// ---------------------------------------------------------------------------
+section "ServerFactory/ClientFactory Memory-Resource-based constructor" {
 
-ScoreReq.FailureMode NotificationNotDelivered {
-    guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.PartialFunction, ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.TooLate, ScoreReq.Guideword.UnintendedFunction]
-    description = "A server-initiated notification is not, only partially, delayed, with corrupted content or when not intended delivered."
-    failureeffect = "The client misses an asynchronous server event or acts on incomplete, corrupted, stale, or spurious notification data; application behavior may be incorrect or a safety goal may be violated."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - The ServerFactory/ClientFactory will be initialized with an Engine, which is constructed using the provided memory resource
+
+    ScoreReq.FailureMode FactoryConstructorIgnoresMemoryResource {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The Factory is constructed with a memory resource, but this memory resource is not used when constructing the factory's used Engine."
+        failureeffect = "The factory's Engine uses a different memory resource than the application supplied, so its allocations bypass the application's intended memory budget or allocation controls and may exhaust resources needed by other parts of the application."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientFactory_Create, message_passing_api.score_message_passing_IServerFactory_Create]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// Server-side message handling failures
-// ---------------------------------------------------------------------------
+section "Factory GetEngine" {
 
-ScoreReq.FailureMode ServerMessageHandlingFailure {
-    guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.UnintendedFunction, ScoreReq.Guideword.TooLate]
-    description = "Server-side message or connection handler fails to process a received message or to produce a required reply."
-    failureeffect = "Request message is silently dropped or never answered; the client's SendWaitReply call blocks or times out, stalling potential safety-relevant communication."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - GetEngine will return the factory's related Engine
+
+    ScoreReq.FailureMode GetEngineDoesNotReturnRelatedEngine {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The Factory does not return the Engine that the factory was constructed with."
+        failureeffect = "The application receives an unrelated Engine and may believe that its factories or connections share the intended Engine, memory resource, and execution context when they do not. This can cause unexpected resource use or concurrent access to application state."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_ClientFactory_GetEngine, message_passing_api.score_message_passing_ServerFactory_GetEngine]
+    }
+
 }
 
-ScoreReq.FailureMode MessageTimingViolated {
-    guidewords = [ScoreReq.Guideword.TooLate]
-    description = "A message or reply is delivered outside of the specified timing bounds required by the application."
-    failureeffect = "FTTI violations may occur on safety-relevant communication paths."
-    version = 1
-    safety = ScoreReq.Asil.B
+section "Engine" {
+
+    // Contracts
+    // - An Engine will be constructed with the memory resource that has been provided
+
+    ScoreReq.FailureMode EngineDoesNotUseProvidedMemoryResource {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The Engine is getting constructed with a memory resource that is not the one that has been provided in the constructor."
+        failureeffect = "Engine allocations use a different memory resource than the application supplied, bypassing its intended memory budget or allocation controls and potentially causing resource exhaustion or failure to provide messaging service."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_Engine_Engine]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// API misuse and lifecycle violations
-// ---------------------------------------------------------------------------
+section "IClientConnection/IServer Engine sharing" {
 
-ScoreReq.FailureMode IpcApiMisuseOrLifecycleViolation {
-    guidewords = [ScoreReq.Guideword.TooEarly, ScoreReq.Guideword.UnintendedFunction]
-    description = "An IPC operation is invoked at the wrong lifecycle stage or outside its valid call context."
-    failureeffect = "Undefined behavior, silent message drop, or application crash; unexpected messages may corrupt application-level protocol state."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - The ServerFactory/ClientFactory will be initialized with the provided Engine instance
+    // - ClientConnections and Servers rely on the shared engine that was provided to the respective Factories and therefore shared the Engine's background thread and memory resources.
+
+    ScoreReq.FailureMode ConnectionDoesNotShareProvidedEngineResources {
+        guidewords = [ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction]
+        description = "A client connection or server created from a Factory that ignores its caller-provided Engine ends up backed by a different, unshared Engine instance. The connection/server silently consumes its own additional background thread and memory resource instead of the ones the caller explicitly shared across its Factories, and any serialization the caller relied upon from that sharing is lost."
+        failureeffect = "The connection or server runs on a separate Engine instead of the shared one, so the application may consume additional resources and callbacks may execute concurrently with work it expected to share an execution context, risking races in shared application state."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Start, message_passing_api.score_message_passing_IClientConnection_Restart, message_passing_api.score_message_passing_IClientConnection_Stop, message_passing_api.score_message_passing_IClientConnection_Send, message_passing_api.score_message_passing_IClientConnection_SendWaitReply, message_passing_api.score_message_passing_IClientConnection_SendWithCallback, message_passing_api.score_message_passing_IServer_StartListening, message_passing_api.score_message_passing_IServer_StopListening]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// Connection context data failures
-// ---------------------------------------------------------------------------
 
-ScoreReq.FailureMode ConnectionContextDataWrong {
-    guidewords = [ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.PartialFunction]
-    description = "Identity or cached context data associated with a server connection is absent, incomplete, or incorrect."
-    failureeffect = "The server makes access control or application logic decisions based on wrong context data; the client may be incorrectly granted or denied access, or receive incorrect responses, potentially violating safety goals."
-    version = 1
-    safety = ScoreReq.Asil.B
+section "IClientConnection Start" {
+    // Contracts
+    // - Start will register the provided callbacks
+    // - In case of an error during Start the connection state will trigger a state change so that eventually the state will be in "kStopped"
+    // - If configured (ClientConfig::sync_first_connect), the first connection attempt is performed on the calling thread
+
+    ScoreReq.FailureMode FirstConnectAttemptUsesWrongExecutionContext {
+        guidewords = [ScoreReq.Guideword.DelayedFunction, ScoreReq.Guideword.LossOfFunction]
+        description = "The first connection attempt is performed on the calling thread although ClientConfig::sync_first_connect is not configured, or the engine's background thread is used although sync_first_connect is configured."
+        failureeffect = "The initial connection attempt runs on an unexpected thread or with unexpected blocking: Start or Restart may return before the attempt when the application expects it to be synchronous, or block the caller when it expects asynchronous behavior. If called from a callback, unexpected synchronous work can also cause a deadlock."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Start, message_passing_api.score_message_passing_IClientConnection_Restart]
+    }
+
 }
 
-// ---------------------------------------------------------------------------
-// State machine failures
-// ---------------------------------------------------------------------------
+section "IClientConnection Restart" {
 
-ScoreReq.FailureMode StateMachineError {
-    guidewords = [ScoreReq.Guideword.Wrong, ScoreReq.Guideword.LossOfFunction]
-    description = "GetState or GetStopReason returns an incorrect lifecycle state that does not match the actual connection state."
-    failureeffect = "Application logic based on connection state makes incorrect decisions; error recovery paths may be triggered incorrectly or missed entirely."
-    version = 1
-    safety = ScoreReq.Asil.B
+    // Contracts
+    // - After a successful call of Restart the client connection will be in state "kReady"
+    // - Restart will not change the connection's state if it is not in the state "kStopped"
+    // - In case of an error during Restart the connection state will be "kStopped"
+    // - If configured (ClientConfig::sync_first_connect), the first connection attempt is performed on the calling thread
+
+    ScoreReq.FailureMode RestartDoesNotRestartConnectionAlthoughStopped {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Restart is called on a connection that is in the state 'kStopped' but the connection is not restarted and state is not changed to 'kReady'."
+        failureeffect = "Users would assume that the connection is available for communication and any operations on this communication could lead to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Restart]
+    }
+
+    ScoreReq.FailureMode RestartChangesConnectionStateAlthoughNotStopped {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Restart is called on a connection that is not in the state 'kStopped' but the connection will be restarted anyways."
+        failureeffect = "The currently in use connection might be restarted and any ongoing communication might be interrupted which could lead to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Restart]
+    }
+}
+
+section "IClientConnection GetState" {
+
+    // Contracts
+    // - GetState will return the state, the connection is currently in, which might have changed in the meantime. This means the connection definitely was in that state at some point, but not might be in that state anymore.
+    // - Callers that do not register a StateCallback with Start() will use GetState in a polling loop to wait until the connection reaches State::kReady or State::kStopped
+
+    ScoreReq.FailureMode GetStateReturnsWrongConnectionState {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "GetState returns a wrong connection state that the connection never has been in."
+        failureeffect = "If GetState is used in a polling loop to detect a relevant state might miss this and leave the loop to early or never leave it."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_GetState]
+    }
+}
+
+section "IClientConnection GetStopReason" {
+
+    // Contracts
+    // - GetStopReason will return the reason why this connection was stopped the last time
+
+    ScoreReq.FailureMode GetStopReasonReturnsWrongStopReason {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "GetStopReason returns a wrong stop reason that does not match the actual stop reason."
+        failureeffect = "User applications might rely on the stop reason to determine recovery mechanism and the wrong stop reason might lead to the wrong error handling."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_GetStopReason]
+    }
+}
+
+section "IClientConnection buffer access" {
+
+    // Contracts
+    // - The buffers provided to the operation call can be reused after the call returns
+
+    ScoreReq.FailureMode BufferIsAccessedAfterCallFinished {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted]
+        description = "The operation is accessing the message buffer after the call has finished and therefore the buffer can not be reused by the client application."
+        failureeffect = "An illegal access after the operation has finished might lead to data loss or corruption, because the user application might reuse the buffer."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send, message_passing_api.score_message_passing_IClientConnection_SendWaitReply, message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+
+}
+
+section "IClientConnection Send" {
+
+    // Contracts
+    // - A successful Send call will return no error
+    // - An unsuccessful Send call will return the respective error code
+    // - Send is non-blocking and returns directly
+    // - Send will not alter the message's content (byte sequence, etc.)
+    // - Send will queue as many send attempts (according to the configuration in ClientConfig) and reject any further send requests once currently outstanding reach the limit
+    // - If configured Send will be deferred until a pending SendWaitReply/SendWithCallback has been received
+
+    ScoreReq.FailureMode ReturnsFailureAlthoughSendWasSuccessful {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Although the Send call was successful an error is returned."
+        failureeffect = "The user application might assume that the send operation failed and take unnecessary resends or error reporting."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send]
+    }
+
+    ScoreReq.FailureMode ReturnsNoFailureAlthoughSendFailed {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The send call failed, but the expected error code is not reported."
+        failureeffect = "Due to a missing error return value the application assumes the data was sent unsuccessfully, skipping a potential resend and therefore causing data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send]
+    }
+
+    ScoreReq.FailureMode SendCallBlocksAndDoesNotReturnDirectly {
+        guidewords = [ScoreReq.Guideword.DelayedFunction]
+        description = "The call of Send does not return directly but blocks longer than expected."
+        failureeffect = "The user application might experience unexpected delays, potentially leading to timeouts or degraded performance."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send]
+    }
+
+    ScoreReq.FailureMode SendDoesNotDeferForPendingReplyWhenFullyOrderedConfigured {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Although ClientConfig::fully_ordered is configured, a Send call is transmitted immediately while a SendWaitReply/SendWithCallback reply is still pending on the same connection."
+        failureeffect = "Server receives the messages out of the order they were sent."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send]
+    }
+
+    ScoreReq.FailureMode SendQueueCapacityDoesNotMatchConfiguration {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The send queue does not provide as many slots as actually configured and expected and therefore calls are rejected."
+        failureeffect = "Those rejected calls might lead to data loss or degraded performance if calls have to be retriggered."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_Send, message_passing_api.score_message_passing_IClientConnection_SendWaitReply, message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+
+}
+
+section "IClientConnection SendWaitReply" {
+
+    // Contracts
+    // - SendWaitReply will block and wait until the server has written the reply
+    // - SendWaitReply will return the reply message in case that the operation was successful
+    // - SendWaitReply will return the respective error in case that the operation did not succeed
+    // - SendWaitReply will write the reply message in the dedicated reply buffer
+    // - SendWaitReply will not alter the message's content nor the reply's content (byte sequence, etc.)
+
+    ScoreReq.FailureMode SendWaitReplyDoesNotReturnAlthoughReplyWasSent {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "The call of SendWaitReply does not return and hangs indefinitely although the server has sent the reply."
+        failureeffect = "The user application might experience unexpected delays, potentially leading to timeouts or degraded performance."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWaitReply]
+    }
+
+    ScoreReq.FailureMode SendWaitReplyReceivesWrongServerData {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted]
+        description = "The call of SendWaitReply will return the wrong server data as a response, i.e. different from what the server actually sent."
+        failureeffect = "A user application will work on wrong data which will lead to a corrupt system."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWaitReply]
+    }
+
+    ScoreReq.FailureMode SendWaitReplyReturnsErrorAlthoughSuccessful {
+        guidewords = [ScoreReq.Guideword.UnintendedFunction]
+        description = "SendWaitReply returns an error although the operation was successful."
+        failureeffect = "The user application might assume that the send operation failed and take unnecessary resends or error reporting."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWaitReply]
+    }
+
+    ScoreReq.FailureMode ReturnsNoFailureAlthoughFailed {
+        guidewords = [ScoreReq.Guideword.DelayedFunction]
+        description = "SendWaitReply does not report an error although the operation failed."
+        failureeffect = "Due to a missing error return value the application assumes the data was sent unsuccessfully, skipping a potential resend and therefore causing data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWaitReply]
+    }
+
+}
+
+section "IClientConnection SendWithCallback" {
+
+    // Contracts
+    // - SendWithCallback will return an error in case the operation fails before the call is armed
+    // - SendWithCallback will call the provided callback once if the operation was successful
+    // - SendWithCallback will not access the provided message buffer after the call returned
+    // - SendWithCallback is non-blocking and returns directly
+    
+    ScoreReq.FailureMode SendWithCallbackFinishesSuccessfullyButErrorIsReturned {
+        guidewords = [ScoreReq.Guideword.UnintendedFunction]
+        description = "SendWithCallback returns an error although the operation was successful."
+        failureeffect = "The user application might assume that the send operation failed and take unnecessary resends or error reporting."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+    
+    ScoreReq.FailureMode SendWithCallbackFinishesSuccessfullyButCallbackIsNotCalled {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "The callback provided with SendWithCallback is not called although the call was successful."
+        failureeffect = "The user application will not be able to receive the reply, which leads to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+    
+    ScoreReq.FailureMode SendWithCallbackFailsButNoErrorIsReturned {
+        guidewords = [ScoreReq.Guideword.UnintendedFunction]
+        description = "SendWithCallback fails during the call (i.e. error occurs directly during the call and not on callback level) but returns no error code."
+        failureeffect = "The user application might assume that the communication was successful and will not retrigger the send."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+
+    ScoreReq.FailureMode SendWithCallbackBlocksAndDoesNotReturnDirectly {
+        guidewords = [ScoreReq.Guideword.DelayedFunction]
+        description = "The call of SendWithCallback does not return directly but blocks longer than expected."
+        failureeffect = "The user application might experience unexpected delays, potentially leading to timeouts or degraded performance."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientConnection_SendWithCallback]
+    }
+
+}
+
+section "IClientConnection ReplyCallback" {
+
+    // Contracts
+    // - The ReplyCallback will only be invoked for the reply of the message it has been setup for
+    // - The ReplyCallback receives the incoming message content as it was sent by the server
+    // - If an error occurs while receiving the reply, this will be forwarded to the ReplyCallback
+    // - The ReplyCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+     ScoreReq.FailureMode ReplyCallbackNotInvokedForReplyOnMessage {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "A reply is received for a message that has been sent via SentWithCallback, but the related ReplyCallback is not invoked."
+        failureeffect = "The user application will not be able to react on the incoming reply leading to degraded system functionality and data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+     }
+
+     ScoreReq.FailureMode ReplyCallbackInvokedForUnrelatedReply {
+         guidewords = [ScoreReq.Guideword.LossOfFunction]
+         description = "A ReplyCallback is invoked although the reply is for a message that has not been sent with a ReplyCallback or with a different ReplyCallback."
+         failureeffect = "The application might react to a reply with a callback implementation that does not fit this reply, causing degraded system functionality."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_ReplyCallback]
+     }
+
+     ScoreReq.FailureMode ReplyCallbackReceivesWrongMessageContent {
+        guidewords = [ScoreReq.Guideword.Corrupted]
+        description = "The ReplyCallback receives message content that does not match the message that was sent by the server."
+        failureeffect = "Based on the wrongly received message content the callback implementation might react in an unintended way, causing degraded system functionality or an application crash."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+     }
+
+     ScoreReq.FailureMode ErrorIsNotForwardedToReplyCallback {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The message_passing framework does not report an error that occurred while receiving the reply to the callback."
+        failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+     }
+
+     ScoreReq.FailureMode ReplyCallbackIsInvokedOutOfSequence {
+         guidewords = [ScoreReq.Guideword.Wrong]
+         description = "The ReplyCallback is invoked in a way that violates the guaranteed sequencing."
+         failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_ReplyCallback]
+     }
+
+}
+
+section "Callback registration" {
+
+    // Contracts
+    // - The StateCallback has been registered when IClientConnection::Start was called
+    // - The NotifyCallback has been registered when IClientConnection::Start was called
+    // - The ConnectCallback has been registered during the call of IServer::StartListening
+    // - The DisconnectCallback has been registered with the call of IServer::StartListening
+    // - The MessageCallbacks have been registered with the call of IServer::StartListening
+
+    ScoreReq.FailureMode CallbackHasNotBeenRegistered {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "The provided callback has not been registered and later calls on it will not be reported to the user application."
+        failureeffect = "The missing callback will lead to wrong application behavior and degraded functionality, because a connection state will not be considered, incoming messages will not be considered or the application behaves differently due to missing state information."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback]
+    }
+
+}
+
+
+section "IClientConnection StateCallback" {
+
+    // Contracts
+    // - The StateCallback will be invoked for each state change of the associated IClientConnection
+    // - The StateCallback receives the new state and the stop reason (if applicable) of the connection
+    // - The StateCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+    ScoreReq.FailureMode StateCallbackNotInvokedForStateChange {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "The registered StateCallback is not being invoked although a state change occurred for the related IClientConnection."
+        failureeffect = "The user application will not be able to react on a state change, and (re)establish communication to the server, which could lead to data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+     ScoreReq.FailureMode StateCallbackReceivesWrongStateOrStopReason {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The StateCallback is invoked with a wrong state that does not match the actual state of the connection."
+        failureeffect = "Due to the wrong state the user application might trigger the wrong action and therefore closing or restarting a valid connection, causing data loss or degraded system performance."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+     ScoreReq.FailureMode ConnectionStateUpdateIsNotTriggerToSetToReady {
+         guidewords = [ScoreReq.Guideword.Wrong]
+         description = "Start was called and the connection could be established but the update that will set the connection state to 'kReady' at one point was not triggered. Future operations will imply that the connection is not ready and can be used."
+         failureeffect = "The user application might indefinitely wait for the connection to be ready and therefore cause system delay."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+     ScoreReq.FailureMode ConnectionErrorDoesNotTriggerStateUpdateToStopped {
+         guidewords = [ScoreReq.Guideword.Wrong]
+         description = "During the call of Start a connection error occurred but the trigger to update the connection state to 'kStopped' is not invoked."
+         failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+     ScoreReq.FailureMode SuccessfulRestartDoesNotTriggerStateUpdateToReady {
+         guidewords = [ScoreReq.Guideword.Wrong]
+         description = "After a successful call of Restart the connection state update that will set the state to 'kReady' at one point has not been triggered and future operations will imply that the connection is not ready and can be used."
+         failureeffect = "The user application might indefinitely wait for the connection to be ready and therefore cause system delay."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+     ScoreReq.FailureMode ConnectionErrorDuringRestartDoesNotTriggerStateUpdateToStopped {
+         guidewords = [ScoreReq.Guideword.Wrong]
+         description = "During the call of Start a connection error occurred but the connection state update that will set the state to 'kStopped' at one point is not triggered and the user does not know about the connection issue."
+         failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
+         version = 1
+         safety = ScoreReq.Asil.B
+         // interface = [message_passing_api.score_message_passing_StateCallback]
+     }
+
+    ScoreReq.FailureMode SuccessfulStopDoesNotTriggerStateUpdateToStopped {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "After a successful call of Stop the connection state update that will set the state to 'kStopped' at one point is not triggered and will imply that the connection is still ready and can be used."
+        failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_StateCallback]
+    }
+
+    ScoreReq.FailureMode StateCallbackIsInvokedOutOfSequence {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The StateCallback is invoked in a way that violates the guaranteed sequencing."
+        failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_StateCallback]
+    }
+
+}
+
+section "IClientConnection NotifyCallback" {
+
+    // Contracts
+    // - The NotifyCallback will be invoked for each notification received for the associated IClientConnection
+    // - The NotifyCallback receives the incoming message content as it was sent by the server
+    // - The NotifyCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+     ScoreReq.FailureMode NotifyCallbackNotInvokedForNotificationEvent {
+        guidewords = [ScoreReq.Guideword.LossOfFunction]
+        description = "The registered NotifyCallback is not being invoked although a notification is received for the related IClientConnection."
+        failureeffect = "The user application will not be able to react on an incoming notification leading to degraded system functionality and data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_NotifyCallback]
+     }
+
+     ScoreReq.FailureMode NotifyCallbackReceivesWrongMessageContent {
+        guidewords = [ScoreReq.Guideword.Corrupted]
+        description = "The NotifyCallback receives message content that does not match the notify message that was sent by the server."
+        failureeffect = "The application might react to a notification with a callback implementation that does not fit this reply, causing degraded system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_NotifyCallback]
+     }
+
+      ScoreReq.FailureMode NotifyCallbackIsInvokedOutOfSequence {
+          guidewords = [ScoreReq.Guideword.Wrong]
+          description = "The NotifyCallback is invoked in a way that violates the guaranteed sequencing."
+          failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+          version = 1
+          safety = ScoreReq.Asil.B
+          // interface = [message_passing_api.score_message_passing_NotifyCallback]
+      }
+}
+
+
+section "IServer StartListening" {
+
+    // Contracts
+    // - StartListening will register the provided callbacks for their intended purposes
+    // - StartListening will return an error in case that a failure occurred
+
+    ScoreReq.FailureMode StartListeningFailedButNoErrorReturned {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "StartListening fails but the intended error is not returned."
+        failureeffect = "The application will not be informed about the error and be able to trigger the intended error handling, but remains in a state where it assumes the server is listening for incoming messages, causing data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServer_StartListening]
+    }
+
+    ScoreReq.FailureMode StartListeningSuccessfulButErrorReturned {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "StartListening succeeds but an error is returned."
+        failureeffect = "The application might incorrectly assume that StartListening failed and trigger unnecessary StartListening calls, decreasing system performance or terminating the application, decreasing the system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServer_StartListening]
+    }
+
+}
+
+section "IServer StopListening" {
+
+    // Contracts
+    // - The registered callbacks will not be accessed/called anymore after StopListening was called
+
+    ScoreReq.FailureMode CallbacksAreStillCalled {
+        guidewords = [ScoreReq.Guideword.UnintendedFunction]
+        description = "After StopListening has been called, the previously registered callbacks are still accessed by the IServer or invoked for any future connection events."
+        failureeffect = "A callback may access application state captured by reference after StopListening returns, even though the application is permitted to release that state then; this can cause use-after-free, memory corruption, or a crash."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServer_StopListening]
+    }
+}
+
+
+section "IServerConnection GetClientIdentity" {
+
+    // Contracts
+    // - GetClientIdentity will return the identity of the client that is connected to this server connection
+
+    ScoreReq.FailureMode GetClientIdentityReturnsWrongClientIdentity {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "GetClientIdentity returns a wrong client identity that does not match the actual client identity."
+        failureeffect = "Server application might either not allow communication with valid client, causing decrease of system functionality, or allow communication with an invalid client, causing invalid access and a security issue."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_GetClientIdentity]
+    }
+
+}
+
+section "IServerConnection GetUserData" {
+
+    // Contracts
+    // - GetUserData will return the user data registered for this server connection
+
+    ScoreReq.FailureMode GetUserDataReturnsWrongUserData {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "GetUserData returns wrong user data that does not match the actual user data for this connection."
+        failureeffect = "The server application receives another connection's user data or handler and may process a client using the wrong application context, causing incorrect routing or state changes; using an invalid pointer from that data can also crash or corrupt the application."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_GetUserData]
+    }
+
+}
+
+section "IServerConnection Reply" {
+
+    // Contracts
+    // - A successful Reply will not return an error
+    // - Reply will return the dedicated error code in case of a failure
+    // - Reply will not access the provided message buffer after the call returned
+
+    ScoreReq.FailureMode ReplyReturnsErrorAlthoughSuccessful {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Reply returns an error although the reply operation finished successfully."
+        failureeffect = "The application might incorrectly assume that Reply failed and trigger additionally, unnecessary Reply calls, decreasing system performance or terminating the application, decreasing the system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Reply]
+    }
+
+    ScoreReq.FailureMode ReplyDoesNotReturnErrorForFailure {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Reply does not return an error although the reply operation failed."
+        failureeffect = "The application will not be informed about the error and be able to trigger the intended error handling, but remains in a state in which it is not able to send replies, causing data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Reply]
+    }
+
+    ScoreReq.FailureMode ReplyBufferIsAccessedAfterCallFinished {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted]
+        description = "Reply is accessing the message buffer after the call has finished and therefore the buffer can not be reused by the server application."
+        failureeffect = "The user application might assume exclusive access on the buffer and any other write access might lead to data corruption or the termination of the application."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Reply]
+    }
+
+}
+
+section "IServerConnection Notify" {
+
+    // Contracts
+    // - A successful Notify will not return an error
+    // - Notify will return the dedicated error code in case of a failure
+    // - Notify will not access the provided message buffer after the call returned
+
+    ScoreReq.FailureMode NotifyReturnsErrorAlthoughSuccessful {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Notify returns an error although the notify operation finished successfully."
+        failureeffect = "The application might incorrectly assume that Notify failed and trigger unnecessary Notify calls, which decrease system performance, or terminate the application, decreasing the system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Notify]
+    }
+
+    ScoreReq.FailureMode NotifyDoesNotReturnErrorForFailure {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "Notify does not return an error although the notify operation failed."
+        failureeffect = "The application will not be informed about the error and be able to trigger the intended error handling, but remains in a state in which it is not able to send notifications, causing data loss."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Notify]
+    }
+
+    ScoreReq.FailureMode NotifyBufferIsAccessedAfterCallFinished {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted]
+        description = "Notify is accessing the message buffer after the call has finished and therefore the buffer can not be reused by the server application."
+        failureeffect = "The user application might assume exclusive access on the buffer and any other write access might lead to data corruption or the termination of the application."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IServerConnection_Notify]
+    }
+
+}
+
+section "IConnectionHandler wrong mapping to connection" {
+
+    // Contracts
+    // - OnMessageSent, OnMessageSentWithReply and OnDisconnect will be called for the IServerConnection it was registered for
+
+    ScoreReq.FailureMode IsCalledForWrongConnection {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A method is called for a different IServerConnection than it was actually registered for."
+        failureeffect = "The application might react to an event (incoming message, disconnect) with a method implementation that does not fit to this event, causing degraded system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IConnectionHandler_OnMessageSent, message_passing_api.score_message_passing_IConnectionHandler_OnMessageSentWithReply]
+    }
+
+}
+
+section "User provided errors handled" {
+
+    // Contracts
+    // - The message_passing framework will handle the potential error (based on user's implementation) that the implementation of OnMessageSent/OnMessageSentWithReply or the MessageCallback might return
+
+    ScoreReq.FailureMode UsersErrorReturnValueNotHandledByFramework {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The user's implementations of OnMessageSent/OnMessageSentWithReply or the MessageCallback return an error, which is not handled by the message_passing framework."
+        failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IConnectionHandler_OnMessageSent, message_passing_api.score_message_passing_IConnectionHandler_OnMessageSentWithReply]
+        // interface = [message_passing_api.score_message_passing_MessageCallback]
+    }
+}
+
+
+section "IConnectionHandler OnMessageSent/OnMessageSentWithReply" {
+
+    // Contracts
+    // - OnMessageSent/OneMessageSentWithReply will receive the message content as it was sent by the client
+
+    ScoreReq.FailureMode ReceivesWrongMessageContent {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Corrupted]
+        description = "OnMessageSent/OnMessageSentWithReply receives a different message content than actually sent by the client."
+        failureeffect = "Based on the wrongly received message content the method implementation might react in an unintended way, causing degraded system functionality or an application crash."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IConnectionHandler_OnMessageSent, message_passing_api.score_message_passing_IConnectionHandler_OnMessageSentWithReply]
+    }
+}
+
+section "ConnectCallback" {
+
+    // Contracts
+    // - The ConnectCallback will be invoked for each connection event that occurs for the associated IServer
+    // - The returned UserData returned by this callback (based on the user's callback implementation) will be registered
+    // - A potential error returned by this callback (based on the user's callback implementation) will be handled
+    // - The ConnectCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+    ScoreReq.FailureMode UserDataReturnValueIsNotRegistered {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The user's ConnectCallback implementation is returning a UserData instance, but the return value is not registered by the message_passing framework."
+        failureeffect = "The intended IConnectionHandler instance will not be considered for this connection and therefore not all functionalities will be available."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+    }
+
+    ScoreReq.FailureMode UserErrorIsNotHandled {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The user's ConnectCallback implementation is returning an error, but the error is not handled by the message_passing framework."
+        failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+    }
+
+    ScoreReq.FailureMode ConnectCallbackIsNotInvoked {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A connection event occurs for an IServer, but the related ConnectCallback is not invoked."
+        failureeffect = "The user application will not have the chance to react on the new connection, e.g. register an IConnectionHandler instance, which will lead to a loss of functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+    }
+
+    ScoreReq.FailureMode ConnectCallbackIsInvokedOutOfSequence {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The ConnectCallback is invoked in a way that violates the guaranteed sequencing."
+        failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+    }
+
+}
+
+section "DisconnectCallback" {
+
+    // Contracts
+    // - The DisconnectCallback will be invoked for each disconnect event that occurs for the associated IServerConnection, where no IConnectionHandler is registered.
+    // - The DisconnectCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+    ScoreReq.FailureMode DisconnectCallbackIsNotInvoked {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A disconnect event occurs for an IServerConnection and no IConnectionHandler is registered for this connection, but the related DisconnectCallback is not invoked."
+        failureeffect = "The server application will not be able to react on the disconnect event, which leads to a loss of functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+    }
+
+    ScoreReq.FailureMode DisconnectCallbackInvokedAlthoughConnectionHandlerRegistered {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A disconnect event occurs for an IServerConnection and although an IConnectionHandler has been registered for this connection, the DisconnectCallback is invoked."
+        failureeffect = "The user might not have registered a DisconnectCallback and therefore the default callback is invoked."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+    }
+
+    ScoreReq.FailureMode DisconnectCallbackIsInvokedOutOfSequence {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "The DisconnectCallback is invoked in a way that violates the guaranteed sequencing."
+        failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+    }
+
+}
+
+section "MessageCallback" {
+
+    // Contracts
+    // - The MessageCallback will be invoked for each message event that occurs for the associated IServerConnection, where no IConnectionHandler is registered.
+    // - The MessageCallback invocations are correctly sequenced, invocations are never reordered, duplicated or overlapping/concurrent
+
+    ScoreReq.FailureMode MessageCallbackIsNotInvoked {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A message is received on an IServerConnection and no IConnectionHandler is registered for this connection, but the related MessageCallback is not invoked."
+        failureeffect = "The server application will not be able to react on the incoming message, which leads to a loss of data and functionality."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_MessageCallback]
+    }
+
+    ScoreReq.FailureMode MessageCallbackInvokedAlthoughConnectionHandlerRegistered {
+        guidewords = [ScoreReq.Guideword.LossOfFunction, ScoreReq.Guideword.Wrong]
+        description = "A message is received on an IServerConnection and although an IConnectionHandler has been registered for this connection, the DisconnectCallback is invoked."
+        failureeffect = "The user might not have registered a MessageCallback and therefore the default callback is invoked."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [message_passing_api.score_message_passing_MessageCallback]
+    }
+
+    ScoreReq.FailureMode MessageCallbackIsInvokedOutOfSequence {
+          guidewords = [ScoreReq.Guideword.Wrong]
+          description = "The MessageCallback is invoked in a way that violates the guaranteed sequencing."
+          failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
+          version = 1
+          safety = ScoreReq.Asil.B
+          // interface = [message_passing_api.score_message_passing_MessageCallback]
+    }
 }
