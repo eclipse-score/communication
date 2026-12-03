@@ -115,11 +115,25 @@ class ProxyEvent final : public ProxyEventBase
      *          void F(SamplePtr<const SampleType>) noexcept. This callback will be called for each sample
      *          that is available at the time of the call. Notice that the number of callback calls cannot
      *          exceed std::min(GetFreeSampleCount(), max_num_samples) times.
+     *          This is the API-Contract:
+     *          - The number of times the provided receiver is up to the minimum of:
+     *            - max_num_samples provided to GetNewSamples
+     *            - the number of available SamplePtrs (The max_sample_count provided to the last successful call to
+     *              Subscribe (which has not been unsubscribed) minus the number of currently held SamplePtrs from this
+     *              ProxyEvent instance).
+     *          - The SamplePtrs provided to receiver will only point to samples received from SkeletonEvent::Send()
+     *            since the last time successful call to GetNewSamples().
+     *          - The SamplePtrs provided to receiver will only point to samples sent by SkeletonEvent::Send() since the
+     *            last time the service was successfully offered.
+     *          - The SamplePtrs provided to receiver will always point to the latest samples sent by
+     *            SkeletonEvent::Send()
      * \tparam F Callable with the signature void(SamplePtr<const SampleType>) noexcept
      * \param receiver Callable with the appropriate signature. GetNewSamples will take ownership
      *                 of this callable.
      * \param max_num_samples Maximum number of samples to return via the given callable.
      * \return Number of samples that were handed over to the callable or an error.
+     *         Especially: error ComErrc::kNotSubscribed will be returned if there hasn't been a successful Subscribe()
+     *         or there was an Unsubscribe() since then.
      */
     template <typename F>
     Result<std::size_t> GetNewSamples(F&& receiver, std::size_t max_num_samples) noexcept;
