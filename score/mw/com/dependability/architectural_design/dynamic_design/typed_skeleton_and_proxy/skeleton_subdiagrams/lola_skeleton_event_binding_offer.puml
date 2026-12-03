@@ -22,45 +22,24 @@ participant "memory::shared::memory_shared" as memory_shared <<external>>
 
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeletonEvent()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements -> event_data_control: CreateQmEventDataControlInShm(ElementFqId)
-activate event_data_control
-
-event_data_control -> memory_shared: CreateShm()
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeletonEvent()
+lola_skeleton_and_service_elements -> event_data_control ++: CreateQmEventDataControlInShm(ElementFqId)
+event_data_control -> memory_shared ++: CreateShm()
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 alt Process is AsilB
 
-lola_skeleton_and_service_elements -> event_data_control: CreateAsilBEventDataControlInShm(ElementFqId)
-activate event_data_control
-
-event_data_control -> memory_shared: CreateShm()
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: CreateAsilBEventDataControlInShm(ElementFqId)
+event_data_control -> memory_shared ++: CreateShm()
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements -> event_data_control: CreateEventDataStorageInShm(ElementFqId)
-activate event_data_control
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
-
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+lola_skeleton_and_service_elements -> event_data_control ++: CreateEventDataStorageInShm(ElementFqId)
+event_data_control --> lola_skeleton_and_service_elements --
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 deactivate skeleton_and_service_elements
 

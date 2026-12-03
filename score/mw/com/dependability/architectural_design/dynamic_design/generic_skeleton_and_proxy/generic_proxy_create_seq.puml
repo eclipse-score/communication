@@ -26,78 +26,45 @@ participant "mw_com::binding_independent::service_discovery" as service_discover
 activate Process
 
 ' Service Discovery
-Process -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-Process -> generic_proxy_and_service_elements: FindService(InstanceSpecifier)
-activate generic_proxy_and_service_elements
-
-generic_proxy_and_service_elements -> service_discovery: FindService(InstanceSpecifier)
-activate service_discovery
-
-generic_proxy_and_service_elements <-- service_discovery: return: Result<ServiceHandleContainer<HandleType>>
-deactivate service_discovery
-
-generic_proxy_and_service_elements --> Process: return: Result<ServiceHandleContainer<HandleType>>
-deactivate generic_proxy_and_service_elements
+Process -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> Process --: return: Result<InstanceSpecifier>
+Process -> generic_proxy_and_service_elements ++: FindService(InstanceSpecifier)
+generic_proxy_and_service_elements -> service_discovery ++: FindService(InstanceSpecifier)
+generic_proxy_and_service_elements <-- service_discovery --: return: Result<ServiceHandleContainer<HandleType>>
+generic_proxy_and_service_elements --> Process --: return: Result<ServiceHandleContainer<HandleType>>
 
 ' Create Generic Proxy
-Process -> generic_proxy_and_service_elements: Create(Handle)
-activate generic_proxy_and_service_elements
-
-generic_proxy_and_service_elements -> mw_com_binding_factories: CreateGenericProxyBinding(Handle, ProxyBinding&)
-activate mw_com_binding_factories
+Process -> generic_proxy_and_service_elements ++: Create(Handle)
+generic_proxy_and_service_elements -> mw_com_binding_factories ++: CreateGenericProxyBinding(Handle, ProxyBinding&)
 
 ' Create Lola Proxy
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyInterface::Create()
-activate lola_proxy_and_service_elements
-
-mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
-deactivate lola_proxy_and_service_elements
-
-mw_com_binding_factories --> generic_proxy_and_service_elements: return: unique_ptr<ProxyBinding>
-deactivate mw_com_binding_factories
+mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyInterface::Create()
+mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::Proxy>
+mw_com_binding_factories --> generic_proxy_and_service_elements --: return: unique_ptr<ProxyBinding>
 
 ' Retrieve event names from configuration and populate event map
 generic_proxy_and_service_elements -> generic_proxy_and_service_elements: GetEventNameList(InstanceIdentifier)
 note right of generic_proxy_and_service_elements: Retrieve event names from configuration
 
-
 ' Check if events are provided by the service
 loop for all event names retrieved from configuration
 
-generic_proxy_and_service_elements -> lola_proxy_and_service_elements: IsEventProvided(event_name)
-activate lola_proxy_and_service_elements
-
-lola_proxy_and_service_elements -> event_data_control: CheckEventExistsInServiceDataControl(event_name)
-activate event_data_control
-
-event_data_control --> lola_proxy_and_service_elements: return: bool (event exists)
-deactivate event_data_control
-
-lola_proxy_and_service_elements --> generic_proxy_and_service_elements: return: bool
-deactivate lola_proxy_and_service_elements
+generic_proxy_and_service_elements -> lola_proxy_and_service_elements ++: IsEventProvided(event_name)
+lola_proxy_and_service_elements -> event_data_control ++: CheckEventExistsInServiceDataControl(event_name)
+event_data_control --> lola_proxy_and_service_elements --: return: bool (event exists)
+lola_proxy_and_service_elements --> generic_proxy_and_service_elements --: return: bool
 
 end
 
 ' Create event bindings directly in the internal map
 loop for all event which are provided in shared memory
 
-generic_proxy_and_service_elements -> mw_com_binding_factories: CreateGenericProxyEventBinding(Handle, ProxyBinding&)
-activate mw_com_binding_factories
+generic_proxy_and_service_elements -> mw_com_binding_factories ++: CreateGenericProxyEventBinding(Handle, ProxyBinding&)
 
 ' Create Lola ProxyEvent binding
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyEventInterface::Create()
-activate lola_proxy_and_service_elements
-
-mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::ProxyEvent>
-deactivate lola_proxy_and_service_elements
-
-mw_com_binding_factories --> generic_proxy_and_service_elements: return: unique_ptr<ProxyEventBinding>
-deactivate mw_com_binding_factories
+mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyEventInterface::Create()
+mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::ProxyEvent>
+mw_com_binding_factories --> generic_proxy_and_service_elements --: return: unique_ptr<ProxyEventBinding>
 
 note right of generic_proxy_and_service_elements
   Store GenericProxyEvent under event_name in the internal events map.
@@ -108,8 +75,7 @@ end
 ' Validate event bindings
 note right of generic_proxy_and_service_elements: Verify all event bindings created successfully
 
-generic_proxy_and_service_elements --> Process: return: Result<GenericProxy>
-deactivate generic_proxy_and_service_elements
+generic_proxy_and_service_elements --> Process --: return: Result<GenericProxy>
 
 deactivate Process
 

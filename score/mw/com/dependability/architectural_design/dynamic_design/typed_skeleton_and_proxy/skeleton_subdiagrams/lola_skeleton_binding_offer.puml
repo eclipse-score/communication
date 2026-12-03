@@ -23,132 +23,69 @@ participant "mw_com::lola_binding::message_passing_service" as message_passing_s
 
 activate skeleton_and_service_elements
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements -> memory_shared: CreateOrOpenLockFile(service_instance_usage_marker_file_path)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements: Result<LockFile>(service_instance_usage_marker_file)
-deactivate memory_shared
-
-lola_skeleton_and_service_elements -> memory_shared: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements: bool
-deactivate memory_shared
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeleton()
+lola_skeleton_and_service_elements -> memory_shared ++: CreateOrOpenLockFile(service_instance_usage_marker_file_path)
+memory_shared --> lola_skeleton_and_service_elements --: Result<LockFile>(service_instance_usage_marker_file)
+lola_skeleton_and_service_elements -> memory_shared ++: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
+memory_shared --> lola_skeleton_and_service_elements --: bool
 
 alt Could not exclusively flock marker file - Reoffering or restarting after crash - Proxies still connected to previous offer
 
-lola_skeleton_and_service_elements -> event_data_control: OpenQmServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_control_qm_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenQmServiceDataControlInShm()
+event_data_control -> memory_shared ++: OpenShm(data_control_qm_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 alt Process is AsilB
 
-lola_skeleton_and_service_elements -> event_data_control: OpenAsilBServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_control_asil_b_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenAsilBServiceDataControlInShm()
+event_data_control -> memory_shared ++: OpenShm(data_control_asil_b_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements -> event_data_control: OpenServiceDataStorageInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_storage_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenServiceDataStorageInShm()
+event_data_control -> memory_shared ++: OpenShm(data_storage_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 else Could exclusively flock marker file - First service offering, reoffering or restarting after crash - No proxies are connected to previous offer
 
-lola_skeleton_and_service_elements -> memory_shared: RemoveStaleArtefacts()
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements
-deactivate memory_shared
-
-lola_skeleton_and_service_elements -> event_data_control: CreateQmServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: CreateShm()
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> memory_shared ++: RemoveStaleArtefacts()
+memory_shared --> lola_skeleton_and_service_elements --
+lola_skeleton_and_service_elements -> event_data_control ++: CreateQmServiceDataControlInShm()
+event_data_control -> memory_shared ++: CreateShm()
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 alt Process is AsilB
 
-lola_skeleton_and_service_elements -> event_data_control: CreateAsilBServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: CreateShm()
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: CreateAsilBServiceDataControlInShm()
+event_data_control -> memory_shared ++: CreateShm()
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements -> event_data_control: CreateServiceDataStorageInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: CreateShm()
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: CreateServiceDataStorageInShm()
+event_data_control -> memory_shared ++: CreateShm()
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 end
 
-
-lola_skeleton_and_service_elements -> message_passing_service: RegisterQmOnServiceMethodSubscribedHandler()
-activate message_passing_service
-
-lola_skeleton_and_service_elements <-- message_passing_service
-deactivate message_passing_service
+lola_skeleton_and_service_elements -> message_passing_service ++: RegisterQmOnServiceMethodSubscribedHandler()
+lola_skeleton_and_service_elements <-- message_passing_service --
 
 alt Process is AsilB
 
-lola_skeleton_and_service_elements -> message_passing_service: RegisterAsilBOnServiceMethodSubscribedHandler()
-activate message_passing_service
-
-lola_skeleton_and_service_elements <-- message_passing_service
-deactivate message_passing_service
+lola_skeleton_and_service_elements -> message_passing_service ++: RegisterAsilBOnServiceMethodSubscribedHandler()
+lola_skeleton_and_service_elements <-- message_passing_service --
 
 end
 
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
 
 deactivate skeleton_and_service_elements
 

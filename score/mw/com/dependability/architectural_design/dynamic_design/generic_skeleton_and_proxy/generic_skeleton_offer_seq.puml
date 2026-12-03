@@ -24,47 +24,27 @@ participant "mw_com::binding_independent::service_discovery" as service_discover
 activate Process
 
 ' Create Generic Skeleton
-Process -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> Process: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-Process -> generic_skeleton_and_service_elements: Create(InstanceSpecifier, GenericSkeletonServiceElementInfo)
-activate generic_skeleton_and_service_elements
-
-generic_skeleton_and_service_elements --> Process: return: Result<GenericSkeleton>
-deactivate generic_skeleton_and_service_elements
+Process -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> Process --: return: Result<InstanceSpecifier>
+Process -> generic_skeleton_and_service_elements ++: Create(InstanceSpecifier, GenericSkeletonServiceElementInfo)
+generic_skeleton_and_service_elements --> Process --: return: Result<GenericSkeleton>
 
 ' Offer service
-Process -> generic_skeleton_and_service_elements: OfferService()
-activate generic_skeleton_and_service_elements
-
-generic_skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> generic_skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+Process -> generic_skeleton_and_service_elements ++: OfferService()
+generic_skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeleton()
+lola_skeleton_and_service_elements --> generic_skeleton_and_service_elements --
 
 ' Offer service for all events
 loop for all events in internal events_ map
 
-generic_skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeletonEvent()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements --> generic_skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
+generic_skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferSkeletonEvent()
+lola_skeleton_and_service_elements --> generic_skeleton_and_service_elements --
 
 end loop
 
-generic_skeleton_and_service_elements -> service_discovery: OfferService(InstanceIdentifier)
-activate service_discovery
-
-service_discovery --> generic_skeleton_and_service_elements
-deactivate service_discovery
-
-generic_skeleton_and_service_elements --> Process: return: Result
-deactivate generic_skeleton_and_service_elements
+generic_skeleton_and_service_elements -> service_discovery ++: OfferService(InstanceIdentifier)
+service_discovery --> generic_skeleton_and_service_elements --
+generic_skeleton_and_service_elements --> Process --: return: Result
 
 deactivate Process
 

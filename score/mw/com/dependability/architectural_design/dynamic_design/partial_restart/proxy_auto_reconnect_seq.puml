@@ -32,8 +32,7 @@ activate SkeletonProcess
 activate ProxyProcess
 
 ' Start message passing thread
-SkeletonProcess -> message_passing_service: Construct
-activate message_passing_service
+SkeletonProcess -> message_passing_service ++: Construct
 
 note right of message_passing_service 
     We currently have no official way of representing a thread. 
@@ -52,56 +51,32 @@ end note
 == Create Skeleton and OfferService ==
 
 ' Create Skeleton
-SkeletonProcess -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> SkeletonProcess: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
-deactivate skeleton_and_service_elements
+SkeletonProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> SkeletonProcess --: return: Result<InstanceSpecifier>
+SkeletonProcess -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
 
 ' Offer service
-SkeletonProcess -> skeleton_and_service_elements: OfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result
-deactivate skeleton_and_service_elements
+SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
 
 == Create Proxy and subscribe ==
 
 ' Create Proxy
-ProxyProcess -> proxy_and_service_elements: Proxy<Interface>::Create(Handle)
-activate proxy_and_service_elements
-
-proxy_and_service_elements -> mw_com_binding_factories: CreateProxyBinding(Handle)
-activate mw_com_binding_factories
-
-mw_com_binding_factories -> lola_proxy_and_service_elements: LolaProxyInterface::Create()
-activate lola_proxy_and_service_elements
-
-lola_proxy_and_service_elements -> service_discovery: StartFindService(instance_identifier_from_handle)
-activate service_discovery
+ProxyProcess -> proxy_and_service_elements ++: Proxy<Interface>::Create(Handle)
+proxy_and_service_elements -> mw_com_binding_factories ++: CreateProxyBinding(Handle)
+mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyInterface::Create()
+lola_proxy_and_service_elements -> service_discovery ++: StartFindService(instance_identifier_from_handle)
 
 note right of service_discovery
     Internal service discovery based on instance identifier from handle
     so proxy is notified when skeleton service offer status changes
 end note
 
-service_discovery --> lola_proxy_and_service_elements: return: Result<FindServiceHandle>
-deactivate service_discovery
-
-mw_com_binding_factories <-- lola_proxy_and_service_elements: return: unique_ptr<lola::Proxy>
-deactivate lola_proxy_and_service_elements
-
-mw_com_binding_factories --> proxy_and_service_elements: return: unique_ptr<ProxyBinding>
-deactivate mw_com_binding_factories
-
-proxy_and_service_elements --> ProxyProcess: return: Result<Proxy>
-deactivate proxy_and_service_elements
+service_discovery --> lola_proxy_and_service_elements --: return: Result<FindServiceHandle>
+mw_com_binding_factories <-- lola_proxy_and_service_elements --: return: unique_ptr<lola::Proxy>
+mw_com_binding_factories --> proxy_and_service_elements --: return: unique_ptr<ProxyBinding>
+proxy_and_service_elements --> ProxyProcess --: return: Result<Proxy>
 
 deactivate SkeletonProcess
 
@@ -114,36 +89,18 @@ end note
 activate SkeletonProcess
 
 ' Create Skeleton
-SkeletonProcess -> service_instance_identifiers: Create(instance_specifier_string)
-activate service_instance_identifiers
-
-service_instance_identifiers --> SkeletonProcess: return: Result<InstanceSpecifier>
-deactivate service_instance_identifiers
-
-SkeletonProcess -> skeleton_and_service_elements: Create(InstanceSpecifier)
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result<Skeleton>
-deactivate skeleton_and_service_elements
+SkeletonProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> SkeletonProcess --: return: Result<InstanceSpecifier>
+SkeletonProcess -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
 
 ' Offer service
-SkeletonProcess -> skeleton_and_service_elements: OfferService()
-activate skeleton_and_service_elements
-
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferService()
-activate lola_skeleton_and_service_elements
-
-lola_skeleton_and_service_elements -> memory_shared: CreateOrOpenLockFile(service_instance_usage_marker_file_path)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements: Result<LockFile>(service_instance_usage_marker_file)
-deactivate memory_shared
-
-lola_skeleton_and_service_elements -> memory_shared: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
-activate memory_shared
-
-memory_shared --> lola_skeleton_and_service_elements: bool
-deactivate memory_shared
+SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: OfferService()
+lola_skeleton_and_service_elements -> memory_shared ++: CreateOrOpenLockFile(service_instance_usage_marker_file_path)
+memory_shared --> lola_skeleton_and_service_elements --: Result<LockFile>(service_instance_usage_marker_file)
+lola_skeleton_and_service_elements -> memory_shared ++: ExclusiveFlockMarkerFile(service_instance_usage_marker_file)
+memory_shared --> lola_skeleton_and_service_elements --: bool
 
 note right of lola_skeleton_and_service_elements
     In this diagram, we assume that the proxy is still connected to the previous service offer
@@ -151,72 +108,41 @@ note right of lola_skeleton_and_service_elements
     reopened. See skeleton_offer_seq.puml to see the sequence when no proxies are still connected.
 end note
 
-lola_skeleton_and_service_elements -> event_data_control: OpenQmServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_control_qm_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenQmServiceDataControlInShm()
+event_data_control -> memory_shared ++: OpenShm(data_control_qm_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 alt Process is AsilB
 
-lola_skeleton_and_service_elements -> event_data_control: OpenAsilBServiceDataControlInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_control_asil_b_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenAsilBServiceDataControlInShm()
+event_data_control -> memory_shared ++: OpenShm(data_control_asil_b_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 end
 
-lola_skeleton_and_service_elements -> event_data_control: OpenServiceDataStorageInShm()
-activate event_data_control
-
-event_data_control -> memory_shared: OpenShm(data_storage_path)
-activate memory_shared
-
-memory_shared --> event_data_control: std::shared_ptr<ManagedMemoryResource>
-deactivate memory_shared
-
-event_data_control --> lola_skeleton_and_service_elements
-deactivate event_data_control
+lola_skeleton_and_service_elements -> event_data_control ++: OpenServiceDataStorageInShm()
+event_data_control -> memory_shared ++: OpenShm(data_storage_path)
+memory_shared --> event_data_control --: std::shared_ptr<ManagedMemoryResource>
+event_data_control --> lola_skeleton_and_service_elements --
 
 note right of lola_skeleton_and_service_elements
     Cleanup all allocated slots which are marked as in 
     writing from previous service offering before crash
 end note
 
-lola_skeleton_and_service_elements --> skeleton_and_service_elements
-deactivate lola_skeleton_and_service_elements
-
-skeleton_and_service_elements -> service_discovery: OfferService(InstanceIdentifier)
-activate service_discovery
-
-service_discovery --> skeleton_and_service_elements
-deactivate service_discovery
-
-skeleton_and_service_elements --> SkeletonProcess: return: Result
-deactivate skeleton_and_service_elements
-
-service_discovery -> lola_proxy_and_service_elements: ServiceAvailabilityChangeHandler(is_service_instance_available)
-activate lola_proxy_and_service_elements
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --
+skeleton_and_service_elements -> service_discovery ++: OfferService(InstanceIdentifier)
+service_discovery --> skeleton_and_service_elements --
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
+service_discovery -> lola_proxy_and_service_elements ++: ServiceAvailabilityChangeHandler(is_service_instance_available)
 
 note right of lola_proxy_and_service_elements
     Reconnect to the newly offered service
 end note
 
-lola_proxy_and_service_elements --> service_discovery: return: Result
-deactivate lola_proxy_and_service_elements
+lola_proxy_and_service_elements --> service_discovery --: return: Result
 
 deactivate message_passing_service
 deactivate service_discovery
