@@ -64,6 +64,6 @@ cc_unit_test(
     data = ["example/mw_com_gateway_config.json"],
     deps = [
         ":gateway_config_parser",
-        "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
     ],
 )

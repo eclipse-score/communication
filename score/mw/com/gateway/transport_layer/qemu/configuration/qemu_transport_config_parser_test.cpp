@@ -12,7 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/gateway/transport_layer/qemu/configuration/qemu_transport_config_parser.h"
 
-#include "score/json/json_parser.h"
+#include "score/json/json_literals.h"
 
 #include <gtest/gtest.h>
 
@@ -23,7 +23,7 @@ namespace score::mw::com::gateway::qemu
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 TEST(QemuTransportConfigParserTest, UsesDefaultIvshmemBarNumWhenMissing)
 {
