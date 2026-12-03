@@ -16,7 +16,7 @@
 namespace mw_com {
   namespace binding_independent {
     namespace proxy_and_service_elements {
-      interface "MethodControl" as method_control_interface <<interface>> {
+      interface "MethodControlInterface" as method_control_interface <<interface>> {
         MethodControl::FindEmptyQueueIndex() : queue_index[0..1]
       }
     }

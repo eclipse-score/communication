@@ -15,13 +15,13 @@
 
 namespace mw_com {
   namespace lola_binding {
-    interface "EventSubscriptionControl" as lola_event_subscription_control_interface <<interface>> {
+    interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>> {
       EventSubscriptionControl::CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
       EventSubscriptionControl::Subscribe(max_sample_count) : Result
       Unsubscribe()
     }
 
-    interface "EventControl" as lola_event_control_interface <<interface>> {
+    interface "EventControlInterface" as lola_event_control_interface <<interface>> {
       CreateQmServiceDataControlInShm()
       CreateAsilBServiceDataControlInShm()
       OpenQmServiceDataControlInShm()
@@ -44,7 +44,7 @@ namespace mw_com {
       CheckEventExistsInServiceDataControl(event_name) : bool
     }
 
-    interface "EventData" as lola_event_data_interface <<interface>> {
+    interface "EventDataInterface" as lola_event_data_interface <<interface>> {
       CreateServiceDataStorageInShm()
       OpenServiceDataStorageInShm()
 

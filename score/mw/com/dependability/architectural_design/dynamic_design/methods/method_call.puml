@@ -88,7 +88,7 @@ deactivate proxy_and_service_elements
 ProxyProcess -> proxy_and_service_elements: Allocate()
 activate proxy_and_service_elements
 
-proxy_and_service_elements -> proxy_and_service_elements: MethodControl::FindEmptyQueueIndex()
+proxy_and_service_elements -> proxy_and_service_elements: MethodControlInterface::FindEmptyQueueIndex()
 
 loop For each method input argument
 

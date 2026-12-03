@@ -16,7 +16,7 @@
 namespace mw_com {
   namespace binding_independent {
     namespace runtime {
-      interface "Runtime" as runtime_interface <<interface>> {
+      interface "RuntimeInterface" as runtime_interface <<interface>> {
         resolve(specifier : InstanceSpecifier) : InstanceIdentifier
       }
     }

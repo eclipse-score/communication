@@ -33,7 +33,7 @@ activate skeleton_and_service_elements
 skeleton_and_service_elements -> lola_skeleton_and_service_elements: OfferSkeleton()
 activate lola_skeleton_and_service_elements
 
-lola_skeleton_and_service_elements -> event_data_control: EventSubscriptionControl::CreateInShm(\nmax_slot_count, max_subscribers, enforce_max_samples)
+lola_skeleton_and_service_elements -> event_data_control: EventSubscriptionControlInterface::CreateInShm(\nmax_slot_count, max_subscribers, enforce_max_samples)
 activate event_data_control
 
 event_data_control --> lola_skeleton_and_service_elements
@@ -71,7 +71,7 @@ activate proxy_and_service_elements
 proxy_and_service_elements -> lola_proxy_and_service_elements: Subscribe(max_sample_count)
 activate lola_proxy_and_service_elements
 
-lola_proxy_and_service_elements -> event_data_control: EventSubscriptionControl::Subscribe(max_sample_count)
+lola_proxy_and_service_elements -> event_data_control: EventSubscriptionControlInterface::Subscribe(max_sample_count)
 activate event_data_control
 
 event_data_control --> lola_proxy_and_service_elements: return: Result

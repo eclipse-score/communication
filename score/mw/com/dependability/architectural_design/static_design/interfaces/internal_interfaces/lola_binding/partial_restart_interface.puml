@@ -15,14 +15,14 @@
 
 namespace mw_com {
   namespace lola_binding {
-    interface "TransactionLogSet" as lola_transaction_log_set_interface <<interface>> {
+    interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>> {
       +TransactionLogSet::CreateInShm()
       +TransactionLogSet::OpenInShm(): TransactionLogSet
       +TransactionLogSet::Register(TransactionLogId): TransactionLog
       +TransactionLogSet::RollbackTransactions(TransactionLogId)
     }
 
-    interface "TransactionLog" as lola_transaction_log_interface <<interface>> {
+    interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>> {
       +TransactionLog::RecordSubscription(max_sample_count)
       +TransactionLog::RecordReferenceTransaction()
     }

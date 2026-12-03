@@ -79,7 +79,7 @@ deactivate proxy_and_service_elements
 ProxyProcess -> proxy_and_service_elements: ProxyEvent::SetReceiveHandler(Callback)
 activate proxy_and_service_elements
 
-proxy_and_service_elements -> lola_proxy_and_service_elements: LolaProxyEvent::SetReceiveHandler(callback)
+proxy_and_service_elements -> lola_proxy_and_service_elements: LolaProxyEventInterface::SetReceiveHandler(callback)
 activate lola_proxy_and_service_elements
 
 lola_proxy_and_service_elements -> message_passing_service: RegisterEventNotificationHandler(callback)
@@ -110,13 +110,13 @@ activate skeleton_and_service_elements
 skeleton_and_service_elements -> lola_skeleton_and_service_elements: Allocate()
 activate lola_skeleton_and_service_elements
 
-lola_skeleton_and_service_elements -> event_data_control: EventControl::AllocateNextSlot()
+lola_skeleton_and_service_elements -> event_data_control: EventControlInterface::AllocateNextSlot()
 activate event_data_control
 
 event_data_control --> lola_skeleton_and_service_elements: return: slot_index
 deactivate event_data_control
 
-lola_skeleton_and_service_elements -> event_data_control: EventData::GetPointerToSample(slot_index)
+lola_skeleton_and_service_elements -> event_data_control: EventDataInterface::GetPointerToSample(slot_index)
 activate event_data_control
 
 event_data_control --> lola_skeleton_and_service_elements: return: type_erased_pointer_to_sample
@@ -226,7 +226,7 @@ activate event_data_control
 event_data_control --> lola_proxy_and_service_elements
 deactivate event_data_control
 
-lola_proxy_and_service_elements -> event_data_control: EventData::GetPointerToSample(slot_index)
+lola_proxy_and_service_elements -> event_data_control: EventDataInterface::GetPointerToSample(slot_index)
 activate event_data_control
 
 event_data_control --> lola_proxy_and_service_elements: pointer_to_sample

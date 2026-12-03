@@ -1,7 +1,7 @@
 @startuml
 
 namespace mw_com {
-  interface "BindingFactories" as binding_factories_interface <<interface>> {
+  interface "BindingFactoriesInterface" as binding_factories_interface <<interface>> {
       CreateProxyBinding(handle : HandleType) : unique_ptr<ProxyBinding>
       CreateProxyEventBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyEventBinding>
       CreateProxyFieldBinding(handle : HandleType, proxy_binding : ProxyBinding) : unique_ptr<ProxyEventBinding>

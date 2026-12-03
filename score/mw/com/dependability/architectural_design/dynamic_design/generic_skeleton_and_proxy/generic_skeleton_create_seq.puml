@@ -43,7 +43,7 @@ deactivate runtime
 generic_skeleton_and_service_elements -> mw_com_binding_factories: CreateGenericSkeletonBinding(InstanceIdentifier)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeleton::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::Skeleton>
@@ -58,7 +58,7 @@ loop for all events in GenericSkeletonServiceElementInfo
 generic_skeleton_and_service_elements -> mw_com_binding_factories: CreateGenericSkeletonEventBinding(InstanceIdentifier, SkeletonBinding&)
 activate mw_com_binding_factories
 
-mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEvent::Create()
+mw_com_binding_factories -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::Create()
 activate lola_skeleton_and_service_elements
 
 mw_com_binding_factories <-- lola_skeleton_and_service_elements: return: std::unique_ptr<lola::SkeletonEvent>

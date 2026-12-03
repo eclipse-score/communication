@@ -67,7 +67,7 @@ deactivate service_discovery
 
 loop for all events
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEvent::StopOffer()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
@@ -77,7 +77,7 @@ end loop
 
 loop for all fields
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEvent::StopOffer()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonEventInterface::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements --> skeleton_and_service_elements
@@ -85,7 +85,7 @@ deactivate lola_skeleton_and_service_elements
 
 end loop
 
-skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeleton::StopOffer()
+skeleton_and_service_elements -> lola_skeleton_and_service_elements: LolaSkeletonInterface::StopOffer()
 activate lola_skeleton_and_service_elements
 
 lola_skeleton_and_service_elements -> message_passing_service: UnregisterQmOnServiceMethodSubscribedHandler()

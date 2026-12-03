@@ -16,20 +16,20 @@
 namespace mw_com {
   namespace binding_independent {
     namespace sample_management_pointers {
-      interface "SamplePtr" as sample_ptr_internal_interface <<interface>> {
+      interface "SamplePtrInterface" as sample_ptr_internal_interface <<interface>> {
         ConstructSamplePtr(lola_sample_ptr) : SamplePtr
       }
 
-      interface "SampleAllocateePtr" as sample_allocatee_ptr_internal_interface <<interface>> {
+      interface "SampleAllocateePtrInterface" as sample_allocatee_ptr_internal_interface <<interface>> {
         ConstructSampleAllocateePtr(lola_sample_allocatee_ptr) : SampleAllocateePtr
         GetSlotIndex() : slot_index
       }
 
-      interface "MethodInArgTypePtr" as method_in_arg_type_ptr_internal_interface <<interface>> {
+      interface "MethodInArgTypePtrInterface" as method_in_arg_type_ptr_internal_interface <<interface>> {
         ConstructMethodInArgTypePtr(in_arg_storage, queue_index) : MethodInArgTypePtr
       }
 
-      interface "MethodReturnTypePtr" as method_return_type_ptr_internal_interface <<interface>> {
+      interface "MethodReturnTypePtrInterface" as method_return_type_ptr_internal_interface <<interface>> {
         ConstructMethodReturnTypePtr(return_value_storage, queue_index) : MethodReturnTypePtr
       }
     }

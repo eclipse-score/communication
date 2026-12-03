@@ -2,7 +2,7 @@
 
 namespace mw_com {
   namespace lola_binding {
-    interface "LolaSkeleton" as lola_skeleton_interface <<interface>> {
+    interface "LolaSkeletonInterface" as lola_skeleton_interface <<interface>> {
         LolaSkeleton::Create() : std::unique_ptr<lola::Skeleton>
         OfferSkeleton()
         LolaSkeleton::StopOffer()
@@ -10,7 +10,7 @@ namespace mw_com {
         OnServiceMethodSubscribed(proxy_instance_identifier)
     }
 
-    interface "LolaSkeletonEvent" as lola_skeleton_event_interface <<interface>> {
+    interface "LolaSkeletonEventInterface" as lola_skeleton_event_interface <<interface>> {
       LolaSkeletonEvent::Create() : std::unique_ptr<lola::SkeletonEvent>
       Send(sample_allocatee_ptr) : Result
       Allocate() : Result<SampleAllocateePtr>
@@ -18,11 +18,11 @@ namespace mw_com {
       LolaSkeletonEvent::StopOffer()
     }
 
-    interface "LolaSkeletonField" as lola_skeleton_field_interface <<interface>> {
+    interface "LolaSkeletonFieldInterface" as lola_skeleton_field_interface <<interface>> {
       Update(initial_field_value) : Result
     }
 
-    interface "LolaSkeletonMethod" as lola_skeleton_method_interface <<interface>> {
+    interface "LolaSkeletonMethodInterface" as lola_skeleton_method_interface <<interface>> {
       Create() : std::unique_ptr<lola::SkeletonMethod>
       RegisterMethodHandler(method_handler)
       OnMethodCalled(queue_index)
