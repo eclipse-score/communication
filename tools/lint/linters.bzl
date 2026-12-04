@@ -17,7 +17,7 @@ load("@aspect_rules_lint//lint:clang_tidy.bzl", "lint_clang_tidy_aspect")
 load("@aspect_rules_lint//lint:lint_test.bzl", "lint_test")
 load("@aspect_rules_lint//lint:ruff.bzl", "lint_ruff_aspect")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@buildifier_prebuilt//:rules.bzl", "buildifier")
 
 visibility(["//..."])
 
@@ -130,25 +130,17 @@ BUILDIFIER_EXCLUDE_PATTERNS = [
 ]
 
 def use_buildifier_targets(fix_name = "buildifier.fix", check_name = "buildifier.check"):
-    """Declare buildifier check and fix targets.
+    """Declare buildifier check and fix targets for the whole repository.
 
-    Both accept Bazel-style package patterns (default `//...`, `-` prefix
-    excludes) like the other linters and operate on the Starlark files of the
-    packages they select (see buildifier_files.py). `check` prints
-    human-readable findings and fails if there are any.
+    Args:
+      fix_name: Name of the fix target.
+      check_name: Name of the check target.
     """
-    for name, mode in ((fix_name, "fix"), (check_name, "check")):
-        py_binary(
+    for name, mode, lint_mode in ((fix_name, "fix", "fix"), (check_name, "check", "warn")):
+        buildifier(
             name = name,
-            srcs = [
-                "//tools/lint:buildifier.py",
-                "//tools/lint:buildifier_files.py",
-            ],
-            main = "//tools/lint:buildifier.py",
-            args = [
-                "--mode=" + mode,
-                "--buildifier=$(rootpath @buildifier_prebuilt//:buildifier)",
-            ],
-            data = ["@buildifier_prebuilt//:buildifier"],
+            exclude_patterns = BUILDIFIER_EXCLUDE_PATTERNS,
+            lint_mode = lint_mode,
+            mode = mode,
             target_compatible_with = ["@platforms//os:linux"],
         )
