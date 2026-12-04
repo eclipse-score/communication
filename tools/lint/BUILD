@@ -12,7 +12,6 @@
 # *******************************************************************************
 
 load("@buildifier_prebuilt//:rules.bzl", "buildifier")
-load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//bazel/rules:expand_template.bzl", "expand_template")
 load(":linters.bzl", "BUILDIFIER_EXCLUDE_PATTERNS")
@@ -77,18 +76,4 @@ buildifier(
     lint_mode = "warn",
     mode = "check",
     tags = ["manual"],
-)
-
-exports_files([
-    "buildifier.py",
-    "buildifier_files.py",
-])
-
-py_test(
-    name = "buildifier_files_test",
-    srcs = [
-        "buildifier_files.py",
-        "buildifier_files_test.py",
-    ],
-    main = "buildifier_files_test.py",
 )

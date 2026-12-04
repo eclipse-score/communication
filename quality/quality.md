@@ -363,18 +363,15 @@ bazel run //:ruff.fix -- //docs/sphinx/utils/...
 
 ### Buildifier
 
-Buildifier lints the `BUILD`, `.bzl`, `.bazel` and `.BUILD` files and is used like the other linters
-(`//:buildifier.check` / `//:buildifier.fix`, optionally with Bazel target patterns). Files are discovered
-per package directory, so no package needs any buildifier-specific configuration.
+Buildifier checks all Starlark files in the whole repository.
+The check and fix targets do **not** accept Bazel target patterns.
 
 ```bash
-# Check all Starlark files (prints findings, fails if there are any)
+# Check the repository (prints findings, fails if there are any)
 bazel run //:buildifier.check
 
-# Check / fix only some packages
-bazel run //:buildifier.check -- //score/mw/com/...
-bazel run //:buildifier.fix -- //score/mw/com/...
-bazel run //:buildifier.check -- //... -//third_party/...
+# Fix formatting and auto-fixable findings
+bazel run //:buildifier.fix
 
 # Gating test (also part of `bazel test //...`)
 bazel test //:buildifier_test
@@ -384,9 +381,8 @@ bazel run //tools/lint:buildifier_sarif
 ```
 
 > **Note:** Unlike the other linters, buildifier is not run via a `rules_lint` aspect (it has no good way to
-> include BUILD files), so there is no `--config=buildifier` and no hold-the-line. Only
-> `//pkg`, `//pkg:target` and `//pkg/...` patterns and their `-` exclusions are supported.
-> Formatting is additionally checked by the formatter below.
+> include BUILD files), so there is no `--config=buildifier` and no hold-the-line. Formatting is
+> additionally checked by the formatter below.
 >
 > `//tools/lint:buildifier_sarif` always exits 0 (buildifier does so for `--format=sarif`); CI fails the job
 > through `//:buildifier_test`.
