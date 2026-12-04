@@ -33,12 +33,12 @@ component binding_independent <<component>> {
 
       ' [1] [Design] Interface "runtime" is defined more than once in the component diagram.
       ' Interface             : "runtime"
-      ' Parent                : mw_com.binding_independent
+      ' Parent                : mw_com.mw_com_component.binding_independent
       ' Component source file : "score/mw/com/dependability/architectural_design/static_design/binding_independent.puml"
       ' Component source line : 19
       ' Duplicate source file : "score/mw/com/dependability/architectural_design/static_design/interfaces/component_interactions/binding_independent_runtime.puml"
       ' Duplicate source line : 23
-      ' Fix                   : Keep only one interface "runtime" under "mw_com.binding_independent", or rename one of the duplicate entities.
+      ' Fix                   : Keep only one interface "runtime" under "mw_com.mw_com_component.binding_independent", or rename one of the duplicate entities.
 
 
 ' [33] [Interface] Public API interface(s) "BindingFactories", "LolaProxy", "LolaProxyEvent", "LolaProxyMethod", "LolaSkeleton", "LolaSkeletonEvent", "LolaSkeletonField", "LolaSkeletonMethod", "MethodInArgTypePtr", "MethodReturnTypePtr", "SampleAllocateePtr", "SamplePtr", "ServiceDiscovery" in the static diagram have no relationship to the SEooC.

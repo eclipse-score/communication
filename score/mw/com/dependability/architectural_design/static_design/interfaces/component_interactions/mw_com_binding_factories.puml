@@ -24,7 +24,7 @@ component binding_independent <<component>> {
   component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
 }
 
-interface "BindingFactories" as binding_factories_interface <<interface>>
+interface "BindingFactoriesInterface" as binding_factories_interface <<interface>>
 binding_independent_proxy_and_service_elements -up-( binding_factories_interface
 binding_independent_generic_proxy_and_service_elements -up-( binding_factories_interface
 binding_independent_skeleton_and_service_elements -up-( binding_factories_interface

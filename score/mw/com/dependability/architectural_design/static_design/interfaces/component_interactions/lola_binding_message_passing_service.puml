@@ -20,7 +20,7 @@ component lola_binding <<component>> {
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
 
-  interface "MessagePassingService" as lola_message_passing_service_interface <<interface>>
+  interface "MessagePassingServiceInterface" as lola_message_passing_service_interface <<interface>>
   lola_binding_proxy_and_service_elements -up-( lola_message_passing_service_interface
   lola_binding_skeleton_and_service_elements -up-( lola_message_passing_service_interface
   lola_binding_message_passing_service -down- lola_message_passing_service_interface

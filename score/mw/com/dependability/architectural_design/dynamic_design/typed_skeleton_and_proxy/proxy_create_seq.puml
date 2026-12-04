@@ -15,11 +15,11 @@ title "Lola Proxy Creation"
 hide footbox
 
 actor "ExternalEndpoint" as Process
-participant "mw_com::binding_independent::service_instance_identifiers" as service_instance_identifiers
-participant "mw_com::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
-participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
-participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
-participant "mw_com::binding_independent::service_discovery" as service_discovery
+participant "mw_com::mw_com_component::binding_independent::service_instance_identifiers" as service_instance_identifiers
+participant "mw_com::mw_com_component::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
+participant "mw_com::mw_com_component::mw_com_binding_factories" as mw_com_binding_factories
+participant "mw_com::mw_com_component::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+participant "mw_com::mw_com_component::binding_independent::service_discovery" as service_discovery
 participant "memory::shared::memory_shared" as memory_shared <<external>>
 
 activate Process

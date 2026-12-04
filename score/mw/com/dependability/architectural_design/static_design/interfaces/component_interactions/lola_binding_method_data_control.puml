@@ -19,7 +19,7 @@ component lola_binding <<component>> {
   component method_data_control as lola_binding_method_data_control <<unit>>
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
 
-  interface "MethodData" as lola_method_data_interface <<interface>>
+  interface "MethodDataInterface" as lola_method_data_interface <<interface>>
   lola_binding_proxy_and_service_elements -up-( lola_method_data_interface
   lola_binding_method_data_control -down- lola_method_data_interface
 }

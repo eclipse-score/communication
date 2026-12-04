@@ -15,7 +15,7 @@ load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "architectural_d
 architectural_design(
     name = "software_architectural_design",
     dynamic = [
-        "//score/mw/com/dependability/architectural_design/dynamic_design",
+        # "//score/mw/com/dependability/architectural_design/dynamic_design",
     ],
     internal_api = [
         "//score/mw/com/dependability/architectural_design/static_design/interfaces/internal_interfaces",

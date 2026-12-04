@@ -25,12 +25,12 @@ component lola_binding <<component>> {
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
 }
 
-interface "SamplePtr" as lola_sample_ptr_interface <<interface>>
+interface "SamplePtrInterface" as lola_sample_ptr_interface <<interface>>
 binding_independent_sample_management_pointers -up-( lola_sample_ptr_interface
 lola_binding_proxy_and_service_elements --( lola_sample_ptr_interface
 lola_binding_sample_management_pointers -down- lola_sample_ptr_interface
 
-interface "SampleAllocateePtr" as lola_sample_allocatee_ptr_interface <<interface>>
+interface "SampleAllocateePtrInterface" as lola_sample_allocatee_ptr_interface <<interface>>
 binding_independent_sample_management_pointers -up-( lola_sample_allocatee_ptr_interface
 lola_binding_skeleton_and_service_elements --( lola_sample_allocatee_ptr_interface
 lola_binding_sample_management_pointers -down- lola_sample_allocatee_ptr_interface

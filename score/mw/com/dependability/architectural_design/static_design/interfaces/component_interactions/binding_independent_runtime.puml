@@ -20,7 +20,7 @@ component binding_independent <<component>> {
   component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
   component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
 
-  interface "Runtime" as runtime_interface <<interface>>
+  interface "RuntimeInterface" as runtime_interface <<interface>>
   binding_independent_skeleton_and_service_elements -up-( runtime_interface
   binding_independent_generic_skeleton_and_service_elements -up-( runtime_interface
   binding_independent_runtime -down- runtime_interface

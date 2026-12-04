@@ -27,24 +27,24 @@ component lola_binding <<component>> {
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
 }
 
-interface "LolaSkeleton" as lola_skeleton_interface <<interface>>
+interface "LolaSkeletonInterface" as lola_skeleton_interface <<interface>>
 mw_com_binding_factories -up-( lola_skeleton_interface
 binding_independent_skeleton_and_service_elements -up-( lola_skeleton_interface
 binding_independent_generic_skeleton_and_service_elements -up-( lola_skeleton_interface
 lola_binding_message_passing_service --( lola_skeleton_interface
 lola_binding_skeleton_and_service_elements -down- lola_skeleton_interface
 
-interface "LolaSkeletonEvent" as lola_skeleton_event_interface <<interface>>
+interface "LolaSkeletonEventInterface" as lola_skeleton_event_interface <<interface>>
 mw_com_binding_factories -up-( lola_skeleton_event_interface
 binding_independent_skeleton_and_service_elements -up-( lola_skeleton_event_interface
 binding_independent_generic_skeleton_and_service_elements -up-( lola_skeleton_event_interface
 lola_binding_skeleton_and_service_elements -down- lola_skeleton_event_interface
 
-interface "LolaSkeletonField" as lola_skeleton_field_interface <<interface>>
+interface "LolaSkeletonFieldInterface" as lola_skeleton_field_interface <<interface>>
 binding_independent_skeleton_and_service_elements -up-( lola_skeleton_field_interface
 lola_binding_skeleton_and_service_elements -down- lola_skeleton_field_interface
 
-interface "LolaSkeletonMethod" as lola_skeleton_method_interface <<interface>>
+interface "LolaSkeletonMethodInterface" as lola_skeleton_method_interface <<interface>>
 mw_com_binding_factories -up-( lola_skeleton_method_interface
 binding_independent_skeleton_and_service_elements -up-( lola_skeleton_method_interface
 lola_binding_message_passing_service --( lola_skeleton_method_interface

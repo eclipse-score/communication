@@ -15,9 +15,9 @@
 title "Lola Proxy Event Binding Creation"
 hide footbox
 
-participant "mw_com::mw_com_binding_factories" as mw_com_binding_factories
-participant "mw_com::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
-participant "mw_com::lola_binding::event_data_control" as event_data_control
+participant "mw_com::mw_com_component::mw_com_binding_factories" as mw_com_binding_factories
+participant "mw_com::mw_com_component::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+participant "mw_com::mw_com_component::lola_binding::event_data_control" as event_data_control
 
 mw_com_binding_factories -> lola_proxy_and_service_elements ++: LolaProxyEventInterface::Create()
 lola_proxy_and_service_elements -> event_data_control ++: OpenQmEventDataControlInShm()

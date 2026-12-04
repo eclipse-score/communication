@@ -21,12 +21,12 @@ component lola_binding <<component>> {
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
   component event_data_control as lola_binding_event_data_control <<unit>>
 
-  interface "TransactionLogSet" as lola_transaction_log_set_interface <<interface>>
+  interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>>
   lola_binding_skeleton_and_service_elements -up-( lola_transaction_log_set_interface
   lola_binding_proxy_and_service_elements -up-( lola_transaction_log_set_interface
   lola_binding_partial_restart -down- lola_transaction_log_set_interface
 
-  interface "TransactionLog" as lola_transaction_log_interface <<interface>>
+  interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>>
   lola_binding_proxy_and_service_elements -up-( lola_transaction_log_interface
   lola_binding_event_data_control -up-( lola_transaction_log_interface
   lola_binding_partial_restart -down- lola_transaction_log_interface

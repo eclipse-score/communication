@@ -27,7 +27,7 @@ component lola_binding <<component>> {
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
 }
 
-interface "ServiceDiscovery" as service_discovery_interface <<interface>>
+interface "ServiceDiscoveryInterface" as service_discovery_interface <<interface>>
 binding_independent_proxy_and_service_elements --( service_discovery_interface
 binding_independent_generic_proxy_and_service_elements --( service_discovery_interface
 binding_independent_skeleton_and_service_elements --( service_discovery_interface
