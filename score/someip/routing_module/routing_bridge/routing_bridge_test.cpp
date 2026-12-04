@@ -39,6 +39,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -51,8 +52,15 @@ extern "C" void CountPayloadReleases(void* const owner)
     ++*static_cast<std::size_t*>(owner);
 }
 
+struct someip_transport_socket
+{
+    unsigned short port;
+};
+
 namespace
 {
+
+std::map<unsigned short, someip_transport_socket> socket_handles{};
 
 std::size_t& Wakeups()
 {
@@ -63,8 +71,17 @@ std::size_t& Wakeups()
 }  // namespace
 
 /// Test doubles of the platform transport; a received packet is a std::vector<std::uint8_t> here.
-extern "C" int someip_transport_open_udp_socket(const unsigned short /*port*/)
+extern "C" int someip_transport_open_udp_socket(const unsigned short port, someip_transport_socket** const socket)
 {
+    if (port == 0U)
+    {
+        return EINVAL;
+    }
+    const auto result = socket_handles.try_emplace(port, someip_transport_socket{port});
+    if (socket != nullptr)
+    {
+        *socket = &result.first->second;
+    }
     return 0;
 }
 
@@ -78,7 +95,7 @@ extern "C" int someip_transport_copy_packet(const void* const packet,
     return 0;
 }
 
-extern "C" int someip_transport_send_datagram(const unsigned short,
+extern "C" int someip_transport_send_datagram(someip_transport_socket* const socket,
                                               const unsigned char[4],
                                               const unsigned short,
                                               const unsigned char[16],
@@ -86,6 +103,11 @@ extern "C" int someip_transport_send_datagram(const unsigned short,
                                               const unsigned int,
                                               void* const context)
 {
+    if (socket == nullptr)
+    {
+        someip_routing_release_payload(context);
+        return ENOTCONN;
+    }
     someip_routing_release_payload(context);
     return 0;
 }

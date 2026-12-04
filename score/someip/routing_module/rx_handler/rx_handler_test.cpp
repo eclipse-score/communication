@@ -59,7 +59,7 @@ FakeUdpTransport& UdpTransport()
 extern "C" void someip_routing_log(someip_log_severity, const char*) {}
 
 /// Test doubles of the platform transport; a received packet is a std::vector<std::uint8_t> here.
-extern "C" int someip_transport_open_udp_socket(const unsigned short port)
+extern "C" int someip_transport_open_udp_socket(const unsigned short port, someip_transport_socket** const socket)
 {
     if (UdpTransport().open_error != 0)
     {

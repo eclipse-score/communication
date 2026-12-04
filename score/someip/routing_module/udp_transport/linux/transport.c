@@ -31,7 +31,7 @@
 #define RETRY_DELAY_NS 100000000ULL
 #define NANOSECONDS_PER_MILLISECOND 1000000ULL
 
-struct socket_state
+struct someip_transport_socket
 {
     unsigned short port;
     int descriptor;
@@ -40,7 +40,7 @@ struct socket_state
 };
 
 static struct pollfd* poll_descriptors;
-static struct socket_state* socket_states;
+static struct someip_transport_socket** socket_states;
 static size_t descriptor_count;
 static int wake_descriptor = -1;
 static someip_log_limiter short_datagram_limiter;
@@ -60,6 +60,8 @@ static int monotonic_time_ns(uint64_t* now_ns)
     *now_ns = ((uint64_t)now.tv_sec * 1000000000ULL) + (uint64_t)now.tv_nsec;
     return 0;
 }
+
+static struct someip_transport_socket* find_socket_state(unsigned short port);
 
 int someip_linux_transport_init(void)
 {
@@ -84,18 +86,24 @@ int someip_linux_transport_init(void)
     return (wake_descriptor >= 0) ? 0 : errno;
 }
 
-int someip_transport_open_udp_socket(unsigned short port)
+int someip_transport_open_udp_socket(unsigned short port, struct someip_transport_socket** socket_out)
 {
+    if (socket_out != NULL)
+    {
+        *socket_out = NULL;
+    }
     if (wake_descriptor < 0)
     {
         return EINVAL;
     }
-    for (size_t index = 0; index < descriptor_count; ++index)
+    struct someip_transport_socket* existing = find_socket_state(port);
+    if (existing != NULL)
     {
-        if (socket_states[index].port == port)
+        if (socket_out != NULL)
         {
-            return 0;
+            *socket_out = existing;
         }
+        return 0;
     }
     const int descriptor = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (descriptor < 0)
@@ -113,40 +121,53 @@ int someip_transport_open_udp_socket(unsigned short port)
         (void)close(descriptor);
         return error;
     }
+    struct someip_transport_socket* state = (struct someip_transport_socket*)malloc(sizeof(*state));
+    if (state == NULL)
+    {
+        (void)close(descriptor);
+        return ENOMEM;
+    }
     struct pollfd* new_descriptors =
         (struct pollfd*)realloc(poll_descriptors, (descriptor_count + 2U) * sizeof(*poll_descriptors));
     if (new_descriptors == NULL)
     {
         (void)close(descriptor);
+        free(state);
         return ENOMEM;
     }
     poll_descriptors = new_descriptors;
-    struct socket_state* new_states =
-        (struct socket_state*)realloc(socket_states, (descriptor_count + 1U) * sizeof(*socket_states));
+    struct someip_transport_socket** new_states =
+        (struct someip_transport_socket**)realloc(socket_states, (descriptor_count + 1U) * sizeof(*socket_states));
     if (new_states == NULL)
     {
         (void)close(descriptor);
+        free(state);
         return ENOMEM;
     }
     socket_states = new_states;
     poll_descriptors[descriptor_count + 1U].fd = descriptor;
     poll_descriptors[descriptor_count + 1U].events = POLLIN;
     poll_descriptors[descriptor_count + 1U].revents = 0;
-    socket_states[descriptor_count].port = port;
-    socket_states[descriptor_count].descriptor = descriptor;
-    socket_states[descriptor_count].retry_after_ns = 0U;
-    socket_states[descriptor_count].pending_consume = 0;
+    state->port = port;
+    state->descriptor = descriptor;
+    state->retry_after_ns = 0U;
+    state->pending_consume = 0;
+    socket_states[descriptor_count] = state;
     ++descriptor_count;
+    if (socket_out != NULL)
+    {
+        *socket_out = state;
+    }
     return 0;
 }
 
-static struct socket_state* find_socket_state(const unsigned short port)
+static struct someip_transport_socket* find_socket_state(const unsigned short port)
 {
     for (size_t index = 0U; index < descriptor_count; ++index)
     {
-        if (socket_states[index].port == port)
+        if (socket_states[index]->port == port)
         {
-            return &socket_states[index];
+            return socket_states[index];
         }
     }
     return NULL;
@@ -162,7 +183,7 @@ static void* readonly_iovec_base(const void* buffer)
     return base;
 }
 
-int someip_transport_send_datagram(const unsigned short local_port,
+int someip_transport_send_datagram(someip_transport_socket* const state,
                                    const unsigned char destination_ip[4],
                                    const unsigned short destination_port,
                                    const unsigned char header[16],
@@ -181,7 +202,6 @@ int someip_transport_send_datagram(const unsigned short local_port,
     }
     else
     {
-        struct socket_state* const state = find_socket_state(local_port);
         if (state == NULL)
         {
             error = ENOTCONN;
@@ -299,19 +319,19 @@ static int dispatch_datagram(size_t index, int descriptor)
         {
             someip_log(SOMEIP_LOG_WARNING,
                        "short datagram on port %u (suppressed %llu)",
-                       socket_states[index].port,
+                       socket_states[index]->port,
                        (unsigned long long)suppressed);
         }
     }
     else
     {
-        someip_routing_datagram(socket_states[index].port,
+        someip_routing_datagram(socket_states[index]->port,
                                 (const unsigned char*)&sender.sin_addr.s_addr,
                                 ntohs(sender.sin_port),
                                 &descriptor,
                                 (unsigned int)received);
     }
-    socket_states[index].pending_consume = 1;
+    socket_states[index]->pending_consume = 1;
     return 0;
 }
 
@@ -320,7 +340,7 @@ static int drain_socket(size_t index)
     const int descriptor = poll_descriptors[index + 1U].fd;
     for (unsigned int count = 0; count < MAX_DATAGRAMS_PER_DRAIN; ++count)
     {
-        if (!socket_states[index].pending_consume)
+        if (!socket_states[index]->pending_consume)
         {
             const int error = dispatch_datagram(index, descriptor);
             if (error != 0)
@@ -337,7 +357,7 @@ static int drain_socket(size_t index)
         {
             return (errno == EAGAIN) ? EIO : errno;
         }
-        socket_states[index].pending_consume = 0;
+        socket_states[index]->pending_consume = 0;
     }
     return 0;
 }
@@ -356,12 +376,12 @@ static int update_retry_deadlines(int* timeout_ms)
         {
             return time_error;
         }
-        if (now_ns >= socket_states[index].retry_after_ns)
+        if (now_ns >= socket_states[index]->retry_after_ns)
         {
-            poll_descriptors[index + 1U].fd = socket_states[index].descriptor;
+            poll_descriptors[index + 1U].fd = socket_states[index]->descriptor;
             continue;
         }
-        const uint64_t delay_ns = socket_states[index].retry_after_ns - now_ns;
+        const uint64_t delay_ns = socket_states[index]->retry_after_ns - now_ns;
         const int delay_ms = (int)((delay_ns + NANOSECONDS_PER_MILLISECOND - 1U) / NANOSECONDS_PER_MILLISECOND);
         if ((*timeout_ms < 0) || (delay_ms < *timeout_ms))
         {
@@ -445,8 +465,8 @@ static int process_socket(size_t index)
         {
             return time_error;
         }
-        someip_log(SOMEIP_LOG_ERROR, "UDP receive on port %u failed: %d", socket_states[index].port, recoverable_error);
-        socket_states[index].retry_after_ns = now_ns + RETRY_DELAY_NS;
+        someip_log(SOMEIP_LOG_ERROR, "UDP receive on port %u failed: %d", socket_states[index]->port, recoverable_error);
+        socket_states[index]->retry_after_ns = now_ns + RETRY_DELAY_NS;
         poll_descriptors[index + 1U].fd = -1;
     }
     return 0;
@@ -504,7 +524,8 @@ void someip_linux_transport_close(void)
 {
     for (size_t index = 0; index < descriptor_count; ++index)
     {
-        (void)close(socket_states[index].descriptor);
+        (void)close(socket_states[index]->descriptor);
+        free(socket_states[index]);
     }
     free(poll_descriptors);
     free(socket_states);

@@ -24,7 +24,9 @@ bridge on that thread. ``someip_transport_wakeup()`` wakes the data-path thread 
 awake coalesce. Transport messages are logged through mw::log by the routing bridge and limited to 255 bytes.
 
 ``someip_transport_open_udp_socket()`` opens a UDP socket on a local port for all local IPv4 addresses. Opening an
-open port succeeds; sockets are never closed. Receiving and sending share these sockets.
+open port succeeds; sockets are never closed. Receiving and sending share these sockets. TX services request a stable,
+non-owning handle during open; RX services omit the handle because they only need the socket registered for receiving.
+Calls for the same port return the same handle, which remains valid until transport shutdown.
 
 Receiving
 """""""""
@@ -40,10 +42,11 @@ the range does not lie within the packet or the transport reports a read failure
 Sending
 """""""
 
-``someip_transport_send_datagram()`` sends one UDP datagram of a 16-byte header and a payload from the socket of an
-opened local port. It uses the header only during the call and references the payload until it calls
-``someip_routing_release_payload()`` with the context of the call. It calls it exactly once per call, also if sending
-fails or the payload is empty, possibly before returning and from any thread. The payload is read-only and shall remain
+``someip_transport_send_datagram()`` sends one UDP datagram through an opened socket handle. TX services pass the
+handle retained during local service registration, avoiding a port lookup for each datagram. The send uses the header
+only during the call and retains the payload until it calls ``someip_routing_release_payload()`` with the context of
+the call. It calls it exactly once per call, including
+when sending fails or the payload is empty, possibly before returning and from any thread. The payload is read-only and shall remain
 unchanged until it is released. The context points to a routing-owned release descriptor; its handler is invoked with
 the descriptor's owner context and ends the send's use of the storage containing the descriptor. The transport owns
 the descriptor from the start of the call until the release and may use its reserved ``transport_references`` field

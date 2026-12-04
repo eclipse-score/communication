@@ -52,14 +52,17 @@ TEST_F(UdpTransportSendContractTest, RetainsEachPayloadUntilItsSendIsReleased)
     constexpr std::array<unsigned char, 3U> kPayload{0xA1U, 0xB2U, 0xC3U};
     int first_context{1};
     int second_context{2};
+    someip_transport_socket* socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(30501U, &socket), 0);
+    ASSERT_NE(socket, nullptr);
 
     EXPECT_EQ(
         someip_transport_send_datagram(
-            30501U, kDestinationIp.data(), 30502U, kHeader.data(), kPayload.data(), kPayload.size(), &first_context),
+            socket, kDestinationIp.data(), 30502U, kHeader.data(), kPayload.data(), kPayload.size(), &first_context),
         0);
     EXPECT_EQ(
         someip_transport_send_datagram(
-            30501U, kDestinationIp.data(), 30503U, kHeader.data(), kPayload.data(), kPayload.size(), &second_context),
+            socket, kDestinationIp.data(), 30503U, kHeader.data(), kPayload.data(), kPayload.size(), &second_context),
         0);
 
     ASSERT_EQ(transport_.DatagramCount(), 2U);
@@ -90,11 +93,14 @@ TEST_F(UdpTransportSendContractTest, ReleasesPayloadBeforeReturningWhenSendFails
     constexpr std::array<unsigned char, 4U> kDestinationIp{10U, 1U, 2U, 3U};
     constexpr std::array<unsigned char, 16U> kHeader{};
     int context{1};
+    someip_transport_socket* socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(30501U, &socket), 0);
+    ASSERT_NE(socket, nullptr);
     transport_.SetNextResult(ENOBUFS);
     transport_.ReleaseBeforeReturn(true);
 
     EXPECT_EQ(
-        someip_transport_send_datagram(30501U, kDestinationIp.data(), 30502U, kHeader.data(), nullptr, 0U, &context),
+        someip_transport_send_datagram(socket, kDestinationIp.data(), 30502U, kHeader.data(), nullptr, 0U, &context),
         ENOBUFS);
 
     EXPECT_EQ(transport_.PendingCount(), 0U);
@@ -112,9 +118,12 @@ TEST_F(UdpTransportSendContractTest, AllowsReleaseFromAnotherThread)
     constexpr std::array<unsigned char, 16U> kHeader{};
     constexpr std::array<unsigned char, 1U> kPayload{0x5AU};
     int context{1};
+    someip_transport_socket* socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(30501U, &socket), 0);
+    ASSERT_NE(socket, nullptr);
 
     ASSERT_EQ(someip_transport_send_datagram(
-                  30501U, kDestinationIp.data(), 30502U, kHeader.data(), kPayload.data(), kPayload.size(), &context),
+                  socket, kDestinationIp.data(), 30502U, kHeader.data(), kPayload.data(), kPayload.size(), &context),
               0);
     bool released{false};
     std::thread release_thread{[&transport = transport_, &released]() noexcept {

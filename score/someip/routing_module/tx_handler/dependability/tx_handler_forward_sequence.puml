@@ -34,7 +34,7 @@ loop each pending event
         else valid sample
             TxHandler -> SomeipMessageHeaderWriter : Write(header, header buffer)
             loop each remote subscriber
-                TxHandler -> UdpTransport : someip_transport_send_datagram(local_port, subscriber, header, payload, size, sample)
+                TxHandler -> UdpTransport : someip_transport_send_datagram(socket_handle, subscriber, header, payload, size, sample)
                 UdpTransport --> TxHandler : 0 or errno
             end
             opt field event

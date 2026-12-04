@@ -24,7 +24,8 @@ participant GenericProxyEvent
 RoutingManager -> RoutingBridge : AddLocalService(command)
 RoutingBridge -> TxHandler : AddLocalService(command)
 activate TxHandler
-TxHandler -> UdpTransport : someip_transport_open_udp_socket(local_port)
+TxHandler -> UdpTransport : someip_transport_open_udp_socket(local_port, &socket_handle)
+UdpTransport --> TxHandler : socket_handle
 TxHandler -> GenericProxy : StartFindService(handler, instance specifier)
 TxHandler --> RoutingBridge : kApplied
 deactivate TxHandler

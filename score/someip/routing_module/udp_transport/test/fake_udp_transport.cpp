@@ -15,6 +15,20 @@
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <map>
+
+struct someip_transport_socket
+{
+    unsigned short port;
+};
+
+namespace
+{
+
+std::map<unsigned short, someip_transport_socket> socket_handles{};
+
+}  // namespace
 
 namespace score::someip::routing_module::test
 {
@@ -77,6 +91,7 @@ bool FakeUdpTransport::ReleasePending(const std::size_t index) noexcept
 }
 
 int FakeUdpTransport::Send(const unsigned short local_port,
+                           const void* const socket,
                            const unsigned char* const destination_ip,
                            const unsigned short destination_port,
                            const unsigned char* const header,
@@ -86,6 +101,7 @@ int FakeUdpTransport::Send(const unsigned short local_port,
 {
     Datagram datagram{};
     datagram.local_port = local_port;
+    datagram.socket = socket;
     std::copy_n(destination_ip, datagram.destination_ip.size(), datagram.destination_ip.begin());
     datagram.destination_port = destination_port;
     std::copy_n(header, datagram.header.size(), datagram.header.begin());
@@ -119,7 +135,22 @@ FakeUdpTransport& FakeUdpTransport::Active() noexcept
 
 }  // namespace score::someip::routing_module::test
 
-extern "C" int someip_transport_send_datagram(const unsigned short local_port,
+extern "C" int someip_transport_open_udp_socket(const unsigned short port,
+                                                 someip_transport_socket** const socket)
+{
+    if (port == 0U)
+    {
+        return EINVAL;
+    }
+    const auto result = socket_handles.try_emplace(port, someip_transport_socket{port});
+    if (socket != nullptr)
+    {
+        *socket = &result.first->second;
+    }
+    return 0;
+}
+
+extern "C" int someip_transport_send_datagram(someip_transport_socket* const socket,
                                               const unsigned char* const destination_ip,
                                               const unsigned short destination_port,
                                               const unsigned char* const header,
@@ -127,6 +158,11 @@ extern "C" int someip_transport_send_datagram(const unsigned short local_port,
                                               const unsigned int payload_size,
                                               void* const context)
 {
+    if (socket == nullptr)
+    {
+        someip_routing_release_payload(context);
+        return ENOTCONN;
+    }
     return score::someip::routing_module::test::FakeUdpTransport::Active().Send(
-        local_port, destination_ip, destination_port, header, payload, payload_size, context);
+        socket->port, socket, destination_ip, destination_port, header, payload, payload_size, context);
 }

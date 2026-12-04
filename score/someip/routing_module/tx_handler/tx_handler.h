@@ -143,6 +143,7 @@ class TxHandler final
     struct LocalService
     {
         std::uint16_t port{0U};
+        someip_transport_socket* socket{nullptr};
         std::uint8_t major{0U};
         std::shared_ptr<ProviderDiscovery> discovery{};
         std::optional<score::mw::com::FindServiceHandle> find_handle{};
