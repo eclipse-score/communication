@@ -1,0 +1,126 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml generic_proxy_create_seq
+title "Generic Proxy Creation Sequence"
+hide footbox
+
+' actor "ProxyExternalEndpoint" as ProxyProcess
+' actor "SkeletonExternalEndpoint" as SkeletonProcess
+' participant "mw_com::mw_com_component::service_instance_identifiers" as service_instance_identifiers
+' participant "mw_com::mw_com_component::binding_independent::generic_proxy_and_service_elements" as generic_proxy_and_service_elements
+' participant "mw_com::mw_com_component::mw_com_binding_factories" as mw_com_binding_factories
+' participant "mw_com::mw_com_component::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+' participant "mw_com::mw_com_component::lola_binding::event_data_control" as event_data_control
+' participant "mw_com::mw_com_component::binding_independent::service_discovery" as service_discovery
+
+
+
+actor "SkeletonExternalEndpoint" as SkeletonProcess
+' participant "mw_com::mw_com_component::service_instance_identifiers" as service_instance_identifiers
+' participant "mw_com::mw_com_component::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
+' participant "mw_com::mw_com_component::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+' participant "mw_com::mw_com_component::binding_independent::sample_management_pointers" as sample_management_pointers
+' participant "mw_com::mw_com_component::lola_binding::sample_management_pointers" as lola_sample_management_pointers
+' participant "mw_com::mw_com_component::lola_binding::event_data_control" as event_data_control
+' participant "dependable_element_message_passing::component_message_passing::client" as component_message_passing_client
+participant "mw_com::mw_com_component::lola_binding::message_passing_service" as message_passing_service
+' participant "mw_com::mw_com_component::lola_binding::proxy_and_service_elements" as lola_proxy_and_service_elements
+' participant "mw_com::mw_com_component::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
+participant "mw_com::mw_com_component::binding_independent::runtime" as runtime
+participant "mw_com::mw_com_component::lola_binding::runtime" as lola_runtime
+participant "mw_com::mw_com_component::lola_binding::message_passing_service" as message_passing_service
+participant "dependable_element_message_passing::component_message_passing::server::qnx_dispatch_server_factory" as message_passing_qnx_dispatch_server_factory
+participant "dependable_element_message_passing::component_message_passing::server::qnx_dispatch_server" as message_passing_qnx_dispatch_server
+' participant "dependable_element_message_passing::component_message_passing::client::qnx_dispatch_client_factory" as message_passing_qnx_dispatch_client_factory
+' participant "dependable_element_message_passing::component_message_passing::client::qnx_dispatch_client" as message_passing_qnx_dispatch_client
+' actor "ProxyExternalEndpoint" as ProxyProcess
+
+activate SkeletonProcess
+
+' runtime initializes message passing service
+' mps creates a server and starts listening (qm and asil b)
+' clients are created on demand:
+'    when message needs to be sent: client factory create() and then Start()
+'    client.send()
+' callback called is other process upon message reception
+
+== Initialize Runtime and Message Passing Service ==
+
+SkeletonProcess -> runtime ++: InitializeRuntime()
+runtime -> lola_runtime ++: ConstructLolaRuntime()
+lola_runtime -> message_passing_service ++: ConstructMessagePassingService()
+message_passing_service -> message_passing_qnx_dispatch_server_factory ++: IServerFactory::Create()
+message_passing_qnx_dispatch_server_factory --> message_passing_service --: return qm_message_passing_server
+message_passing_service -> message_passing_qnx_dispatch_server ++: StartListening(sent_callback, sent_with_reply_callback)
+message_passing_qnx_dispatch_server --> message_passing_service --
+
+alt if Skeleton is Asil B
+
+message_passing_service -> message_passing_qnx_dispatch_server_factory ++: IServerFactory::Create()
+message_passing_qnx_dispatch_server_factory --> message_passing_service --: return asil_b_message_passing_server
+message_passing_service -> message_passing_qnx_dispatch_server ++: StartListening()
+message_passing_qnx_dispatch_server --> message_passing_service --
+
+end
+
+message_passing_service --> lola_runtime --
+
+lola_runtime --> runtime --
+runtime --> SkeletonProcess --
+
+' == Setup Skeleton and Proxy ==
+
+' SkeletonProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+' service_instance_identifiers --> SkeletonProcess --: return: Result<InstanceSpecifier>
+
+' SkeletonProcess -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+' skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
+
+' SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
+' skeleton_and_service_elements --> SkeletonProcess --: return: Result
+
+' ProxyProcess -> proxy_and_service_elements ++: Create(Handle)
+' proxy_and_service_elements --> ProxyProcess --: return: Result<Proxy>
+
+' ProxyProcess -> proxy_and_service_elements ++: ProxyEvent::SetReceiveHandler(Callback)
+' proxy_and_service_elements -> lola_proxy_and_service_elements ++: LolaProxyEventInterface::SetReceiveHandler(callback)
+' lola_proxy_and_service_elements -> message_passing_service ++: RegisterEventNotificationHandler(callback)
+' message_passing_service --> lola_proxy_and_service_elements --: return: Result
+' lola_proxy_and_service_elements --> proxy_and_service_elements --: return: Result
+' proxy_and_service_elements --> ProxyProcess --: return: Result
+
+' == Send Data and notify consumer ==
+
+' SkeletonProcess -> skeleton_and_service_elements ++: Allocate()
+' skeleton_and_service_elements --> SkeletonProcess --: return: Result<SampleAllocateePtr>
+
+' ' Send SampleAllocateePtr
+' SkeletonProcess -> skeleton_and_service_elements ++: Send(sample_allocatee_ptr)
+' skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: Send(sample_allocatee_ptr)
+' lola_skeleton_and_service_elements -> message_passing_service ++: NotifyNewEventWritten()
+' message_passing_service -> lola_message_passing_service ++: NotifyNewEventWritten()
+' lola_message_passing_service -> message_passing_qnx_dispatch_client_factory ++: Create()
+' message_passing_qnx_dispatch_client_factory --> lola_message_passing_service --: return: message_passing_client
+' lola_message_passing_service -> message_passing_qnx_dispatch_client ++: Send()
+' message_passing_service --> lola_skeleton_and_service_elements --
+' lola_skeleton_and_service_elements --> skeleton_and_service_elements --: return: Result
+' skeleton_and_service_elements --> SkeletonProcess --: return: Result
+
+' == Receive event notification ==
+
+
+
+deactivate SkeletonProcess
+
+@enduml

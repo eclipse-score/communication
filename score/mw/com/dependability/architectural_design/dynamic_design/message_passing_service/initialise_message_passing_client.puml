@@ -1,0 +1,67 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml generic_proxy_create_seq
+title "Generic Proxy Creation Sequence"
+hide footbox
+
+actor "SkeletonExternalEndpoint" as SkeletonProcess
+participant "mw_com::mw_com_component::service_instance_identifiers" as service_instance_identifiers
+participant "mw_com::mw_com_component::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
+participant "mw_com::mw_com_component::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
+participant "mw_com::mw_com_component::lola_binding::message_passing_service" as message_passing_service
+participant "mw_com::mw_com_component::lola_binding::message_passing_service" as message_passing_service
+participant "dependable_element_message_passing::component_message_passing::client::qnx_dispatch_client_factory" as message_passing_qnx_dispatch_client_factory
+participant "dependable_element_message_passing::component_message_passing::client::qnx_dispatch_client" as message_passing_qnx_dispatch_client
+
+activate SkeletonProcess
+
+== Setup Skeleton ==
+
+SkeletonProcess -> service_instance_identifiers ++: Create(instance_specifier_string)
+service_instance_identifiers --> SkeletonProcess --: return: Result<InstanceSpecifier>
+
+SkeletonProcess -> skeleton_and_service_elements ++: Create(InstanceSpecifier)
+skeleton_and_service_elements --> SkeletonProcess --: return: Result<Skeleton>
+
+SkeletonProcess -> skeleton_and_service_elements ++: OfferService()
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
+
+== Send Data, create message passing client and notify consumer ==
+
+SkeletonProcess -> skeleton_and_service_elements ++: Allocate()
+skeleton_and_service_elements --> SkeletonProcess --: return: Result<SampleAllocateePtr>
+
+' Send SampleAllocateePtr
+SkeletonProcess -> skeleton_and_service_elements ++: Send(sample_allocatee_ptr)
+skeleton_and_service_elements -> lola_skeleton_and_service_elements ++: Send(sample_allocatee_ptr)
+lola_skeleton_and_service_elements -> message_passing_service ++: NotifyNewEventWritten()
+
+note right of message_passing_service
+Message passing client created on demand whenever it is first needed to send a message
+end note
+
+message_passing_service -> message_passing_qnx_dispatch_client_factory ++: Create()
+message_passing_qnx_dispatch_client_factory --> message_passing_service --: return: message_passing_client
+
+message_passing_service -> message_passing_qnx_dispatch_client ++: Send()
+message_passing_qnx_dispatch_client --> message_passing_service --
+
+message_passing_service -> lola_skeleton_and_service_elements --
+
+lola_skeleton_and_service_elements --> skeleton_and_service_elements --: return: Result
+skeleton_and_service_elements --> SkeletonProcess --: return: Result
+
+deactivate SkeletonProcess
+
+@enduml

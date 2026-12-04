@@ -25,6 +25,7 @@ filegroup(
         "lola_binding/proxy_and_service_elements_internal_interface.puml",
         "lola_binding/sample_management_pointers.puml",
         "lola_binding/skeleton_and_service_elements_interface.puml",
+        "lola_binding/runtime_interface.puml",
         "mw_com_binding_factories/binding_factories_interface.puml",
     ],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
