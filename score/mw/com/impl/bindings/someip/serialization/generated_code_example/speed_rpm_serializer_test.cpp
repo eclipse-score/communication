@@ -13,6 +13,7 @@
 #include "score/mw/com/impl/bindings/someip/serialization/generated_code_example/speed_rpm_serializer.h"
 
 #include "score/mw/com/impl/bindings/someip/serialization/generated_code_example/speed_rpm.h"
+#include "score/mw/com/impl/serialization/serializer_errc.h"
 
 #include <gtest/gtest.h>
 

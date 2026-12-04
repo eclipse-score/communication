@@ -15,7 +15,7 @@
 
 #include "score/mw/com/impl/bindings/someip/serialization/generated_code_example/speed_rpm.h"
 #include "score/mw/com/impl/bindings/someip/serialization/strategy/someip_strategy.h"
-#include "score/mw/com/impl/serialization/serializer.h"
+#include "score/mw/com/impl/serialization/i_serializer.h"
 
 #include "score/serialization/serializer.h"
 

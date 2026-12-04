@@ -10,8 +10,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_H
-#define SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_H
+#ifndef SCORE_MW_COM_IMPL_SERIALIZATION_I_SERIALIZER_H
+#define SCORE_MW_COM_IMPL_SERIALIZATION_I_SERIALIZER_H
 
 #include "score/result/result.h"
 
@@ -19,25 +19,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 
 namespace score::mw::com::impl::serialization
 {
-
-/// \brief Error codes returned by SOME/IP serializer operations.
-enum class SerializerErrc : score::result::ErrorCode
-{
-    kBufferTooSmall = 1,
-    kBufferTooLarge,
-    kDeserializationFailed,
-    kCreationFailed,
-    kInvalidArgument,
-    kInternalError,
-    /// Reported by mw::com when a loaded library does not match this build; never returned by a library.
-    kIncompatibleLibrary,
-};
-
-score::result::Error MakeError(const SerializerErrc code, const std::string_view message = "");
 
 /// \brief ABI-stable interface implemented by every generated SOME/IP serializer.
 ///
@@ -49,7 +33,7 @@ score::result::Error MakeError(const SerializerErrc code, const std::string_view
 /// SerializerLibrary translates them into its own domain.
 ///
 /// Every change that alters the binary layout of this interface requires a bump of kSerializerAbiVersion
-/// (see serializer_abi.h), which makes mw::com refuse libraries built against the previous layout.
+/// (see serializer_abi_info.h), which makes mw::com refuse libraries built against the previous layout.
 ///
 /// \note Only big-endian encoding is implemented right now. Little-endian
 ///       is not supported yet.
@@ -81,4 +65,4 @@ class ISerializer
 
 }  // namespace score::mw::com::impl::serialization
 
-#endif  // SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_H
+#endif  // SCORE_MW_COM_IMPL_SERIALIZATION_I_SERIALIZER_H

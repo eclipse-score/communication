@@ -50,30 +50,6 @@ FunctionPointer ResolveFunction(void* const library, const safecpp::zstring_view
 
 }  // namespace
 
-namespace detail
-{
-
-score::result::Error TranslateLibraryError(const score::result::Error& library_error) noexcept
-{
-    const auto code = static_cast<SerializerErrc>(*library_error);
-    switch (code)
-    {
-        case SerializerErrc::kBufferTooSmall:
-        case SerializerErrc::kBufferTooLarge:
-        case SerializerErrc::kDeserializationFailed:
-        case SerializerErrc::kInvalidArgument:
-        case SerializerErrc::kInternalError:
-            return MakeError(code);
-        case SerializerErrc::kCreationFailed:
-        case SerializerErrc::kIncompatibleLibrary:
-        default:
-            break;
-    }
-    return MakeError(SerializerErrc::kInternalError);
-}
-
-}  // namespace detail
-
 score::Result<SerializerLibrary> SerializerLibrary::Open(const std::string& path,
                                                          const SerializerAbiInfo& expected) noexcept
 {

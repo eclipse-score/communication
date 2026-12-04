@@ -10,7 +10,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/mw/com/impl/serialization/serializer_abi.h"
+#include "score/mw/com/impl/serialization/serializer_abi_info.h"
 
 #include <gtest/gtest.h>
 
@@ -47,7 +47,7 @@ std::string_view MismatchOf(const SerializerAbiInfo& library, const SerializerAb
     return FindAbiMismatch(library, host).value_or("<compatible>");
 }
 
-TEST(SerializerAbiTest, DescriptorOfTheSameBuildMatches)
+TEST(SerializerAbiInfoTest, DescriptorOfTheSameBuildMatches)
 {
     // Given the descriptor of this build
     const SerializerAbiInfo host = MakeSerializerAbiInfo();
@@ -57,7 +57,7 @@ TEST(SerializerAbiTest, DescriptorOfTheSameBuildMatches)
     EXPECT_FALSE(FindAbiMismatch(host, host).has_value());
 }
 
-TEST(SerializerAbiTest, DescriptorDescribesTheBuild)
+TEST(SerializerAbiInfoTest, DescriptorDescribesTheBuild)
 {
     // Given the ABI version and the types of this build
     // When creating the descriptor
@@ -72,7 +72,7 @@ TEST(SerializerAbiTest, DescriptorDescribesTheBuild)
     EXPECT_EQ(info.size_of_error, sizeof(score::result::Error));
 }
 
-TEST(SerializerAbiTest, EveryFieldIsComparedAndNamedInTheMismatch)
+TEST(SerializerAbiInfoTest, EveryFieldIsComparedAndNamedInTheMismatch)
 {
     // Given the descriptor of this build
     const SerializerAbiInfo host = MakeSerializerAbiInfo();
@@ -89,7 +89,7 @@ TEST(SerializerAbiTest, EveryFieldIsComparedAndNamedInTheMismatch)
     }
 }
 
-TEST(SerializerAbiTest, AbiVersionIsReportedBeforeTheOtherFields)
+TEST(SerializerAbiInfoTest, AbiVersionIsReportedBeforeTheOtherFields)
 {
     // Given the descriptor of this build and the descriptor of a library of another revision, which differs in the
     // ABI version, the struct size and the compiler
@@ -106,7 +106,7 @@ TEST(SerializerAbiTest, AbiVersionIsReportedBeforeTheOtherFields)
     EXPECT_EQ(MismatchOf(other_revision, host), "abi_version");
 }
 
-TEST(SerializerAbiTest, StructSizeIsReportedBeforeTheFieldsBehindIt)
+TEST(SerializerAbiInfoTest, StructSizeIsReportedBeforeTheFieldsBehindIt)
 {
     // Given the descriptor of this build and the descriptor of a library with the same ABI version, which differs in
     // the struct size and the compiler
@@ -122,7 +122,7 @@ TEST(SerializerAbiTest, StructSizeIsReportedBeforeTheFieldsBehindIt)
     EXPECT_EQ(MismatchOf(other_revision, host), "struct_size");
 }
 
-TEST(SerializerAbiTest, VersionAndSizeStayAtTheFirstTwoOffsets)
+TEST(SerializerAbiInfoTest, VersionAndSizeStayAtTheFirstTwoOffsets)
 {
     // Given the descriptor of this build
     const SerializerAbiInfo info = MakeSerializerAbiInfo();

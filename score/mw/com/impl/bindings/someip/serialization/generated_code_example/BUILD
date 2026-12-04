@@ -39,8 +39,9 @@ cc_library(
     deps = [
         ":speed_rpm",
         "//score/mw/com/impl/bindings/someip/serialization/strategy:someip_strategy",
-        "//score/mw/com/impl/serialization:serializer",
+        "//score/mw/com/impl/serialization:i_serializer",
         "//score/mw/com/impl/serialization:serializer_abi",
+        "//score/mw/com/impl/serialization:serializer_errc",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
         "@score_baselibs//score/serialization",
@@ -60,7 +61,7 @@ cc_shared_library(
     user_link_flags = ["-Wl,--version-script=$(location :serializer_exports.lds)"],
     deps = [
         ":speed_rpm_serializer",
-        "//score/mw/com/impl/serialization:serializer",
+        "//score/mw/com/impl/serialization:serializer_errc",
     ],
 )
 
@@ -69,6 +70,7 @@ cc_unit_test(
     srcs = ["speed_rpm_serializer_test.cpp"],
     deps = [
         ":speed_rpm_serializer",
+        "//score/mw/com/impl/serialization:serializer_errc",
         "@score_baselibs//score/result",
     ],
 )
@@ -82,8 +84,8 @@ cc_unit_test(
     data = [":loadable_serializer_libraries"],
     deps = [
         ":speed_rpm",
-        "//score/mw/com/impl/serialization:serializer",
         "//score/mw/com/impl/serialization:serializer_abi",
+        "//score/mw/com/impl/serialization:serializer_errc",
         "//score/mw/com/impl/serialization:serializer_library",
         "@bazel_tools//tools/cpp/runfiles",
         "@score_baselibs//score/result",
