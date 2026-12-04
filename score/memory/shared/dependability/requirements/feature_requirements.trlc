@@ -17,14 +17,21 @@ import ScoreReq
 ScoreReq.FeatReq FEAT_CreateSharedMemoryObject {
     description = "The shared memory library shall allow creating a named shared memory object of a requested size."
     safety = ScoreReq.Asil.B
-    derived_from = [MemoryShared.ASR_InterProcessDataSharing@1, MemoryShared.ASR_QnxAsilBQualifiedImplementation@1, MemoryShared.ASR_PlatformAbstraction@1]
+    derived_from = [MemoryShared.ASR_InterProcessDataSharing@1, MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
     version = 1
 }
 
 ScoreReq.FeatReq FEAT_OpenSharedMemoryObject {
     description = "The shared memory library shall allow opening an existing shared memory object by its name."
     safety = ScoreReq.Asil.B
-    derived_from = [MemoryShared.ASR_InterProcessDataSharing@1, MemoryShared.ASR_QnxAsilBQualifiedImplementation@1, MemoryShared.ASR_PlatformAbstraction@1]
+    derived_from = [MemoryShared.ASR_InterProcessDataSharing@1, MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_HostOperatingSystemSupport {
+    description = "The shared memory library shall provide creating, opening and removing shared memory objects on Linux in addition to QNX 8.x."
+    safety = ScoreReq.Asil.QM
+    derived_from = [MemoryShared.ASR_PlatformAbstraction@1]
     version = 1
 }
 

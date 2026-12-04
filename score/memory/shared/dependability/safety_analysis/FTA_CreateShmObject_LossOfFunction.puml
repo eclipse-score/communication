@@ -1,0 +1,28 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+' *******************************************************************************
+
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("shm-object is not created although it can be created", "MemoryShared.CreateRejectsValidRequest")
+
+$OrGate("Gate1", "MemoryShared.CreateRejectsValidRequest")
+$RootCause("Library rejects or fails to create a shm-object that can be created", "ShmObjectCreateValidRequestRejected", "Gate1")
+$RootCause("Operating system fails to create or map the shm-object", "ShmObjectCreateOsFailure", "Gate1")
+$RootCause("Stale creation lock or shm-object of a previous run blocks the creation", "ShmObjectCreateBlockedByStaleArtefacts", "Gate1")
+
+@enduml

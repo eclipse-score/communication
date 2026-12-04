@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -24,12 +22,7 @@ $FailureMode("shm-object created in wrong path", "MemoryShared.CreateWithWrongPa
 
 $OrGate("Gate1", "MemoryShared.CreateWithWrongPath")
 
-$RootCause("User provided path has been altered by SEooC", "MemoryShared.ShmObjectCreateAPIWrongArguments", "Gate1")
-$RootCause("shm-object creation API did mess up the path", "MemoryShared.ShmObjectCreateAPIBroken", "Gate1")
-
-@enduml
-
-
-
+$RootCause("Library does not set the path correctly", "ShmObjectCreatePathNotSetCorrectly", "Gate1")
+$RootCause("Platform creates an shm-object with a path different from those requested by the library", "ShmObjectCreatePlatformPathNotEstablished", "Gate1")
 
 @enduml

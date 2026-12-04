@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -20,16 +18,11 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object created overwrites existing", "MemoryShared.CreateOverwritesExistingShmObject")
+$FailureMode("Create overwrites an existing shm-object", "MemoryShared.CreateOverwritesExistingShmObject")
 
 $OrGate("Gate1", "MemoryShared.CreateOverwritesExistingShmObject")
 
-$RootCause("shm-object creation API called with wrong parameters", "MemoryShared.ShmObjectCreateAPIWrongArguments", "Gate1")
-$RootCause("shm-object creation API did not adhere to exclusivity requirement", "MemoryShared.ShmObjectCreateAPIBroken", "Gate1")
-
-@enduml
-
-
-
+$RootCause("Exclusive-creation flag is not passed to the shm-object creation API", "ShmObjectCreateExclusiveFlagNotPassed", "Gate1")
+$RootCause("Creation succeeds although an shm-object with the same name already exists", "ShmObjectCreatePlatformAcceptsExistingName", "Gate1")
 
 @enduml

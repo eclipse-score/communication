@@ -1,5 +1,5 @@
 /********************************************************************************
- * Copyright (c) 2025 Contributors to the Eclipse Foundation
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information regarding copyright ownership.
@@ -13,44 +13,362 @@
 package MemoryShared
 
 import ScoreReq
-import mw_com_fta
+import memory_shared_fta
 
 ScoreReq.RootCauseAssessment SafeOperatingSystem {
     root_causes = [
-        MemoryShared.ShmObjectCreateMmapReturnedWrongAddress,
-        MemoryShared.ShmObjectCreateAPIBroken,
-        MemoryShared.ShmObjectCreateFtruncateFailed,
-        MemoryShared.CreateShmObjectWrongOwnerUID,
-        MemoryShared.ShmObjectCreateLockFileFailure
+        memory_shared_fta.ShmObjectCreateLockFileFalselyReported,
+        memory_shared_fta.ShmObjectCreatePlatformPermissionsNotEstablished,
+        memory_shared_fta.ShmObjectCreatePlatformAcceptsExistingName,
+        memory_shared_fta.ShmObjectCreatePlatformPathNotEstablished,
+        memory_shared_fta.ShmObjectOpenPlatformGrantsWriteAccess,
+        memory_shared_fta.ShmObjectRemovePlatformUnlinksWrongObject,
+        memory_shared_fta.ShmObjectRemovePlatformUnlinkFails,
+        memory_shared_fta.ShmObjectPlatformReportsIncorrectObjectSize,
+        memory_shared_fta.ShmObjectPlatformReportsIncorrectOwner,
+        memory_shared_fta.SharedMemoryResourcePlatformAtomicNotCoherentAcrossProcesses
     ]
-    measures    = [ASR_QnxAsilBQualifiedImplementation]
+    measures    = [MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
     safety      = ScoreReq.Asil.B
-    rationale   = "We checked QNX8 safety manual for the following calls: shm_open(), mmap(), ftruncate(), open() "
+    rationale   = """The QNX 8.x safety documentation was reviewed for shm_open(), mmap(), ftruncate(), open(), ownership reporting and permission enforcement.
+    The documented guarantees cover correct object creation, mapping including cross-process coherence, sizing, ownership, lock-file creation and permission establishment for valid, correctly issued calls."""
     version     = 1
 }
 
 ScoreReq.RootCauseAssessment ProcessCrashedBetweenCreationAndPermissions {
-    root_causes = [MemoryShared.ProcessCrashedBetweenCreationAndPermissions]
-    measures    = [AccessToSharedMemoryObjectsAlwaysViaLibrary, OpenHoldsCreationLock]
+    root_causes = [memory_shared_fta.ShmObjectCreateProcessCrashedBetweenCreationAndPermissions]
+    measures    = [MemoryShared.AccessToSharedMemoryObjectsAlwaysViaLibrary@1, MemoryShared.CreatorHoldsCreationLock@1, MemoryShared.OpenHoldsCreationLock@1]
     safety      = ScoreReq.Asil.B
-    rationale   = """The AoU 'AccessToSharedMemoryObjectsAlwaysViaLibrary' and the component req. OpenHoldsCreationLock
-    ensure,that no process will access the shared memory object with unset permissions."""
+    rationale   = "The creator applies the permissions while it holds the creation lock, which a crash leaves in place, and Open holds that lock, so no process accesses the partially created object while its permissions are incomplete; the AoU excludes access bypassing the lock."
     version     = 1
 }
 
-ScoreReq.RootCauseAssessment SharedMemoryResourcePointsToAddressReturnedFromMmap {
-    root_causes = [MemoryShared.ShmObjectCreateMappedAddressNotUsed, MemoryShared.ShmObjectCreateNotMappedAtAll]
-    measures    = [SharedMemoryResourceUsesMemMappedAddress]
+ScoreReq.RootCauseAssessment RequestedPermissionsSetByLibrary {
+    root_causes = [memory_shared_fta.ShmObjectCreatePermissionsNotSetCorrectly]
+    measures    = [
+        MemoryShared.ApplyRequestedPermissionsOnCreation@1,
+        MemoryShared.ApplyWorldReadablePermissionsOnCreation@1,
+        MemoryShared.ApplyWorldWritablePermissionsOnCreation@1,
+        MemoryShared.PassPermissionsToTypedMemoryProvider@1
+    ]
     safety      = ScoreReq.Asil.B
-    rationale   = "Component req. assures, that a SharedMemoryResource always points to the address returned by mmap()"
+    rationale   = """The component requirements ensure that the requested permissions are applied for 
+    regular shared memory and passed to the typed memory provider when typed memory is used."""
     version     = 1
 }
 
+// Re-enable together with the allocator_pointer fault trees.
+/*
 ScoreReq.RootCauseAssessment OffsetPtrBoundsCheckingEnablingIssues {
     root_causes = [MemoryShared.RC_BoundsCheckingFlagConcurrentlyChanged, MemoryShared.RC_BoundsCheckingDisabledByOtherPartInApplication]
     measures    = [TogglingOfBoundsChecking]
     safety      = ScoreReq.Asil.B
     rationale   = """The AoU 'TogglingOfBoundsChecking' ensures, that the EnableOffsetPtrBoundsChecking() API is used
     correctly and that the user synchronizes concurrent calls to it."""
+    version     = 1
+}
+*/
+
+ScoreReq.RootCauseAssessment CreateRejectsExistingShmObject {
+    root_causes = [memory_shared_fta.ShmObjectCreateExclusiveFlagNotPassed]
+    measures    = [MemoryShared.CreateFailsIfObjectAlreadyExists@1]
+    safety = ScoreReq.Asil.B
+    rationale = "The ASIL-B requirement and tests ensure that Create returns an error without modifying an existing shm-object."
+    version = 1
+}
+
+ScoreReq.RootCauseAssessment ObjectCreatedWithRequestedPath {
+    root_causes = [memory_shared_fta.ShmObjectCreatePathNotSetCorrectly]
+    measures    = [MemoryShared.CreateObjectOfRequestedName@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "ASIL-B component requirements and tests ensure that the library creates the object identified by the requested name."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ProviderIdentityDetermined {
+    root_causes = [memory_shared_fta.ShmObjectOpenAllowedProviderCheckWrongInput]
+    measures    = [MemoryShared.DetermineCreatorFromObjectOwner@1, MemoryShared.DetermineCreatorOfTypedMemoryObjectViaProvider@1, MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The identity compared against the list is wrong if the library takes a wrong user ID as the provider
+    or if the operating system reports a wrong owner."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ProviderIdentifiedByUserId {
+    root_causes = [memory_shared_fta.ShmObjectOpenUnexpectedProviderUnderUid]
+    measures    = [MemoryShared.ProviderUserIdsUnique@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """A provider is identified by its user ID, which is assigned by the platform; the AoU ensures that no software element
+    other than an expected provider runs under the user ID of an expected provider."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment AllowedProviderCheckImplemented {
+    root_causes = [memory_shared_fta.ShmObjectOpenAllowedProviderCheckFails]
+    measures    = [MemoryShared.RejectObjectOfUnexpectedCreator@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The rejection of a provider that is not in the list is specified as an ASIL-B component requirement and verified by its tests."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment RequestedObjectProvided {
+    root_causes = [memory_shared_fta.ShmObjectOpenWrongPathUsed]
+    measures    = [MemoryShared.ReuseAlreadyOpenedObject@1, MemoryShared.OpenObjectOfRequestedName@1]
+    safety      = ScoreReq.Asil.B
+    rationale = "ASIL-B component requirements and tests ensure that the library retrieves or opens the object identified by the requested name."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OperatingSystemOpensRequestedObject {
+    root_causes = [memory_shared_fta.ShmObjectOpenOsOpensOtherObject]
+    measures    = [MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The operating system call that opens the object by name is part of the qualified operating system."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OpenHonoursCreationLock {
+    root_causes = [memory_shared_fta.ShmObjectOpenCreationLockNotHonoured]
+    measures    = [MemoryShared.OpenHoldsCreationLock@1, MemoryShared.TerminateIfCreationLockIsNotReleased@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "ASIL-B component requirements and tests ensure that Open waits for initialization or terminates on timeout."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ValidShmObjectCanBeOpened {
+    root_causes = [ memory_shared_fta.ShmObjectOpenValidObjectRejected, memory_shared_fta.ShmObjectOpenAllowedProviderRejected ]
+    measures    = [MemoryShared.OpenReturnsResourceOnSuccess@1]
+    safety = ScoreReq.Asil.QM
+    rationale = "A component requirement and its tests ensure that Open returns the SharedMemoryResource when the object has been opened and mapped and all requested checks have succeeded."
+    version = 1
+}
+
+ScoreReq.RootCauseAssessment OperatingSystemOpensValidObject {
+    root_causes = [ memory_shared_fta.ShmObjectOpenOsFailure, memory_shared_fta.ShmObjectCreateOsFailure ]
+    measures    = [MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
+    safety = ScoreReq.Asil.QM
+    rationale = "The operating system calls that create, open and map the object are part of the qualified operating system."
+    version = 1
+}
+
+ScoreReq.RootCauseAssessment CreationLockAcquiredByCreate {
+    root_causes = [memory_shared_fta.ShmObjectCreateLockFileWrongPath, memory_shared_fta.ShmObjectCreateExistingLockFileIgnored, memory_shared_fta.ShmObjectCreateNoCreateLockFile]
+    measures    = [MemoryShared.CreatorHoldsCreationLock@1, MemoryShared.CreateFailsIfCreationLockCannotBeAcquired@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Create first acquires the creation lock of the name and returns an error if it cannot be acquired; both are ASIL-B component requirements verified by their tests."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment InitializerCalledByCreate {
+    root_causes = [memory_shared_fta.ShmObjectCreateInitializerNotCalled]
+    measures    = [MemoryShared.InitializeBeforeCreateReturns@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The library initializes its own management data and calls the initialization callback on the object it created before the creating call returns; this is an ASIL-B component requirement verified by its tests."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment CreatorCrashBeforeInitializationCompleted {
+    root_causes = [memory_shared_fta.ShmObjectCreateInitializerNotCalledDueToCrash]
+    measures    = [MemoryShared.OpenHoldsCreationLock@1, MemoryShared.TerminateIfCreationLockIsNotReleased@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "An object whose creator crashed before it was initialized is not provided: Open holds the creation lock and terminates the process if the lock is not released within a fixed timeout."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment CreateOrOpenCreatesOnlyIfObjectMissing {
+    root_causes = [memory_shared_fta.ShmObjectCreateOrOpenCreatesDespiteExistingObject]
+    measures    = [MemoryShared.CreateOrOpenFallsBackToCreate@1, MemoryShared.CreateFailsIfObjectAlreadyExists@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "CreateOrOpen creates only if opening failed because no object exists, and Create returns an error without initializing if an object of that name exists."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ConcurrentCreateOrOpenInitializesOnce {
+    root_causes = [memory_shared_fta.ShmObjectCreateOrOpenConcurrentCreators]
+    measures    = [MemoryShared.CreatorHoldsCreationLock@1, MemoryShared.CreateFailsIfCreationLockCannotBeAcquired@1, MemoryShared.CreateOrOpenOpensConcurrentlyCreatedObject@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Only the caller that holds the creation lock creates and initializes the object; every other concurrent caller opens it exactly once afterwards."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment RemoveUnlinksRequestedName {
+    root_causes = [memory_shared_fta.ShmObjectRemoveWrongPathUsed]
+    measures    = [MemoryShared.RemoveMakesNameUnavailable@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The ASIL-B requirement and tests ensure that Remove unlinks only the registered object identified by the requested name."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment RemoveRequestsUnlink {
+    root_causes = [memory_shared_fta.ShmObjectRemoveUnlinkNotRequested]
+    measures    = [MemoryShared.RemoveMakesNameUnavailable@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The ASIL-B requirement and tests ensure that Remove requests unlinking of the registered shm-object."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment CreatorKeepsCreationLockUntilInitialized {
+    root_causes = [memory_shared_fta.ShmObjectCreateLockFileRemovedTooEarly]
+    measures    = [MemoryShared.CreatorHoldsCreationLock@1, MemoryShared.InitializeBeforeCreateReturns@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The creator releases the creation lock only after its own management data and the user initializer have completed; both are ASIL-B component requirements verified by their tests."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment CreationLockOfCreateOnlyHandledByLibrary {
+    root_causes = [memory_shared_fta.ShmObjectCreateLockFileRemovedBySomeoneElse]
+    measures    = [MemoryShared.AccessToSharedMemoryObjectsAlwaysViaLibrary@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The creation lock is part of the library's synchronization mechanism; the AoU requires all access to shared memory objects to go through the library."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OpenAppliesRequestedAccessMode {
+    root_causes = [memory_shared_fta.ShmObjectOpenAccessModeNotApplied]
+    measures    = [MemoryShared.OpenReadOnly@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "An object opened read-only is opened and mapped with read access only; this is an ASIL-B component requirement verified by its tests."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment AccessModeBoundaryIsTheProcess {
+    root_causes = [memory_shared_fta.ShmObjectOpenReusedObjectWithWriteAccess]
+    measures    = [MemoryShared.ReuseAlreadyOpenedObject@1, MemoryShared.ReadOnlyAccessAppliesPerProcess@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Memory access rights are enforced per process, and the component requirement specifies that an object already opened in the process
+    is returned with the access it was first opened with; the AoU excludes using the access mode for freedom from interference within a process."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ValidShmObjectCanBeCreated {
+    root_causes = [memory_shared_fta.ShmObjectCreateValidRequestRejected]
+    measures    = [MemoryShared.CreateReturnsResourceOnSuccess@1]
+    safety      = ScoreReq.Asil.QM
+    rationale   = "A component requirement and its tests ensure that Create returns the SharedMemoryResource when the object has been created, mapped and initialized."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment StaleArtefactsRemovable {
+    root_causes = [memory_shared_fta.ShmObjectCreateBlockedByStaleArtefacts]
+    measures    = [MemoryShared.RemoveStaleArtefactsRemovesCreationLock@1, MemoryShared.RemoveStaleArtefactsMakesNameUnavailable@1]
+    safety      = ScoreReq.Asil.QM
+    rationale   = "Stale creation locks and objects of a previous run can be removed with RemoveStaleArtefacts, after which the name can be created again."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment RemoveCalledWhileResourceHeld {
+    root_causes = [memory_shared_fta.ShmObjectRemoveObjectNoLongerRegistered]
+    measures    = [MemoryShared.AoU_RemoveWhileResourceHeld@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The AoU ensures that the resource remains in the process-local registry when Remove is called, allowing Remove to unlink it as specified."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ShmObjectBoundsFromLocalMapping {
+    root_causes = [memory_shared_fta.ShmObjectBoundsNotRegistered]
+    measures    = [MemoryShared.ObjectBoundsFromLocalMapping@1, MemoryShared.TerminateIfObjectBoundsCannotBeRegistered@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Component requirements and their tests ensure that the bounds of a mapped shared memory object are taken from its local mapping and that the process terminates if they cannot be registered."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment MemoryResourceRegistryKeepsBounds {
+    root_causes = [memory_shared_fta.MemoryResourceRegistryStoreOrLookupFails]
+    measures    = [MemoryShared.MemoryResourceRegistryReturnsBoundsOfRegisteredObject@1, MemoryShared.TerminateIfObjectBoundsCannotBeRegistered@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Component requirements and their tests ensure that the registry returns the bounds of a registered shared memory object for addresses within it and no bounds otherwise, and that the process terminates if the bounds cannot be registered."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ShmObjectBoundsUnregisteredOnDestruction {
+    root_causes = [memory_shared_fta.ShmObjectBoundsNotUnregistered]
+    measures    = [MemoryShared.UnregisterObjectBoundsOnDestruction@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "A component requirement and its tests ensure that the bounds of a shared memory object are removed from the registry before the object is unmapped, so that no bounds of an unmapped object remain registered."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ShmObjectBoundsProvidedFromMappedSize {
+    root_causes = [memory_shared_fta.ShmObjectIncorrectBoundsProvided]
+    measures    = [MemoryShared.ObjectBoundsFromLocalMapping@1, MemoryShared.UsableRegionOfRequestedSize@1, MemoryShared.OpenMapsObjectWithItsActualSize@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Component requirements and their tests ensure that the bounds are the local mapping address and mapped size, where the size is the requested size plus the management data when creating and the size reported by the operating system when opening."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceAllocationWithinObject {
+    root_causes = [memory_shared_fta.SharedMemoryResourceAllocationPositionIncorrect, memory_shared_fta.SharedMemoryResourceAllocationNotRestrictedToObjectBounds]
+    measures    = [MemoryShared.AllocationsDoNotOverlap@1, MemoryShared.AllocateWithinObject@1, MemoryShared.TerminateIfAllocationDoesNotFit@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Component requirements and their tests ensure that allocations do not overlap with each other or with the library's management data and lie within the object, and that the process terminates if an allocation does not fit."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceConcurrentAllocations {
+    root_causes = [memory_shared_fta.SharedMemoryResourceAllocationPositionNotUpdatedAtomically]
+    measures    = [MemoryShared.AllocationCoordinatedByAtomicUpdate@1, MemoryShared.TerminateAfterBoundedAllocationRetries@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "Component requirements and their tests ensure that concurrent allocations are coordinated by an atomic update of the allocation position and that the process terminates after a bounded number of attempts."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceManagementDataProtected {
+    root_causes = [memory_shared_fta.SharedMemoryResourceManagementDataOverwritten]
+    measures    = [MemoryShared.RestrictedWriteAccessToSharedMemoryObjects@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The AoU restricts write access to ASIL-B software elements and permits them to write only within memory allocated via MemoryShared, so they do not modify its management data.
+    Their allocated software safety requirements and freedom-from-interference verification provide the corresponding integration evidence."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceAlignedAllocation {
+    root_causes = [memory_shared_fta.SharedMemoryResourceRequestedAlignmentNotApplied]
+    measures    = [MemoryShared.AlignedAllocation@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "A component requirement and its tests ensure that the returned memory is aligned to the requested alignment."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceAllocationFailureIsSafeSilent {
+    root_causes = [memory_shared_fta.SharedMemoryResourceAvailableAllocationRejected, memory_shared_fta.SharedMemoryResourceAllocationRetriesExceeded]
+    measures    = [MemoryShared.TerminateIfAllocationDoesNotFit@1, MemoryShared.TerminateAfterBoundedAllocationRetries@1, MemoryShared.ASR_SafeState@1]
+    safety      = ScoreReq.Asil.QM
+    rationale   = "Component requirements derived from the safe-silent safe state ensure that both causes lead to process termination without returning memory."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourcePathReturned {
+    root_causes = [memory_shared_fta.SharedMemoryResourceReturnedPathIncorrect]
+    measures    = [MemoryShared.GetPathReturnsPathOfObject@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "A component requirement and its tests ensure that the returned path exactly matches the name with which the shared memory object was created or opened, and that no path is returned for an anonymous one."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceOwnerUidReturned {
+    root_causes = [memory_shared_fta.SharedMemoryResourceReturnedOwnerUidIncorrect]
+    measures    = [
+        MemoryShared.GetOwnerUidReturnsCreatorUid@1,
+        MemoryShared.DetermineCreatorFromObjectOwner@1,
+        MemoryShared.DetermineCreatorOfTypedMemoryObjectViaProvider@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements and their tests ensure that the creator UID is determined from the object owner reported by the operating system or, 
+    for typed memory, via the typed memory provider, and that the determined UID is returned as the owner UID."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceProxyChecked {
+    root_causes = [memory_shared_fta.SharedMemoryResourceProxyIdentifierIncorrect]
+    measures    = [
+        MemoryShared.MemoryResourceProxyWithinItsResource@1,
+        MemoryShared.TerminateOnBoundsViolation@1,
+        MemoryShared.BoundsCheckingEnabledByDefault@1,
+        MemoryShared.MemoryResourceProxyBoundsCheckingNotDisabled@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Before every allocation, the proxy is checked to be within the memory resource identified by the proxy. 
+    A proxy that refers to a memory resource other than the one it is located in fails this check, and the process terminates without allocating memory. 
+    Bounds checking is enabled by default, and the AoU prohibits disabling it."""
     version     = 1
 }

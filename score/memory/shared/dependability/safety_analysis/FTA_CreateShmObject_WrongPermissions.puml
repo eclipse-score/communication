@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -30,27 +28,12 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object created with wrong permissions", "Memory.CreateAppliesWrongPermissions")
-' Guideword -> Corruption
-' FailureEffect: Another process can access the data within shm and corrupt it!
+$FailureMode("shm-object created with wrong permissions", "MemoryShared.CreateAppliesWrongPermissions")
 
-$OrGate("Gate1", "Memory.CreateAppliesWrongPermissions")
+$OrGate("Gate1", "MemoryShared.CreateAppliesWrongPermissions")
 
-' -> this can only happen, when the creator crashes between creating and applying permissions
-' but since we have our Lockfile still exist, no one can access -> No issue -> NO FTA!
-' we can also not follow, that maybe a user called RemoveStaleArtefacts() because it would have removed the shm-object as well.
-
-$IntermediateEvent("Permissions have not been applied correctly", "Memory.CrashedBeforeApplyPerm", "Gate1")
-$RootCause("shm-object already exists with wrong permissions", "Memory.ShmObjectAlreadyExists", "Gate1")
-
-$OrGate("Gate2", "Memory.CrashedBeforeApplyPerm")
-
-$RootCause("Creating process crashed before applying permissions", "Memory.ProcessCrashedBetweenCreationAndPermissions", "Gate2")
-$RootCause("Creator did not apply correct permissions", "Memory.CreatorDidNotSetPermissions", "Gate2")
-
-@enduml
-
-
-
+$RootCause("Library does not set the requested permissions correctly", "ShmObjectCreatePermissionsNotSetCorrectly", "Gate1")
+$RootCause("Creating process crashes before the requested permissions have been correctly applied", "ShmObjectCreateProcessCrashedBetweenCreationAndPermissions", "Gate1")
+$RootCause("Platform applies permissions different from those requested by the library", "ShmObjectCreatePlatformPermissionsNotEstablished", "Gate1")
 
 @enduml
