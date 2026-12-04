@@ -102,9 +102,18 @@ void RoutingManager::Stop() noexcept
 
 void RoutingManager::ProcessPendingCommands() noexcept
 {
-    // TODO: Check in production whether processing needs a per-call command limit.
-    for (auto entry = PopEntry(); entry.has_value(); entry = PopEntry())
+    std::size_t queued_at_poll_start{0U};
     {
+        const std::lock_guard<std::mutex> lock{queue_mutex_};
+        queued_at_poll_start = queue_.size();
+    }
+    for (std::size_t processed{0U}; processed < queued_at_poll_start; ++processed)
+    {
+        const auto entry = PopEntry();
+        if (!entry.has_value())
+        {
+            break;
+        }
         if (entry.value().kind == QueueEntry::Kind::kRemoveAll)
         {
             handler_.RemoveAll();

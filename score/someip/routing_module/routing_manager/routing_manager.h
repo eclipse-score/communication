@@ -60,7 +60,7 @@ class RoutingManager final
     score::cpp::expected_blank<score::os::Error> Start() noexcept;
     void Stop() noexcept;
 
-    /// Applies all queued routing commands; call on the data path thread before forwarding further samples.
+    /// Applies commands queued at call start in arrival order; call before forwarding further samples.
     void ProcessPendingCommands() noexcept;
 
   private:
