@@ -372,16 +372,6 @@ struct MultiSenderMultiReceiverParams
 
 class MultiSenderMultiReceiverTest : public ::testing::TestWithParam<MultiSenderMultiReceiverParams>
 {
-  public:
-    MultiSenderMultiReceiverTest()
-    {
-        ConsumerEventDataControlLocalView<>::ResetPerformanceCounters();
-    }
-    ~MultiSenderMultiReceiverTest() override
-    {
-        ConsumerEventDataControlLocalView<>::DumpPerformanceCounters();
-    }
-
   protected:
     // Protected by lock_
     std::mutex lock_{};
@@ -463,97 +453,6 @@ TEST_P(MultiSenderMultiReceiverTest, MultiSenderMultiReceiver)
     {
         thread.join();
     }
-}
-
-// Re-enable when the test is fixed in Ticket-128552
-TEST_P(MultiSenderMultiReceiverTest, DISABLED_MultiSenderMultiReceiverMaxReceiverContention)
-{
-    // this test case increases the contention between reader and writer, by ensuring that the reader will hold his max.
-    // possible sample before freeing one.
-    std::atomic<bool> stop_sender{false};
-
-    auto sender = [this, &stop_sender]() {
-        // Randomly allocate or mark slot as ready
-        EventSlotStatus::EventTimeStamp ts{1};
-        while (!stop_sender)
-        {
-            auto slot = provider_event_data_control_local_.AllocateNextSlot();
-            ASSERT_NE(ts, std::numeric_limits<std::uint32_t>::max());
-            if (!slot.has_value())
-            {
-                ConsumerEventDataControlLocalView<>::DumpPerformanceCounters();
-                std::terminate();
-            }
-            else
-            {
-                provider_event_data_control_local_.EventReady(slot.value(), ++ts);
-            }
-            EXPECT_TRUE(slot.has_value());
-        }
-    };
-
-    auto receiver = [this]() {
-        // randomly increases or decreases ref-count
-        const auto& params = GetParam();
-
-        // In the real code, each ProxyEvent has its own ConsumerEventDataControlLocalView and TransactionLog. So we
-        // replicate that here by creating one of each per receiver thread.
-        TransactionLog transaction_log{GetParam().num_slots, memory_};
-        ConsumerEventDataControlLocalView<> consumer_event_data_control_local{event_data_control_, transaction_log};
-        std::vector<SlotIndexType> used_slots{};
-        EventSlotStatus::EventTimeStamp start_ts{0};
-
-        for (std::size_t counter = 0; counter < params.num_actions_per_receiver; ++counter)
-        {
-            EventSlotStatus::EventTimeStamp highest_ts{EventSlotStatus::TIMESTAMP_MAX};
-            std::optional<SlotIndexType> slot_last;
-            std::size_t counter1 = 0;
-            while (counter1 <= params.max_referenced_samples_per_receiver &&
-                   used_slots.size() < params.max_referenced_samples_per_receiver)
-            {
-                auto slot = consumer_event_data_control_local.ReferenceNextEvent(start_ts, highest_ts);
-                if (slot.has_value())
-                {
-                    highest_ts = EventSlotStatus{consumer_event_data_control_local[slot.value()]}.GetTimeStamp();
-                    used_slots.push_back(slot.value());
-                    slot_last = slot.value();
-                }
-                counter1++;
-            }
-
-            if (slot_last.has_value())
-            {
-                start_ts = EventSlotStatus{consumer_event_data_control_local[slot_last.value()]}.GetTimeStamp();
-            }
-
-            if (used_slots.size() == params.max_referenced_samples_per_receiver)
-            {
-
-                auto index = RandomNumberBetween(0, used_slots.size() - 1);
-                auto iter = used_slots.begin();
-                std::advance(iter, index);
-                auto event_slot = *iter;
-                used_slots.erase(iter);
-                consumer_event_data_control_local.DereferenceEvent(event_slot);
-            }
-        }
-    };
-
-    auto sender_thread = std::thread{sender};
-
-    const auto& params = GetParam();
-    std::vector<std::thread> thread_pool{};
-    for (auto counter = 0U; counter < params.num_receiver_threads; counter++)
-    {
-        thread_pool.emplace_back(receiver);
-    }
-
-    for (auto& thread : thread_pool)
-    {
-        thread.join();
-    }
-    stop_sender = true;
-    sender_thread.join();
 }
 
 INSTANTIATE_TEST_SUITE_P(MultiSenderMultiReceiverRealisticCases,

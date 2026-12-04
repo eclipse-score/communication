@@ -21,7 +21,9 @@
 #
 # Phase 2 — Build (parallel): All jobs run the actual builds in parallel,
 # restoring the complete repo cache from Phase 1. Each job saves its own
-# disk cache.
+# disk cache. Jobs with the experimental features matrix run once per
+# configuration, each on its own runner with its own disk cache. Phase 1 fetches
+# the dependencies of both configurations in a single job, so it needs no matrix.
 #
 # Can also be triggered manually via workflow_dispatch.
 
@@ -135,9 +137,13 @@ jobs:
   # ======================================================================
   build-host:
     needs: fetch-codeql
+    strategy:
+      matrix:
+        experimental-features: ["false", "true"]
     uses: ./.github/workflows/_build_and_test_gcc15.yml
     with:
       cache-mode: "recreate-update"
+      experimental-features: ${{ matrix.experimental-features }}
     permissions:
       contents: read
       actions: write
@@ -157,9 +163,13 @@ jobs:
 
   build-asan:
     needs: fetch-codeql
+    strategy:
+      matrix:
+        experimental-features: ["false", "true"]
     uses: ./.github/workflows/_address_sanitizer.yml
     with:
       cache-mode: "recreate-update"
+      experimental-features: ${{ matrix.experimental-features }}
     permissions:
       contents: read
       actions: write

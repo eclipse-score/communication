@@ -14,7 +14,9 @@
 #ifndef SCORE_MW_COM_IMPL_PROXY_EVENT_BASE_H
 #define SCORE_MW_COM_IMPL_PROXY_EVENT_BASE_H
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
 #include "score/mw/com/impl/e2e/e2e_summary.h"
+#endif
 #include "score/mw/com/impl/enable_reference_to_moveable_from_this.h"
 #include "score/mw/com/impl/event_receive_handler.h"
 #include "score/mw/com/impl/flag_owner.h"
@@ -175,6 +177,7 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
     }
 
   protected:
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     /**
      * \brief Completes the E2E result of a sample delivered by this event's binding.
      * \details The binding only provides data_integrity and sequence. This adds historical health and summary. Call
@@ -187,6 +190,7 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
         sample.SetE2EResult(
             e2e::BuildE2EResult(e2e::RawCheckOutcome{raw_result.data_integrity, raw_result.sequence}, health_tracker_));
     }
+#endif
 
   protected:
     void InjectBaseMock(IProxyEventBase& proxy_event_base_mock)
@@ -219,6 +223,7 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
     ///        (because trying to expire the scope in which we are running, would lead to a deadlock)
     void ExpireReceiveHandlerScopeIfNotInHandler();
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     /// \brief Historical E2E health of this event (see e2e::HealthTracker for what this is and why a short history is
     ///        kept instead of reacting to a single sample).
     /// \details Reset on an explicit user (re)subscribe (see #Subscribe), since that starts a new logical
@@ -230,6 +235,8 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
     ///          Background: score/mw/com/design/e2e_protection/mw_com_e2e_binding.md, section "E2E Context Lifecycle"
     /// \details Initialized in the constructor from the binding's configuration (disabled without a valid binding).
     e2e::HealthTracker health_tracker_;
+#endif
+
 
     FlagOwner is_subscribed_flag_;
     safecpp::Scope<> receive_handler_scope_;

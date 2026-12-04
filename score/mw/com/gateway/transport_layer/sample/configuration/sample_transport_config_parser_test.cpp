@@ -12,7 +12,7 @@
  *******************************************************************************/
 #include "score/mw/com/gateway/transport_layer/sample/configuration/sample_transport_config_parser.h"
 
-#include "score/json/json_parser.h"
+#include "score/json/json_literals.h"
 
 #include <gtest/gtest.h>
 
@@ -23,7 +23,7 @@ namespace score::mw::com::gateway
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 class SampleTransportConfigParserFixture : public ::testing::Test
 {

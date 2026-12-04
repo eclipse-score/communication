@@ -13,6 +13,7 @@
 #include "score/mw/com/impl/tracing/configuration/tracing_filter_config.h"
 #include "score/mw/com/impl/configuration/config_parser.h"
 
+#include "score/json/json_literals.h"
 #include "score/mw/com/impl/tracing/configuration/proxy_event_trace_point_type.h"
 #include <gtest/gtest.h>
 #include <cstddef>
@@ -27,7 +28,7 @@ namespace score::mw::com::impl::tracing
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 using std::string_view_literals::operator""sv;
 const std::string kServiceType{"my_service_type"};
 const std::string kEventName{"my_event_name"};

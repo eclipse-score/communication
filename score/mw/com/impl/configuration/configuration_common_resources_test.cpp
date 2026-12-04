@@ -12,7 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
 
-#include "score/json/json_parser.h"
+#include "score/json/json_literals.h"
 
 #include <gtest/gtest.h>
 
@@ -22,7 +22,7 @@ namespace score::mw::com::impl
 {
 namespace
 {
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 TEST(LolaConfigurationCommonResources, GetOptionalValueFromJsonGetsAValueIfItExists)
 {

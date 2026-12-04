@@ -99,14 +99,8 @@ TYPED_TEST(SamplePtrGenericTypeTest, CanBeDefaultConstructed)
     ::testing::Test::RecordProperty("DerivationTechnique", "Analysis of requirements");
 
     SamplePtr<TypeParam> unit{};
-}
 
-TYPED_TEST(SamplePtrGenericTypeTest, DefaultConstructedSamplePtrHasAllE2EStatusesDisabled)
-{
-    // Given a default constructed SamplePtr
-    SamplePtr<TypeParam> unit{};
-
-    // When getting its E2E result
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     const auto e2e_result = unit.GetE2EResult();
 
     // Then all E2E statuses are disabled
@@ -114,6 +108,7 @@ TYPED_TEST(SamplePtrGenericTypeTest, DefaultConstructedSamplePtrHasAllE2EStatuse
     EXPECT_EQ(e2e_result.sequence, e2e::SequenceStatus::kDisabled);
     EXPECT_EQ(e2e_result.historical_health, e2e::HistoricalHealthStatus::kDisabled);
     EXPECT_EQ(e2e_result.summary, e2e::Summary::kDisabled);
+#endif
 }
 
 TYPED_TEST(SamplePtrGenericTypeTest, CanBeNullptrConstructed)
@@ -395,6 +390,7 @@ TYPED_TEST(SamplePtrGenericTypeTest, MovingSamplePtrWillMoveSampleReferenceGuard
     EXPECT_EQ(tracker.GetNumAvailableSamples(), max_num_samples - 1);
 }
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
 TEST(SamplePtr, RawCheckOutcomeProvidedAtConstructionIsCarriedThroughRebindToTypedSamplePtr)
 {
     // Given a type-erased SamplePtr constructed with the outcome of the binding's E2E check
@@ -410,6 +406,7 @@ TEST(SamplePtr, RawCheckOutcomeProvidedAtConstructionIsCarriedThroughRebindToTyp
     EXPECT_EQ(typed.GetE2EResult().sequence, e2e::SequenceStatus::kErrorRepeated);
     EXPECT_EQ(typed.GetE2EResult().summary, e2e::Summary::kDisabled);
 }
+#endif
 
 TEST_F(LolaForwardingSamplePtrTest, GreaterThanReturnsTrueWhenForwardedLolaSampleIsNewer)
 {
