@@ -19,7 +19,7 @@ $FailureMode("SharedMemoryResource provides a proxy of another memory resource",
 
 $OrGate("Gate1", "MemoryShared.SharedMemoryResourceProvidesProxyOfOtherResource")
 
-$RootCause("Library stores a wrong memory resource identifier in the proxy", "SharedMemoryResourceProxyIdentifierIncorrect", "Gate1")
+$RootCause("memory_shared stores a wrong memory resource identifier in the proxy", "SharedMemoryResourceProxyIdentifierIncorrect", "Gate1")
 $RootCause("Management data in the shm-object is overwritten by a software element with write access", "SharedMemoryResourceManagementDataOverwritten", "Gate1")
 
 @enduml

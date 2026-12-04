@@ -21,7 +21,7 @@
 $FailureMode("shm-object of a wrong path is opened", "MemoryShared.OpenShmObjectWithWrongPath")
 
 $OrGate("Gate1", "MemoryShared.OpenShmObjectWithWrongPath")
-$RootCause("Library provides the object of a path other than the requested one", "ShmObjectOpenWrongPathUsed", "Gate1")
+$RootCause("memory_shared provides the object of a path other than the requested one", "ShmObjectOpenWrongPathUsed", "Gate1")
 $RootCause("Operating system opens an object other than the one named by the path", "ShmObjectOpenOsOpensOtherObject", "Gate1")
 
 @enduml

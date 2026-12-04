@@ -18,12 +18,14 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object is not unlinked", "MemoryShared.RemoveShmObjectLossOfFunction")
+$FailureMode("Valid shm-object is not opened", "MemoryShared.OpenRejectsValidRequest")
 
-$OrGate("Gate1", "MemoryShared.RemoveShmObjectLossOfFunction")
+$OrGate("Gate1", "MemoryShared.OpenRejectsValidRequest")
 
-$RootCause("Remove is called in a process that no longer holds a SharedMemoryResource of the shm-object", "ShmObjectRemoveObjectNoLongerRegistered", "Gate1")
-$RootCause("Library does not request unlinking of the registered shm-object", "ShmObjectRemoveUnlinkNotRequested", "Gate1")
-$RootCause("Platform does not unlink the requested name", "ShmObjectRemovePlatformUnlinkFails", "Gate1")
+$RootCause("memory_shared rejects or fails to open a valid shm-object", "ShmObjectOpenValidObjectRejected", "Gate1")
+
+$RootCause("Operating system fails to open or map a valid shm-object", "ShmObjectOpenOsFailure", "Gate1")
+
+$RootCause("Allowed-provider check rejects an allowed provider", "ShmObjectOpenAllowedProviderRejected", "Gate1")
 
 @enduml

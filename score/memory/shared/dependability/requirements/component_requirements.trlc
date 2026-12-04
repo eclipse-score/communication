@@ -53,6 +53,13 @@ ScoreReq.CompReq OpenObjectOfRequestedName {
     version = 1
 }
 
+ScoreReq.CompReq GetPathReturnsPathOfObject {
+    description = "For a shared memory object created or opened by name, the shared memory library shall return exactly that name as its path."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1, MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
 ScoreReq.CompReq CreateObjectOfRequestedName {
     description = """When Create is called for a name that is not contained in the process-local registry, the shared memory library shall create
     the shared memory object of exactly that name."""
@@ -309,6 +316,20 @@ ScoreReq.CompReq DetermineCreatorFromObjectOwner {
     version = 1
 }
 
+ScoreReq.CompReq GetOwnerUidReturnsCreatorUid {
+    description = "The shared memory library shall return the determined creator UID of a shared memory object as its owner UID."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreatorVerification@1]
+    version = 1
+}
+
+ScoreReq.CompReq ReportMemoryTypeOfObject {
+    description = "The shared memory library shall report whether a shared memory object is located in typed memory."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_TypedMemoryOnCreation@1]
+    version = 1
+}
+
 ScoreReq.CompReq DetermineCreatorOfTypedMemoryObjectViaProvider {
     description = """When the typed memory daemon can be identified, a typed memory provider is set and the name does not denote inter-VM shared memory,
     the shared memory library shall determine the creator of a shared memory object owned by the typed memory daemon via the typed memory provider."""
@@ -453,6 +474,13 @@ ScoreReq.CompReq TerminateIfAllocationDoesNotFit {
 ScoreReq.CompReq InitializeBeforeCreateReturns {
     description = """When creating a shared memory object, the shared memory library shall initialize its own management data in the object
     and then call the initialization callback given by the caller, before the creating call returns."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_InitializationOnCreation@1]
+    version = 1
+}
+
+ScoreReq.CompReq InitializerReceivesCreatedObject {
+    description = "The shared memory library shall pass the SharedMemoryResource of the newly created shared memory object to the initialization callback."
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_InitializationOnCreation@1]
     version = 1

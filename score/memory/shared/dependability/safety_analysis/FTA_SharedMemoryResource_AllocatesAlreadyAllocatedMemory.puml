@@ -22,8 +22,7 @@ $FailureMode("SharedMemoryResource allocates already allocated memory", "MemoryS
 $OrGate("Gate1", "MemoryShared.SharedMemoryResourceAllocatesAlreadyAllocatedMemory")
 
 $RootCause("Allocation position is not updated atomically for concurrent allocations", "SharedMemoryResourceAllocationPositionNotUpdatedAtomically", "Gate1")
-$RootCause("Library calculates or advances the allocation position incorrectly", "SharedMemoryResourceAllocationPositionIncorrect", "Gate1")
-$RootCause("Platform does not provide coherent atomic updates to the shared allocation position across processes", "SharedMemoryResourcePlatformAtomicNotCoherentAcrossProcesses", "Gate1")
+$RootCause("memory_shared calculates or advances the allocation position incorrectly", "SharedMemoryResourceAllocationPositionIncorrect", "Gate1")
 $RootCause("Management data in the shm-object is overwritten by a software element with write access", "SharedMemoryResourceManagementDataOverwritten", "Gate1")
 
 @enduml

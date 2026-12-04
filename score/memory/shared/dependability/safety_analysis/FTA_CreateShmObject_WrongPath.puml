@@ -22,7 +22,7 @@ $FailureMode("shm-object created in wrong path", "MemoryShared.CreateWithWrongPa
 
 $OrGate("Gate1", "MemoryShared.CreateWithWrongPath")
 
-$RootCause("Library does not set the path correctly", "ShmObjectCreatePathNotSetCorrectly", "Gate1")
-$RootCause("Platform creates an shm-object with a path different from those requested by the library", "ShmObjectCreatePlatformPathNotEstablished", "Gate1")
+$RootCause("memory_shared does not set the path correctly", "ShmObjectCreatePathNotSetCorrectly", "Gate1")
+$RootCause("Platform creates an shm-object with a path different from those requested by memory_shared", "ShmObjectCreatePlatformPathNotEstablished", "Gate1")
 
 @enduml

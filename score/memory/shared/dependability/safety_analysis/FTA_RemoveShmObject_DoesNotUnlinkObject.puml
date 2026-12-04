@@ -18,11 +18,12 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object is not created although it can be created", "MemoryShared.CreateShmObjectLossOfFunction")
+$FailureMode("shm-object is not unlinked", "MemoryShared.RemoveDoesNotUnlinkObject")
 
-$OrGate("Gate1", "MemoryShared.CreateShmObjectLossOfFunction")
-$RootCause("Library rejects or fails to create a shm-object that can be created", "ShmObjectCreateValidRequestRejected", "Gate1")
-$RootCause("Operating system fails to create or map the shm-object", "ShmObjectCreateOsFailure", "Gate1")
-$RootCause("Stale creation lock or shm-object of a previous run blocks the creation", "ShmObjectCreateBlockedByStaleArtefacts", "Gate1")
+$OrGate("Gate1", "MemoryShared.RemoveDoesNotUnlinkObject")
+
+$RootCause("Remove is called for a shm-object that is not registered in the process", "ShmObjectRemoveObjectNoLongerRegistered", "Gate1")
+$RootCause("memory_shared does not request unlinking of the registered shm-object", "ShmObjectRemoveUnlinkNotRequested", "Gate1")
+$RootCause("Platform does not unlink the requested name", "ShmObjectRemovePlatformUnlinkFails", "Gate1")
 
 @enduml

@@ -19,6 +19,6 @@ $FailureMode("SharedMemoryResource allocates unaligned memory", "MemoryShared.Sh
 
 $OrGate("Gate1", "MemoryShared.SharedMemoryResourceAllocatesUnalignedMemory")
 
-$RootCause("Library does not apply the requested alignment correctly", "SharedMemoryResourceRequestedAlignmentNotApplied", "Gate1")
+$RootCause("memory_shared does not apply the requested alignment correctly", "SharedMemoryResourceRequestedAlignmentNotApplied", "Gate1")
 
 @enduml

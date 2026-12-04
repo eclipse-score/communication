@@ -55,6 +55,23 @@ ScoreReq.AoU RestrictedWriteAccessToSharedMemoryObjects {
     version = 1
 }
 
+ScoreReq.AoU ReadOnlyAccessAppliesPerProcess {
+    description = "The user shall not use the access mode of a shared memory object to achieve freedom from interference between software elements of the same process."
+    safety = ScoreReq.Asil.B
+    note = """The access mode is applied per process: a shared memory object is mapped once per process, and Open returns an object already opened
+    in the calling process with the access it was first opened with, so a read-only request can return a mapping that can be written."""
+    version = 1
+}
+
+ScoreReq.AoU ProviderUserIdsUnique {
+    description = """The user shall configure the system so that no software element that is not an expected provider of a shared memory object
+    runs under the user ID of an expected provider."""
+    safety = ScoreReq.Asil.B
+    note = """The allowed-provider check compares the user ID of the creator of a shared memory object; a software element running under the user ID
+    of an allowed provider cannot be distinguished from it."""
+    version = 1
+}
+
 ScoreReq.AoU TogglingOfBoundsChecking {
     // mitigates =
     description = """Activation of bounds-checking for OffsetPtr is a process wide setting, which is controlled by the EnableOffsetPtrBoundsChecking() function.

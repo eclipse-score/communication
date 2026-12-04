@@ -19,7 +19,7 @@ $FailureMode("SharedMemoryResource allocates memory outside the shm-object", "Me
 
 $OrGate("Gate1", "MemoryShared.SharedMemoryResourceAllocatesMemoryOutsideObject")
 
-$RootCause("Library does not restrict the allocation to the bounds of the shm-object", "SharedMemoryResourceAllocationNotRestrictedToObjectBounds", "Gate1")
+$RootCause("memory_shared does not restrict the allocation to the bounds of the shm-object", "SharedMemoryResourceAllocationNotRestrictedToObjectBounds", "Gate1")
 $RootCause("Management data in the shm-object is overwritten by a software element with write access", "SharedMemoryResourceManagementDataOverwritten", "Gate1")
 
 @enduml

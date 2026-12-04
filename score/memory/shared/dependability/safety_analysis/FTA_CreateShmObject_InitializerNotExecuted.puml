@@ -18,14 +18,11 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Valid shm-object is not opened", "MemoryShared.OpenShmObjectLossOfFunction")
+$FailureMode("Initializer is not executed for a newly created shm-object", "MemoryShared.CreateDoesNotExecuteInitializer")
 
-$OrGate("Gate1", "MemoryShared.OpenShmObjectLossOfFunction")
-
-$RootCause("Library rejects or fails to open a valid shm-object", "ShmObjectOpenValidObjectRejected", "Gate1")
-
-$RootCause("Operating system fails to open or map a valid shm-object", "ShmObjectOpenOsFailure", "Gate1")
-
-$RootCause("Allowed-provider check rejects an allowed provider", "ShmObjectOpenAllowedProviderRejected", "Gate1")
+$OrGate("Gate1", "MemoryShared.CreateDoesNotExecuteInitializer")
+$RootCause("User provided initializer not called", "ShmObjectCreateInitializerNotCalled", "Gate1")
+$RootCause("Process crashed before calling User provided initializer", "ShmObjectCreateInitializerNotCalledDueToCrash", "Gate1")
+$RootCause("memory_shared calls the User provided initializer with a resource other than the newly created shm-object", "ShmObjectCreateInitializerCalledWithWrongArguments", "Gate1")
 
 @enduml

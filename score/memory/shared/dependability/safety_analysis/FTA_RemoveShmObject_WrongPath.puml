@@ -21,7 +21,7 @@
 $FailureMode("shm-object of a wrong path is unlinked", "MemoryShared.RemoveShmObjectWithWrongPath")
 
 $OrGate("Gate1", "MemoryShared.RemoveShmObjectWithWrongPath")
-$RootCause("Library requests the removal of a name other than the requested one", "ShmObjectRemoveWrongPathUsed", "Gate1")
+$RootCause("memory_shared requests the removal of a name other than the requested one", "ShmObjectRemoveWrongPathUsed", "Gate1")
 $RootCause("Platform unlinks an shm-object other than the named object", "ShmObjectRemovePlatformUnlinksWrongObject", "Gate1")
 
 @enduml

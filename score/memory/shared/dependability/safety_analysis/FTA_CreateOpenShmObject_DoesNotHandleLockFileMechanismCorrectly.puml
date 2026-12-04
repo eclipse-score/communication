@@ -18,23 +18,23 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("LockFile mechanism not handled correctly", "MemoryShared.SharedMemoryLockFileMechanismHandledIncorrectly")
+$FailureMode("Lock file mechanism not handled correctly", "MemoryShared.SharedMemoryLockFileMechanismHandledIncorrectly")
 
 $OrGate("Gate1", "MemoryShared.SharedMemoryLockFileMechanismHandledIncorrectly")
 
-$IntermediateEvent("Creation lock is not established for the shm-object", "MemoryShared.ShmObjectCreationLockNotEstablished", "Gate1")
-$IntermediateEvent("Creation lock is removed before initialization is complete", "MemoryShared.ShmObjectCreateLockFileRemovedEarly", "Gate1")
-$RootCause("Create proceeds although the creation lock is already held", "ShmObjectCreateExistingLockFileIgnored", "Gate1")
-$RootCause("Open proceeds without acquiring the creation lock", "ShmObjectOpenCreationLockNotHonoured", "Gate1")
+$IntermediateEvent("memory_shared does not create the lock file of the shm-object", "MemoryShared.ShmObjectCreationLockNotEstablished", "Gate1")
+$IntermediateEvent("Lock file of the shm-object is removed before initialization is complete", "MemoryShared.ShmObjectCreateLockFileRemovedEarly", "Gate1")
+$RootCause("Create proceeds although another process holds the lock file of the shm-object", "ShmObjectCreateExistingLockFileIgnored", "Gate1")
+$RootCause("Open proceeds without holding the lock file of the shm-object", "ShmObjectOpenCreationLockNotHonoured", "Gate1")
 
 $OrGate("Gate2", "MemoryShared.ShmObjectCreationLockNotEstablished")
-$RootCause("Create does not request creation of the lock file", "ShmObjectCreateNoCreateLockFile", "Gate2")
-$RootCause("Create creates the lock file under a path other than the shm-object lock path", "ShmObjectCreateLockFileWrongPath", "Gate2")
-$RootCause("Lock-file creation reports success although no lock file was created", "ShmObjectCreateLockFileFalselyReported", "Gate2")
+$RootCause("Create does not request creation of the lock file of the shm-object", "ShmObjectCreateNoCreateLockFile", "Gate2")
+$RootCause("Create creates the lock file under a path other than the lock file path of the shm-object", "ShmObjectCreateLockFileWrongPath", "Gate2")
+$RootCause("Lock file creation reports success although no lock file of the shm-object was created", "ShmObjectCreateLockFileFalselyReported", "Gate2")
 
 $OrGate("Gate3", "MemoryShared.ShmObjectCreateLockFileRemovedEarly")
-$RootCause("Create releases the lock file before initialization is complete", "ShmObjectCreateLockFileRemovedTooEarly", "Gate3")
-$RootCause("Another process removes the lock file while initialization is in progress", "ShmObjectCreateLockFileRemovedBySomeoneElse", "Gate3")
+$RootCause("Create releases the lock file of the shm-object before initialization is complete", "ShmObjectCreateLockFileRemovedTooEarly", "Gate3")
+$RootCause("Another process removes the lock file of the shm-object while initialization is in progress", "ShmObjectCreateLockFileRemovedBySomeoneElse", "Gate3")
 
 
 @enduml

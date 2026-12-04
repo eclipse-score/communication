@@ -19,7 +19,7 @@ $FailureMode("SharedMemoryResource fails to allocate available memory", "MemoryS
 
 $OrGate("Gate1", "MemoryShared.SharedMemoryResourceFailsToAllocateAvailableMemory")
 
-$RootCause("Library incorrectly determines that the requested allocation does not fit", "SharedMemoryResourceAvailableAllocationRejected", "Gate1")
+$RootCause("memory_shared incorrectly determines that the requested allocation does not fit", "SharedMemoryResourceAvailableAllocationRejected", "Gate1")
 $RootCause("Allocation cannot be reserved within the permitted number of concurrent-update attempts", "SharedMemoryResourceAllocationRetriesExceeded", "Gate1")
 
 @enduml

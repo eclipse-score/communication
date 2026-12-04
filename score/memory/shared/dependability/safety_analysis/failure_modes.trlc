@@ -24,16 +24,16 @@ section "factory_resources" {
 
             ScoreReq.FailureMode SharedMemoryLockFileMechanismHandledIncorrectly {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryFactory::Create, Open or CreateOrOpen does not use the lock-file mechanism correctly."
+                description = "The shared memory library does not use the lock-file mechanism correctly when creating or opening a shared memory object."
                 failureeffect = "A consumer can access the shared memory object before its initialization is complete."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
             }
 
-            ScoreReq.FailureMode SharedMemoryBoundsMechanismHandledIncorrectly {
+            ScoreReq.FailureMode SharedMemoryResourceNotCorrectlyRegistered {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryFactory::Create, Open or CreateOrOpen does not handle the memory-bounds mechanism correctly."
+                description = "The shared memory library does not register the bounds of the shared memory object correctly in the memory resource registry."
                 failureeffect = "An out-of-bounds memory access can be accepted as valid, so that consumer processes read invalid data or valid data is corrupted."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
@@ -45,7 +45,7 @@ section "factory_resources" {
 
             ScoreReq.FailureMode CreateAppliesWrongPermissions {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryFactory::Create or CreateOrOpen creates the shared memory object with wrong permissions."
+                description = "The shared memory library creates the shared memory object with wrong permissions."
                 failureeffect = "Software elements that are not meant to access the shared memory object, possibly of lower integrity, can open it and corrupt the data in it."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
@@ -54,7 +54,7 @@ section "factory_resources" {
 
             ScoreReq.FailureMode CreateOverwritesExistingShmObject {
                 guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
-                description = "SharedMemoryFactory::Create or CreateOrOpen overwrites a previously existing shared memory object with the given name instead of newly creating it."
+                description = "The shared memory library overwrites an existing shared memory object with the given name instead of rejecting its creation."
                 failureeffect = "Other processes that have already opened the shared memory object of that name can lose existing data and access unexpected or corrupted data."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
@@ -62,17 +62,27 @@ section "factory_resources" {
             }
 
             ScoreReq.FailureMode CreateWithWrongPath {
-                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.UnintendedFunction ]
-                description = "SharedMemoryFactory::Create or CreateOrOpen creates the shared memory object under a wrong path."
-                failureeffect = "Other processes can open and access the shared memory object under false assumptions about its content, so that unexpected or corrupted data is read and written."
+                guidewords = [ ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction ]
+                description = "The shared memory library creates the shared memory object under a wrong path."
+                failureeffect = """Processes that expect another shared memory object under that path can open it and interpret its content with a wrong layout,
+                causing wrong data to be processed as valid and writes to corrupt its content."""
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
             }
 
-            ScoreReq.FailureMode CreateShmObjectLossOfFunction {
+            ScoreReq.FailureMode CreateDoesNotExecuteInitializer {
+                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
+                description = "The shared memory library does not execute the initializer for a newly created shared memory object."
+                failureeffect = "A newly created shared memory object can be provided with uninitialized payload or management data, so that unexpected or corrupted data is processed as valid."
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
+                safety = ScoreReq.Asil.B
+            }
+
+            ScoreReq.FailureMode CreateRejectsValidRequest {
                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "SharedMemoryFactory::Create or CreateOrOpen does not return a SharedMemoryResource although the requested shared memory object can be created correctly."
+                description = "The shared memory library does not return a SharedMemoryResource although the requested shared memory object can be created correctly."
                 failureeffect = "The caller cannot access the shared memory object and takes the safe-silent path according to ASR_SafeState."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
@@ -83,16 +93,17 @@ section "factory_resources" {
         section "Open" {
             ScoreReq.FailureMode OpenShmObjectOfNotAllowedProvider {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
-                description = "SharedMemoryFactory::Open or CreateOrOpen returns a SharedMemoryResource although the provider of the shared memory object is not one of the allowed providers specified by the caller."
+                description = "The shared memory library returns a SharedMemoryResource although the provider of the shared memory object is not one of the allowed providers specified by the caller."
                 failureeffect = "The caller processes data supplied by a provider outside the specified set as if it had been supplied by an expected provider. This can result in unexpected or corrupted data being processed as valid by the ASIL-B function."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
             }
             ScoreReq.FailureMode OpenShmObjectWithWrongPath {
-                guidewords = [ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.UnintendedFunction]
-                description = "SharedMemoryFactory::Open or CreateOrOpen returns a SharedMemoryResource of a shared memory object other than the one identified by the requested path."
-                failureeffect = "The caller can access another shared memory object under false assumptions about its content and layout, so that unexpected or corrupted data is read and written."
+                guidewords = [ ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction ]
+                description = "The shared memory library returns a SharedMemoryResource of a shared memory object other than the one identified by the requested path."
+                failureeffect = """The caller interprets the content of another shared memory object with a wrong layout,
+                causing wrong data to be processed as valid and writes to corrupt its content."""
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
@@ -100,16 +111,16 @@ section "factory_resources" {
 
             ScoreReq.FailureMode OpenShmObjectWithWrongAccessMode {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
-                description = "SharedMemoryFactory::Open returns a SharedMemoryResource that can be written although read-only access was requested."
+                description = "The shared memory library returns a SharedMemoryResource that can be written although read-only access was requested."
                 failureeffect = "A caller that is meant only to read the shared memory object can modify it, so a fault in that caller can corrupt data that other software elements process as valid."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open]
                 safety = ScoreReq.Asil.B
             }
 
-            ScoreReq.FailureMode OpenShmObjectLossOfFunction {
+            ScoreReq.FailureMode OpenRejectsValidRequest {
                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "SharedMemoryFactory::Open or CreateOrOpen does not return a SharedMemoryResource although the requested shared memory object can be opened correctly."
+                description = "The shared memory library does not return a SharedMemoryResource although the requested shared memory object can be opened correctly."
                 failureeffect = "The caller cannot access the shared memory object and takes the safe-silent path according to ASR_SafeState."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
@@ -118,10 +129,10 @@ section "factory_resources" {
         }
 
         section "CreateOrOpen" {
-            ScoreReq.FailureMode CreateOrOpenExecutesInitializerIncorrectly {
+            ScoreReq.FailureMode CreateOrOpenExecutesInitializerForExistingObject {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
-                description = "SharedMemoryFactory::CreateOrOpen executes the initializer for an existing shared memory object or does not execute it for a newly created shared memory object."
-                failureeffect = "Existing valid data can be overwritten, or a newly created shared memory object can be provided with uninitialized payload or management data, so that unexpected or corrupted data is processed as valid."
+                description = "The shared memory library executes the initializer for an existing shared memory object."
+                failureeffect = "Existing valid data can be overwritten, so that unexpected or corrupted data is processed as valid."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
@@ -132,16 +143,16 @@ section "factory_resources" {
         section "Remove" {
             ScoreReq.FailureMode RemoveShmObjectWithWrongPath {
                 guidewords = [ ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction ]
-                description = "SharedMemoryFactory::Remove unlinks a shared memory object other than the one identified by the requested path."
+                description = "The shared memory library unlinks a shared memory object other than the one identified by the requested path."
                 failureeffect = "The requested shared memory object remains available under its name, while the incorrectly unlinked shared memory object can no longer be opened by its name, so that stale data can remain available or communication using the incorrectly unlinked shared memory object can be lost."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Remove]
                 safety = ScoreReq.Asil.B
             }
             
-            ScoreReq.FailureMode RemoveShmObjectLossOfFunction {
+            ScoreReq.FailureMode RemoveDoesNotUnlinkObject {
                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "SharedMemoryFactory::Remove does not unlink the shared memory object identified by the requested path although the object can be removed."
+                description = "The shared memory library does not unlink the shared memory object identified by the requested path although the object can be removed."
                 failureeffect = "The shared memory object remains available under its name and can be opened again after removal was requested, so that stale data or an obsolete shared memory object can be used."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Remove]
@@ -157,7 +168,7 @@ section "factory_resources" {
 
             ScoreReq.FailureMode SharedMemoryResourceAllocatesAlreadyAllocatedMemory {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryResource::allocate returns memory that overlaps with another allocation from the same shared memory object."
+                description = "The shared memory library allocates memory that overlaps with another allocation from the same shared memory object."
                 failureeffect = "Several users can write to the same memory, causing unexpected or corrupted data to be read or written."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_allocate]
@@ -165,8 +176,8 @@ section "factory_resources" {
             }
 
             ScoreReq.FailureMode SharedMemoryResourceAllocatesUnalignedMemory {
-                guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryResource::allocate returns memory that is not aligned to the requested alignment."
+                guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
+                description = "The shared memory library allocates memory that is not aligned to the requested alignment."
                 failureeffect = "Accessing the returned memory can result in undefined behavior, causing unexpected or corrupted data to be read or written."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_allocate]
@@ -175,7 +186,7 @@ section "factory_resources" {
 
             ScoreReq.FailureMode SharedMemoryResourceAllocatesMemoryOutsideObject {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryResource::allocate returns memory that is not completely contained within the shared memory object."
+                description = "The shared memory library allocates memory that is not completely contained within the shared memory object."
                 failureeffect = "Accessing the returned memory can modify memory outside the shared memory object, causing unexpected or corrupted data to be read or written."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_allocate]
@@ -184,7 +195,7 @@ section "factory_resources" {
 
             ScoreReq.FailureMode SharedMemoryResourceFailsToAllocateAvailableMemory {
                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-                description = "SharedMemoryResource::allocate does not return memory although sufficient suitably aligned memory is available in the shared memory object."
+                description = "The shared memory library does not allocate memory although sufficient suitably aligned memory is available in the shared memory object."
                 failureeffect = "The process terminates and the function using the shared memory becomes unavailable."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_allocate]
@@ -200,18 +211,36 @@ section "factory_resources" {
         }
 
         section "getPath" {
-            // No failure modes: it only returns the stored path; a wrong path is covered by the Create and Open path failure modes.
+
+            ScoreReq.FailureMode SharedMemoryResourceReturnsWrongPath {
+                guidewords = [ ScoreReq.Guideword.Wrong ]
+                description = "The shared memory library returns a path other than the name of the shared memory object."
+                failureeffect = """A caller that uses the returned path, e.g. to open or remove the shared memory object, acts on another shared memory object,
+                causing wrong data to be processed as valid or another shared memory object to be unlinked."""
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_getPath]
+                safety = ScoreReq.Asil.B
+            }
         }
 
         section "getOwnerUid" {
-            // No failure modes: it only returns the stored owner UID; a wrong UID is covered by OpenShmObjectOfNotAllowedProvider.
+
+            ScoreReq.FailureMode SharedMemoryResourceReturnsWrongOwnerUid {
+                guidewords = [ ScoreReq.Guideword.Wrong ]
+                description = "The shared memory library returns a user ID other than the user ID of the creator of the shared memory object."
+                failureeffect = """A caller that uses the returned user ID, for example to verify the provider of the shared memory object,
+                may incorrectly accept an unexpected provider, causing unexpected or corrupted data to be processed as valid."""
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_getOwnerUid]
+                safety = ScoreReq.Asil.B
+            }
         }
 
         section "getMemoryResourceProxy" {
 
             ScoreReq.FailureMode SharedMemoryResourceProvidesProxyOfOtherResource {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
-                description = "SharedMemoryResource::getMemoryResourceProxy returns a proxy that refers to a memory resource other than this shared memory object."
+                description = "The shared memory library returns a memory resource proxy that refers to a memory resource other than the shared memory object it was requested for."
                 failureeffect = "Allocations through the proxy are served by another shared memory object, causing unexpected or corrupted data to be read or written."
                 version = 1
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_getMemoryResourceProxy]
@@ -224,7 +253,16 @@ section "factory_resources" {
         }
 
         section "IsInTypedMemory" {
-            // No failure modes: it only returns the stored flag; the library's own uses of the flag are covered by the Create, Open and Remove failure modes.
+
+            ScoreReq.FailureMode SharedMemoryResourceReportsWrongMemoryType {
+                guidewords = [ ScoreReq.Guideword.Wrong ]
+                description = "The shared memory library reports the shared memory object to be in typed memory although it is in system memory, or vice versa."
+                failureeffect = """A caller that decides based on the memory type of the shared memory object takes the wrong decision,
+                e.g. whether to register the shared memory object for tracing."""
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_IsInTypedMemory]
+                safety = ScoreReq.Asil.B
+            }
         }
     }
 }

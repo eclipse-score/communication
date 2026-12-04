@@ -32,8 +32,8 @@ $FailureMode("shm-object created with wrong permissions", "MemoryShared.CreateAp
 
 $OrGate("Gate1", "MemoryShared.CreateAppliesWrongPermissions")
 
-$RootCause("Library does not set the requested permissions correctly", "ShmObjectCreatePermissionsNotSetCorrectly", "Gate1")
+$RootCause("memory_shared does not set the requested permissions correctly", "ShmObjectCreatePermissionsNotSetCorrectly", "Gate1")
 $RootCause("Creating process crashes before the requested permissions have been correctly applied", "ShmObjectCreateProcessCrashedBetweenCreationAndPermissions", "Gate1")
-$RootCause("Platform applies permissions different from those requested by the library", "ShmObjectCreatePlatformPermissionsNotEstablished", "Gate1")
+$RootCause("Platform applies permissions different from those requested by memory_shared", "ShmObjectCreatePlatformPermissionsNotEstablished", "Gate1")
 
 @enduml

@@ -21,7 +21,7 @@
 $FailureMode("shm-object opened read-only can be written", "MemoryShared.OpenShmObjectWithWrongAccessMode")
 
 $OrGate("Gate1", "MemoryShared.OpenShmObjectWithWrongAccessMode")
-$RootCause("Library opens or maps the shm-object with write access although read-only access was requested", "ShmObjectOpenAccessModeNotApplied", "Gate1")
+$RootCause("memory_shared opens or maps the shm-object with write access although read-only access was requested", "ShmObjectOpenAccessModeNotApplied", "Gate1")
 $RootCause("Operating system grants write access to a mapping requested as read-only", "ShmObjectOpenPlatformGrantsWriteAccess", "Gate1")
 $RootCause("shm-object already opened read-write in the calling process is returned for a read-only request", "ShmObjectOpenReusedObjectWithWriteAccess", "Gate1")
 
