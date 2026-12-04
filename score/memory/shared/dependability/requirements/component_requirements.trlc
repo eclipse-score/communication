@@ -53,6 +53,14 @@ ScoreReq.CompReq OpenObjectOfRequestedName {
     version = 1
 }
 
+ScoreReq.CompReq GetPathReturnsPathOfObject {
+    description = """For a shared memory object created or opened by name, the shared memory library shall return exactly that name as its path,
+    and for an anonymous shared memory object, it shall return no path."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1, MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
 ScoreReq.CompReq CreateObjectOfRequestedName {
     description = """When Create is called for a name that is not contained in the process-local registry, the shared memory library shall create
     the shared memory object of exactly that name."""
@@ -304,6 +312,13 @@ ScoreReq.CompReq RejectObjectOfUnexpectedCreator {
 ScoreReq.CompReq DetermineCreatorFromObjectOwner {
     description = """For a shared memory object in system memory, the shared memory library shall take the owner user ID reported by the operating system
     as the user ID of its creator."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreatorVerification@1]
+    version = 1
+}
+
+ScoreReq.CompReq GetOwnerUidReturnsCreatorUid {
+    description = "The shared memory library shall return the determined creator UID of a shared memory object as its owner UID."
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_CreatorVerification@1]
     version = 1

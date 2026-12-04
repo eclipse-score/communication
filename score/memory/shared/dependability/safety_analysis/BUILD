@@ -23,8 +23,8 @@ load(
 filegroup(
     name = "fta_files",
     srcs = [
-        "FTA_CreateOpenShmObject_DoesNotHandleBoundsMechanismCorrectly.puml",
         "FTA_CreateOpenShmObject_DoesNotHandleLockFileMechanismCorrectly.puml",
+        "FTA_CreateOpenShmObject_ResourceNotCorrectlyRegistered.puml",
         "FTA_CreateOrOpenShmObject_ExecutesInitializerIncorrectly.puml",
         "FTA_CreateShmObject_LossOfFunction.puml",
         "FTA_CreateShmObject_OverwritesExistingShmObject.puml",
@@ -41,6 +41,8 @@ filegroup(
         "FTA_SharedMemoryResource_AllocatesUnalignedMemory.puml",
         "FTA_SharedMemoryResource_FailsToAllocateAvailableMemory.puml",
         "FTA_SharedMemoryResource_ProvidesProxyOfOtherResource.puml",
+        "FTA_SharedMemoryResource_ReturnsWrongOwnerUid.puml",
+        "FTA_SharedMemoryResource_ReturnsWrongPath.puml",
     ],
 )
 

@@ -18,9 +18,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object is not created although it can be created", "MemoryShared.CreateShmObjectLossOfFunction")
+$FailureMode("shm-object is not created although it can be created", "MemoryShared.CreateRejectsValidRequest")
 
-$OrGate("Gate1", "MemoryShared.CreateShmObjectLossOfFunction")
+$OrGate("Gate1", "MemoryShared.CreateRejectsValidRequest")
 $RootCause("Library rejects or fails to create a shm-object that can be created", "ShmObjectCreateValidRequestRejected", "Gate1")
 $RootCause("Operating system fails to create or map the shm-object", "ShmObjectCreateOsFailure", "Gate1")
 $RootCause("Stale creation lock or shm-object of a previous run blocks the creation", "ShmObjectCreateBlockedByStaleArtefacts", "Gate1")

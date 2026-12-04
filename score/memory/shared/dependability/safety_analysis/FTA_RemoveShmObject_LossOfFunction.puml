@@ -18,9 +18,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object is not unlinked", "MemoryShared.RemoveShmObjectLossOfFunction")
+$FailureMode("shm-object is not unlinked", "MemoryShared.RemoveDoesNotUnlinkObject")
 
-$OrGate("Gate1", "MemoryShared.RemoveShmObjectLossOfFunction")
+$OrGate("Gate1", "MemoryShared.RemoveDoesNotUnlinkObject")
 
 $RootCause("Remove is called in a process that no longer holds a SharedMemoryResource of the shm-object", "ShmObjectRemoveObjectNoLongerRegistered", "Gate1")
 $RootCause("Library does not request unlinking of the registered shm-object", "ShmObjectRemoveUnlinkNotRequested", "Gate1")

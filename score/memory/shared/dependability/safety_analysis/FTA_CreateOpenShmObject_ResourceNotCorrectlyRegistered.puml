@@ -18,9 +18,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Memory-bounds mechanism of the shm-object not handled correctly", "MemoryShared.SharedMemoryBoundsMechanismHandledIncorrectly")
+$FailureMode("SharedMemoryResource not correctly registered", "MemoryShared.SharedMemoryResourceNotCorrectlyRegistered")
 
-$OrGate("Gate1", "MemoryShared.SharedMemoryBoundsMechanismHandledIncorrectly")
+$OrGate("Gate1", "MemoryShared.SharedMemoryResourceNotCorrectlyRegistered")
 
 $IntermediateEvent("Wrong bounds are registered for the shm-object", "MemoryShared.ShmObjectRegisteredBoundsIncorrect", "Gate1")
 $RootCause("Memory bounds not registered at all", "ShmObjectBoundsNotRegistered", "Gate1")

@@ -18,9 +18,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Valid shm-object is not opened", "MemoryShared.OpenShmObjectLossOfFunction")
+$FailureMode("Valid shm-object is not opened", "MemoryShared.OpenRejectsValidRequest")
 
-$OrGate("Gate1", "MemoryShared.OpenShmObjectLossOfFunction")
+$OrGate("Gate1", "MemoryShared.OpenRejectsValidRequest")
 
 $RootCause("Library rejects or fails to open a valid shm-object", "ShmObjectOpenValidObjectRejected", "Gate1")
 

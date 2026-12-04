@@ -25,6 +25,7 @@ ScoreReq.RootCauseAssessment SafeOperatingSystem {
         memory_shared_fta.ShmObjectRemovePlatformUnlinksWrongObject,
         memory_shared_fta.ShmObjectRemovePlatformUnlinkFails,
         memory_shared_fta.ShmObjectPlatformReportsIncorrectObjectSize,
+        memory_shared_fta.ShmObjectPlatformReportsIncorrectOwner,
         memory_shared_fta.SharedMemoryResourcePlatformAtomicNotCoherentAcrossProcesses
     ]
     measures    = [MemoryShared.ASR_QnxAsilBQualifiedImplementation@1]
@@ -95,10 +96,10 @@ ScoreReq.RootCauseAssessment ProviderIdentityDetermined {
 
 ScoreReq.RootCauseAssessment ProviderIdentifiedByUserId {
     root_causes = [memory_shared_fta.ShmObjectOpenUnexpectedProviderUnderUid]
-    measures    = []
+    measures    = [MemoryShared.ProviderUserIdsUnique@1]
     safety      = ScoreReq.Asil.B
-    rationale   = """A provider is identified by its user ID, which is assigned by the platform. A software element running under the user ID of an allowed provider
-    cannot be distinguished from it by the library, so this is outside the library."""
+    rationale   = """A provider is identified by its user ID, which is assigned by the platform; the AoU ensures that no software element
+    other than an expected provider runs under the user ID of an expected provider."""
     version     = 1
 }
 
@@ -232,9 +233,10 @@ ScoreReq.RootCauseAssessment OpenAppliesRequestedAccessMode {
 
 ScoreReq.RootCauseAssessment AccessModeBoundaryIsTheProcess {
     root_causes = [memory_shared_fta.ShmObjectOpenReusedObjectWithWriteAccess]
-    measures    = []
+    measures    = [MemoryShared.ReuseAlreadyOpenedObject@1, MemoryShared.ReadOnlyAccessAppliesPerProcess@1]
     safety      = ScoreReq.Asil.B
-    rationale   = "Memory access rights are enforced per process; a process that already maps the object read-write gains no additional access by being returned that mapping, as specified by ReuseAlreadyOpenedObject."
+    rationale   = """Memory access rights are enforced per process, and the component requirement specifies that an object already opened in the process
+    is returned with the access it was first opened with; the AoU excludes using the access mode for freedom from interference within a process."""
     version     = 1
 }
 
@@ -332,6 +334,27 @@ ScoreReq.RootCauseAssessment SharedMemoryResourceAllocationFailureIsSafeSilent {
     measures    = [MemoryShared.TerminateIfAllocationDoesNotFit@1, MemoryShared.TerminateAfterBoundedAllocationRetries@1, MemoryShared.ASR_SafeState@1]
     safety      = ScoreReq.Asil.QM
     rationale   = "Component requirements derived from the safe-silent safe state ensure that both causes lead to process termination without returning memory."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourcePathReturned {
+    root_causes = [memory_shared_fta.SharedMemoryResourceReturnedPathIncorrect]
+    measures    = [MemoryShared.GetPathReturnsPathOfObject@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "A component requirement and its tests ensure that the returned path exactly matches the name with which the shared memory object was created or opened, and that no path is returned for an anonymous one."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SharedMemoryResourceOwnerUidReturned {
+    root_causes = [memory_shared_fta.SharedMemoryResourceReturnedOwnerUidIncorrect]
+    measures    = [
+        MemoryShared.GetOwnerUidReturnsCreatorUid@1,
+        MemoryShared.DetermineCreatorFromObjectOwner@1,
+        MemoryShared.DetermineCreatorOfTypedMemoryObjectViaProvider@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements and their tests ensure that the creator UID is determined from the object owner reported by the operating system or, 
+    for typed memory, via the typed memory provider, and that the determined UID is returned as the owner UID."""
     version     = 1
 }
 
