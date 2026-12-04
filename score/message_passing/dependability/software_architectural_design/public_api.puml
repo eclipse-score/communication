@@ -13,89 +13,142 @@
 
 @startuml
 
+' Abstract public contract: C++ ownership and storage are described in notes.
+' Constructors retain their names; other special members are not operations here.
+' Invoke models a callable's operator(), not an additional C++ virtual method.
+
 namespace score::message_passing {
 
     class Engine {
-        +Engine(memory_resource, logger)
+        +Engine(in memory_resource : MemoryResource, in logger : LoggingCallback)
     }
 
     interface IClientFactory {
-        +Create()
+        +Create(in protocol_config : ServiceProtocolConfig, in client_config : ClientConfig) : IClientConnection
     }
 
     class ClientFactory {
-        +ClientFactory(memory_resource)
-        +ClientFactory(shared_ptr<Engine>)
-        +GetEngine()
+        +ClientFactory(in memory_resource : MemoryResource)
+        +ClientFactory(in engine : Engine)
+        +GetEngine() : Engine
     }
 
     interface "IClientConnection::StateCallback" as StateCallback <<callback>> {
-        +operator()(state: State): void
+        +Invoke(in state : State)
     }
 
     interface "IClientConnection::NotifyCallback" as NotifyCallback <<callback>> {
-        +operator()(message: span<const uint8_t>): void
+        +Invoke(in message : Message)
     }
 
     interface "IClientConnection::ReplyCallback" as ReplyCallback <<callback>> {
-        +operator()(message_expected: expected<span<const uint8_t>, Error>): void
+        +Invoke(in message_expected : Result<Message>)
     }
 
-    note bottom of StateCallback : <<callback>> models a user-provided callable type alias,\nnot an additional C++ virtual interface.\noperator() describes the invocation contract.
+    note bottom of StateCallback : <<callback>> models a user-provided callable type alias,\nnot an additional C++ virtual interface.\nInvoke describes the invocation contract.
 
     interface IClientConnection {
-        +Start(state_callback: StateCallback, notify_callback: NotifyCallback)
+        +Start(in state_callback : StateCallback, in notify_callback : NotifyCallback)
         +Restart()
         +Stop()
-        +GetState()
-        +GetStopReason()
-        +Send()
-        +SendWaitReply()
-        +SendWithCallback(message: span<const uint8_t>, callback: ReplyCallback): expected_blank<Error>
+        +GetState() : State
+        +GetStopReason() : StopReason
+        +Send(in message : Message) : Result
+        +SendWaitReply(in message : Message, inout reply : Message) : Result<Message>
+        +SendWithCallback(in message : Message, in callback : ReplyCallback) : Result
     }
 
     interface IServerFactory {
-        +Create()
+        +Create(in protocol_config : ServiceProtocolConfig, in server_config : ServerConfig) : IServer
     }
 
     class ServerFactory {
-        +ServerFactory(memory_resource)
-        +ServerFactory(shared_ptr<Engine>)
-        +GetEngine()
+        +ServerFactory(in memory_resource : MemoryResource)
+        +ServerFactory(in engine : Engine)
+        +GetEngine() : Engine
     }
 
     interface ConnectCallback <<callback>> {
-        +operator()(connection: IServerConnection&): expected<UserData, Error>
+        +Invoke(in connection : IServerConnection) : Result<UserData>
     }
 
     interface DisconnectCallback <<callback>> {
-        +operator()(connection: IServerConnection&): void
+        +Invoke(in connection : IServerConnection)
     }
 
     interface MessageCallback <<callback>> {
-        +operator()(connection: IServerConnection&, message: span<const uint8_t>): expected_blank<Error>
+        +Invoke(in connection : IServerConnection, in message : Message) : Result
     }
 
     interface IServer {
-        +StartListening(connect_callback: ConnectCallback, disconnect_callback: DisconnectCallback, sent_callback: MessageCallback, sent_with_reply_callback: MessageCallback): expected_blank<Error>
+        +StartListening(in connect_callback : ConnectCallback, in disconnect_callback : DisconnectCallback, in sent_callback : MessageCallback, in sent_with_reply_callback : MessageCallback) : Result
         +StopListening()
     }
 
     note bottom of IServer : StartListening's last three callbacks default to empty.\nFor each connection, non-connect callbacks are replaced by\nIConnectionHandler methods when ConnectCallback returns a handler in UserData.
 
     interface IServerConnection {
-        +GetClientIdentity()
-        +GetUserData()
-        +Reply(message: span<const uint8_t>): expected_blank<Error>
-        +Notify()
+        +GetClientIdentity() : ClientIdentity
+        +GetUserData() : UserData
+        +Reply(in message : Message) : Result
+        +Notify(in message : Message) : Result
         +RequestDisconnect()
     }
 
     interface IConnectionHandler <<user_provided>> {
-        +OnMessageSent(connection: IServerConnection&, message: span<const uint8_t>): expected_blank<Error>
-        +OnMessageSentWithReply(connection: IServerConnection&, message: span<const uint8_t>): expected_blank<Error>
-        +OnDisconnect(connection: IServerConnection&): void
+        +OnMessageSent(in connection : IServerConnection, in message : Message) : Result
+        +OnMessageSentWithReply(in connection : IServerConnection, in message : Message) : Result
+        +OnDisconnect(in connection : IServerConnection)
     }
+
+    note bottom of IClientFactory : Create transfers exclusive ownership of the client to the caller.\nIServerFactory::Create does the same for the listening server.
+    note bottom of ClientFactory : Both factory classes are platform aliases, as is Engine.\nThe memory-resource constructor creates an engine; the Engine constructor\nand GetEngine share engine ownership. An omitted resource uses the default allocator.\nEngine's logger defaults to the standard error logger.\nEngine, factories, connections, servers and handlers are not copyable or movable.
+    note bottom of IClientConnection : Destroy only in kStopped; lifecycle and callback ordering are shown\nin the dynamic views. SendWaitReply writes into the caller's reply buffer\nand returns a read-only view trimmed to the received size.
+    note bottom of IServerConnection : Connections are library-owned; callback parameters borrow the connection.\nGetClientIdentity returns a borrowed read-only identity.\nGetUserData exposes the connection's mutable context, not a copy.
+
+    enum "IClientConnection::State" as State {
+        kStarting
+        kReady
+        kStopping
+        kStopped
+    }
+
+    enum "IClientConnection::StopReason" as StopReason {
+        kNone
+        kInit
+        kUserRequested
+        kPermission
+        kClosedByPeer
+        kIoError
+        kShutdown
+    }
+
+    class Message <<datatype>>
+    note bottom of Message : Non-owning view of a contiguous byte sequence (C++ span).\nAn in parameter is read-only; inout designates writable caller storage.\nThis abstraction does not copy or extend the lifetime of the bytes.
+
+    class "Result<T>" as Result <<datatype>>
+    note bottom of Result : Fallible result: a value of T or score::os::Error (C++ expected).\nResult without a value denotes expected_blank<Error>.
+
+    class ServiceProtocolConfig <<datatype>>
+    note bottom of ServiceProtocolConfig : Service identifier and maximum send, reply and notification sizes.
+
+    class "IClientFactory::ClientConfig" as ClientConfig <<datatype>>
+    note bottom of ClientConfig : Async-reply and send-queue bounds, delivery ordering,\nbackground transmission and first-connect configuration.
+
+    class "IServerFactory::ServerConfig" as ServerConfig <<datatype>>
+    note bottom of ServerConfig : Server send/notification bounds and connection preallocation configuration.
+
+    class ClientIdentity <<datatype>>
+    note bottom of ClientIdentity : Client process, user and group identifiers.
+
+    class UserData <<datatype>>
+    note bottom of UserData : Per-connection context: an opaque pointer, an integer,\nor an exclusively owned IConnectionHandler (C++ variant).
+
+    class MemoryResource <<datatype>>
+    note bottom of MemoryResource : Externally owned C++ polymorphic memory resource.
+
+    class LoggingCallback <<datatype>>
+    note bottom of LoggingCallback : User-supplied logging sink; its signature is outside this IPC view.
 
     IClientFactory ..> IClientConnection : creates
     IClientConnection ..> StateCallback : invokes
