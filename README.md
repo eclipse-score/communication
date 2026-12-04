@@ -52,6 +52,8 @@ This provides zero-copy, shared-memory based inter-process communication (IPC) i
 ### Prerequisites
 
 - **C++ Compiler**: GCC 12+ or Clang with C++17 support
+  - **Linked Libraries**:
+    - `glibc >= 2.34` (Linux only)
 - **Build System**: 8.6 <= Bazel < 9.x (only with Bzlmod)
 - **Operating System**: Linux (Ubuntu 24.04+) or QNX
 - **Virtualization**: Docker with user permissions or rootless mode
