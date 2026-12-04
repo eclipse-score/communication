@@ -19,13 +19,14 @@
 #include "score/mw/com/runtime.h"
 #include "score/mw/com/types.h"
 #include "score/mw/log/logging.h"
-#include "score/mw/log/recorder_mock.h"
+#include "score/mw/log/recorder.h"
 
 #include <gtest/gtest.h>
 
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -54,6 +55,175 @@ FakeUdpTransport& UdpTransport()
     return transport;
 }
 
+class RxDropRecorder final : public score::mw::log::Recorder
+{
+  public:
+    static RxDropRecorder& Instance() noexcept
+    {
+        static RxDropRecorder recorder{};
+        return recorder;
+    }
+
+    void BeginCapture() noexcept
+    {
+        capturing_.store(false, std::memory_order_release);
+        warnings_.store(0U, std::memory_order_relaxed);
+        errors_.store(0U, std::memory_order_relaxed);
+        zero_suppressed_.store(0U, std::memory_order_relaxed);
+        oversized_payloads_.store(0U, std::memory_order_relaxed);
+        unexpected_values_.store(0U, std::memory_order_relaxed);
+        capturing_.store(true, std::memory_order_release);
+    }
+
+    void EndCapture() noexcept
+    {
+        capturing_.store(false, std::memory_order_release);
+    }
+
+    std::size_t Warnings() const noexcept
+    {
+        return warnings_.load(std::memory_order_acquire);
+    }
+
+    std::size_t Errors() const noexcept
+    {
+        return errors_.load(std::memory_order_acquire);
+    }
+
+    std::size_t ZeroSuppressed() const noexcept
+    {
+        return zero_suppressed_.load(std::memory_order_acquire);
+    }
+
+    std::size_t OversizedPayloads() const noexcept
+    {
+        return oversized_payloads_.load(std::memory_order_acquire);
+    }
+
+    std::size_t UnexpectedValues() const noexcept
+    {
+        return unexpected_values_.load(std::memory_order_acquire);
+    }
+
+    score::cpp::optional<score::mw::log::SlotHandle> StartRecord(
+        const std::string_view context_id, const score::mw::log::LogLevel log_level) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        record = RecordState{};
+        if (!capturing_.load(std::memory_order_acquire) || (context_id != "SRTM"))
+        {
+            return score::cpp::nullopt;
+        }
+        record.active = true;
+        record.log_level = log_level;
+        return Handle();
+    }
+
+    void StopRecord(const score::mw::log::SlotHandle&) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        if (record.active && record.is_rx_drop && capturing_.load(std::memory_order_acquire))
+        {
+            if (record.log_level == score::mw::log::LogLevel::kWarn)
+            {
+                warnings_.fetch_add(1U, std::memory_order_relaxed);
+            }
+            else if (record.log_level == score::mw::log::LogLevel::kError)
+            {
+                errors_.fetch_add(1U, std::memory_order_relaxed);
+            }
+        }
+        record = RecordState{};
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const bool) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint8_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int8_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint16_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int16_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint32_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int32_t) noexcept override {}
+
+    void Log(const score::mw::log::SlotHandle& handle, const std::uint64_t value) noexcept override
+    {
+        const RecordState& record = CurrentRecord();
+        if (!record.active || !record.is_rx_drop || !capturing_.load(std::memory_order_acquire) ||
+            (handle != Handle()))
+        {
+            return;
+        }
+        if (value == 0U)
+        {
+            zero_suppressed_.fetch_add(1U, std::memory_order_relaxed);
+        }
+        else if (value == (static_cast<std::uint64_t>(score::someip::routing_module::kMaxPayloadSize) + 1U))
+        {
+            oversized_payloads_.fetch_add(1U, std::memory_order_relaxed);
+        }
+        else
+        {
+            unexpected_values_.fetch_add(1U, std::memory_order_relaxed);
+        }
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const std::int64_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const float) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const double) noexcept override {}
+
+    void Log(const score::mw::log::SlotHandle& handle, const std::string_view value) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        if (record.active && (handle == Handle()) &&
+            ((value == "Notification of service") || (value == "SOME/IP message of service")))
+        {
+            record.is_rx_drop = true;
+        }
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex8) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex16) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex32) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex64) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin8) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin16) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin32) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin64) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogRawBuffer) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogSlog2Message) noexcept override {}
+
+    bool IsLogEnabled(const score::mw::log::LogLevel&, const std::string_view) const noexcept override
+    {
+        return true;
+    }
+
+  private:
+    struct RecordState
+    {
+        bool active{false};
+        bool is_rx_drop{false};
+        score::mw::log::LogLevel log_level{score::mw::log::LogLevel::kInfo};
+    };
+
+    static RecordState& CurrentRecord() noexcept
+    {
+        static thread_local RecordState record{};
+        return record;
+    }
+
+    static const score::mw::log::SlotHandle& Handle() noexcept
+    {
+        static const score::mw::log::SlotHandle handle{42U};
+        return handle;
+    }
+
+    std::atomic<bool> capturing_{false};
+    std::atomic<std::size_t> warnings_{0U};
+    std::atomic<std::size_t> errors_{0U};
+    std::atomic<std::size_t> zero_suppressed_{0U};
+    std::atomic<std::size_t> oversized_payloads_{0U};
+    std::atomic<std::size_t> unexpected_values_{0U};
+};
+
 }  // namespace
 
 extern "C" void someip_routing_log(someip_log_severity, const char*) {}
@@ -61,6 +231,10 @@ extern "C" void someip_routing_log(someip_log_severity, const char*) {}
 /// Test doubles of the platform transport; a received packet is a std::vector<std::uint8_t> here.
 extern "C" int someip_transport_open_udp_socket(const unsigned short port, someip_transport_socket** const socket)
 {
+    if (socket != nullptr)
+    {
+        *socket = nullptr;
+    }
     if (UdpTransport().open_error != 0)
     {
         return UdpTransport().open_error;
@@ -314,6 +488,7 @@ class RxHandlerTest : public ::testing::Test
     static void SetUpTestSuite()
     {
         static const bool initialized = []() {
+            score::mw::log::SetLogRecorder(&RxDropRecorder::Instance());
             score::mw::com::runtime::InitializeRuntime(
                 score::mw::com::runtime::RuntimeConfiguration{score::filesystem::Path{WriteLolaConfig()}});
             return true;
@@ -642,17 +817,8 @@ TEST_F(RxHandlerReceiveTest, LimitsEachDropReasonIndependently)
           "a subscribed event and fixed per-reason RX drop log limiters",
           "bursts of notifications with different drop reasons are received",
           "one warning or error is logged per reason and no sample is forwarded");
-    ::testing::NiceMock<score::mw::log::RecorderMock> recorder{};
-    const score::mw::log::SlotHandle handle{42};
-    EXPECT_CALL(recorder, StartRecord("SRTM", score::mw::log::LogLevel::kWarn))
-        .Times(4)
-        .WillRepeatedly(::testing::Return(handle));
-    EXPECT_CALL(recorder, StartRecord("SRTM", score::mw::log::LogLevel::kError))
-        .Times(1)
-        .WillRepeatedly(::testing::Return(handle));
-    EXPECT_CALL(recorder, LogUint64(handle, 0U)).Times(7);
-    EXPECT_CALL(recorder, LogUint64(handle, kMaxPayloadSize + 1U)).Times(1);
-    score::mw::log::SetLogRecorder(&recorder);
+    auto& recorder = RxDropRecorder::Instance();
+    recorder.BeginCapture();
 
     const auto unmatched = Datagram(Notification{static_cast<std::uint16_t>(Service() + 1U), kEvent, {}});
     const auto response = Datagram(Notification{Service(), kEvent, {}, 0x1234U, 0x03U, 0x80U});
@@ -667,7 +833,12 @@ TEST_F(RxHandlerReceiveTest, LimitsEachDropReasonIndependently)
         handler_.OnUdpDatagram(kUdpLocalPort, kUdpSender, Reader(unsubscribed));
         handler_.OnUdpDatagram(kUdpLocalPort, kUdpSender, Reader(oversized));
     }
-    score::mw::log::SetLogRecorder(nullptr);
+    recorder.EndCapture();
+    EXPECT_EQ(recorder.Warnings(), 4U);
+    EXPECT_EQ(recorder.Errors(), 1U);
+    EXPECT_EQ(recorder.ZeroSuppressed(), 7U);
+    EXPECT_EQ(recorder.OversizedPayloads(), 1U);
+    EXPECT_EQ(recorder.UnexpectedValues(), 0U);
     EXPECT_TRUE(subscriber_->Receive().empty());
 }
 
