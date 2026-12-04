@@ -21,21 +21,11 @@ namespace
 {
 
 template <typename T>
-// Suppress "AUTOSAR C++14 A9-5-1" rule finding: "Unions shall not be used.".
-// coverity[autosar_cpp14_a9_5_1_violation: FALSE]. False positive: no any union in the following line. (Ticket-219101)
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: namespace-scoped function, not a global (Ticket-234468)
 auto ValueOrTerminate(const score::cpp::expected<T, score::os::Error> expected, const std::string_view error_text) -> T
 {
     if (!expected.has_value())
     {
-        std::cerr << "DispatchThreadRunner: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "DispatchThreadRunner: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
     return expected.value();
@@ -47,14 +37,7 @@ void IfUnexpectedTerminate(const score::cpp::expected<T, score::os::Error> expec
 {
     if (!expected.has_value())
     {
-        std::cerr << "DispatchThreadRunner: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "DispatchThreadRunner: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
 }
@@ -161,8 +144,6 @@ void DispatchThreadRunner::RunOnThread() noexcept
 // which provides parameters as raw pointers.
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int DispatchThreadRunner::QuitPulseCallback(message_context_t* /*ctp*/,
                                             int /*code*/,
                                             unsigned /*flags*/,
