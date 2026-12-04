@@ -16,7 +16,7 @@ title "LoLa Field Set and Get Sequence"
 hide footbox
 
 actor "ProxyExternalEndpoint" as ProxyProcess
-participant "mw_com::mw_com_component::binding_independent::service_instance_identifiers" as service_instance_identifiers
+participant "mw_com::mw_com_component::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::mw_com_component::binding_independent::proxy_and_service_elements" as proxy_and_service_elements
 participant "mw_com::mw_com_component::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::mw_com_component::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements

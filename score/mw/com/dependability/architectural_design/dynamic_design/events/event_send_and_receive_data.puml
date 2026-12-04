@@ -16,7 +16,7 @@ title "Event Send and Receive Data Flow"
 hide footbox
 
 actor "SkeletonExternalEndpoint" as SkeletonProcess
-participant "mw_com::mw_com_component::binding_independent::service_instance_identifiers" as service_instance_identifiers
+participant "mw_com::mw_com_component::service_instance_identifiers" as service_instance_identifiers
 participant "mw_com::mw_com_component::binding_independent::skeleton_and_service_elements" as skeleton_and_service_elements
 participant "mw_com::mw_com_component::lola_binding::skeleton_and_service_elements" as lola_skeleton_and_service_elements
 participant "mw_com::mw_com_component::binding_independent::sample_management_pointers" as sample_management_pointers
