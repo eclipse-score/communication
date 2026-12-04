@@ -82,8 +82,8 @@ namespace score::mw::com {
           * Ownership: copyable and movable.
         end note
 
-        class "FindServiceHandler<ServiceHandleType>" as mw_com_binding_independent_service_discovery_FindServiceHandler <<callback>> {
-            +Invoke(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
+        interface "FindServiceHandler<ServiceHandleType>" as mw_com_binding_independent_service_discovery_FindServiceHandler <<callback>> {
+            +operator()(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
         }
 
         class "ServiceHandleContainer<ServiceHandleType>" as mw_com_binding_independent_service_discovery_ServiceHandleContainer <<datatype>>
@@ -185,7 +185,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::proxy_and_service_elements <<unit>> {
 
-        class "Proxy<Interface>" as mw_com_binding_independent_proxy_and_service_elements_Proxy {
+        interface "Proxy<Interface>" as mw_com_binding_independent_proxy_and_service_elements_Proxy {
             +Create(in handle : HandleType) : Result<Proxy>
             +FindService(in specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
             +StartFindService(in handler : FindServiceHandler, in specifier : InstanceSpecifier) : Result<FindServiceHandle>
@@ -199,7 +199,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyEvent<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyEvent {
+        interface "ProxyEvent<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyEvent {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -211,7 +211,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyFieldWithNotifier<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithNotifier {
+        interface "ProxyFieldWithNotifier<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithNotifier {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -273,12 +273,12 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "EventReceiveHandler" as mw_com_binding_independent_proxy_and_service_elements_EventReceiveHandler <<callback>> {
-            +Invoke()
+        interface "EventReceiveHandler" as mw_com_binding_independent_proxy_and_service_elements_EventReceiveHandler <<callback>> {
+            +operator()()
         }
 
-        class "SampleReceiver<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_SampleReceiver <<callback>> {
-            +Invoke(in sample : SamplePtr)
+        interface "SampleReceiver<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_SampleReceiver <<callback>> {
+            +operator()(in sample : SamplePtr)
         }
 
         class "WithGetter" as mw_com_binding_independent_proxy_and_service_elements_WithGetter <<tag>>
@@ -345,7 +345,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonFieldWithSetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithSetter {
+        interface "SkeletonFieldWithSetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithSetter {
             +Allocate() : Result<SampleAllocateePtr>
             +Update(in sample : SampleAllocateePtr) : Result
             +RegisterSetHandler(in handler : SetHandler) : Result
@@ -355,7 +355,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonMethod<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonMethod {
+        interface "SkeletonMethod<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonMethod {
             +RegisterHandler(in handler : MethodHandler) : Result
         }
 
@@ -363,12 +363,12 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SetHandler<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SetHandler <<callback>> {
-            +Invoke(inout new_value : FieldType)
+        interface "SetHandler<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SetHandler <<callback>> {
+            +operator()(inout new_value : FieldType)
         }
 
-        class "MethodHandler<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_MethodHandler <<callback>> {
-            +Invoke(out return_value : ReturnType, in args : ArgTypes[1..*])
+        interface "MethodHandler<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_MethodHandler <<callback>> {
+            +operator()(out return_value : ReturnType, in args : ArgTypes[1..*])
         }
 
         note bottom of mw_com_binding_independent_skeleton_and_service_elements_MethodHandler
@@ -396,7 +396,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::generic_proxy_and_service_elements <<unit>> {
 
-        class "GenericProxy" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxy {
+        interface "GenericProxy" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxy {
             +Create(in handle : HandleType) : Result<GenericProxy>
             +FindService(in specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
             +StartFindService(in handler : FindServiceHandler, in specifier : InstanceSpecifier) : Result<FindServiceHandle>
@@ -407,7 +407,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "GenericProxyEvent" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxyEvent {
+        interface "GenericProxyEvent" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxyEvent {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -419,8 +419,8 @@ namespace score::mw::com {
           * Ownership: created and owned by GenericProxy; neither copyable nor movable.
         end note
 
-        class "TypeErasedSampleReceiver" as mw_com_binding_independent_generic_proxy_and_service_elements_TypeErasedSampleReceiver <<callback>> {
-            +Invoke(in sample : TypeErasedSamplePtr)
+        interface "TypeErasedSampleReceiver" as mw_com_binding_independent_generic_proxy_and_service_elements_TypeErasedSampleReceiver <<callback>> {
+            +operator()(in sample : TypeErasedSamplePtr)
         }
 
         ' --- relationships inside generic_proxy_and_service_elements ---

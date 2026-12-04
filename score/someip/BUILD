@@ -11,7 +11,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
+
+component(
+    name = "sd_control",
+    components = [":sd_control_protocol"],
+    design_name = "SDControl",
+    requirements = [],
+    target_compatible_with = ["@platforms//os:linux"],
+    tests = [],
+    visibility = ["//score/someip/dependability:__pkg__"],
+)
 
 unit(
     name = "sd_control_protocol",

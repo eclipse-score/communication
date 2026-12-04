@@ -1300,8 +1300,8 @@
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/1.0.2/MODULE.bazel": "e70f396375b9d612b4f41ebceff7f18f68ab423b14625c138a354cc01bc62a10",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/1.1.2/MODULE.bazel": "56d08309931cfad67c2b6691207bb5f761a3946830d620c630d2436630e6b499",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/1.3.1/MODULE.bazel": "4ce18de0fdfb447ba750b98febb24e12471862cbbd5d08f5f683f27886767367",
-    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/3.1.0/MODULE.bazel": "6d318029159d180b7f12ae7ae5eaee12c7df2294c97431bc7d5449cad5292ebd",
-    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/3.1.0/source.json": "22060811d06180fec93a45f2628b74c149ea8554a78b060edea9a66389d3bc8d",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/3.2.1/MODULE.bazel": "e0224681583e13253cd43d69828b80dd30dcf197c8e7c1ceabe7bcd512fc9129",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tooling/3.2.1/source.json": "faf04b3b57e6b010f3bf01eefa2dc33454583478a14dbc2b09236d8b8c0bea77",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tools/0.0.3/MODULE.bazel": "69f441bf28d938de2b6aef61ec91e65633f8ea908d2527e6f5a424895c9ac388",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tools/0.0.4/MODULE.bazel": "36cd2ba63acec9de0e0c64d1bfba0eb0c1f3d292c4fd7f3d386e1858bb4a0709",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_tools/0.0.5/MODULE.bazel": "1be972f72780984c4ab3c34d0903a381ba9aefbb9fd3d19fdb41f382ac9ff835",
@@ -1904,7 +1904,7 @@
     "@@rules_distroless+//apt:extensions.bzl%apt": {
       "general": {
         "bzlTransitiveDigest": "tpMdhRsrVVl56cpZirFKhgdOvYc/pG89fOC2YYogv2A=",
-        "usagesDigest": "oGXqciH2f+WPkiXH11dk9Nb6f4s0SCuzbNWVYKrcTiU=",
+        "usagesDigest": "bny5XtRyCgPQtjULdEVrVKUyQhl28JMMkQuttIseWjw=",
         "recordedInputs": [
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
           "REPO_MAPPING:bazel_features+,bazel_features_version bazel_features++version_extension+bazel_features_version",
@@ -1915,8 +1915,8 @@
           "REPO_MAPPING:rules_distroless+,yq_linux_amd64 yq.bzl++yq+yq_linux_amd64",
           "FILE:@@//third_party/ubuntu24_04_sysroot/manifest.yaml 5c98cb78be7b9ab962fa9a51edff83216a6114fbc58c5a950ffad030566e3747",
           "FILE:@@//third_party/ubuntu24_04_integration_testing/manifest.yaml f5af4aaa12376117640ba0046a5aa299a8b90ffda3d9d2f9165fc51b213fa087",
-          "FILE:@@score_tooling+//third_party/docs_runtime/manifest.yaml 5baea8ba900921427f58afa7ac5306c05cf5ab5c1549517e8ef21420e8f05f08",
-          "FILE:@@score_tooling+//third_party/tooling_sysroot/manifest.yaml 0049d2fe494ca2f2d8fb07bd78fda8b13631b6b2edea6a21224fdf8b1fe6f3be"
+          "FILE:@@score_tooling+//third_party/docs_runtime/manifest.yaml e180aebb47b300f0e00e2cf96b1e5fcd2c18159de6cb43c1d8709786935b52a9",
+          "FILE:@@score_tooling+//third_party/tooling_sysroot/manifest.yaml 53c40450b055a3bf1c60466eb2f3ee29b255b82fc087491a7f388fd776726f36"
         ],
         "generatedRepoSpecs": {
           "ubuntu24_04_sysroot_base-files_13ubuntu10.4_amd64": {
@@ -5353,7 +5353,7 @@
     "@@score_tooling+//bazel/rules/rules_score/private:lobster_capabilities.bzl%lobster_capabilities": {
       "general": {
         "bzlTransitiveDigest": "wyEBxCg5jli01vkqV+H6J7B2wzZ1RFF1sSdM5ZmGYWU=",
-        "usagesDigest": "oI5THHGldE1T05l63t/ou8pu2M52PW8xpiFna3hhUEk=",
+        "usagesDigest": "bdE/hpQGeE/dLCqVu8U0a5o5lSkkgTr6r5BZh1nTFpI=",
         "recordedInputs": [
           "REPO_MAPPING:score_tooling+,lobster lobster+"
         ],
