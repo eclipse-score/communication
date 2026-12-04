@@ -14,7 +14,9 @@
 
 package someip <<SEooC>> {
 
-  component SDControlProtocol <<unit>>
+  component SDControl <<component>> {
+    component SDControlProtocol <<unit>>
+  }
   component RoutingControlProtocol <<component>> {
     component RoutingControlCodec <<unit>>
   }
@@ -24,7 +26,7 @@ package someip <<SEooC>> {
   interface routing_control_protocol
 
   RoutingControlProtocol -u- routing_control_protocol
-  SDControlProtocol -d- sd_protocol
+  SDControl -d- sd_protocol
 
   component SDDaemon <<component>> {
     component ServiceManager <<unit>>

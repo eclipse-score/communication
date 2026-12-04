@@ -118,8 +118,8 @@ dependable_element   (SEooC — complete Safety Element out of Context)
 
 Two rules:
 
-- A `unit` must always be wrapped in a `component` — it cannot sit directly under
-  `dependable_element`.
+- A `unit` must always be wrapped in a `component`. A unit directly under `dependable_element`
+  (or a `<<unit>>` directly under `<<SEooC>>`) is an error.
 - A `component` may nest: it can contain other components as well as units, to arbitrary depth.
 
 ---
@@ -325,13 +325,42 @@ Full guide: `validation/core/docs/specifications/sequence_design.md`.
   change the kind of the following messages.
 - Actor to SEooC: the method shall be declared on a public API interface the element provides (`)-`).
   Callback (any call from an SEooC element to an actor): the label shall name a public API interface
-  the element requires (`-(`) or one of its methods. Without component context the whole public API
+  the element requires (`-(`), one of its methods, or a callback value name: a public API parameter
+  of a `<<callback>>` interface type, or a value the actor registered earlier in the same diagram
+  (`App -> unit : Register(cb)` then `unit ->> App : cb(a, b)`; same actor, required type, `operator()`
+  argument count; `&cb`, `std::move(cb)`, `std::forward<T>(cb)` also register `cb`; a registered name
+  wins over an interface or method of the same name; registrations stay within one diagram). Without
+  component context the whole public API
   is searched by name. Checked whenever a public API is declared, even without internal API diagrams.
 - A component or SEooC lifeline is a black box: it needs a shared interface with its partner (union of
   its units' interfaces), the method shall be declared on a shared interface, and it never covers the
   interface connection between two units inside it.
 - `actor` / `<<external>>` declared in any sequence diagram applies to that uid in all of them. Such a
   uid shall not name a unit, component or SEooC.
+- **Zoom**: a call `X -> C : op()` into a SEooC, component or unit is refined by a call from the same
+  sender with the same method to a direct child of `C` in another diagram; the call shall be the first
+  call of that diagram. No marker is needed. Every
+  call `C` makes to an element outside it or to its environment shall appear in at least one refining diagram, which shall not use
+  elements outside `C` beyond those partners, nor `C` itself. Close a synchronous zoomed call with
+  `-->`, `return` (after `++` or `activate`) or `deactivate`; an asynchronous one (`->>`) needs no
+  reply
+  (`validation/core/docs/specifications/sequence_refinement.md`). In the docs the call label links to
+  the refining diagram.
+- **Same-level detail**: an entry without calls from its receiver or descendants links to another
+  diagram's first call with the same resolved sender, receiver, non-empty method and call kind if
+  that detail has such a call. Both synchronous windows must close; asynchronous windows need
+  `ref over Receiver : score-window-end` on every path (one-line markers are hidden in the docs).
+  Entries in different cases of one `alt` do not overlap. Automatic matching, also across
+  architectural designs, can link unrelated scenarios. The receiver stays visible; normal sequence/API validation still applies.
+- **Arguments**: when both calls write arguments, zoom and same-level details need the same count and
+  equal arguments (`Mode::kSet` equals `kSet`, `HandleType handle` equals `handle`, but `*p` differs
+  from `p` and `1.5` from `5`); otherwise
+  arguments are not compared. A detail with other arguments is not reported, it just does not refine.
+- **Fragment refinement**: `ref over P1, P2 : arch-ref <diagram>` is refined by the diagram with that
+  `@startuml` name, e.g. one per `alt` case. The diagram (and the diagrams it refers to) shall exist
+  once, stay inside the `ref over` participants and not lead back. If one `alt` case has an
+  `arch-ref`, every case with calls needs one (not checked for an `alt` without `else`). Calls of the
+  referenced diagram count as exits of a zoom window. The box text links to the diagram in the docs.
 
 ---
 
@@ -633,10 +662,13 @@ Additional element-level checks (see [`docs/user_guide/general.rst`](../../../ba
 | **Integrity level** | a `dependable_element` must not `deps` on one with a lower `integrity_level` (D > C > B > A) | violation fails the build |
 
 > **Only `bazel_component` is case-insensitive** — every other validator matches names
-> case-sensitively. Keep diagram names identical to the code/target names.
+> case-sensitively. Keep diagram names identical to the code/target names. Two `<<SEooC>>`/
+> `<<component>>`/`<<unit>>` ids must not differ only in case, nor two ids of any other kind;
+> ids of different kinds may (unit `runtime` next to interface `Runtime` is fine).
 >
-> `maturity = "development"` downgrades scope and coverage violations to warnings; switch back to
-> `"release"` before certification.
+> `maturity = "development"` turns findings into warnings for that target only; set it per
+> `architectural_design`, `unit`, `dependability_analysis` and `dependable_element`. Switch back
+> to `"release"` before certification.
 
 ---
 
