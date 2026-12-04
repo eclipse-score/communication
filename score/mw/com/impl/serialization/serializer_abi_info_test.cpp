@@ -12,9 +12,14 @@
  ********************************************************************************/
 #include "score/mw/com/impl/serialization/serializer_abi_info.h"
 
+#include "score/result/result.h"
+
+#include <score/span.hpp>
+
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string_view>

@@ -54,7 +54,6 @@ cc_library(
     hdrs = ["serializer_abi.h"],
     deps = [
         ":i_serializer",
-        ":serializer_abi_info",
         "@score_baselibs//score/language/safecpp/string_view:zstring_view",
     ],
 )
@@ -73,6 +72,7 @@ cc_library(
     srcs = ["typed_serializer.cpp"],
     hdrs = ["typed_serializer.h"],
     deps = [
+        ":i_serializer",
         ":serializer_deleter",
         ":serializer_errc",
         "@score_baselibs//score/language/futurecpp",
@@ -101,6 +101,7 @@ cc_unit_test(
     srcs = ["serializer_abi_info_test.cpp"],
     deps = [
         ":serializer_abi_info",
+        "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
     ],
 )

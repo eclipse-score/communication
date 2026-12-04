@@ -13,8 +13,8 @@
 #ifndef SCORE_MW_COM_IMPL_SERIALIZATION_TYPED_SERIALIZER_H
 #define SCORE_MW_COM_IMPL_SERIALIZATION_TYPED_SERIALIZER_H
 
+#include "score/mw/com/impl/serialization/i_serializer.h"
 #include "score/mw/com/impl/serialization/serializer_deleter.h"
-#include "score/mw/com/impl/serialization/serializer_errc.h"
 
 #include "score/result/result.h"
 

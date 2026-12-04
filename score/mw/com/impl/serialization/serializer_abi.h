@@ -14,7 +14,6 @@
 #define SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_ABI_H
 
 #include "score/mw/com/impl/serialization/i_serializer.h"
-#include "score/mw/com/impl/serialization/serializer_abi_info.h"
 
 #include "score/language/safecpp/string_view/zstring_view.h"
 

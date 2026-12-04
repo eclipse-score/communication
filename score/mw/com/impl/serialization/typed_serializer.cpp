@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/serialization/typed_serializer.h"
 
+#include "score/mw/com/impl/serialization/serializer_errc.h"
+
 namespace score::mw::com::impl::serialization
 {
 

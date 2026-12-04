@@ -11,6 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include "score/mw/com/impl/serialization/serializer_library.h"
+#include "score/mw/com/impl/serialization/serializer_errc.h"
 
 #include <gtest/gtest.h>
 

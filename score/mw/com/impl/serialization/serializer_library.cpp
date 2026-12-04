@@ -12,6 +12,9 @@
  ********************************************************************************/
 #include "score/mw/com/impl/serialization/serializer_library.h"
 
+#include "score/mw/com/impl/serialization/i_serializer.h"
+#include "score/mw/com/impl/serialization/serializer_errc.h"
+
 #include "score/language/safecpp/string_view/zstring_view.h"
 
 #include <dlfcn.h>

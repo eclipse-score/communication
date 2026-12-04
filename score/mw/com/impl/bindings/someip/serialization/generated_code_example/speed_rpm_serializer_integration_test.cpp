@@ -20,6 +20,7 @@
 
 #include "score/mw/com/impl/bindings/someip/serialization/generated_code_example/speed_rpm.h"
 #include "score/mw/com/impl/serialization/serializer_abi.h"
+#include "score/mw/com/impl/serialization/serializer_abi_info.h"
 #include "score/mw/com/impl/serialization/serializer_errc.h"
 #include "score/mw/com/impl/serialization/serializer_library.h"
 

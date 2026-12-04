@@ -13,11 +13,9 @@
 #ifndef SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_LIBRARY_H
 #define SCORE_MW_COM_IMPL_SERIALIZATION_SERIALIZER_LIBRARY_H
 
-#include "score/mw/com/impl/serialization/i_serializer.h"
 #include "score/mw/com/impl/serialization/serializer_abi.h"
 #include "score/mw/com/impl/serialization/serializer_abi_info.h"
 #include "score/mw/com/impl/serialization/serializer_deleter.h"
-#include "score/mw/com/impl/serialization/serializer_errc.h"
 #include "score/mw/com/impl/serialization/typed_serializer.h"
 
 #include "score/result/result.h"
