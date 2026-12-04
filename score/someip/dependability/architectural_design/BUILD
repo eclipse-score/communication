@@ -19,6 +19,7 @@ architectural_design(
     maturity = "development",
     public_api = [],
     static = [
+        "PEM_Integration_Concept.rst",
         "static_design/overall.puml",
     ],
     visibility = ["//score/someip/dependability:__subpackages__"],
