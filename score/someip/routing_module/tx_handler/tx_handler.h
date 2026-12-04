@@ -16,6 +16,7 @@
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
 #include "score/someip/routing_module/routing_manager/i_routing_command_handler.h"
+#include "score/someip/routing_module/someip_header/someip_message_header.h"
 #include "score/someip/routing_module/udp_transport/log.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
@@ -29,10 +30,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace score::someip::routing_module
 {
@@ -64,7 +63,11 @@ class TxHandler final
   private:
     using ServiceKey = std::pair<std::uint16_t, std::uint16_t>;
 
+    using HeaderBytes = std::array<std::uint8_t, kSomeipHeaderSize>;
+
     static constexpr std::size_t kTxMaxSampleCount{3U};
+    // TODO: take the limit from the deployment.
+    static constexpr std::size_t kTxMaxSubscriberCount{1U};
 
     enum class LogReason : std::size_t
     {
@@ -77,15 +80,32 @@ class TxHandler final
         kCount,
     };
 
-    struct EndpointLess
+    struct SendContext
     {
-        bool operator()(const Endpoint& lhs, const Endpoint& rhs) const noexcept;
+        SendContext() noexcept;
+
+        someip_payload_release_context release_context;
+        std::atomic<bool> in_use{false};
+    };
+
+    struct SampleLease
+    {
+        bool IsIdle() const noexcept;
+        SendContext* FindFreeSendContext() noexcept;
+
+        score::mw::com::SamplePtr<void> sample{};
+        std::array<SendContext, kTxMaxSubscriberCount> sends{};
     };
 
     struct SubscribedEvent
     {
+        SampleLease* FindFreeLease() noexcept;
+        /* Returns whether a sample is still held. */
+        bool ReleaseIdleSamples(const SampleLease* retained) noexcept;
+
         score::mw::com::GenericProxyEvent* event{nullptr};
         std::atomic<bool> pending{true};
+        std::array<SampleLease, kTxMaxSampleCount> leases{};
     };
 
     struct ProxyOwner
@@ -96,29 +116,21 @@ class TxHandler final
         ~ProxyOwner() noexcept;
     };
 
-    struct SampleLease
+    struct RemoteSubscriber
     {
-        SampleLease(std::shared_ptr<ProxyOwner> proxy_owner, score::mw::com::SamplePtr<void> received_sample) noexcept;
-
-        std::shared_ptr<ProxyOwner> owner;
-        score::mw::com::SamplePtr<void> sample;
-        std::atomic<std::uint32_t> pending_sends{0U};
-    };
-
-    struct SendContext
-    {
-        someip_payload_release_context release_context{};
-        SampleLease* sample{nullptr};
+        Endpoint endpoint{};
+        bool replay_pending{false};
     };
 
     struct ProvidedEvent
     {
         bool is_field{false};
         SubscribedEvent* subscription{nullptr};
-        std::set<Endpoint, EndpointLess> subscribers{};
+        std::array<RemoteSubscriber, kTxMaxSubscriberCount> subscribers{};
+        std::size_t subscriber_count{0U};
         std::uint16_t session{0U};
         std::uint64_t skipped{0U};
-        std::shared_ptr<SampleLease> last_value{};
+        SampleLease* last_value{nullptr};
     };
 
     struct ProviderDiscovery
@@ -134,7 +146,7 @@ class TxHandler final
         std::uint8_t major{0U};
         std::shared_ptr<ProviderDiscovery> discovery{};
         std::optional<score::mw::com::FindServiceHandle> find_handle{};
-        std::shared_ptr<ProxyOwner> owner{};
+        std::unique_ptr<ProxyOwner> owner{};
         std::map<std::uint16_t, ProvidedEvent> events{};
     };
 
@@ -142,7 +154,7 @@ class TxHandler final
     void LogError(LogReason reason, std::string_view message) noexcept;
     void LogWarning(LogReason reason, std::string_view message, std::uint64_t count = 0U) noexcept;
     void StopFindService(LocalService& service) noexcept;
-    std::shared_ptr<ProxyOwner> CreateProxyOwner(const ServiceKey& key,
+    std::unique_ptr<ProxyOwner> CreateProxyOwner(const ServiceKey& key,
                                                  LocalService& service,
                                                  const score::mw::com::HandleType& handle) noexcept;
     void ConnectAvailableProviders() noexcept;
@@ -150,21 +162,37 @@ class TxHandler final
     void ReclaimCompletedSamples() noexcept;
     void ReclaimRetiredProxies() noexcept;
     void ProcessServiceSamples(const ServiceKey& key, LocalService& service) noexcept;
+    void ProcessEventSamples(const ServiceKey& key,
+                             LocalService& service,
+                             std::uint16_t event_id,
+                             ProvidedEvent& event) noexcept;
     void ProcessSample(const ServiceKey& key,
                        LocalService& service,
                        std::uint16_t event_id,
                        ProvidedEvent& event,
                        score::mw::com::SamplePtr<void> sample) noexcept;
-    void SendNotification(const ServiceKey& key,
-                          LocalService& service,
+    void ForwardSample(const ServiceKey& key,
+                       const LocalService& service,
+                       std::uint16_t event_id,
+                       ProvidedEvent& event,
+                       SampleLease& lease) noexcept;
+    void ReplayFieldValue(const ServiceKey& key,
+                          const LocalService& service,
                           std::uint16_t event_id,
-                          ProvidedEvent& event,
-                          const std::shared_ptr<SampleLease>& sample,
-                          const std::set<Endpoint, EndpointLess>& receivers) noexcept;
+                          ProvidedEvent& event) noexcept;
+    std::optional<HeaderBytes> WriteNotificationHeader(const ServiceKey& key,
+                                                       const LocalService& service,
+                                                       std::uint16_t event_id,
+                                                       ProvidedEvent& event,
+                                                       std::uint32_t payload_size) noexcept;
+    void SendDatagram(const LocalService& service,
+                      const Endpoint& receiver,
+                      const HeaderBytes& header,
+                      const EventSample& sample,
+                      SendContext& context) noexcept;
 
     std::map<ServiceKey, LocalService> services_{};
-    std::map<ServiceKey, std::shared_ptr<ProxyOwner>> retired_proxies_{};
-    std::vector<std::shared_ptr<SampleLease>> in_flight_samples_{};
+    std::map<ServiceKey, std::unique_ptr<ProxyOwner>> retired_proxies_{};
     std::array<someip_log_limiter, static_cast<std::size_t>(LogReason::kCount)> log_limiters_{};
 };
 

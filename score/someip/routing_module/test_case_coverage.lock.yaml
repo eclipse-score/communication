@@ -138,10 +138,10 @@ requirements:
         given: a connected SD daemon with a queued routing command
         when: the daemon announces its shutdown, the pending commands are processed and the daemon disconnects
         then: the queued command is applied before all routing state is removed
-      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
-        given: a cached field sample sent to two remote subscribers with both sends outstanding
-        when: all routing state is removed and the sends are released in reverse order
-        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilItsSendIsReleased
+        given: a cached field sample whose send to the remote subscriber is outstanding
+        when: all routing state is removed and the send is released afterwards
+        then: the sample and proxy survive until the release and the proxy unsubscribes after it
       - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
         given: a registered local service whose LoLa provider is offered and remotely subscribed
         when: all routing state is removed and the data-path thread processes pending cleanup
@@ -218,18 +218,18 @@ requirements:
     version: '1'
     description: The routing module shall release its cached field values when their local service is removed.
     test_cases:
-      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
-        given: a cached field sample sent to two remote subscribers with both sends outstanding
-        when: all routing state is removed and the sends are released in reverse order
-        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilItsSendIsReleased
+        given: a cached field sample whose send to the remote subscriber is outstanding
+        when: all routing state is removed and the send is released afterwards
+        then: the sample and proxy survive until the release and the proxy unsubscribes after it
   - id: RoutingModule.CR_RoutingModule_InitialFieldValue
     version: '1'
     description: The routing module shall replay the latest cached field value to a newly added remote subscription when a cached value exists.
     test_cases:
       - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
         given: an offered field provider and one remote subscriber
-        when: the field is published, a second subscriber is added and renewed, and another value is published
-        then: replay uses a new session and both subscribers get the next notification with the same session
+        when: the field is published, the subscriber is replaced while its send is outstanding and renewed, and another value is published
+        then: replay waits for the outstanding send and uses a new session, and the next notification reaches the new subscriber only
   - id: RoutingModule.CR_RoutingModule_InvalidControl
     version: '1'
     description: The routing module shall reject invalid routing commands without changing routing state.
@@ -370,18 +370,10 @@ requirements:
     version: '1'
     description: For each local LoLa event sample, the routing module shall send a SOME/IP event notification to every active remote subscription configured for that event.
     test_cases:
-      - uid: //score/someip/routing_module/TxHandlerTest:ContinuesFanoutWhenOneTransportSubmissionFails
-        given: a local provider with two remote subscribers and a transport that rejects the first submission
-        when: the provider publishes a sample and the transport releases each submission immediately
-        then: both subscribers are attempted and the failed submission does not prevent the second send
-      - uid: //score/someip/routing_module/TxHandlerTest:ContinuesFanoutWhenSendContextAllocationFails
-        given: a local provider with two remote subscribers
-        when: allocation of the first send context fails
-        then: the first recipient is skipped and the second recipient still receives the notification
       - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
         given: an offered field provider and one remote subscriber
-        when: the field is published, a second subscriber is added and renewed, and another value is published
-        then: replay uses a new session and both subscribers get the next notification with the same session
+        when: the field is published, the subscriber is replaced while its send is outstanding and renewed, and another value is published
+        then: replay waits for the outstanding send and uses a new session, and the next notification reaches the new subscriber only
   - id: RoutingModule.CR_RoutingModule_NotificationOnly
     version: '1'
     description: The routing module shall exclude non-notification SOME/IP message types from its data path.
@@ -502,6 +494,14 @@ requirements:
         given: a LoLa consumer that holds all sample slots of a locally subscribed event
         when: another notification of the event is received, then the consumer releases its samples and one more notification is received
         then: the notification without free slot is dropped and the one after the release is forwarded
+  - id: RoutingModule.CR_RoutingModule_RemoteSubscriberLimit
+    version: '1'
+    description: The routing module shall reject the addition of a remote subscription to a local event that already has the maximum number of remote subscribers.
+    test_cases:
+      - uid: //score/someip/routing_module/TxHandlerTest:RejectsRemoteSubscribersBeyondTheLimit
+        given: a local event with one remote subscriber, which is the maximum
+        when: another subscriber is added, the first one is removed, and the other one is added again
+        then: the subscriber beyond the limit is rejected, the replacement is accepted and only it gets the notification
   - id: RoutingModule.CR_RoutingModule_RemoteSubscriptions
     version: '1'
     description: The routing module shall send an event notification only to remote endpoints that are currently subscribed to that event.
@@ -514,6 +514,10 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
+      - uid: //score/someip/routing_module/TxHandlerTest:RejectsRemoteSubscribersBeyondTheLimit
+        given: a local event with one remote subscriber, which is the maximum
+        when: another subscriber is added, the first one is removed, and the other one is added again
+        then: the subscriber beyond the limit is rejected, the replacement is accepted and only it gets the notification
       - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllUnsubscribesAndClearsLocalTxState
         given: a registered local service whose LoLa provider is offered and remotely subscribed
         when: all routing state is removed and the data-path thread processes pending cleanup
@@ -578,6 +582,10 @@ requirements:
         given: a remote service instance offered in LoLa
         when: local subscriptions are added twice, removed, and added for an unknown event, an unknown instance and after the remote service is removed
         then: repeated additions and the removal are applied, the other subscriptions are rejected
+      - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
+        given: an offered field provider and one remote subscriber
+        when: the field is published, the subscriber is replaced while its send is outstanding and renewed, and another value is published
+        then: replay waits for the outstanding send and uses a new session, and the next notification reaches the new subscriber only
   - id: RoutingModule.CR_RoutingModule_TransmitAttachment
     version: '1'
     description: The routing module shall attach LoLa payload storage to network packets without a module-level payload copy.
@@ -624,8 +632,8 @@ requirements:
         then: a notification with zero payload and the minimum SOME/IP length is forwarded
       - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
         given: an offered field provider and one remote subscriber
-        when: the field is published, a second subscriber is added and renewed, and another value is published
-        then: replay uses a new session and both subscribers get the next notification with the same session
+        when: the field is published, the subscriber is replaced while its send is outstanding and renewed, and another value is published
+        then: replay waits for the outstanding send and uses a new session, and the next notification reaches the new subscriber only
   - id: RoutingModule.CR_RoutingModule_TransmitProxyLifetime
     version: '1'
     description: The routing module shall retain a TX sample's LoLa proxy until that sample is released.
@@ -634,10 +642,10 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
-      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
-        given: a cached field sample sent to two remote subscribers with both sends outstanding
-        when: all routing state is removed and the sends are released in reverse order
-        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilItsSendIsReleased
+        given: a cached field sample whose send to the remote subscriber is outstanding
+        when: all routing state is removed and the send is released afterwards
+        then: the sample and proxy survive until the release and the proxy unsubscribes after it
   - id: RoutingModule.CR_RoutingModule_TransmitSampleLifetime
     version: '1'
     description: The routing module shall keep a transmitted LoLa sample allocated until the network stack has finished every send that uses it and no cached field value refers to it.
@@ -662,10 +670,14 @@ requirements:
         given: an offered local LoLa provider and a remote subscriber before service registration
         when: the service is registered, sends a sample, is removed, and the fake transport releases its send
         then: the sample is forwarded and remains readable until release, while removal prevents further TX
-      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilEverySendIsReleased
-        given: a cached field sample sent to two remote subscribers with both sends outstanding
-        when: all routing state is removed and the sends are released in reverse order
-        then: the sample and proxy survive the first release and the proxy unsubscribes after the last release
+      - uid: //score/someip/routing_module/TxHandlerTest:ReleasesTheSampleWhenTransportSubmissionFails
+        given: a local provider with a remote subscriber and a transport that rejects the first submission
+        when: the provider publishes more samples than the TX sample budget, one at a time
+        then: the failed submission releases its sample and every following sample is forwarded
+      - uid: //score/someip/routing_module/TxHandlerTest:RemoveAllRetainsFieldSampleUntilItsSendIsReleased
+        given: a cached field sample whose send to the remote subscriber is outstanding
+        when: all routing state is removed and the send is released afterwards
+        then: the sample and proxy survive until the release and the proxy unsubscribes after it
       - uid: //score/someip/routing_module/TxHandlerTest:ResumesAfterTheRetainedSampleBudgetIsExhausted
         given: three local event samples still referenced by the remote transport
         when: another sample arrives and the transport releases one of its previous sends
@@ -700,8 +712,8 @@ requirements:
     test_cases:
       - uid: //score/someip/routing_module/TxHandlerTest:ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber
         given: an offered field provider and one remote subscriber
-        when: the field is published, a second subscriber is added and renewed, and another value is published
-        then: replay uses a new session and both subscribers get the next notification with the same session
+        when: the field is published, the subscriber is replaced while its send is outstanding and renewed, and another value is published
+        then: replay waits for the outstanding send and uses a new session, and the next notification reaches the new subscriber only
   - id: RoutingModule.CR_RoutingModule_UdpTransport
     version: '1'
     description: The routing module shall transport SOME/IP notifications over IPv4 UDP.

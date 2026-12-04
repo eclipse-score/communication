@@ -393,7 +393,7 @@ TEST(PayloadReleaseDispatcherTest, CallsTheRoutingOwnedReleaseHandler)
           "the transport invokes the payload release dispatcher",
           "the descriptor release handler receives its owner context");
     std::size_t release_count{0U};
-    someip_payload_release_context context{CountPayloadReleases, &release_count};
+    someip_payload_release_context context{CountPayloadReleases, &release_count, 0U};
 
     someip_routing_release_payload(&context);
 
