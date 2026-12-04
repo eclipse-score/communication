@@ -13,15 +13,20 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
 
 package(
     default_visibility = ["//score/mw/com:__subpackages__"],
 )
 
+# The serialization is only used by the SOME/IP binding. The libraries below are skipped if SOME/IP support is
+# disabled, and so are the test fixtures and unit tests that depend on them.
+
 cc_library(
     name = "serializer_errc",
     srcs = ["serializer_errc.cpp"],
     hdrs = ["serializer_errc.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         "@score_baselibs//score/result",
     ],
@@ -31,6 +36,7 @@ cc_library(
 cc_library(
     name = "i_serializer",
     hdrs = ["i_serializer.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -41,6 +47,7 @@ cc_library(
 cc_library(
     name = "serializer_abi_info",
     hdrs = ["serializer_abi_info.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -52,6 +59,7 @@ cc_library(
 cc_library(
     name = "serializer_abi",
     hdrs = ["serializer_abi.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         ":i_serializer",
         "@score_baselibs//score/language/safecpp/string_view:zstring_view",
@@ -61,6 +69,7 @@ cc_library(
 cc_library(
     name = "serializer_deleter",
     hdrs = ["serializer_deleter.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         ":i_serializer",
         ":serializer_abi",
@@ -71,6 +80,7 @@ cc_library(
     name = "typed_serializer",
     srcs = ["typed_serializer.cpp"],
     hdrs = ["typed_serializer.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         ":i_serializer",
         ":serializer_deleter",
@@ -84,6 +94,7 @@ cc_library(
     name = "serializer_library",
     srcs = ["serializer_library.cpp"],
     hdrs = ["serializer_library.h"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     deps = [
         ":i_serializer",
         ":serializer_abi",
