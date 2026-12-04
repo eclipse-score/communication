@@ -167,7 +167,7 @@ class TxHandler final
                              std::uint16_t event_id,
                              ProvidedEvent& event) noexcept;
     void ProcessSample(const ServiceKey& key,
-                       LocalService& service,
+                       const LocalService& service,
                        std::uint16_t event_id,
                        ProvidedEvent& event,
                        score::mw::com::SamplePtr<void> sample) noexcept;

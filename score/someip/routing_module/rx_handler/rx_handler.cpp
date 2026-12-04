@@ -70,8 +70,7 @@ void RxHandler::LogDroppedNotification(const DropReason reason,
                    : score::mw::log::LogError(kLogContext);
     log << "Notification of service" << score::mw::log::LogHex16{header.service_id} << "instance"
         << score::mw::log::LogHex16{someip_instance} << "event" << score::mw::log::LogHex16{header.method_or_event_id}
-        << "with" << header.payload_size << "payload bytes dropped," << description << "suppressed"
-        << suppressed.value();
+        << "with" << header.payload_size << "payload bytes dropped," << description << "suppressed" << *suppressed;
 }
 
 CommandResult RxHandler::AddRemoteService(const routing_control_protocol::Message& command) noexcept
@@ -106,7 +105,7 @@ CommandResult RxHandler::AddRemoteService(const routing_control_protocol::Messag
         {
             return CommandResult::kRejected;
         }
-        entry = remote_services_.emplace(key, std::move(created).value()).first;
+        entry = remote_services_.emplace(key, std::move(*created)).first;
     }
     RemoteService& remote_service = entry->second;
     if (!remote_service.lola_offered)
@@ -176,9 +175,9 @@ void RxHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
 {
     SomeipDatagramParser parser{};
     auto message = parser.NextMessage(datagram);
-    while (message.has_value() && message.value().has_value())
+    while (message.has_value() && message->has_value())
     {
-        const SomeipMessageFrame& frame = message.value().value();
+        const SomeipMessageFrame& frame = **message;
         if (frame.header.message_type == kSomeipNotificationMessageType)
         {
             ForwardToLola(udp_local_port, udp_sender, frame, datagram);
@@ -193,7 +192,7 @@ void RxHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
                     << score::mw::log::LogHex8{frame.header.message_type}
                     << "dropped, only notifications are routed; UDP port" << udp_local_port << "sender"
                     << udp_sender.address[0U] << udp_sender.address[1U] << udp_sender.address[2U]
-                    << udp_sender.address[3U] << "port" << udp_sender.port << "suppressed" << suppressed.value();
+                    << udp_sender.address[3U] << "port" << udp_sender.port << "suppressed" << *suppressed;
             }
         }
         message = parser.NextMessage(datagram);
@@ -204,7 +203,7 @@ void RxHandler::OnUdpDatagram(const std::uint16_t udp_local_port,
         {
             score::mw::log::LogWarn(kLogContext)
                 << "Rest of a malformed SOME/IP datagram on UDP port" << udp_local_port << "dropped, parse error"
-                << static_cast<std::uint32_t>(message.error()) << "suppressed" << suppressed.value();
+                << static_cast<std::uint32_t>(message.error()) << "suppressed" << *suppressed;
         }
     }
 }
@@ -239,7 +238,7 @@ std::optional<RxHandler::RemoteService> RxHandler::CreateLolaSkeleton(
     score::mw::com::GenericSkeletonServiceElementInfo lola_elements{};
     lola_elements.events =
         score::cpp::span<const score::mw::com::EventInfo>{lola_event_infos.data(), lola_event_infos.size()};
-    auto lola_skeleton = score::mw::com::GenericSkeleton::Create(lola_specifier.value(), lola_elements);
+    auto lola_skeleton = score::mw::com::GenericSkeleton::Create(*lola_specifier, lola_elements);
     if (!lola_skeleton.has_value())
     {
         score::mw::log::LogError(kLogContext)
@@ -248,7 +247,7 @@ std::optional<RxHandler::RemoteService> RxHandler::CreateLolaSkeleton(
         return std::nullopt;
     }
     RemoteService remote_service{
-        0U, {}, std::make_unique<score::mw::com::GenericSkeleton>(std::move(lola_skeleton).value()), false, {}};
+        0U, {}, std::make_unique<score::mw::com::GenericSkeleton>(std::move(*lola_skeleton)), false, {}};
     auto lola_events = remote_service.lola_skeleton->GetEvents();
     for (const std::uint16_t someip_event : command.events)
     {
@@ -317,7 +316,7 @@ void RxHandler::ForwardToLola(const std::uint16_t udp_local_port,
                 << score::mw::log::LogHex16{header.method_or_event_id} << "dropped, no active receive path for UDP port"
                 << udp_local_port << "and sender" << udp_sender.address[0U] << udp_sender.address[1U]
                 << udp_sender.address[2U] << udp_sender.address[3U] << "port" << udp_sender.port << "suppressed"
-                << suppressed.value();
+                << *suppressed;
         }
         return;
     }
@@ -349,7 +348,7 @@ void RxHandler::ForwardToLola(const std::uint16_t udp_local_port,
         LogDroppedNotification(DropReason::kNoSample, "no free LoLa sample slot", header, someip_instance);
         return;
     }
-    auto* const event_sample = static_cast<EventSample*>(lola_sample.value().Get());
+    auto* const event_sample = static_cast<EventSample*>(lola_sample->Get());
     event_sample->size = static_cast<std::uint32_t>(header.payload_size);
     event_sample->session = header.session_id;
     event_sample->interface_version = header.interface_version;
@@ -362,7 +361,7 @@ void RxHandler::ForwardToLola(const std::uint16_t udp_local_port,
         return;
     }
     // COV_JUSTIFIED_START handler-send-failure
-    if (!lola_event.Send(std::move(lola_sample).value()).has_value())
+    if (!lola_event.Send(std::move(*lola_sample)).has_value())
     {
         LogDroppedNotification(DropReason::kSendFailed, "sending the LoLa sample failed", header, someip_instance);
     }

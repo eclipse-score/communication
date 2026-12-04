@@ -46,8 +46,9 @@ std::uint32_t Read32(const score::cpp::span<const std::uint8_t> bytes, const std
 
 void Write16(const score::cpp::span<std::uint8_t> bytes, const std::size_t offset, const std::uint16_t value) noexcept
 {
-    bytes[offset] = static_cast<std::uint8_t>(value >> 8U);
-    bytes[offset + 1U] = static_cast<std::uint8_t>(value);
+    const std::uint32_t wide_value = value;
+    bytes[offset] = static_cast<std::uint8_t>(wide_value >> 8U);
+    bytes[offset + 1U] = static_cast<std::uint8_t>(wide_value);
 }
 
 void Write32(const score::cpp::span<std::uint8_t> bytes, const std::size_t offset, const std::uint32_t value) noexcept
@@ -69,7 +70,7 @@ score::cpp::expected<SomeipMessageHeader, SomeipHeaderParseError> SomeipMessageH
         return score::cpp::make_unexpected(SomeipHeaderParseError::kInvalidHeaderSize);
     }
     const std::uint8_t protocol_version = header[kProtocolVersionOffset];
-    if (protocol_version != kSomeipProtocolVersion)
+    if (static_cast<std::uint32_t>(protocol_version) != static_cast<std::uint32_t>(kSomeipProtocolVersion))
     {
         return score::cpp::make_unexpected(SomeipHeaderParseError::kUnsupportedProtocolVersion);
     }
@@ -105,15 +106,15 @@ bool SomeipMessageHeaderWriter::Write(const SomeipMessageHeader& header,
         return false;
     }
 
-    Write16(bytes, 0U, header.service_id);
-    Write16(bytes, 2U, header.method_or_event_id);
-    Write32(bytes, 4U, static_cast<std::uint32_t>(header.payload_size) + kSomeipMinimumLength);
-    Write16(bytes, 8U, header.client_id);
-    Write16(bytes, 10U, header.session_id);
-    bytes[12U] = header.protocol_version;
-    bytes[13U] = header.interface_version;
-    bytes[14U] = header.message_type;
-    bytes[15U] = header.return_code;
+    Write16(bytes, std::size_t{0U}, header.service_id);
+    Write16(bytes, std::size_t{2U}, header.method_or_event_id);
+    Write32(bytes, std::size_t{4U}, static_cast<std::uint32_t>(header.payload_size) + kSomeipMinimumLength);
+    Write16(bytes, std::size_t{8U}, header.client_id);
+    Write16(bytes, std::size_t{10U}, header.session_id);
+    bytes[std::size_t{12U}] = header.protocol_version;
+    bytes[std::size_t{13U}] = header.interface_version;
+    bytes[std::size_t{14U}] = header.message_type;
+    bytes[std::size_t{15U}] = header.return_code;
     return true;
 }
 

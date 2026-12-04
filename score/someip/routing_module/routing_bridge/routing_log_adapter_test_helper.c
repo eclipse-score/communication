@@ -15,5 +15,5 @@
 
 void someip_routing_log_with_unknown_severity(void)
 {
-    someip_routing_log((someip_log_severity)(SOMEIP_LOG_DEBUG + 1), "unknown severity");
+    someip_routing_log(SOMEIP_LOG_UNKNOWN, "unknown severity");
 }

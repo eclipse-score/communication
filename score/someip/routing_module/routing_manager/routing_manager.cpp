@@ -114,13 +114,13 @@ void RoutingManager::ProcessPendingCommands() noexcept
         {
             break;
         }
-        if (entry.value().kind == QueueEntry::Kind::kRemoveAll)
+        if (entry->kind == QueueEntry::Kind::kRemoveAll)
         {
             handler_.RemoveAll();
         }
         else
         {
-            Dispatch(entry.value().command);
+            Dispatch(entry->command);
         }
     }
 }
@@ -187,15 +187,15 @@ score::cpp::expected_blank<score::os::Error> RoutingManager::OnCommand(
         {
             score::mw::log::LogWarn(kLogContext)
                 << "Invalid routing command discarded, error" << static_cast<std::uint32_t>(command.error())
-                << "suppressed" << suppressed.value();
+                << "suppressed" << *suppressed;
         }
         return {};
     }
-    if (command.value().opcode == Opcode::kShutdown)
+    if (command->opcode == Opcode::kShutdown)
     {
         shutdown_announced_ = true;
     }
-    Enqueue(command.value());
+    Enqueue(*command);
     return {};
 }
 
@@ -211,7 +211,7 @@ void RoutingManager::Enqueue(const Message& command) noexcept
                 score::mw::log::LogError(kLogContext)
                     << "Routing command queue full, command discarded; opcode"
                     << static_cast<std::uint32_t>(command.opcode) << "service" << command.service << "instance"
-                    << command.instance << "suppressed" << suppressed.value();
+                    << command.instance << "suppressed" << *suppressed;
             }
             return;
         }
@@ -283,7 +283,7 @@ void RoutingManager::Dispatch(const Message& command) noexcept
             score::mw::log::LogWarn(kLogContext)
                 << "Routing command rejected, opcode" << static_cast<std::uint32_t>(command.opcode) << "service"
                 << command.service << "instance" << command.instance << "event" << command.event << "suppressed"
-                << suppressed.value();
+                << *suppressed;
         }
     }
 }
