@@ -10,11 +10,11 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef SCORE_SOMEIP_ROUTING_MODULE_NOTIFICATION_HANDLER_NOTIFICATION_HANDLER_H
-#define SCORE_SOMEIP_ROUTING_MODULE_NOTIFICATION_HANDLER_NOTIFICATION_HANDLER_H
+#ifndef SCORE_SOMEIP_ROUTING_MODULE_RX_HANDLER_RX_HANDLER_H
+#define SCORE_SOMEIP_ROUTING_MODULE_RX_HANDLER_RX_HANDLER_H
 
-#include "score/someip/routing_module/notification_handler/someip_datagram_parser.h"
 #include "score/someip/routing_module/routing_manager/i_routing_command_handler.h"
+#include "score/someip/routing_module/rx_handler/someip_datagram_parser.h"
 #include "score/someip/routing_module/udp_transport/log.h"
 #include "score/someip/routing_module/udp_transport/udp_packet_reader.h"
 
@@ -32,31 +32,23 @@
 namespace score::someip::routing_module
 {
 
-/// Moves SOME/IP notifications between UDP and LoLa: offers each remote service as LoLa service instance and
+/// Moves received SOME/IP notifications from UDP into LoLa: offers each remote service as LoLa service instance and
 /// tracks the local subscriptions of its events. Called on the data path thread only.
-class NotificationHandler final : public IRoutingCommandHandler
+class RxHandler final
 {
   public:
-    NotificationHandler() noexcept;
-    ~NotificationHandler() noexcept override;
-    NotificationHandler(const NotificationHandler&) = delete;
-    NotificationHandler(NotificationHandler&&) = delete;
-    NotificationHandler& operator=(const NotificationHandler&) = delete;
-    NotificationHandler& operator=(NotificationHandler&&) = delete;
+    RxHandler() noexcept;
+    ~RxHandler() noexcept;
+    RxHandler(const RxHandler&) = delete;
+    RxHandler(RxHandler&&) = delete;
+    RxHandler& operator=(const RxHandler&) = delete;
+    RxHandler& operator=(RxHandler&&) = delete;
 
-    CommandResult AddRemoteService(const routing_control_protocol::Message& command) noexcept override;
-    CommandResult RemoveRemoteService(ServiceInstance service_instance) noexcept override;
-    CommandResult AddLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept override;
-    CommandResult RemoveLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept override;
-    CommandResult AddLocalService(const routing_control_protocol::Message& command) noexcept override;
-    CommandResult RemoveLocalService(ServiceInstance service_instance) noexcept override;
-    CommandResult AddRemoteSubscription(ServiceInstance service_instance,
-                                        std::uint16_t event,
-                                        Endpoint subscriber) noexcept override;
-    CommandResult RemoveRemoteSubscription(ServiceInstance service_instance,
-                                           std::uint16_t event,
-                                           Endpoint subscriber) noexcept override;
-    void RemoveAll() noexcept override;
+    CommandResult AddRemoteService(const routing_control_protocol::Message& command) noexcept;
+    CommandResult RemoveRemoteService(ServiceInstance service_instance) noexcept;
+    CommandResult AddLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept;
+    CommandResult RemoveLocalSubscription(ServiceInstance service_instance, std::uint16_t event) noexcept;
+    void RemoveAll() noexcept;
 
     /// Forwards the locally subscribed notifications of a UDP datagram received on udp_local_port into LoLa.
     void OnUdpDatagram(std::uint16_t udp_local_port,
@@ -122,4 +114,4 @@ class NotificationHandler final : public IRoutingCommandHandler
 
 }  // namespace score::someip::routing_module
 
-#endif  // SCORE_SOMEIP_ROUTING_MODULE_NOTIFICATION_HANDLER_NOTIFICATION_HANDLER_H
+#endif  // SCORE_SOMEIP_ROUTING_MODULE_RX_HANDLER_RX_HANDLER_H

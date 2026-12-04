@@ -10,7 +10,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/someip/routing_module/notification_handler/someip_datagram_parser.h"
+#include "score/someip/routing_module/rx_handler/someip_datagram_parser.h"
 
 namespace score::someip::routing_module
 {

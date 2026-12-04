@@ -17,7 +17,7 @@ Routing Manager Class Design
 
 ``RoutingManager`` receives the routing commands of the SD daemon via ``score::message_passing`` (service
 identifier ``someip_routing_module``, see the routing control protocol) and applies them to the data path
-through the ``IRoutingCommandHandler`` interface, which ``NotificationHandler`` implements. The interface decouples the
+through the ``IRoutingCommandHandler`` interface, which ``RoutingBridge`` implements. The interface decouples the
 control path from the data path, so that ``RoutingManager`` is tested without network or LoLa.
 
 .. uml:: routing_manager_class_diagram.puml
@@ -42,8 +42,9 @@ Threads
 - ``score::message_passing`` callbacks (connect, disconnect, command) decode each command and append it to a
   bounded queue of ``kCommandQueueCapacity`` entries, then call the wakeup callback. They never block.
 - The data path thread calls ``ProcessPendingCommands()`` after a wakeup and before forwarding further samples.
-  It applies the queued entries in arrival order to the ``IRoutingCommandHandler``, which is therefore only
-  called from that thread.
+  Each call snapshots the number of queued entries and applies at most that many, in arrival order, to the
+  ``IRoutingCommandHandler``, which is therefore only called from that thread. Commands arriving during processing
+  remain queued and trigger another wakeup.
 
 The queue is protected by a mutex and has fixed storage, so receiving commands does not allocate.
 
@@ -52,10 +53,12 @@ Behavior
 
 - **Single client:** only one SD daemon connection is accepted; further connection attempts are rejected while
   it is connected.
-- **Invalid commands:** commands that fail to decode are logged and discarded; commands rejected by the handler
-  are logged. The connection is kept in both cases.
-- **Queue overflow:** each command received while the queue is full is discarded and logged. The queue capacity
-  has to cover the SD daemon's startup burst (assumption of use towards integration).
+- **Invalid commands:** commands that fail to decode are discarded; commands rejected by the handler are logged.
+  Repeated failures are rate-limited per condition and the next log reports the number suppressed. The connection
+  is kept in both cases.
+- **Queue overflow:** each command received while the queue is full is discarded. Overflow errors are rate-limited
+  and the next log reports the number suppressed. The queue capacity has to cover the SD daemon's startup burst
+  (assumption of use towards integration).
 - **Shutdown:** ``kShutdown`` is applied in order and removes all routing state (``RemoveAll()``).
 - **Disconnect:** the queue is cleared and the removal of all routing state is queued in its place, so commands of
   a reconnected SD daemon are always applied after it. Connect, disconnect and announced shutdown are logged as

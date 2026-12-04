@@ -11,13 +11,11 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-@startuml someip_message_header_parser_class
+@startuml someip_header_class
 
 namespace score.someip.routing_module {
     class SomeipMessageHeaderParser
-    class SomeipDatagramParser
-
-    note right of SomeipDatagramParser : Template parameter is a concrete packet reader
+    class SomeipMessageHeaderWriter
 }
 
 @enduml

@@ -14,6 +14,7 @@
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
 #include "score/someip/routing_module/routing_bridge/routing_bridge.h"
 #include "score/someip/routing_module/udp_transport/linux/transport.h"
+#include "score/someip/routing_module/udp_transport/udp_transport.h"
 
 #include "score/filesystem/path.h"
 #include "score/message_passing/mock/server_connection_mock.h"
@@ -63,6 +64,12 @@ extern "C" void someip_routing_datagram(const unsigned short local_port,
     score::someip::routing_module::Endpoint sender{{}, sender_port};
     std::copy_n(sender_ip, sender.address.size(), sender.address.begin());
     active_bridge->OnUdpDatagram(local_port, sender, packet, size);
+}
+
+extern "C" void someip_routing_release_payload(void* const context)
+{
+    const auto* const release_context = static_cast<const someip_payload_release_context*>(context);
+    release_context->release(release_context->owner);
 }
 
 namespace score::someip::routing_module

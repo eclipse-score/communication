@@ -50,8 +50,9 @@ struct UsedParameters
 
 constexpr bool IsKnownOpcode(const std::uint8_t value) noexcept
 {
-    return (value >= static_cast<std::uint8_t>(Opcode::kAddRemoteService)) &&
-           (value <= static_cast<std::uint8_t>(Opcode::kShutdown));
+    const std::uint32_t wide_value = value;
+    return (wide_value >= static_cast<std::uint32_t>(Opcode::kAddRemoteService)) &&
+           (wide_value <= static_cast<std::uint32_t>(Opcode::kShutdown));
 }
 
 constexpr UsedParameters UsedParametersOf(const Opcode opcode) noexcept
@@ -79,14 +80,16 @@ constexpr UsedParameters UsedParametersOf(const Opcode opcode) noexcept
 
 void Put16(const score::cpp::span<std::uint8_t> buffer, const std::size_t offset, const std::uint16_t value) noexcept
 {
-    buffer[offset] = static_cast<std::uint8_t>(value & 0xFFU);
-    buffer[offset + 1U] = static_cast<std::uint8_t>(value >> 8U);
+    const std::uint32_t wide_value = value;
+    buffer[offset] = static_cast<std::uint8_t>(wide_value & 0xFFU);
+    buffer[offset + 1U] = static_cast<std::uint8_t>(wide_value >> 8U);
 }
 
 std::uint16_t Get16(const score::cpp::span<const std::uint8_t> data, const std::size_t offset) noexcept
 {
-    return static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[offset]) |
-                                      static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[offset + 1U]) << 8U));
+    const std::uint32_t low_byte = data[offset];
+    const std::uint32_t high_byte = static_cast<std::uint32_t>(data[offset + 1U]) << 8U;
+    return static_cast<std::uint16_t>(low_byte | high_byte);
 }
 
 score::cpp::expected_blank<ErrorCode> Validate(const Message& message) noexcept
@@ -145,7 +148,7 @@ score::cpp::expected<std::size_t, ErrorCode> Encode(const Message& message,
     Put16(buffer, kLocalPortOffset, message.local_port);
     Put16(buffer, kRemotePortOffset, message.remote_port);
     const auto remote_ip = buffer.subspan(kRemoteIpOffset, message.remote_ip.size());
-    std::copy(message.remote_ip.cbegin(), message.remote_ip.cend(), remote_ip.begin());
+    static_cast<void>(std::copy(message.remote_ip.cbegin(), message.remote_ip.cend(), remote_ip.begin()));
     buffer[kMajorOffset] = message.major;
     buffer[kReservedOffset] = 0U;
     Put16(buffer, kEventCountOffset, static_cast<std::uint16_t>(message.events.size()));
@@ -182,8 +185,8 @@ score::cpp::expected<Message, ErrorCode> Decode(const score::cpp::span<const std
     {
         return score::cpp::make_unexpected(ErrorCode::kReservedNotZero);
     }
-    const std::size_t event_count = Get16(data, kEventCountOffset);
-    const std::size_t field_count = Get16(data, kFieldCountOffset);
+    const auto event_count = static_cast<std::size_t>(Get16(data, kEventCountOffset));
+    const auto field_count = static_cast<std::size_t>(Get16(data, kFieldCountOffset));
     if ((event_count > kMaxEvents) || (field_count > kMaxEvents))
     {
         return score::cpp::make_unexpected(ErrorCode::kTooManyEvents);
@@ -201,7 +204,7 @@ score::cpp::expected<Message, ErrorCode> Decode(const score::cpp::span<const std
     message.local_port = Get16(data, kLocalPortOffset);
     message.remote_port = Get16(data, kRemotePortOffset);
     const auto remote_ip = data.subspan(kRemoteIpOffset, message.remote_ip.size());
-    std::copy(remote_ip.begin(), remote_ip.end(), message.remote_ip.begin());
+    static_cast<void>(std::copy(remote_ip.begin(), remote_ip.end(), message.remote_ip.begin()));
     message.major = data[kMajorOffset];
     std::size_t offset{kHeaderSize};
     for (std::size_t index = 0U; index < event_count; ++index)

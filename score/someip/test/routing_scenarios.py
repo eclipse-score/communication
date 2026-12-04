@@ -11,7 +11,84 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-"""Shared UDP receive scenarios for the routing module."""
+"""Shared UDP routing scenarios for Linux and QNX."""
+
+
+def test_local_event_is_forwarded_to_udp(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_TransmitHeader",
+    )
+    record_property("given", "a local LoLa provider and a remote UDP subscriber")
+    record_property("when", "the provider publishes a sample")
+    record_property("then", "the subscriber receives its SOME/IP notification header and payload")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe tx-basic")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_field_replay_and_fanout(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_InitialFieldValue,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_TransmitSessionId,"
+        "RoutingModule.CR_RoutingModule_EmptyPayload,RoutingModule.CR_RoutingModule_PayloadCapacity,"
+        "RoutingModule.CR_RoutingModule_OversizedPayload,RoutingModule.CR_RoutingModule_RemoteSubscriptions,"
+        "RoutingModule.CR_RoutingModule_RemoteSubscriberLimit",
+    )
+    record_property("given", "a local field provider and a remote UDP subscriber")
+    record_property(
+        "when",
+        "the field is published, another subscriber is added beyond the limit, then replaces the first one, is "
+        "renewed and removed",
+    )
+    record_property(
+        "then",
+        "the subscriber beyond the limit is ignored, replay and valid notifications reach the current subscriber, and "
+        "an oversized sample is dropped",
+    )
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe tx-field")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_service_and_provider_restart(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_RemoveLocalService,RoutingModule.CR_RoutingModule_LocalProviderAvailability,"
+        "RoutingModule.CR_RoutingModule_TransmitSessionId,RoutingModule.CR_RoutingModule_ControllerLoss",
+    )
+    record_property("given", "a local provider and a connected routing controller")
+    record_property(
+        "when", "the service is removed and re-registered, the provider re-offers, and the controller reconnects"
+    )
+    record_property("then", "TX resumes after each lifecycle transition with a reset session after registration")
+    for scenario in ("tx-lifecycle", "tx-basic"):
+        exit_code, output = loaded_module.execute(
+            f"timeout -s TERM 20 /opt/someip_routing/bin/routing_probe {scenario}"
+        )
+        assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_simultaneous_rx_and_tx(loaded_module, record_property):
+    record_property(
+        "lobster-tracing",
+        "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_ReceiveRouteMatch",
+    )
+    record_property("given", "a local provider and a remote service on the same UDP port")
+    record_property("when", "the local provider publishes while UDP notifications arrive")
+    record_property("then", "TX reaches the remote subscriber and RX reaches the local LoLa subscriber")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe tx-rx")
+    assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_tx_payload_crosses_page_boundary(loaded_module, record_property):
+    record_property("lobster-tracing", "RoutingModule.CR_RoutingModule_TransmitAttachment")
+    record_property("given", "a LoLa event sample whose payload crosses a memory page boundary")
+    record_property("when", "the provider publishes a maximum-sized payload")
+    record_property("then", "the remote subscriber receives the complete notification payload")
+    exit_code, output = loaded_module.execute(
+        "timeout -s TERM 20 /opt/someip_routing/bin/routing_probe tx-page-crossing"
+    )
+    assert exit_code == 0, output.decode(errors="replace")
 
 
 def test_basic_udp_notification(loaded_module, record_property):
@@ -19,7 +96,7 @@ def test_basic_udp_notification(loaded_module, record_property):
     record_property("given", "a started routing module and a configured LoLa event")
     record_property("when", "a routed UDP notification is sent")
     record_property("then", "its metadata and payload are published in LoLa")
-    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe")
     assert exit_code == 0, output.decode(errors="replace")
 
 
@@ -28,7 +105,7 @@ def test_unknown_event_is_not_forwarded(loaded_module, record_property):
     record_property("given", "an active receive route and a subscribed LoLa event")
     record_property("when", "a notification for an unknown event is sent")
     record_property("then", "no LoLa sample is delivered for that notification")
-    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/rx_probe wrong-event")
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe wrong-event")
     assert exit_code == 0, output.decode(errors="replace")
 
 
@@ -37,7 +114,7 @@ def run_scenario(target, record_property, scenario, requirements, when, then):
     record_property("given", "an active UDP receive route and a subscribed LoLa event")
     record_property("when", when)
     record_property("then", then)
-    exit_code, output = target.execute(f"timeout -s TERM 20 /opt/someip_routing/bin/rx_probe {scenario}")
+    exit_code, output = target.execute(f"timeout -s TERM 20 /opt/someip_routing/bin/routing_probe {scenario}")
     assert exit_code == 0, output.decode(errors="replace")
 
 
@@ -163,5 +240,7 @@ def test_service_removal_then_controller_reconnect(loaded_module, record_propert
     )
     record_property("then", "each controller can route a notification after reconnecting")
     for scenario in ("remove-service", "disconnect", "basic"):
-        exit_code, output = loaded_module.execute(f"timeout -s TERM 20 /opt/someip_routing/bin/rx_probe {scenario}")
+        exit_code, output = loaded_module.execute(
+            f"timeout -s TERM 20 /opt/someip_routing/bin/routing_probe {scenario}"
+        )
         assert exit_code == 0, output.decode(errors="replace")

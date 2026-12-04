@@ -46,6 +46,11 @@
 
 extern "C" void someip_routing_log_with_unknown_severity(void);
 
+extern "C" void CountPayloadReleases(void* const owner)
+{
+    ++*static_cast<std::size_t*>(owner);
+}
+
 namespace
 {
 
@@ -70,6 +75,18 @@ extern "C" int someip_transport_copy_packet(const void* const packet,
 {
     const auto& bytes = *static_cast<const std::vector<std::uint8_t>*>(packet);
     std::copy_n(bytes.cbegin() + static_cast<std::ptrdiff_t>(offset), size, static_cast<std::uint8_t*>(destination));
+    return 0;
+}
+
+extern "C" int someip_transport_send_datagram(const unsigned short,
+                                              const unsigned char[4],
+                                              const unsigned short,
+                                              const unsigned char[16],
+                                              const unsigned char*,
+                                              const unsigned int,
+                                              void* const context)
+{
+    someip_routing_release_payload(context);
     return 0;
 }
 
@@ -324,6 +341,63 @@ TEST_F(RoutingBridgeTest, AppliesRoutingCommandsOnPollAndForwardsReceivedNotific
     const auto payloads = subscriber.ReceivePayloads();
     ASSERT_EQ(payloads.size(), 1U);
     EXPECT_EQ(payloads.front(), payload);
+}
+
+TEST_F(RoutingBridgeTest, AppliesReceiveCommandsToTheRxHandler)
+{
+    Trace("RoutingModule.CR_RoutingModule_AddRemoteService,RoutingModule.CR_RoutingModule_RemoveRemoteService",
+          "a routing bridge",
+          "remote services and a local subscription are added and removed, also by removing all routing state",
+          "the remote service is offered in LoLa while it is added and its offer stops with each removal");
+    const ServiceInstance service_instance{Service(), kInstance};
+
+    ASSERT_EQ(bridge_.AddRemoteService(AddRemoteService()), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.AddLocalSubscription(service_instance, kEvent), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveLocalSubscription(service_instance, kEvent), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 1U);
+    EXPECT_EQ(bridge_.RemoveRemoteService(service_instance), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 0U);
+
+    ASSERT_EQ(bridge_.AddRemoteService(AddRemoteService()), CommandResult::kApplied);
+    EXPECT_EQ(FindLolaOffers(), 1U);
+    bridge_.RemoveAll();
+    EXPECT_EQ(FindLolaOffers(), 0U);
+}
+
+TEST_F(RoutingBridgeTest, RoutesTransmitCommandsToTheTxHandler)
+{
+    Trace(
+        "RoutingModule.CR_RoutingModule_AddLocalService,RoutingModule.CR_RoutingModule_DuplicateLocalService,"
+        "RoutingModule.CR_RoutingModule_RemoteSubscriptions,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
+        "RoutingModule.CR_RoutingModule_RemoveLocalService",
+        "a routing bridge and a valid local service command",
+        "the service is registered twice, a remote subscription is added twice and removed, then the service is "
+        "removed",
+        "the first registration and subscription apply, repeats are idempotent, and removal applies");
+    routing_control_protocol::Message local_service = AddRemoteService();
+    local_service.opcode = routing_control_protocol::Opcode::kAddLocalService;
+    const ServiceInstance service_instance{Service(), kInstance};
+
+    EXPECT_EQ(bridge_.AddLocalService(local_service), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.AddLocalService(local_service), CommandResult::kRejected);
+    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.AddRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveRemoteSubscription(service_instance, kEvent, kUdpSender), CommandResult::kApplied);
+    EXPECT_EQ(bridge_.RemoveLocalService(service_instance), CommandResult::kApplied);
+}
+
+TEST(PayloadReleaseDispatcherTest, CallsTheRoutingOwnedReleaseHandler)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "a routing-owned payload release descriptor",
+          "the transport invokes the payload release dispatcher",
+          "the descriptor release handler receives its owner context");
+    std::size_t release_count{0U};
+    someip_payload_release_context context{CountPayloadReleases, &release_count, 0U};
+
+    someip_routing_release_payload(&context);
+
+    EXPECT_EQ(release_count, 1U);
 }
 
 TEST(ModuleConfigDirectoryTest, IsTheEtcDirectoryNextToTheModuleDirectory)

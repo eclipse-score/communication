@@ -42,8 +42,18 @@ unsigned int log_calls;
 unsigned int received_count;
 int receive_error;
 int consume_error;
+int send_error;
+unsigned int send_calls;
 short poll_event;
 int pending_socket_error;
+
+void Trace(const char* const requirements, const char* const given, const char* const when, const char* const then)
+{
+    ::testing::Test::RecordProperty("lobster-tracing", requirements);
+    ::testing::Test::RecordProperty("given", given);
+    ::testing::Test::RecordProperty("when", when);
+    ::testing::Test::RecordProperty("then", then);
+}
 
 unsigned short BoundPort(const int descriptor)
 {
@@ -62,8 +72,21 @@ unsigned short BoundPort(const int descriptor)
 
 extern "C" ssize_t __real_recvfrom(int, void*, size_t, int, struct sockaddr*, socklen_t*);
 extern "C" ssize_t __real_recv(int, void*, size_t, int);
+extern "C" ssize_t __real_sendmsg(int, const struct msghdr*, int);
 extern "C" int __real_poll(struct pollfd*, nfds_t, int);
 extern "C" int __real_getsockopt(int, int, int, void*, socklen_t*);
+
+extern "C" ssize_t __wrap_sendmsg(const int descriptor, const struct msghdr* const message, const int flags)
+{
+    ++send_calls;
+    if (send_error != 0)
+    {
+        errno = send_error;
+        send_error = 0;
+        return -1;
+    }
+    return __real_sendmsg(descriptor, message, flags);
+}
 
 extern "C" int __wrap_poll(struct pollfd* const descriptors, const nfds_t count, const int timeout)
 {
@@ -122,6 +145,13 @@ extern "C" void someip_routing_log(someip_log_severity, const char*)
 {
     ++log_calls;
 }
+
+extern "C" void someip_routing_release_payload(void* const context)
+{
+    const auto* const release_context = static_cast<const someip_payload_release_context*>(context);
+    release_context->release(release_context->owner);
+}
+
 extern "C" void someip_routing_poll(void)
 {
     ++poll_calls;
@@ -153,6 +183,8 @@ class LinuxTransportTest : public ::testing::Test
         received_count = 0U;
         receive_error = 0;
         consume_error = 0;
+        send_error = 0;
+        send_calls = 0U;
         poll_event = 0;
         pending_socket_error = 0;
         ASSERT_EQ(someip_linux_transport_init(), 0);
@@ -391,6 +423,124 @@ TEST_F(LinuxTransportTest, ReportsPortConflictsAndRepeatedInitialization)
     ASSERT_NE(port, 0U);
     EXPECT_EQ(someip_transport_open_udp_socket(port), EADDRINUSE);
     ::close(reservation);
+}
+
+TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
+{
+    Trace(
+        "RoutingModule.CR_RoutingModule_TransmitAttachment,RoutingModule.CR_RoutingModule_PayloadPreservation,"
+        "RoutingModule.CR_RoutingModule_TransmitSampleLifetime,RoutingModule.CR_RoutingModule_EmptyPayload",
+        "a local UDP send socket, loopback receiver, header, payload, and release context",
+        "the Linux transport sends one datagram and returns",
+        "the receiver gets the header and payload unchanged, and the context is released before return");
+    const int source_reservation = ::socket(AF_INET, SOCK_DGRAM, 0);
+    const int receiver = ::socket(AF_INET, SOCK_DGRAM, 0);
+    ASSERT_GE(source_reservation, 0);
+    ASSERT_GE(receiver, 0);
+    const unsigned short local_port = BoundPort(source_reservation);
+    const unsigned short receiver_port = BoundPort(receiver);
+    ASSERT_NE(local_port, 0U);
+    ASSERT_NE(receiver_port, 0U);
+    ::close(source_reservation);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+
+    constexpr std::array<unsigned char, 4U> kDestinationIp{127U, 0U, 0U, 1U};
+    constexpr std::array<unsigned char, 16U> kHeader{
+        1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 9U, 10U, 11U, 12U, 13U, 14U, 15U, 16U};
+    constexpr std::array<unsigned char, 3U> kPayload{0xA1U, 0xB2U, 0xC3U};
+    unsigned int release_count{0U};
+    someip_payload_release_context context{[](void* const owner) {
+                                               ++*static_cast<unsigned int*>(owner);
+                                           },
+                                           &release_count,
+                                           0U};
+
+    EXPECT_EQ(someip_transport_send_datagram(local_port,
+                                             kDestinationIp.data(),
+                                             receiver_port,
+                                             kHeader.data(),
+                                             kPayload.data(),
+                                             static_cast<unsigned int>(kPayload.size()),
+                                             &context),
+              0);
+    EXPECT_EQ(send_calls, 1U);
+    EXPECT_EQ(release_count, 1U);
+
+    pollfd readiness{receiver, POLLIN, 0};
+    ASSERT_EQ(::poll(&readiness, 1U, 1000), 1);
+    std::array<unsigned char, kHeader.size() + kPayload.size()> received{};
+    ASSERT_EQ(::recv(receiver, received.data(), received.size(), MSG_DONTWAIT), static_cast<ssize_t>(received.size()));
+    EXPECT_TRUE(std::equal(kHeader.cbegin(), kHeader.cend(), received.cbegin()));
+    EXPECT_TRUE(std::equal(kPayload.cbegin(), kPayload.cend(), received.cbegin() + kHeader.size()));
+
+    unsigned int empty_release_count{0U};
+    someip_payload_release_context empty_context{[](void* const owner) {
+                                                     ++*static_cast<unsigned int*>(owner);
+                                                 },
+                                                 &empty_release_count,
+                                                 0U};
+    EXPECT_EQ(someip_transport_send_datagram(
+                  local_port, kDestinationIp.data(), receiver_port, kHeader.data(), nullptr, 0U, &empty_context),
+              0);
+    EXPECT_EQ(empty_release_count, 1U);
+    ASSERT_EQ(::poll(&readiness, 1U, 1000), 1);
+    std::array<unsigned char, kHeader.size()> empty_received{};
+    ASSERT_EQ(::recv(receiver, empty_received.data(), empty_received.size(), MSG_DONTWAIT),
+              static_cast<ssize_t>(empty_received.size()));
+    EXPECT_EQ(empty_received, kHeader);
+    ::close(receiver);
+}
+
+TEST_F(LinuxTransportTest, ReleasesContextWhenSendmsgFails)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "an opened UDP send socket and a sendmsg call that fails",
+          "the Linux transport attempts to send and sendmsg returns ENOBUFS",
+          "the transport returns ENOBUFS and releases the context exactly once");
+    const int source_reservation = ::socket(AF_INET, SOCK_DGRAM, 0);
+    ASSERT_GE(source_reservation, 0);
+    const unsigned short local_port = BoundPort(source_reservation);
+    ASSERT_NE(local_port, 0U);
+    ::close(source_reservation);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+
+    constexpr std::array<unsigned char, 4U> kDestinationIp{127U, 0U, 0U, 1U};
+    constexpr std::array<unsigned char, 16U> kHeader{};
+    unsigned int release_count{0U};
+    someip_payload_release_context context{[](void* const owner) {
+                                               ++*static_cast<unsigned int*>(owner);
+                                           },
+                                           &release_count,
+                                           0U};
+    send_error = ENOBUFS;
+
+    EXPECT_EQ(someip_transport_send_datagram(
+                  local_port, kDestinationIp.data(), 30599U, kHeader.data(), nullptr, 0U, &context),
+              ENOBUFS);
+    EXPECT_EQ(send_calls, 1U);
+    EXPECT_EQ(release_count, 1U);
+}
+
+TEST_F(LinuxTransportTest, ReleasesContextWhenLocalPortIsNotOpen)
+{
+    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "a send request for a local port without an open UDP socket",
+          "the Linux transport cannot find the requested socket",
+          "the transport returns ENOTCONN and releases the context exactly once");
+    constexpr std::array<unsigned char, 4U> kDestinationIp{127U, 0U, 0U, 1U};
+    constexpr std::array<unsigned char, 16U> kHeader{};
+    unsigned int release_count{0U};
+    someip_payload_release_context context{[](void* const owner) {
+                                               ++*static_cast<unsigned int*>(owner);
+                                           },
+                                           &release_count,
+                                           0U};
+
+    EXPECT_EQ(
+        someip_transport_send_datagram(30599U, kDestinationIp.data(), 30598U, kHeader.data(), nullptr, 0U, &context),
+        ENOTCONN);
+    EXPECT_EQ(send_calls, 0U);
+    EXPECT_EQ(release_count, 1U);
 }
 
 TEST_F(LinuxTransportTest, LogsAndDropsDatagramsShorterThanAHeader)

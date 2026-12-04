@@ -20,3 +20,17 @@ ScoreReq.AoU AoU_RoutingModule_ControlQueueCapacity {
     note = "Routing commands exceeding the capacity are discarded and logged, see RoutingModule.CR_RoutingModule_ControlQueueOverflow."
     version = 1
 }
+
+ScoreReq.AoU AoU_RoutingModule_TransmitSampleSlots {
+    description = "The integrator shall configure the numberOfSampleSlots of each LoLa event of a local service sent over SOME/IP to at least four more than the sum of the maxSamples of its other LoLa consumers."
+    safety = ScoreReq.Asil.QM
+    note = "The routing module subscribes each such event with three samples, one of which may hold the cached value of a field. LoLa needs one more slot so that the provider can always publish."
+    version = 1
+}
+
+ScoreReq.AoU AoU_RoutingModule_TransmitBufferRelease {
+    description = "The integrator shall ensure that the network driver releases the buffers of a sent UDP datagram within the minimum period between two notifications of the same local event."
+    safety = ScoreReq.Asil.QM
+    note = "The buffers reference the LoLa sample of the notification without a copy. While three samples of an event are referenced, newer samples of that event are skipped, see RoutingModule.CR_RoutingModule_TransmitBacklog. Some network drivers release sent buffers only in batches."
+    version = 1
+}
