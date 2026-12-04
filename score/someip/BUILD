@@ -11,16 +11,4 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
-
-unit(
-    name = "sd_control_protocol",
-    design_name = "SDControlProtocol",
-    maturity = "development",
-    scope = [],
-    tests = [],
-    unit_design = [],
-    visibility = ["//score/someip/dependability:__subpackages__"],
-    implementation = [],
-    # test_specs = [], introduced in score-tooling 3.0.2
-)
+# The SOME/IP dependable element is assembled in //score/someip/dependability.

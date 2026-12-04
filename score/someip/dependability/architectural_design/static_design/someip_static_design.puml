@@ -14,7 +14,9 @@
 
 package someip <<SEooC>> {
 
-  component SDControlProtocol <<unit>>
+  component SDControlProtocol <<component>> {
+    component SDControlCodec <<unit>>
+  }
   component RoutingControlProtocol <<component>> {
     component RoutingControlCodec <<unit>>
   }
