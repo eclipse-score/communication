@@ -52,7 +52,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Runtime
     ' =======================================================================
-    namespace mw_com::binding_independent::runtime <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::runtime <<unit>> {
 
         class "runtime" as mw_com_binding_independent_runtime_runtime <<free_functions>> {
             +InitializeRuntime(in configuration : RuntimeConfiguration)
@@ -72,7 +72,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Service Discovery
     ' =======================================================================
-    namespace mw_com::binding_independent::service_discovery <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::service_discovery <<unit>> {
 
         class "FindServiceHandle" as mw_com_binding_independent_service_discovery_FindServiceHandle <<datatype>>
 
@@ -101,7 +101,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Sample Management Pointers
     ' =======================================================================
-    namespace mw_com::binding_independent::sample_management_pointers <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::sample_management_pointers <<unit>> {
 
         class "SamplePtr<SampleType>" as mw_com_binding_independent_sample_management_pointers_SamplePtr {
             +ReadSample() : SampleType[0..1]
@@ -183,7 +183,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Proxy And Service Elements
     ' =======================================================================
-    namespace mw_com::binding_independent::proxy_and_service_elements <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::proxy_and_service_elements <<unit>> {
 
         class "Proxy<Interface>" as mw_com_binding_independent_proxy_and_service_elements_Proxy {
             +Create(in handle : HandleType) : Result<Proxy>
@@ -310,7 +310,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Skeleton And Service Elements
     ' =======================================================================
-    namespace mw_com::binding_independent::skeleton_and_service_elements <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::skeleton_and_service_elements <<unit>> {
 
         class "Skeleton<Interface>" as mw_com_binding_independent_skeleton_and_service_elements_Skeleton {
             +Create(in specifier : InstanceSpecifier) : Result<Skeleton>
@@ -394,7 +394,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Generic Proxy And Service Elements
     ' =======================================================================
-    namespace mw_com::binding_independent::generic_proxy_and_service_elements <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::generic_proxy_and_service_elements <<unit>> {
 
         class "GenericProxy" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxy {
             +Create(in handle : HandleType) : Result<GenericProxy>
@@ -431,7 +431,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Generic Skeleton And Service Elements
     ' =======================================================================
-    namespace mw_com::binding_independent::generic_skeleton_and_service_elements <<unit>> {
+    namespace mw_com::mw_com_component::binding_independent::generic_skeleton_and_service_elements <<unit>> {
 
         class "GenericSkeleton" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeleton {
             +Create(in specifier : InstanceSpecifier, in service_elements : GenericSkeletonServiceElementInfo) : Result<GenericSkeleton>
@@ -482,7 +482,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Service Instance Identifiers
     ' =======================================================================
-    namespace mw_com::service_instance_identifiers <<unit>> {
+    namespace mw_com::mw_com_component::service_instance_identifiers <<unit>> {
 
         class "InstanceSpecifier" as mw_com_service_instance_identifiers_InstanceSpecifier {
             +Create(in specifier : String) : Result<InstanceSpecifier>
@@ -504,7 +504,7 @@ namespace score::mw::com {
     ' =======================================================================
     ' Errors
     ' =======================================================================
-    namespace mw_com::errors <<unit>> {
+    namespace mw_com::mw_com_component::errors <<unit>> {
 
         class "Result<T>" as mw_com_errors_Result <<datatype>>
 

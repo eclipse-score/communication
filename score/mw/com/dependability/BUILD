@@ -10,11 +10,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "dependable_element")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "dependable_element")
 
-dependable_element(
-    name = "mw_com",
-    architectural_design = ["//score/mw/com/dependability/architectural_design:software_architectural_design"],
+component(
+    name = "mw_com_component",
     components = [
         "//score/mw/com/impl/bindings/lola:lola_binding",
         "//score/mw/com/impl:binding_independent",
@@ -25,6 +24,16 @@ dependable_element(
         "//score/mw/com/impl:service_instance_identifiers",
         "//score/mw/com/impl/bindings/mock_binding:mock_binding_component",
     ],
+    requirements = [],
+    target_compatible_with = ["@platforms//os:linux"],
+    tests = [],
+    visibility = ["//score/mw/com/dependability:__pkg__"],
+)
+
+dependable_element(
+    name = "mw_com",
+    architectural_design = ["//score/mw/com/dependability/architectural_design:software_architectural_design"],
+    components = [":mw_com_component"],
     dependability_analysis = ["//score/mw/com/dependability/safety_analysis:mw_com_dependability_analysis"],
     integrity_level = "B",
     maturity = "development",
