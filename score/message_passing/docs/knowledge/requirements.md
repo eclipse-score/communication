@@ -37,6 +37,11 @@ not itself establish allocation or test coverage.
 
 ## Component-Specific Authoring Lessons
 
+The code-first multiserver integration changes callback sequencing to a
+single-worker guarantee; the formal requirement is still unsynchronized.
+See [callback requirement debt](issues/requirements-multiserver-callback-sequencing.md)
+before treating the current requirement file as implementation conformance.
+
 Assumed-system records express externally useful capabilities: can an integrator
 selecting an IPC library determine whether the system offers the needed model,
 interaction, failure detection, or identity information? Do not push detailed

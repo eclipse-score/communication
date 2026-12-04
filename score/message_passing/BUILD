@@ -36,6 +36,7 @@ _QNX_DISPATCH_OS_DEPS = [
 test_suite(
     name = "unit_tests",
     tests = [
+        ":blocking_call_limiter_test",
         ":client_connection_lifetime_test",
         ":client_connection_test",
         ":client_send_queue_test",
@@ -75,6 +76,7 @@ cc_library(
         "common_headers.cpp",
     ],
     hdrs = [
+        "blocking_call_limiter.h",
         "client_server_communication.h",
         "i_client_connection.h",
         "i_client_factory.h",
@@ -125,10 +127,16 @@ cc_library(
 cc_library(
     name = "message_passing_timed_command_queue",
     srcs = ["timed_command_queue.cpp"],
-    hdrs = ["timed_command_queue.h"],
+    hdrs = [
+        "timed_command_queue.h",
+        "timed_command_queue_driver.h",
+    ],
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl:__subpackages__"],
-    deps = [":common_headers"],
+    deps = [
+        ":common_headers",
+        "@score_communication//score/message_passing/non_allocating_future",
+    ],
 )
 
 # Linux-only until unit() can be built on QNX, at which point the QNX branch takes effect.
@@ -427,6 +435,16 @@ cc_library(
 )
 
 cc_unit_test(
+    name = "blocking_call_limiter_test",
+    srcs = [
+        "blocking_call_limiter_test.cpp",
+    ],
+    deps = [
+        ":common_headers",
+    ],
+)
+
+cc_unit_test(
     name = "client_connection_test",
     srcs = [
         "client_connection_test.cpp",
@@ -464,6 +482,7 @@ cc_unit_test(
     name = "qnx_dispatch_test",
     srcs = [
         "dispatch_thread_runner_test.cpp",
+        "qnx_dispatch_blocking_call_test.cpp",
         "qnx_dispatch_engine_test.cpp",
         "qnx_dispatch_mocked_server_test.cpp",
         "qnx_dispatch_server_test.cpp",

@@ -35,6 +35,13 @@ the static and implemented structures must stay consistent, not merely render.
 
 ## Current Decomposition and Boundaries
 
+Formal unit views still describe the pre-multiserver behavior and ownership.
+The intentional drift is tracked by
+[client blocking design](issues/architecture-client-blocking-call-design.md),
+[dispatch/channel/queue design](issues/architecture-dispatch-channel-command-queue-design.md)
+and [callback requirements](issues/requirements-multiserver-callback-sequencing.md).
+The existing SEooC decomposition and documentation workflow are retained.
+
 `dependable_element_message_passing` contains `component_message_passing`, which
 groups `client`, `engine`, and `server`. The client group contains the common
 connection and platform factories; the engine and server groups contain the

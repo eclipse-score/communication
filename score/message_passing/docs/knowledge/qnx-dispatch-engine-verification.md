@@ -67,6 +67,39 @@ guest log and XML, not just the number of Bazel test targets.
 
 ## Documentation and Implementation Checks Are Separate
 
+### Multiserver Integration Baseline
+
+Fresh runs on 2026-12-04 used Bazel 8.8.2 and the repository's tooling 3.1.0 pin:
+
+| Runtime revision | QNX facade cases | QNX dispatch aggregate cases |
+| --- | --- | --- |
+| Main `b63f0a17` | 58 passed | 56 passed |
+| Multiserver integration | 59 passed | 74 passed |
+
+The integration retains all six runner baseline cases, moving setup-failure
+checks to channel creation or runner allocation. The two endpoint-context
+death controls now name client-worker confinement; registered-event cleanup
+regressions are retained. New modes/permits and the
+[blocking-call suite](../../qnx_dispatch_blocking_call_test.cpp) add 18 aggregate
+cases, including reserved-worker progress, mutual requests and direct N-1
+capacity controls for two- and three-worker pools. Guest logs
+identify QNX OS 8.0 on x86_64; no all-topology or shutdown qualification follows.
+
+Main's three render targets built, while architecture validation reported
+seven inherited findings in `client_server_async_integration.puml`.
+The unit-analysis build stopped fetching the pinned Ubuntu snapshot indexes
+with HTTP 502/503 before artifact validation. These outcomes do not clear
+the [engine artifact debt](issues/architecture-dispatch-channel-command-queue-design.md)
+or [safety debt](issues/safety-multiserver-concurrency-analysis.md).
+
+The subsequent client-unit attempt recovered the snapshot fetch and completed,
+reproducing the [12 known field-type findings](issues/tooling-client-connection-unit-design-types.md).
+Both host QNX unit wrappers also built, but their validation logs still report
+`SKIPPED` because required implementation inputs are absent. Manual HTML tests
+were not run in this code-integration stage.
+
+### Existing Entry Points and Analysis Limits
+
 ```sh
 bazel build //score/message_passing:qnx_dispatch_engine //score/message_passing/dependability/software_unit_design:qnx_dispatch_engine_render
 bazel test //score/message_passing/dependability/software_unit_design:qnx_dispatch_engine_html_test
@@ -76,7 +109,7 @@ The wrapper consumes diagram-parser outputs; the render target uses real
 PlantUML. The HTML contract checks published views and caption navigation.
 None proves C++ implementation fidelity or complete behavioral coverage.
 
-With the 3.0.2 tooling pin, the Linux-only wrapper selects no implementation on
+With the current 3.1.0 tooling pin, the Linux-only wrapper selects no implementation on
 Linux and is incompatible with QNX. The observed `validation.log` reports
 `SKIPPED` because required inputs are absent. Its test list also remains empty;
 this inventory adds no requirement-coverage claim or QNX-test attachment to

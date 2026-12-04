@@ -48,18 +48,20 @@ class IClientConnection
     ///          receiving side dies or disconnects before receiving the message.
     ///          The implementation is allowed to use different transport mechanisms depending on the message size;
     ///          the server is still guaranteed to receive the messages from the same client connection sequentially in
-    ///          the same order as they were sent. However, if multiple connections are created from the same client
-    ///          process, to the same or to the different servers, the order of messages across connections is not
-    ///          guaranteed.
-    ///          Note: the non-blocking guarantee for an ASIL B client to a QM server is only given if the messages to
-    ///          send are queued on the client side (ClientConfig::maxQueuedSends is not 0).
+    ///          the same order as they were sent. This delivery ordering does not imply serialized server callbacks
+    ///          when multiple server workers are used. However, if multiple connections are created from the same
+    ///          client process, to the same or to the different servers, the order of messages across connections is
+    ///          not guaranteed. Note: the non-blocking guarantee for an ASIL B client to a QM server is only given if
+    ///          the messages to send are queued on the client side (ClientConfig::maxQueuedSends is not 0).
     /// \param message The memory span containing the message to send
     /// \return error if fails
     virtual score::cpp::expected_blank<score::os::Error> Send(
         score::cpp::span<const std::uint8_t> message) noexcept = 0;
 
     /// \brief Send a binary message to the respective server, wait for reply
-    /// \details The call is blocking.
+    /// \details The call is blocking. A backend may reject blocking with EDEADLK to preserve event-processing capacity.
+    ///          On QNX, client callback threads are rejected, and at most N-1 workers of the calling thread's
+    ///          N-worker server pool may be blocked in SendWaitReply at the same time.
     /// \param message The memory span containing the message to send
     /// \param reply The memory span designating the buffer for the reply message
     /// \return the reply span trimmed to the actual size of the reply message if succeeds, error if fails

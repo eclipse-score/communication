@@ -26,6 +26,10 @@ Its schema source is
 resolved `@score_tooling` repository. The rule implementations and validator
 specifications in that same dependency determine current behavior.
 
+The 3.0.2 observations below retain their dated scope, not blanket revalidation
+against 3.1.0. The [client type-comparison record](issues/tooling-client-connection-unit-design-types.md)
+owns the 2026-12-04 recheck and its 12 remaining representation findings.
+
 Use `bazel info output_base` to locate the active output base, then inspect its
 resolved external tooling checkout. Canonical external-directory names and
 local cache paths are generated details, not portable source links. Do not

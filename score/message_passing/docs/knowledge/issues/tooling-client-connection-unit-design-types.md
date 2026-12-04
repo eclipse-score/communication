@@ -2,10 +2,12 @@
 
 Status: open
 Area: tooling
-Scope: common-client class comparison; tooling pin 3.0.2
+Scope: common-client class comparison; current pin 3.1.0, with historical 3.0.2 observations
 Evidence checked: 2026-11-13; focused unit build and generated validation report
 Additional evidence: 2026-11-17; engine parser reproduction and project
 clarification of parameter constness and upstream fix status
+Additional evidence: 2026-12-04; tooling 3.1.0 client unit build reproduces
+the 12 documented field-type representation findings
 
 ## Finding
 
@@ -33,6 +35,13 @@ The client unit now selects `message_passing_client_connection` for extraction;
 engine unit inputs select their backend library and the separate
 `message_passing_timed_command_queue`. This library split does not resolve the
 type-representation limitations below.
+
+The tooling 3.1.0 recheck on 2026-12-04 reports the same 12 field-type surfaces:
+qualified nested/shared types, callback lowering, PMR vector aliases and the
+reply-slot token pointer. No missing-entity, inheritance, visibility or method
+finding was reported. The build still succeeds through development maturity.
+This structural check does not validate the changed blocking-admission behavior;
+its [activity/prose debt](architecture-client-blocking-call-design.md) is separate.
 
 The findings are presently assessed as representation limitations, not observed
 runtime defects. Missing entities, inheritance, member visibility, and method
@@ -97,9 +106,11 @@ Unlike top-level const on a by-value parameter, member constness is meaningful
 to the class design and must not be normalized away.
 
 Per project clarification on 2026-11-17, fixes for this handling are already on
-tooling main and are expected in the next tooling version. They have not yet
-been adopted by this checkout's 3.0.2 pin. Recheck parsing and comparison after
-the dependency update before treating the limitation as resolved.
+tooling main and were expected in the next tooling version. The 3.0.2 pilot
+had not adopted them. This checkout now pins 3.1.0, but the individual
+pointer-qualifier reproducers were not rerun by the multiserver integration.
+The remaining field-type findings do not establish their fix status; recheck
+the owning parsing/comparison cases before resolving that part of the record.
 
 Keep the constness convention and parser-workaround explanations in developer
 knowledge, not the published unit-design artifacts. Those artifacts should

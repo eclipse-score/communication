@@ -28,8 +28,8 @@ libraries from `unit()` wrappers. The wrappers feed the SEooC structure in
 | --- | --- |
 | `:message_passing_client_connection` | Common client implementation; selected by the client unit and client tests. |
 | `ClientSendQueue` / `ClientConnectionLifetime` | Helper classes in that same library and unit; each has a dedicated actor-based compilation-unit test target. |
-| `:message_passing_timed_command_queue` | Shared engine queue implementation; selected by engine libraries, engine unit implementation inputs, and queue tests. |
-| `:common_headers` | Shared interfaces, queue-entry type, and protocol enums. |
+| `:message_passing_timed_command_queue` | Shared engine queue and `TimedCommandQueueDriver`; selected by engine libraries, engine unit implementation inputs, and queue tests. |
+| `:common_headers` | Shared interfaces, queue-entry type, protocol enums and the platform-independent `BlockingCallLimiter` header. |
 
 The include-only [client lifetime translation unit](../../client_connection_lifetime.cpp)
 is a source of the client library. Its single header include checks
@@ -41,6 +41,15 @@ depend on the queue library, not the connection implementation. The QNX engine
 also declares its own `NonAllocatingFuture` dependency. Existing SEooC names,
 nesting, and temporary QNX analysis guards are unchanged.
 
+The queue-driver library declares its `NonAllocatingFuture` dependency for
+cleanup synchronization; neither engine depends on the client implementation.
+Code-first dependability drift is tracked by
+[client blocking design](issues/architecture-client-blocking-call-design.md),
+[engine ownership](issues/architecture-dispatch-channel-command-queue-design.md),
+[callback requirements](issues/requirements-multiserver-callback-sequencing.md)
+and [safety analysis](issues/safety-multiserver-concurrency-analysis.md).
+Keep the existing checks enabled and report mismatches or unavailable inputs.
+
 Runtime libraries, runtime tests, and `unit()` analysis are separate evidence.
 Consult [QNX unit-analysis readiness](issues/tooling-qnx-unit-analysis.md) before
 claiming coverage from a wrapper build or Linux documentation build.
@@ -50,6 +59,7 @@ claiming coverage from a wrapper build or Linux documentation build.
 Use the narrowest relevant target first:
 
 ```sh
+bazel test //score/message_passing:blocking_call_limiter_test
 bazel test //score/message_passing:client_connection_lifetime_test
 bazel test //score/message_passing:client_send_queue_test
 bazel test //score/message_passing:client_connection_test
@@ -64,7 +74,7 @@ For the Linux aggregate:
 bazel test //score/message_passing:unit_tests
 ```
 
-The aggregate includes common client, both helper suites, timed queue, Unix Domain, resource-path, logging,
+The aggregate includes the blocking limiter, common client, both helper suites, timed queue, Unix Domain, resource-path, logging,
 and non-allocating-future tests. It currently excludes `:qnx_dispatch_test`.
 Passing it is not evidence that native QNX dispatch tests ran.
 

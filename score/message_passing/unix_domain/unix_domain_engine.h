@@ -19,7 +19,7 @@
 #include <score/vector.hpp>
 
 #include "score/message_passing/i_shared_resource_engine.h"
-#include "score/message_passing/timed_command_queue.h"
+#include "score/message_passing/timed_command_queue_driver.h"
 #include "score/os/socket.h"
 #include "score/os/sys_poll.h"
 #include "score/os/unistd.h"
@@ -112,10 +112,14 @@ class UnixDomainEngine final : public ISharedResourceEngine
         const std::int32_t fd,
         std::uint8_t& code) noexcept override;
 
-    bool IsOnCallbackThread() const noexcept override
+    bool IsOnClientCallbackThread() const noexcept override
     {
         return std::this_thread::get_id() == thread_.get_id();
     }
+
+    score::cpp::expected_blank<score::os::Error> TryBeginBlockingCall() noexcept override;
+    // nothing to release: only the single engine thread is restricted, and it is never permitted
+    void EndBlockingCall() noexcept override {}
 
   private:
     enum class PipeEvent : uint8_t
@@ -127,9 +131,11 @@ class UnixDomainEngine final : public ISharedResourceEngine
     void UnpollEndpoint(const std::size_t index) noexcept;
     void SendPipeEvent(PipeEvent pipe_event) noexcept;
     void ProcessPipeEvent() noexcept;
-    void ProcessCleanup(const void* const owner) noexcept;
     void RunOnThread() noexcept;
     std::int32_t ProcessTimerQueue() noexcept;
+
+    void WakeUpCommandQueue() noexcept;
+    void RemoveCommandsByOwner(const void* const owner) noexcept;
 
     score::cpp::pmr::memory_resource* const memory_resource_;
     OsResources os_resources_;
@@ -141,10 +147,11 @@ class UnixDomainEngine final : public ISharedResourceEngine
     std::mutex thread_mutex_;
     ISharedResourceEngine::PosixEndpointEntry command_endpoint_;
 
+    detail::TimedCommandQueueDriver command_queue_;
+
     score::cpp::pmr::vector<pollfd> poll_fds_;
     score::cpp::pmr::vector<PosixEndpointEntry*> poll_endpoints_;
 
-    detail::TimedCommandQueue timer_queue_;
     score::containers::intrusive_list<PosixEndpointEntry> posix_endpoint_list_;
     score::cpp::pmr::vector<std::uint8_t> posix_receive_buffer_;
 };

@@ -49,6 +49,16 @@ static_assert(!std::is_invocable_v<GetClientIdentityPointer, const detail::UnixD
 static_assert(std::is_invocable_v<SocketAddressDataPointer, const detail::UnixDomainSocketAddress&>);
 static_assert(!std::is_invocable_v<SocketAddressDataPointer, const detail::UnixDomainSocketAddress&&>);
 
+using UnixDomainEngineDeathTest = ::testing::Test;
+
+TEST_F(UnixDomainEngineDeathTest, InvalidConfig_NeitherClientNorServerEnabled)
+{
+    EngineConfig config{};
+    config.client_enabled = false;
+    config.server_thread_count = 0U;
+    EXPECT_DEATH(UnixDomainEngine engine(std::move(config)), "invalid configuration");
+}
+
 TEST(UnixDomainServerTest, NonRunningServers)
 {
     UnixDomainServerFactory factory{};

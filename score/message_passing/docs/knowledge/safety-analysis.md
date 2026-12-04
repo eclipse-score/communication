@@ -68,6 +68,11 @@ are distinct authored inputs.
 
 ## Baseline and Review Boundary
 
+The multiworker code no longer provides general per-session callback sequencing.
+Its unchanged formal analysis is explicit
+[concurrency safety debt](issues/safety-multiserver-concurrency-analysis.md),
+not an accepted argument based on single-worker assumptions or passing tests.
+
 Treat completeness as an explicit review outcome, not a development-mode build
 result. Consult [safety-analysis completeness](issues/safety-analysis-completeness.md)
 for current gaps and evidence. Do not fill gaps with invented safeguards or make

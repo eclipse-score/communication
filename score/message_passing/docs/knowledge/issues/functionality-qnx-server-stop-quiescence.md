@@ -18,6 +18,7 @@ Area: functionality
 Scope: QnxDispatchServer stopping/destruction and resource-manager callback lifetime across server workers
 Owner: unassigned
 Evidence checked: 2026-11-23; source, upstream report/proposal and native documentation inspection, not a local crash reproduction
+Contract/context checked: 2026-12-04; shared-channel workers and callback sequencing, not a new crash reproduction
 
 ## Finding
 
@@ -28,9 +29,9 @@ interleaving has native dispatch call `ProcessConnect` after destruction has
 advanced beyond the concrete server.
 
 The current destructor and `StopListening` both delegate to `StopServer`.
-That function calls `resmgr_detach` with `_RESMGR_DETACH_CLOSE` under the server
-runner's attachment mutex, ignores the result and sets the attachment ID to
-`-1`. The worker does not hold that mutex around `dispatch_handler`.
+That function calls `resmgr_detach` with `_RESMGR_DETACH_CLOSE` under the shared
+server channel's attachment mutex, ignores the result and sets the attachment
+ID to `-1`. Workers do not hold that mutex around `dispatch_handler`.
 There is no additional C++ admission/drain protocol for this server's uses.
 Shared engine ownership does not retain the concrete server, and stopping one
 listener does not join the shared engine's worker.
@@ -50,8 +51,9 @@ concerns the public no-op and ignored input result. Neither records #1618.
 
 ## Evidence
 
-- [Server contract](../../../i_server.h): callback-capture lifetime, per-session
-  serialization and the prohibition on calling `StopListening` from server callbacks.
+- [Server contract](../../../i_server.h): callback-capture lifetime, single-worker
+  serialization, no general multiworker sequencing, and the prohibition on
+  calling `StopListening` from server callbacks.
 - [Server implementation](../../../qnx_dispatch/qnx_dispatch_server.cpp):
   destructor, `StopListening`, `ProcessConnect` and connection callbacks/destruction.
 - [Engine implementation](../../../qnx_dispatch/qnx_dispatch_engine.cpp):
@@ -115,7 +117,7 @@ not in an individual `DispatchThreadRunner`.
    Atomically close ordinary admission for the registration generation and wait
    for admitted uses from all workers to retire. Drain before destructive
    connection teardown, then detach all registrations and complete tracked
-   close/disconnect work. Preserve per-session ordering and exactly-once cleanup;
+   close/disconnect work. Preserve applicable message/reply ordering and exactly-once cleanup;
    never destroy an OCB/connection still used by a callback. Native detach may
    itself invoke close handlers: it must not wait on its own cleanup ticket.
    If necessary, defer application disconnect/destruction out of the native
@@ -133,7 +135,8 @@ not in an individual `DispatchThreadRunner`.
 
 This permits different workers/sessions and unrelated listeners to progress;
 it does not hold an engine-wide execution mutex across recursive client/server
-calls. Per-session serialization remains a separate obligation, as does
+calls. Callback sequencing follows the single-worker guarantee rather than
+a general per-session serialization obligation. Independently review
 [reply storage synchronization](functionality-qnx-server-reply-serialization.md).
 The common client's [scoped-operation lifetime helper](../../../client_connection_lifetime.h)
 is local prior art for admission and retirement, not a directly reusable

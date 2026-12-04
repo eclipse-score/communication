@@ -15,10 +15,10 @@
 
 Read when changing native dispatch, receive storage, resource-manager adapters,
 or engine/server callback boundaries.
-Scope: `QnxDispatchEngine` and `DispatchThreadRunner`; observed implementation,
+Scope: `QnxDispatchEngine`, `DispatchChannel` and `DispatchThreadRunner`; observed implementation,
 not an additional API contract or safety argument.
-Evidence: native/runner source inspection on 2026-11-18; client endpoint and
-transport paths rechecked on 2026-11-19.
+Evidence: channel/runner, blocking-policy and queue ownership rechecked on
+2026-12-04 with native tests; earlier transport findings retain their review limits.
 
 ## Source Map
 
@@ -31,30 +31,45 @@ transport paths rechecked on 2026-11-19.
 | Selected class/activity views | [Engine unit design](../../dependability/software_unit_design/qnx_dispatch_engine.rst) |
 | Test history, tooling checks and review limits | [Verification inventory](qnx-dispatch-engine-verification.md) |
 
-## Two Workers, Not One Implicit Callback Context
+## Client Worker and Shared Server-Worker Pool
 
-The engine embeds separate client and server runners. `Start`, its supplied
-initialization callable, context allocation, and `Stop` execute on their callers.
-Creating `std::thread` starts a separate worker; its initial mutex handshake
-precedes `RunOnThread`. Do not draw that loop as another synchronous step in
-the interface caller's control flow.
+`EngineConfig` selects an optional client worker and a configurable server pool.
+Defaults retain one client worker and one server worker. `DispatchChannel`
+owns a dispatch handle and side connection; the server runners share one
+channel, while each started runner owns a separate native dispatch context.
+Channel creation, initialization, context allocation and startup execute on
+their callers. Creating `std::thread` starts a separate worker whose mutex
+handshake precedes `RunOnThread`.
 
-The client worker handles timer, select and connection-death pulses. The server
-worker handles resource-manager requests. Both recognize quit pulses.
-`IsOnCallbackThread` accepts either worker; it is not a mutual-exclusion
-guarantee between them. The timed-queue mutex does not protect endpoint indexes
-or client receive storage.
-The [worker-confinement review](issues/functionality-qnx-client-worker-confinement.md)
-separates that observation from a demonstrated supported-call data race.
+The client worker handles timer, select and connection-death pulses. Server
+workers handle resource-manager requests; all recognize quit pulses.
+`IsOnClientCallbackThread` recognizes only this engine's client worker.
+Endpoint registration/removal require that context, and engine-owner cleanup
+is queued there from other contexts. Thread-local `GetCurrent` identifies
+the calling runner and its engine. This is not general mutual exclusion;
+see the [confinement qualification](issues/functionality-qnx-client-worker-confinement.md).
 
-Stopping sends a quit pulse and joins before freeing that runner's dispatch
-context. Engine destruction stops the server runner, destroys the client timer,
-then stops the client runner. No finite completion or self-join permission is
-established by that sequence.
+Blocking admission uses the calling worker's engine, not necessarily the
+outgoing connection's engine. Client workers are refused; a server pool of
+N workers permits at most N-1 tracked `SendWaitReply` calls. A successful
+permit is released on the same caller after helper completion. This does
+not count every other blocking operation or qualify arbitrary dependency cycles.
+
+Destruction requests every server runner to stop before awaiting any join,
+then destroys the shared server channel. It subsequently destroys the client
+timer, joins the client runner and destroys its channel. No finite completion
+or self-join permission is established by that sequence.
 Review [progress-defining OS failures](issues/functionality-qnx-dispatch-progress-errors.md)
 separately from ordinary teardown results, and
 [overdue timer rearming](issues/functionality-qnx-overdue-timer-rearming.md)
 separately from whether the OS accepts an arm request.
+
+`TimedCommandQueueDriver` wraps the unchanged raw queue with wakeup,
+owner-resource removal and cleanup-future synchronization for both backends.
+An engine null-owner cleanup is still a no-op, unlike raw-queue null-key cleanup.
+Formal views remain tracked by
+[channel/queue design debt](issues/architecture-dispatch-channel-command-queue-design.md)
+and [client blocking design debt](issues/architecture-client-blocking-call-design.md).
 
 ## Distinguish Three Kinds of Buffer Storage
 
@@ -73,9 +88,9 @@ retain their default behavior.
   byte. `ReceiveProtocolMessage` reads into it and returns a borrowed payload
   span; it is not server-side message storage.
 - **Native server receive workspace:** part of the allocation returned by
-  `dispatch_context_alloc`, retained in the server runner's `context_pointer_`.
-  `InitServerThread` configures resource-manager buffering before this
-  allocation. The worker's native callbacks use its request context/message
+  `dispatch_context_alloc`, retained in each server runner's `context_pointer_`.
+  `InitServerChannel` configures resource-manager buffering before these
+  allocations. Each worker's native callbacks use its request context/message
   pointers; the stopping caller frees the allocation after joining.
 - **Queued server replies and notifications:** owned by the concrete
   `QnxDispatchServer::ServerConnection`, not the engine's client vector or its
@@ -84,7 +99,7 @@ retain their default behavior.
 ## Client Endpoints, Pulses, and Transport
 
 The endpoint list and indexed poll slots borrow consumer-owned entries.
-Registration asserts engine callback context, grows the client receive vector,
+Registration asserts client-worker context, grows the client receive vector,
 and reuses a null slot with an incremented 16-bit nonce or appends a zero-nonce
 slot. It registers data/ping events and sends their private registration message.
 Failures are logged without rolling back list/slot state or returning an error.
@@ -117,7 +132,7 @@ or transport interruption is added by these wrappers.
 
 `ResourceManagerServer` privately embeds native extended attributes, retains
 shared engine ownership and tracks its attachment ID. Its `Start`/`Stop`
-delegate to engine attachment operations under the server runner mutex.
+delegate to engine attachment operations under the shared server channel mutex.
 The base destructor does not call `Stop`. Concrete `QnxDispatchServer` supplies
 `ProcessConnect`; it is not an invented common server abstraction.
 
@@ -145,13 +160,13 @@ and dispatch boundary described here.
 ## Native Callback Routing
 
 `SetupResourceManagerCallbacks` initializes native defaults and replaces five
-entries. The table follows native request dispatch through the server worker's
+entries. The table follows native request dispatch through a server worker's
 `dispatch_handler`:
 
 | Callback | Boundary to preserve |
 | --- | --- |
 | `io_open` | Native open verification and attribute locking precede concrete `ProcessConnect`; unlock before returning either result. |
-| `io_write` | Validate the native request and received payload extent, then pass a borrowed code/payload to `ProcessInput`; its boolean result is currently ignored. |
+| `io_write` | Validate the request and received extent, release the server-wide attribute lock around `ProcessInput`, then reacquire it before returning. The borrowed code/payload is callback-local; its boolean result is currently ignored. |
 | `io_read` | Verify access/xtype, special-case zero bytes, otherwise return `ProcessReadRequest`'s result. |
 | `io_msg` | Check the private manager ID, fetch the select/ping registration, store its events and notify already-pending data. |
 | `io_close_ocb` | Attempt a select wakeup, detach under attribute locking, then invoke `ProcessDisconnect`. |

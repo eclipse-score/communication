@@ -124,9 +124,11 @@ That record also covers the configured-payload versus native read-count boundary
 The [allocation-containment review](issues/functionality-allocation-containment.md)
 is separate from using PMR for these buffers.
 
-The public callback contract specifies unspecified threads and per-session
-serialization. Describing the ordinary server-worker path is not a stronger
-API guarantee or a general concurrent `Reply`/`Notify`/destruction proof.
+The public callback contract specifies unspecified threads and serialization
+only for single-worker servers. Multiple workers provide no general sequencing
+guarantee, including per session; see
+[callback requirement debt](issues/requirements-multiserver-callback-sequencing.md).
+Neither configuration is a general concurrent `Reply`/`Notify`/destruction proof.
 Use the [verification inventory](qnx-dispatch-server-verification.md) for case
 coverage and review limits, and [build and test](build-and-test.md) for commands.
 The [QNX analysis dependency](issues/tooling-qnx-unit-analysis.md) remains separate

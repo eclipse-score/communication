@@ -18,6 +18,7 @@ Area: functionality
 Scope: Reply payload access, native read retirement and single-record membership
 Owner: unassigned
 Evidence checked: 2026-11-23; source/contracts inspection, not a reproduced race
+Contract checked: 2026-12-04; multiserver sequencing change, not new reply-race qualification
 
 ## Finding
 
@@ -33,9 +34,10 @@ intrusive membership.
 
 The supported reply discipline needs an explicit argument: which cross-thread,
 overlapping or repeated calls are permitted, and how record ownership is held
-until native consumption finishes. Per-session serialization of server
-callbacks alone does not establish serialization of arbitrary external
-connection-method callers.
+until native consumption finishes. The multiserver callback contract now has
+no general per-session serialization guarantee. Even the single-worker
+callback guarantee does not serialize arbitrary external connection-method
+callers.
 
 These are source-backed access and membership concerns, not a reproduced
 supported-call data race, list failure or an accepted new API precondition.
@@ -46,7 +48,8 @@ supported-call data race, list failure or an accepted new API precondition.
   `Reply` and `ProcessReadRequest`.
 - [Server declarations](../../../qnx_dispatch/qnx_dispatch_server.h):
   one reply record, the queue mutex and its cross-thread access comment.
-- [Server contract](../../../i_server.h): per-session callback serialization.
+- [Server contract](../../../i_server.h): single-worker callback serialization
+  and no general multiworker sequencing.
   [Connection interface](../../../i_server_connection.h) does not state a
   detailed repeated/concurrent reply discipline.
 - [Integration tests](../../../qnx_dispatch_server_to_client_test.cpp) exercise
@@ -60,6 +63,10 @@ to hold a native read/reply attempt while another permitted caller reaches
 reply admission, and check storage access and retirement ordering. Separately
 exercise a second reply before the first record is consumed, with a bounded
 diagnostic for intrusive-membership rejection.
+
+Include overlapping multiworker callbacks without assuming per-session
+serialization; the [requirement update](requirements-multiserver-callback-sequencing.md)
+does not resolve this storage/lifetime finding.
 
 Do not treat moving one lock as sufficient without checking payload lifetime,
 pending-record ownership and unchanged request/reply semantics.

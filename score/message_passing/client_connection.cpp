@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <thread>
 #include <utility>
 
@@ -34,6 +35,24 @@ constexpr std::int32_t kConnectRetryT = 3;  // new_delay = prev_delay * (1 + 1/T
 constexpr std::int32_t kConnectRetryMsMax = 5000;
 
 constexpr std::chrono::milliseconds kConnectIpcWarningDelay{20};
+
+class BlockingCallScope
+{
+  public:
+    explicit BlockingCallScope(std::shared_ptr<ISharedResourceEngine> engine) noexcept : engine_{std::move(engine)} {}
+    ~BlockingCallScope() noexcept
+    {
+        engine_->EndBlockingCall();
+    }
+
+    BlockingCallScope(const BlockingCallScope&) = delete;
+    BlockingCallScope(BlockingCallScope&&) = delete;
+    BlockingCallScope& operator=(const BlockingCallScope&) = delete;
+    BlockingCallScope& operator=(BlockingCallScope&&) = delete;
+
+  private:
+    std::shared_ptr<ISharedResourceEngine> engine_;
+};
 }  // namespace
 
 ClientConnection::ClientConnection(std::shared_ptr<ISharedResourceEngine> engine,
@@ -99,10 +118,12 @@ score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> Cli
     score::cpp::span<const std::uint8_t> message,
     score::cpp::span<std::uint8_t> reply) noexcept
 {
-    if (IsInCallback())
+    const auto permission = engine_->TryBeginBlockingCall();
+    if (!permission.has_value())
     {
-        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EAGAIN));
+        return score::cpp::make_unexpected(permission.error());
     }
+    const BlockingCallScope blocking_call_scope{engine_};
     return sends_.SendWaitReply(message, reply);
 }
 
@@ -168,7 +189,8 @@ void ClientConnection::DoRestart() noexcept
     stop_reason_ = StopReason::kNone;
     ProcessStateChange(State::kStarting);
 
-    LogInfo(engine_->GetLogger(), "ClientConnection::DoRestart ", engine_->IsOnCallbackThread(), " ", identifier_);
+    LogInfo(
+        engine_->GetLogger(), "ClientConnection::DoRestart ", engine_->IsOnClientCallbackThread(), " ", identifier_);
 
     connect_retry_ms_ = kConnectRetryMsStart;
     if (client_config_.sync_first_connect)
