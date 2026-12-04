@@ -176,13 +176,6 @@ void AddTracePoint(const score::json::Object& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseEvent(const score::json::Any& json,
                 std::string_view service_type,
                 const std::set<std::string_view>& event_names,
@@ -255,13 +248,6 @@ void ParseEvent(const score::json::Any& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseEvents(const score::json::Any& json,
                  std::string_view service_short_name_path,
                  const Configuration& configuration,
@@ -357,13 +343,6 @@ void WarnNotImplementedTracePointsFromSubObject(const score::json::Object& json_
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseField(const score::json::Any& json,
                 std::string_view service_type,
                 const std::set<std::string_view>& field_names,
@@ -458,13 +437,6 @@ void ParseField(const score::json::Any& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseFields(const score::json::Any& json,
                  std::string_view service_short_name_path,
                  const Configuration& configuration,
@@ -496,13 +468,6 @@ void ParseFields(const score::json::Any& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseMethods(const score::json::Any& json,
                   std::string_view /*service_short_name_path*/,
                   const Configuration& /*configuration*/,
@@ -530,13 +495,6 @@ void ParseMethods(const score::json::Any& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void ParseService(const score::json::Any& json,
                   const std::set<std::string_view>& configured_service_types,
                   const Configuration& configuration,
@@ -568,13 +526,6 @@ void ParseService(const score::json::Any& json,
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from
-// 'json.As<score::json::Object>().value()' in case the returned result from 'json.As()' doesn't have value but as we do
-// check inside 'json.As' using 'std::get_if' and null pointer check before accessing the value, so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 score::Result<TracingFilterConfig> ParseServices(const score::json::Any& json,
                                                  const Configuration& configuration) noexcept
 {
@@ -606,12 +557,6 @@ score::Result<TracingFilterConfig> ParseServices(const score::json::Any& json,
 
 }  // namespace
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'json_result.value()' in case the
-// status doesn't have value but as we check before with 'has_value()' so no way for throwing std::bad_optional_access
-// which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 score::Result<TracingFilterConfig> Parse(const std::string_view path, const Configuration& configuration) noexcept
 {
     const score::json::JsonParser json_parser_obj{};
