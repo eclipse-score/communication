@@ -37,7 +37,6 @@ bool SameEndpoint(const Endpoint& lhs, const Endpoint& rhs) noexcept
 
 }  // namespace
 
-
 TxHandler::~TxHandler() noexcept
 {
     RemoveAll();
@@ -120,7 +119,7 @@ void TxHandler::LogError(const LogReason reason, const std::string_view message)
     const auto suppressed = ShouldLog(reason);
     if (suppressed.has_value())
     {
-        score::mw::log::LogError(kLogContext) << message << "suppressed" << suppressed.value();
+        score::mw::log::LogError(kLogContext) << message << "suppressed" << *suppressed;
     }
 }
 
@@ -129,7 +128,7 @@ void TxHandler::LogWarning(const LogReason reason, const std::string_view messag
     const auto suppressed = ShouldLog(reason);
     if (suppressed.has_value())
     {
-        score::mw::log::LogWarn(kLogContext) << message << "count" << count << "suppressed" << suppressed.value();
+        score::mw::log::LogWarn(kLogContext) << message << "count" << count << "suppressed" << *suppressed;
     }
 }
 
@@ -176,13 +175,13 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
                 discovery->handle.reset();
                 if (!handles.empty())
                 {
-                    discovery->handle.emplace(handles.front());
+                    static_cast<void>(discovery->handle.emplace(handles.front()));
                 }
                 discovery->changed = true;
             }
             someip_transport_wakeup();
         },
-        std::move(specifier).value());
+        std::move(*specifier));
     if (!find.has_value())
     {
         LogError(LogReason::kDiscovery, "Starting local LoLa service discovery failed");
@@ -193,13 +192,13 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
     service.port = command.local_port;
     service.major = command.major;
     service.discovery = std::move(discovery);
-    service.find_handle.emplace(std::move(find).value());
+    static_cast<void>(service.find_handle.emplace(std::move(*find)));
     for (const std::uint16_t event : command.events)
     {
         const bool is_field = std::find(command.fields.begin(), command.fields.end(), event) != command.fields.end();
-        service.events.emplace(event, ProvidedEvent{is_field});
+        static_cast<void>(service.events.emplace(event, ProvidedEvent{is_field}));
     }
-    services_.emplace(key, std::move(service));
+    static_cast<void>(services_.emplace(key, std::move(service)));
     score::mw::log::LogInfo(kLogContext) << "Registered local service" << score::mw::log::LogHex16{command.service}
                                          << "instance" << score::mw::log::LogHex16{command.instance};
     return CommandResult::kApplied;
@@ -218,9 +217,9 @@ CommandResult TxHandler::RemoveLocalService(const ServiceInstance service_instan
     StopFindService(service);
     if (service.owner != nullptr)
     {
-        retired_proxies_.emplace(key, std::move(service.owner));
+        static_cast<void>(retired_proxies_.emplace(key, std::move(service.owner)));
     }
-    services_.erase(found);
+    static_cast<void>(services_.erase(found));
     score::mw::log::LogInfo(kLogContext) << "Removed local service"
                                          << score::mw::log::LogHex16{service_instance.service} << "instance"
                                          << score::mw::log::LogHex16{service_instance.instance};
@@ -319,7 +318,7 @@ void TxHandler::StopFindService(LocalService& service) noexcept
 {
     if (service.find_handle.has_value())
     {
-        const auto result = score::mw::com::GenericProxy::StopFindService(service.find_handle.value());
+        const auto result = score::mw::com::GenericProxy::StopFindService(*service.find_handle);
         if (!result.has_value())
         {
             LogError(LogReason::kDiscovery, "Stopping local LoLa service discovery failed");
@@ -341,7 +340,7 @@ std::unique_ptr<TxHandler::ProxyOwner> TxHandler::CreateProxyOwner(const Service
     }
 
     auto owner = std::make_unique<ProxyOwner>();
-    owner->proxy = std::make_unique<score::mw::com::GenericProxy>(std::move(proxy).value());
+    owner->proxy = std::make_unique<score::mw::com::GenericProxy>(std::move(*proxy));
     auto proxy_events = owner->proxy->GetEvents();
     for (auto& provided_event : service.events)
     {
@@ -377,7 +376,7 @@ std::unique_ptr<TxHandler::ProxyOwner> TxHandler::CreateProxyOwner(const Service
         if (!receive_handler.has_value())
         {
             event.Unsubscribe();
-            owner->events.erase(subscription.first);
+            static_cast<void>(owner->events.erase(subscription.first));
             LogError(LogReason::kProxy, "Setting the LoLa receive handler failed");
             continue;
         }
@@ -417,7 +416,7 @@ void TxHandler::ConnectAvailableProviders() noexcept
             continue;
         }
 
-        auto owner = CreateProxyOwner(service_entry.first, service, handle.value());
+        auto owner = CreateProxyOwner(service_entry.first, service, *handle);
         if (owner == nullptr)
         {
             continue;
@@ -519,7 +518,7 @@ void TxHandler::ProcessEventSamples(const ServiceKey& key,
 
     const std::size_t free_samples = proxy_event.GetFreeSampleCount();
     const std::size_t max_new_samples =
-        event.is_field && (event.last_value != nullptr) ? (kTxMaxSampleCount - 1U) : kTxMaxSampleCount;
+        (event.is_field && (event.last_value != nullptr)) ? (kTxMaxSampleCount - 1U) : kTxMaxSampleCount;
     const std::size_t limit = std::min(free_samples, max_new_samples);
     if (limit == 0U)
     {
@@ -532,7 +531,7 @@ void TxHandler::ProcessEventSamples(const ServiceKey& key,
         LogError(LogReason::kSample, "Querying new local LoLa samples failed");
         return;
     }
-    const std::size_t available = available_result.value();
+    const std::size_t available = *available_result;
     if (available > limit)
     {
         const auto skipped = static_cast<std::uint64_t>(available - limit);
@@ -552,7 +551,7 @@ void TxHandler::ProcessEventSamples(const ServiceKey& key,
 }
 
 void TxHandler::ProcessSample(const ServiceKey& key,
-                              LocalService& service,
+                              const LocalService& service,
                               const std::uint16_t event_id,
                               ProvidedEvent& event,
                               score::mw::com::SamplePtr<void> sample) noexcept
@@ -604,7 +603,7 @@ void TxHandler::ForwardSample(const ServiceKey& key,
             LogError(LogReason::kSend, "No free TX send context");
             continue;
         }
-        SendDatagram(service, subscriber.endpoint, header.value(), event_sample, *context);
+        SendDatagram(service, subscriber.endpoint, *header, event_sample, *context);
     }
 }
 
@@ -636,7 +635,7 @@ void TxHandler::ReplayFieldValue(const ServiceKey& key,
         const auto header = WriteNotificationHeader(key, service, event_id, event, event_sample.size);
         if (header.has_value())
         {
-            SendDatagram(service, subscriber.endpoint, header.value(), event_sample, *context);
+            SendDatagram(service, subscriber.endpoint, *header, event_sample, *context);
         }
     }
 }
@@ -648,7 +647,7 @@ std::optional<TxHandler::HeaderBytes> TxHandler::WriteNotificationHeader(const S
                                                                          const std::uint32_t payload_size) noexcept
 {
     event.session = (event.session == std::numeric_limits<std::uint16_t>::max())
-                        ? 1U
+                        ? static_cast<std::uint16_t>(1U)
                         : static_cast<std::uint16_t>(event.session + 1U);
     HeaderBytes header{};
     const SomeipMessageHeader message{key.first,
@@ -690,7 +689,7 @@ void TxHandler::SendDatagram(const LocalService& service,
         {
             score::mw::log::LogError(kLogContext)
                 << "Sending a local LoLa sample failed, error" << error << "local port" << service.port << "remote port"
-                << receiver.port << "suppressed" << suppressed.value();
+                << receiver.port << "suppressed" << *suppressed;
         }
     }
 }

@@ -26,7 +26,7 @@ std::string Hex4(const std::uint16_t value)
     for (std::size_t index = 0U; index < text.size(); ++index)
     {
         const std::uint32_t nibble = (static_cast<std::uint32_t>(value) >> (4U * index)) & 0xFU;
-        text[text.size() - 1U - index] = kDigits[nibble];
+        text[text.size() - 1U - index] = kDigits[static_cast<std::string_view::size_type>(nibble)];
     }
     return text;
 }

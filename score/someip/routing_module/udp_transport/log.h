@@ -25,7 +25,8 @@ typedef enum
     SOMEIP_LOG_ERROR,
     SOMEIP_LOG_WARNING,
     SOMEIP_LOG_INFO,
-    SOMEIP_LOG_DEBUG
+    SOMEIP_LOG_DEBUG,
+    SOMEIP_LOG_UNKNOWN
 } someip_log_severity;
 
 typedef struct
@@ -58,7 +59,7 @@ static inline int someip_log_limiter_check(someip_log_limiter* limiter, uint64_t
     uint64_t now_ns = limiter->last_log_ns;
     if (clock_gettime(CLOCK_MONOTONIC, &now) == 0)  // COV_JUSTIFIED log-limiter-clock-failure
     {
-        now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+        now_ns = ((uint64_t)now.tv_sec * 1000000000ULL) + (uint64_t)now.tv_nsec;
     }
     return someip_log_limiter_at(limiter, now_ns, suppressed);
 }
