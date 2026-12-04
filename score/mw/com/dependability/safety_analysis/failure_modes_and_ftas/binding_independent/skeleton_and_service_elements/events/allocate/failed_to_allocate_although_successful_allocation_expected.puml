@@ -19,9 +19,7 @@ $FailureMode("Failed to allocate although successful allocation expected", "Comm
 
 $OrGate("Gate1", "Communication.FailedToAllocateAlthoughSuccessfulAllocationExpected")
 
-$RootCause("Did not search for slot in the correct event's control vector", "DidNotSearchForSlotInCorrectControlVector", "Gate1")
-
-' $RootCause("Did not configure the number of slots in shared memory correctly", "DidNotConfigureNumberOfSlotsInSharedMemoryCorrectly", "Gate1")
+$RootCause("Could not find slot because searching in the wrong event's control vector", "DidNotSearchForSlotInCorrectControlVector", "Gate1")
 
 $IntermediateEvent("A slot cannot be allocated in the control vector", "Event3", "Gate1")
 $OrGate("Gate2", "Event3")
@@ -32,23 +30,11 @@ $RootCause("Configured number of slots not used to size slot vector", "Configure
 $IntermediateEvent("Number of slots does not match configured value", "NumberOfSlotsDoesNotMatchConfiguredValue", "Gate4")
 $TransferInGate("Communication.InMemoryConfigurationWrong", "NumberOfSlotsDoesNotMatchConfiguredValue")
 
-$IntermediateEvent("Proxy violates contract", "Event11", "Gate2")
-$OrGate("Gate6", "Event11")
-$RootCause("User requests more samples in subscription / GetNewSamples than they are allowed", "HoldsMoreSampleptrThanAnnounced", "Gate6")
-$RootCause("Creates more SamplePtrs than was requested in subscription", "CreatesMoreSamplePtrsThanWasRequestedInSubscription", "Gate6")
+$IntermediateEvent("Proxy holds too many SamplePtrs", "ProxyHoldsTooManySamplePtrs", "Gate2")
+$OrGate("Gate6", "ProxyHoldsTooManySamplePtrs")
+$RootCause("User holds more SamplePtrs than anticipated in the configuration", "HoldsMoreSamplePtrsThanAnnounced", "Gate6")
+$RootCause("ProxyEvent creates more SamplePtrs than was requested in subscription", "CreatesMoreSamplePtrsThanWasRequestedInSubscription", "Gate6")
 
-$IntermediateEvent("Slot allocation logic broken", "Event8", "Gate2")
-$OrGate("Gate3", "Event8")
-$RootCause("Consumer uses an older slot, than he already has blocked in the previous access", "ConsumerUsesAnOlderSlotThanHeAlreadyHasBlockedInThePreviousAccess", "Gate3")
-$RootCause("Retry-logic not bullet proof", "RetryLogicNotBulletProof", "Gate3")
-$RootCause("Issue in Lock-free Sychronization", "IssueInLockFreeSychronization", "Gate3")
-
-' $IntermediateEvent("Dynamic Memory for containers in slots cannot be allocated", "Event1", "Gate1")
-' $OrGate("Gate5", "Event1")
-' $RootCause("Allocate claims too few memory", "AllocateClaimsTooFewMemory", "Gate5")
-' $IntermediateEvent("Configuration broken", "Event9", "Gate5")
-' $TransferInGate("Communication.InMemoryConfigurationWrong", "Event9")
-' $RootCause("Necessary size calculation retreives wrong value", "NecessarySizeCalculationRetrievesWrongValue", "Gate5")
-' $RootCause("Shared memory truncation fails", "SharedMemoryTruncationFails", "Gate5")
+$RootCause("Slot allocation logic broken", "SlotAllocationLogicBroken", "Gate2")
 
 @enduml

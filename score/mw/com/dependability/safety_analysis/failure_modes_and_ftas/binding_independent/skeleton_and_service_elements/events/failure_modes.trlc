@@ -17,7 +17,7 @@ import ScoreReq
 section "SkeletonEvent::Allocate" {
 
     // ID: 6164265
-    ScoreReq.FailureMode AllocateReturnsPointerToWrongMemory {
+    ScoreReq.FailureMode AllocateReturnsPointerToWrongMemoryLocation {
         guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
         description = "The memory pointed to by the SampleAllocateePtr returned by Allocate does not point to the correct slot location in shared memory."
         failureeffect = "This could cause transmitting garbage data between processes."
@@ -40,21 +40,10 @@ section "SkeletonEvent::Allocate" {
     }
 
     // ID: 6164821
-    ScoreReq.FailureMode AllocatedSlotCurrentlyInUse {
-        guidewords = [ ScoreReq.Guideword.ExceedingFunction ]
-        description = "The event allocates a slot which is currently in use."
-        failureeffect = "While to much memory has no immediate bad effect, this could cause an overall resource exhaustion within the system."
-        version = 1
-        safety = ScoreReq.Asil.B
-        rationale = "Basically the same faults and reactions as on [ISSUE:Failuremode TooFewMemoryAllocated] apply. There is no benefit to duplicate all the information also within this fault"
-        // potentialcause = "The possible causes are the same as [ISSUE:Failuremode TooFewMemoryAllocated]"
-        // interface = [ Event.Allocate, Field.Allocate ]
-    }
-
-    ScoreReq.FailureMode AllocatesSlotWithoutReturningValidSampleAllocateePtr {
-        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
-        description = "The event allocates a slot without creating and returning a SampleAllocateePtr referencing the slot so the slot will never be freed."
-        failureeffect = "Since a SampleAllocateePtr referencing the slot is not created, the slot will never be freed potentially leading to resource exhaustion."
+    ScoreReq.FailureMode AllocatedSlotAlreadyInUse {
+        guidewords = [ ScoreReq.Guideword.Corrupted ]
+        description = "The event allocates a slot which is already in use by a consumer."
+        failureeffect = "Multiple providers writing to the same memory corrupting data."
         version = 1
         safety = ScoreReq.Asil.B
         // interface = [ Event.Allocate, Field.Allocate ]
@@ -72,18 +61,34 @@ section "SkeletonEvent::Allocate" {
 }
 
 section "SkeletonEvent::Send" {
-}
 
-section "SkeletonFieldWithNotifierOrGetter::Allocate" {
-}
+    ScoreReq.FailureMode SlotIsNotSetToReadyForReading {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "Send fails to mark the slot containing the sent sample as ready for consumers to read."
+        failureeffect = "Consumers cannot read the newly sent sample, causing loss of the event data."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [ Event.Send, Field.Update ]
+    }
 
-section "SkeletonFieldWithNotifierOrGetter::Update" {
-}
+    ScoreReq.FailureMode MarksWrongSlotReadyForReading {
+        guidewords = [ ScoreReq.Guideword.Corrupted ]
+        description = "Send marks a slot other than the one containing the sent sample as ready for consumers to read."
+        failureeffect = "Consumers may read stale or unrelated data instead of the newly sent sample."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [ Event.Send, Field.Update ]
+    }
 
-section "SkeletonFieldWithSetter::Allocate" {
-}
-
-section "SkeletonFieldWithSetter::Update" {
+    ScoreReq.FailureMode DoesNotNotifyAllConsumersThatNewSampleIsAvailable {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "After the sent sample is made ready for reading, Send fails to notify all registered consumers that a new sample is available."
+        failureeffect = "Consumers may not process the newly sent sample, causing delayed or missed event data."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [ Event.Send, Field.Update ]
+    }
+    
 }
 
 section "SkeletonFieldWithSetter::RegisterSetHandler" {

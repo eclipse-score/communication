@@ -15,8 +15,12 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Wrongly aligned memory is used", "Communication.WronglyAlignedMemoryAllocated")
+$FailureMode("Allocates slot without returning valid SampleAllocateePtr", "Communication.AllocatesSlotWithoutReturningValidSampleAllocateePtr")
 
-$RootCause("Root cause: Wrongly aligned memory is sued", "RootCauseWronglyAlignedMemoryAllocated", "Communication.WronglyAlignedMemoryAllocated")
+$OrGate("Gate1", "Communication.AllocatesSlotWithoutReturningValidSampleAllocateePtr")
+
+$RootCause("Allocates more than one slot", "AllocatesMoreThanOneSlot", "Gate1")
+$RootCause("SampleAllocateePtr is not constructed so that it frees resources on destruction", "SampleAllocateePtrNotConstructedCorrectly", "Gate1")
+$RootCause("Allocate returns error but still allocates slot", "AllocateReturnsErrorButStillAllocatesSlot", "Gate1")
 
 @enduml

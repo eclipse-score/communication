@@ -15,9 +15,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Allocate returns pointer to wrong memory location", "Communication.AllocateReturnsPointerToWrongMemory")
+$FailureMode("Allocate returns pointer to wrong memory location", "Communication.AllocateReturnsPointerToWrongMemoryLocation")
 
-$OrGate("OrGate0", "Communication.AllocateReturnsPointerToWrongMemory")
+$OrGate("OrGate0", "Communication.AllocateReturnsPointerToWrongMemoryLocation")
 
 $IntermediateEvent("Data slot vector not allocated in correct shared memory", "DataSlotVectorNotAllocatedInCorrectSharedMemory", "OrGate0")
 $OrGate("OrGate1", "DataSlotVectorNotAllocatedInCorrectSharedMemory")

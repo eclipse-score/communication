@@ -15,8 +15,8 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Too much memory allocated", "Communication.TooMuchMemoryAllocated")
+$FailureMode("Slot is not set to ready for reading", "Communication.SlotIsNotSetToReadyForReading")
 
-$RootCause("Too much memory allocated", "TooMuchMemoryAllocated", "Communication.TooMuchMemoryAllocated")
+$RootCause("Slot is not set to ready for reading", "SlotIsNotSetToReadyForReading", "Communication.SlotIsNotSetToReadyForReading")
 
 @enduml

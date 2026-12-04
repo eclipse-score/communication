@@ -16,7 +16,10 @@
 !include fta_metamodel.puml
 
 $FailureMode("Allocates already allocated memory", "Communication.AllocatesAlreadyAllocatedMemory")
+
 $OrGate("Gate1", "Communication.AllocatesAlreadyAllocatedMemory")
-$RootCause("Root Cause Allocates already allocated memory", "RootCauseAllocatesAlreadyAllocatedMemory", "Gate1")
+
+$RootCause("Free slot found but in the wrong event's control vector", "FreeSlotFoundInWrongControlVector", "Gate1")
+$RootCause("Slot allocation logic broken", "SlotAllocationLogicBroken", "Gate1")
 
 @enduml

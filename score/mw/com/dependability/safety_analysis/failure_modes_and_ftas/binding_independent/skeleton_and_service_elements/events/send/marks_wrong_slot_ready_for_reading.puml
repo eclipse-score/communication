@@ -1,0 +1,25 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+!include fta_metamodel.puml
+
+$FailureMode("Marks wrong slot ready for reading", "Communication.MarksWrongSlotReadyForReading")
+
+$OrGate("Gate1", "Communication.MarksWrongSlotReadyForReading")
+$RootCause("Got the wrong slot from the SampleAllocateePtr", "GotTheWrongSlotFromTheSampleAllocateePtr", "Gate1")
+$RootCause("Did not use the slot from the SampleAllocateePtr", "DidNotUseTheSlotFromTheSampleAllocateePtr", "Gate1")
+$RootCause("Used wrong control slot vector", "UsedWrongControlSlotVector", "Gate1")
+
+@enduml

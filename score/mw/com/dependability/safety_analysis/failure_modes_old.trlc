@@ -69,71 +69,7 @@ section "LoLa" {
 
         section "SendAnEventOrField" {
 
-            // ID: 6164966
-            ScoreReq.FailureMode SendingEventChangesUserData {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "A call to send manipulates the data that was provided by the caller."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Most of the possible errors have been discussed with [ISSUE:Failuremode TooFewMemoryAllocated]. The issue with the generic trace API is covered by its custom preventive measure. Only the direct manipulation is a net yet covered possible fault cause. Which is addressed with our preventive measure."
-                // interface = "mw.com.Event.Send"
-            }
-
-            // ID: 6164982
-            ScoreReq.FailureMode SendingAnEventOrFieldSendsDataOnlyPartially {
-                guidewords = [ ScoreReq.Guideword.PartialFunction ]
-                description = "Data that is send by the user, only reaches partially the consumer. This can happen in two ways, only a partial number of consumers see the data or all consumers see only partial data."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "issue not possible with current design. no additional measures required."
-                // interface = "mw.com.Event.Send"
-            }
-
-            // ID: 6164996
-            ScoreReq.FailureMode SendingEventOnlyPartiallyNotifiesConsumer {
-                guidewords = [ ScoreReq.Guideword.PartialFunction ]
-                description = "When data is sent, consumers that have a callback registered, are only partially notified."
-                failureeffect = "This could cause that data is not processed, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "Our AoU states that the fault shall not cause safety goal violations. Thus, no additional measures are required."
-                // interface = "mw.com.Event.Send"
-            }
-
-            // ID: 6165326
-            ScoreReq.FailureMode SendingEventSendsToWrongConsumer {
-                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
-                description = "An event or field is sent to the wrong consumer."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "All possible fault causes are already addressed with [ISSUE:Failuremode TooFewMemoryAllocated]"
-                // interface = "mw.com.Event.Send"
-            }
-
-            // ID: 6165344
-            ScoreReq.FailureMode SendingAnEventOrFieldSendsSameSampleNtimes {
-                guidewords = [ ScoreReq.Guideword.ExceedingFunction ]
-                description = "Instead of sending a sample (one data point) only once, it is send multiple times."
-                failureeffect = "This could cause transmitting garbage data between processes, causing a complete outage of the system. In the worst case the safety goal could be violated."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "The only possible fault cause is eliminated with our preventive measure."
-                // interface = "mw.com.Event.Send"
-            }
-
-            // ID: 6165624
-            ScoreReq.FailureMode SendingEventDoesNotFreeResources {
-                guidewords = [ ScoreReq.Guideword.PartialFunction ]
-                description = "Resources in the middleware that have been allocated with a previous allocation, are not freed after returning from send/update."
-                failureeffect = "This could lead to a resource exhaustion of the system. Leading to a situation where no communication would be possible."
-                version = 1
-                safety = ScoreReq.Asil.B
-                rationale = "All three steps that could fail during freeing the resources are prevented by their respective requirements."
-                // interface = "mw.com.Event.Send"
-            }
+  
         }
 
         section "Destruction" {
