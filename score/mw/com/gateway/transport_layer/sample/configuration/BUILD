@@ -59,6 +59,6 @@ cc_unit_test(
     data = ["example/mw_com_gateway_sample_transport_config.json"],
     deps = [
         ":sample_transport_config_parser",
-        "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
     ],
 )

@@ -24,6 +24,12 @@ on:
         description: "When true, runs --nobuild to fetch dependencies only."
         type: string
         default: "false"
+      experimental-features:
+        description: >-
+          When true, activates all experimental features (--config=activate_all_experimental_features, see
+          CI.md#feature-flags).
+        type: string
+        default: "false"
     secrets:
       UBUNTU_SNAPSHOT_MIRROR_URL:
         required: false
@@ -35,36 +41,40 @@ jobs:
     permissions:
       contents: read
       actions: write
+    env:
+      EXPERIMENTAL_FEATURES_CONFIG: ${{ inputs.experimental-features == 'true' && '--config=activate_all_experimental_features' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/00_infrastructure/prepare_bazel_environment
         with:
-          disk-cache: ${{ inputs.fetch-only != 'true' && 'build_and_test_host' || '' }}
+          disk-cache: ${{ inputs.fetch-only != 'true' && format('build_and_test_host{0}', inputs.experimental-features == 'true' && '_experimental' || '') || '' }}
           cache-mode: ${{ inputs.cache-mode }}
           ubuntu-snapshot-mirror-url: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
       - name: Build all targets
         if: inputs.fetch-only != 'true'
-        run: bazel build --config=ci //...
+        run: bazel build --config=ci $EXPERIMENTAL_FEATURES_CONFIG //...
 
       - name: Run all tests
         if: inputs.fetch-only != 'true'
         id: run-tests
-        run: bazel test --config=ci //... --build_tests_only
+        run: bazel test --config=ci $EXPERIMENTAL_FEATURES_CONFIG //... --build_tests_only
 
       - name: Upload failed Bazel test logs
         if: inputs.fetch-only != 'true' && failure() && steps.run-tests.outcome == 'failure'
         uses: ./.github/actions/00_infrastructure/upload_bazel_testlogs_on_failure
         with:
-          artifact-name: bazel-testlogs-gcc15
+          artifact-name: bazel-testlogs-gcc15${{ inputs.experimental-features == 'true' && '-experimental' || '' }}
 
       - name: Build module_integration_test
-        if: inputs.fetch-only != 'true'
+        if: inputs.fetch-only != 'true' && inputs.experimental-features != 'true'
         run: cd module_integration_test && bazel build //... && bazel mod deps --lockfile_mode=update
 
+      # Fetches the dependencies of both configurations, so that the repository cache is complete for both.
       - name: Fetch dependencies (--nobuild)
         if: inputs.fetch-only == 'true'
         run: |-
           bazel build --nobuild --config=ci //...
+          bazel build --nobuild --config=ci --config=activate_all_experimental_features //...
           cd module_integration_test && bazel build --nobuild //...

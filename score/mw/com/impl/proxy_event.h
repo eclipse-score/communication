@@ -115,11 +115,25 @@ class ProxyEvent final : public ProxyEventBase
      *          void F(SamplePtr<const SampleType>) noexcept. This callback will be called for each sample
      *          that is available at the time of the call. Notice that the number of callback calls cannot
      *          exceed std::min(GetFreeSampleCount(), max_num_samples) times.
+     *          This is the API-Contract:
+     *          - The number of times the provided receiver is up to the minimum of:
+     *            - max_num_samples provided to GetNewSamples
+     *            - the number of available SamplePtrs (The max_sample_count provided to the last successful call to
+     *              Subscribe (which has not been unsubscribed) minus the number of currently held SamplePtrs from this
+     *              ProxyEvent instance).
+     *          - The SamplePtrs provided to receiver will only point to samples received from SkeletonEvent::Send()
+     *            since the last time successful call to GetNewSamples().
+     *          - The SamplePtrs provided to receiver will only point to samples sent by SkeletonEvent::Send() since the
+     *            last time the service was successfully offered.
+     *          - The SamplePtrs provided to receiver will always point to the latest samples sent by
+     *            SkeletonEvent::Send()
      * \tparam F Callable with the signature void(SamplePtr<const SampleType>) noexcept
      * \param receiver Callable with the appropriate signature. GetNewSamples will take ownership
      *                 of this callable.
      * \param max_num_samples Maximum number of samples to return via the given callable.
      * \return Number of samples that were handed over to the callable or an error.
+     *         Especially: error ComErrc::kNotSubscribed will be returned if there hasn't been a successful Subscribe()
+     *         or there was an Unsubscribe() since then.
      */
     template <typename F>
     Result<std::size_t> GetNewSamples(F&& receiver, std::size_t max_num_samples) noexcept;
@@ -209,12 +223,14 @@ Result<std::size_t> ProxyEvent<SampleType>::GetNewSamples(F&& receiver, std::siz
         return MakeUnexpected(ComErrc::kMaxSamplesReached);
     }
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     // The e2e_receiver wraps the user provided receiver and completes the E2E result the binding attached to the
     // sample before forwarding it.
     auto e2e_receiver = [this, receiver = std::forward<F>(receiver)](SamplePtr<SampleType> sample_ptr) {
         AttachE2EResultToSamplePtr(sample_ptr);
         receiver(std::move(sample_ptr));
     };
+#endif
 
     // The tracing_receiver created here always dispatches to the user provided receiver. Opposed to the user provided
     // receiver, which gets a typed sample (SamplePtr<SampleType>), it expects to receive type-erased sample#+
@@ -222,8 +238,13 @@ Result<std::size_t> ProxyEvent<SampleType>::GetNewSamples(F&& receiver, std::siz
     // dispatches to the user provided receiver, it conditionally traces the received sample and then does a "rebind"
     // from the type-erased SamplePtr<void>, the binding provides to the typed SamplePtr<SampleType>, the user provided
     // receiver expects.
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     auto tracing_receiver = tracing::CreateTracingGetNewSamplesCallback<SampleType, decltype(e2e_receiver)>(
         tracing_data_, *binding_, std::move(e2e_receiver));
+#else
+    auto tracing_receiver =
+        tracing::CreateTracingGetNewSamplesCallback<SampleType, F>(tracing_data_, *binding_, std::forward<F>(receiver));
+#endif
 
     const auto get_new_samples_result = binding_->GetNewSamples(std::move(tracing_receiver), guard_factory);
     if (!get_new_samples_result.has_value())

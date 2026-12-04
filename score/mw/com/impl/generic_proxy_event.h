@@ -67,6 +67,8 @@ class GenericProxyEvent : public ProxyEventBase
     /// that is available at the time of the call. Notice that the number of callback calls cannot
     /// exceed std::min(GetFreeSampleCount(), max_num_samples) times.
     ///
+    /// \details see ProxyEvent::GetNewSamples
+    ///
     /// \tparam F Callable with the signature void(SamplePtr<void>) noexcept
     /// \param receiver Callable with the appropriate signature. GetNewSamples will take ownership
     ///                 of this callable.
@@ -95,14 +97,26 @@ Result<std::size_t> GenericProxyEvent::GetNewSamples(F&& receiver, std::size_t m
         return MakeUnexpected(ComErrc::kMaxSamplesReached);
     }
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     auto e2e_receiver = [this, receiver = std::forward<F>(receiver)](SamplePtr<void> sample_ptr) {
         AttachE2EResultToSamplePtr(sample_ptr);
         receiver(std::move(sample_ptr));
     };
+#endif
 
-    // \ToDo: e2e_receiver is always wrapped even when E2E is disabled; only wrap it if enabled.
+    // \ToDo: Currently we do not have any tracing functionality for generic proxies/skeletons. Thus, this
+    // tracing_receiver is a no-op, which just adds a unnecessary call-indirection.
+    // Maybe remove with ticket: SWP-281948
+    //
+    // \ToDo: e2e_receiver is always wrapped even when E2E is disabled for this event (even when E2E support is
+    // compiled in); only wrap it if this event's E2E config is enabled. Ticket: SWP-294805
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     auto tracing_receiver = tracing::CreateTracingGenericGetNewSamplesCallback<decltype(e2e_receiver)>(
         tracing_data_, std::move(e2e_receiver));
+#else
+    auto tracing_receiver =
+        tracing::CreateTracingGenericGetNewSamplesCallback<F>(tracing_data_, std::forward<F>(receiver));
+#endif
 
     const auto get_new_samples_result = binding_->GetNewSamples(std::move(tracing_receiver), guard_factory);
     if (!get_new_samples_result.has_value())

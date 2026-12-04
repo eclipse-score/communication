@@ -44,6 +44,6 @@ cc_unit_test(
     deps = [
         ":qemu_transport_config_parser",
         "@googletest//:gtest",
-        "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
     ],
 )
