@@ -42,8 +42,9 @@ Threads
 - ``score::message_passing`` callbacks (connect, disconnect, command) decode each command and append it to a
   bounded queue of ``kCommandQueueCapacity`` entries, then call the wakeup callback. They never block.
 - The data path thread calls ``ProcessPendingCommands()`` after a wakeup and before forwarding further samples.
-  It applies the queued entries in arrival order to the ``IRoutingCommandHandler``, which is therefore only
-  called from that thread.
+  Each call snapshots the number of queued entries and applies at most that many, in arrival order, to the
+  ``IRoutingCommandHandler``, which is therefore only called from that thread. Commands arriving during processing
+  remain queued and trigger another wakeup.
 
 The queue is protected by a mutex and has fixed storage, so receiving commands does not allocate.
 

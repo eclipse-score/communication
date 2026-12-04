@@ -94,10 +94,14 @@ requirements:
         given: an SD daemon that disconnected and reconnected before the pending commands are processed
         when: the reconnected daemon sends a routing command and the pending commands are processed
         then: all routing state is removed before the new command is applied
+      - uid: //score/someip/routing_module/RoutingManagerTest:DefersCommandsEnqueuedDuringProcessingUntilTheNextCall
+        given: a connected SD daemon with one queued routing command
+        when: the command handler enqueues another command while the first is being processed
+        then: the new command remains pending until the next processing call
       - uid: //score/someip/routing_module/RoutingManagerTest:ReconnectDuringProcessingKeepsRemovalBeforeNewCommands
         given: pending commands being processed, while the SD daemon disconnects, reconnects and sends a new command during the processing of the first command
-        when: processing continues
-        then: the remaining old command is discarded, and all routing state is removed before the new command is applied
+        when: the current batch completes, then another processing call is made
+        then: the remaining old command is discarded, routing state is removed, and the reconnected daemon's command is applied on the next call
   - id: RoutingModule.CR_RoutingModule_ControlQueueOverflow
     version: '1'
     description: The routing module shall discard and log routing commands received while its bounded routing-command queue is full, without blocking the controller connection.
@@ -120,8 +124,8 @@ requirements:
         then: all routing state is removed before the new command is applied
       - uid: //score/someip/routing_module/RoutingManagerTest:ReconnectDuringProcessingKeepsRemovalBeforeNewCommands
         given: pending commands being processed, while the SD daemon disconnects, reconnects and sends a new command during the processing of the first command
-        when: processing continues
-        then: the remaining old command is discarded, and all routing state is removed before the new command is applied
+        when: the current batch completes, then another processing call is made
+        then: the remaining old command is discarded, routing state is removed, and the reconnected daemon's command is applied on the next call
       - uid: //score/someip/routing_module/RoutingManagerTest:RemovesAllRoutingStateWhenTheDaemonDisconnects
         given: a connected SD daemon with two queued routing commands
         when: the daemon disconnects without announcing its shutdown and the pending commands are processed
