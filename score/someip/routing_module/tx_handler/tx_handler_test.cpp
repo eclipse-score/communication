@@ -326,6 +326,7 @@ TEST_F(TxHandlerTest, DiscoversAlreadyOfferedProviderAndRetainsSampleUntilTransp
     EXPECT_TRUE(provider->HasProxySubscriber());
 
     ASSERT_EQ(transport_.PendingCount(), 1U);
+    EXPECT_NE(transport_.GetDatagram(0U).socket, nullptr);
     const auto* const retained_payload = transport_.GetDatagram(0U).payload;
     ASSERT_NE(retained_payload, nullptr);
     EXPECT_TRUE(std::equal(kPayload.begin(), kPayload.end(), retained_payload));
@@ -420,6 +421,7 @@ TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
     const auto replay_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
         replay.header, replay.header.size() + replay.payload_size);
     ASSERT_TRUE(replay_header.has_value());
+    EXPECT_EQ(replay.socket, first.socket);
     EXPECT_EQ(replay.destination_port, second_subscriber.port);
     EXPECT_EQ(replay_header->session_id, 2U);
     EXPECT_EQ(replay_header->payload_size, 2U);
@@ -811,11 +813,6 @@ TEST_F(TxHandlerTest, RemoveAllUnsubscribesAndClearsLocalTxState)
 }  // namespace
 
 extern "C" void someip_routing_log(someip_log_severity, const char*) {}
-
-extern "C" int someip_transport_open_udp_socket(const unsigned short port)
-{
-    return (port != 0U) ? 0 : EINVAL;
-}
 
 extern "C" void someip_transport_wakeup(void)
 {

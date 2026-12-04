@@ -17,7 +17,7 @@ participant RoutingModule
 participant QnxTransport
 participant NetworkStack
 
-RoutingModule -> QnxTransport : someip_transport_send_datagram(local_port, destination, header, payload, size, context)
+RoutingModule -> QnxTransport : someip_transport_send_datagram(socket_handle, destination, header, payload, size, context)
 activate QnxTransport
 QnxTransport -> NetworkStack : m_gethdr()
 note right of QnxTransport : copies the header into the packet header mbuf

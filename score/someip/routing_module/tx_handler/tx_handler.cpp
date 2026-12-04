@@ -152,8 +152,9 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
             return CommandResult::kRejected;
         }
     }
-    const int open_error = someip_transport_open_udp_socket(command.local_port);
-    if (open_error != 0)
+    someip_transport_socket* socket{nullptr};
+    const int open_error = someip_transport_open_udp_socket(command.local_port, &socket);
+    if ((open_error != 0) || (socket == nullptr))
     {
         LogError(LogReason::kInvalidService, "Opening the local UDP port failed");
         return CommandResult::kRejected;
@@ -190,6 +191,7 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
 
     LocalService service{};
     service.port = command.local_port;
+    service.socket = socket;
     service.major = command.major;
     service.discovery = std::move(discovery);
     static_cast<void>(service.find_handle.emplace(std::move(*find)));
@@ -675,7 +677,7 @@ void TxHandler::SendDatagram(const LocalService& service,
                              SendContext& context) noexcept
 {
     context.in_use.store(true, std::memory_order_relaxed);
-    const int error = someip_transport_send_datagram(service.port,
+    const int error = someip_transport_send_datagram(service.socket,
                                                      receiver.address.data(),
                                                      receiver.port,
                                                      header.data(),

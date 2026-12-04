@@ -18,6 +18,7 @@ extern "C" {
 #endif
 
 typedef void (*someip_payload_release_handler)(void* owner);
+typedef struct someip_transport_socket someip_transport_socket;
 
 /* Embed this descriptor in routing-owned storage passed as owner; the release handler ends the send's use of it. */
 typedef struct
@@ -30,18 +31,21 @@ typedef struct
 
 /* Implemented by the platform transport. Except for wakeup, call on the data-path thread only. */
 
-/* Opens a UDP socket on the port for all local IPv4 addresses; an open port succeeds. Returns 0 or an errno. */
-int someip_transport_open_udp_socket(unsigned short port);
+/* Opens or reuses a UDP socket on the port for all local IPv4 addresses. If socket is non-null, it receives the
+ * stable, non-owning handle, valid until transport shutdown. Repeated calls for the same port return the same handle.
+ * Returns 0 or an errno. */
+int someip_transport_open_udp_socket(unsigned short port, someip_transport_socket** socket);
 
-/* Sends one UDP datagram. The header, destination, and payload are read-only; the header and destination are used
- * only during this call. Context shall point to a non-null someip_payload_release_context with a non-null release
+/* Sends one UDP datagram through a handle returned by someip_transport_open_udp_socket(). The header, destination,
+ * and payload are read-only; the header and destination are used only during this call. Context shall point to a
+ * non-null someip_payload_release_context with a non-null release
  * handler, embedded in its routing-owned owner allocation.
  * Ownership of context transfers at entry, and someip_routing_release_payload(context) is called exactly once per
  * invocation, including on failure and for an empty payload. The payload remains valid and unchanged until that
  * callback. The release handler may run before this call returns or on any thread; it shall be thread-safe and
  * non-blocking. Returns 0 if the datagram was accepted by the local network stack, otherwise an errno; later network
  * loss is not reported. */
-int someip_transport_send_datagram(unsigned short local_port,
+int someip_transport_send_datagram(someip_transport_socket* socket,
                                    const unsigned char destination_ip[4],
                                    unsigned short destination_port,
                                    const unsigned char header[16],

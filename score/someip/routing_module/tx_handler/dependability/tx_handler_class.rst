@@ -58,10 +58,10 @@ routing commands, ``ProcessPendingSamples()``:
 4. sends the waiting field replays.
 
 A sample whose payload size exceeds ``kMaxPayloadSize`` is dropped. Otherwise ``TxHandler`` writes the SOME/IP
-notification header with ``SomeipHeader`` and calls ``someip_transport_send_datagram()`` once per remote subscriber,
-passing the sample payload without copying it. All recipients of a notification get the same session ID. Session IDs
-are counted per event from 1, wrap from 0xFFFF to 1 and restart when the local service is added again. A failed send
-to one subscriber does not prevent the sends to the others.
+notification header with ``SomeipHeader`` and calls ``someip_transport_send_datagram()`` once per remote
+subscriber, passing the retained socket handle and sample payload without copying it. All recipients of a notification
+get the same session ID. Session IDs are counted per event from 1, wrap from 0xFFFF to 1 and restart when the local
+service is added again. A failed send to one subscriber does not prevent the sends to the others.
 
 Sample ownership
 """"""""""""""""
@@ -70,9 +70,9 @@ A sample stays allocated while a send references it or while it is the cached va
 the event's samples. The proxy of a sample is destroyed only after the sample is released. Each subscribed event has
 ``kTxMaxSampleCount`` sample leases with ``kTxMaxSubscriberCount`` send contexts each, created with the proxy, so
 sending and releasing do not allocate memory. The transport calls ``OnPayloadReleased()`` exactly once per send,
-possibly before ``someip_transport_send_datagram()`` returns and on any thread. ``OnPayloadReleased()`` only marks the
-send context free and wakes the data-path thread, which releases samples without busy send contexts. Releasing a
-sample writes the transaction log of its proxy event, which LoLa expects to be used by a single thread.
+possibly before ``someip_transport_send_datagram()`` returns and on any thread. ``OnPayloadReleased()``
+only marks the send context free and wakes the data-path thread, which releases samples without busy send contexts.
+Releasing a sample writes the transaction log of its proxy event, which LoLa expects to be used by a single thread.
 
 If an event has more new samples than free samples, only the newest are taken and the others are skipped; while all
 three samples are referenced, none are taken. The pending event is retried when the transport releases a send and

@@ -76,32 +76,32 @@ struct uio
     struct thread* uio_td;
 };
 
-struct event_socket
+struct someip_transport_socket
 {
     unsigned short port;
     struct socket* socket;
     /* Set by the receive upcall, cleared by the kernel thread before draining. */
     unsigned int rx_pending;
-    struct event_socket* next;
+    struct someip_transport_socket* next;
 };
 
 /* Only accessed by the kernel thread; sockets are never closed. */
-static struct event_socket* sockets;
+static struct someip_transport_socket* sockets;
 static someip_log_limiter short_datagram_limiter;
 static someip_log_limiter truncated_datagram_limiter;
 
 static int receive_upcall(struct socket* so __unused, void* arg, int waitflag __unused)
 {
-    struct event_socket* entry = arg;
+    struct someip_transport_socket* entry = arg;
     /* Runs in the network stack with the receive buffer locked, so it only marks and wakes. */
     atomic_store_rel_int(&entry->rx_pending, 1U);
     someip_transport_wakeup();
     return SU_OK;
 }
 
-static struct event_socket* find_socket(unsigned short port)
+static struct someip_transport_socket* find_socket(unsigned short port)
 {
-    for (struct event_socket* entry = sockets; entry != NULL; entry = entry->next)
+    for (struct someip_transport_socket* entry = sockets; entry != NULL; entry = entry->next)
     {
         if (entry->port == port)
         {
@@ -111,13 +111,22 @@ static struct event_socket* find_socket(unsigned short port)
     return NULL;
 }
 
-int someip_transport_open_udp_socket(unsigned short port)
+int someip_transport_open_udp_socket(unsigned short port, struct someip_transport_socket** socket_out)
 {
-    if (find_socket(port) != NULL)
+    if (socket_out != NULL)
     {
+        *socket_out = NULL;
+    }
+    struct someip_transport_socket* existing = find_socket(port);
+    if (existing != NULL)
+    {
+        if (socket_out != NULL)
+        {
+            *socket_out = existing;
+        }
         return 0;
     }
-    struct event_socket* entry = malloc(sizeof(*entry), M_SOMEIP_MODULE, M_NOWAIT | M_ZERO);
+    struct someip_transport_socket* entry = malloc(sizeof(*entry), M_SOMEIP_MODULE, M_NOWAIT | M_ZERO);
     if (entry == NULL)
     {
         someip_log(SOMEIP_LOG_ERROR, "allocating the socket entry for port %u failed", port);
@@ -153,6 +162,10 @@ int someip_transport_open_udp_socket(unsigned short port)
     SOCKBUF_UNLOCK(&entry->socket->so_rcv);
     entry->next = sockets;
     sockets = entry;
+    if (socket_out != NULL)
+    {
+        *socket_out = entry;
+    }
     return 0;
 }
 
@@ -172,7 +185,7 @@ static unsigned int page_fragment_count(const unsigned char* payload, unsigned i
     return (unsigned int)(last_page - first_page) + 1U;
 }
 
-int someip_transport_send_datagram(unsigned short local_port,
+int someip_transport_send_datagram(someip_transport_socket* entry,
                                    const unsigned char destination_ip[4],
                                    unsigned short destination_port,
                                    const unsigned char header[SOMEIP_HEADER_SIZE],
@@ -186,7 +199,6 @@ int someip_transport_send_datagram(unsigned short local_port,
         someip_routing_release_payload(context);
         return EINVAL;
     }
-    struct event_socket* entry = find_socket(local_port);
     if (entry == NULL)
     {
         someip_routing_release_payload(context);
@@ -281,7 +293,7 @@ int someip_transport_copy_packet(const void* packet, unsigned int offset, unsign
 }
 
 /* Returns 1 if the budget was used up before the receive buffer was empty, 0 otherwise. */
-static int drain_socket(struct event_socket* entry)
+static int drain_socket(struct someip_transport_socket* entry)
 {
     for (unsigned int count = 0U; count < MAX_DATAGRAMS_PER_DRAIN; ++count)
     {
@@ -350,7 +362,7 @@ void someip_qnx_transport_run(void* arg __unused)
     for (;;)
     {
         someip_routing_poll();
-        for (struct event_socket* entry = sockets; entry != NULL; entry = entry->next)
+        for (struct someip_transport_socket* entry = sockets; entry != NULL; entry = entry->next)
         {
             /* Cleared before draining, so datagrams arriving meanwhile mark the socket again. */
             if ((atomic_readandclear_int(&entry->rx_pending) != 0U) && (drain_socket(entry) != 0))

@@ -203,8 +203,8 @@ TEST_F(LinuxTransportTest, ReceivesDatagramAndPreservesEndpoint)
     const auto local_port = BoundPort(reservation);
     ASSERT_NE(local_port, 0U);
     ::close(reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
-    EXPECT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
+    EXPECT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
     const int sender = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(sender, 0);
     const auto sender_port = BoundPort(sender);
@@ -272,7 +272,7 @@ TEST_F(LinuxTransportTest, ContinuesAfterTransientReceiveError)
     const auto local_port = BoundPort(reservation);
     ASSERT_NE(local_port, 0U);
     ::close(reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
     const int sender = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(sender, 0);
     const std::array<unsigned char, 16U> datagram{1U, 2U, 3U, 4U};
@@ -311,7 +311,7 @@ TEST_F(LinuxTransportTest, DoesNotForwardTwiceWhenConsumingDatagramFails)
     const auto local_port = BoundPort(reservation);
     ASSERT_NE(local_port, 0U);
     ::close(reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
     const int sender = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(sender, 0);
     const std::array<unsigned char, 16U> datagram{1U, 2U, 3U, 4U};
@@ -343,7 +343,7 @@ TEST_F(LinuxTransportTest, HandlesPendingSocketErrors)
     const auto local_port = BoundPort(reservation);
     ASSERT_NE(local_port, 0U);
     ::close(reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
     poll_event = POLLERR;
     pending_socket_error = EBADF;
     EXPECT_EQ(someip_linux_transport_poll(0), EBADF);
@@ -366,8 +366,8 @@ TEST_F(LinuxTransportTest, ReceiveBackoffDoesNotBlockOtherSockets)
     ASSERT_NE(second_port, 0U);
     ::close(first_reservation);
     ::close(second_reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(first_port), 0);
-    ASSERT_EQ(someip_transport_open_udp_socket(second_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(first_port, nullptr), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(second_port, nullptr), 0);
     const int sender = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(sender, 0);
     const std::array<unsigned char, 16U> datagram{1U, 2U, 3U, 4U};
@@ -421,7 +421,7 @@ TEST_F(LinuxTransportTest, ReportsPortConflictsAndRepeatedInitialization)
     ASSERT_GE(reservation, 0);
     const auto port = BoundPort(reservation);
     ASSERT_NE(port, 0U);
-    EXPECT_EQ(someip_transport_open_udp_socket(port), EADDRINUSE);
+    EXPECT_EQ(someip_transport_open_udp_socket(port, nullptr), EADDRINUSE);
     ::close(reservation);
 }
 
@@ -430,19 +430,34 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
     Trace(
         "RoutingModule.CR_RoutingModule_TransmitAttachment,RoutingModule.CR_RoutingModule_PayloadPreservation,"
         "RoutingModule.CR_RoutingModule_TransmitSampleLifetime,RoutingModule.CR_RoutingModule_EmptyPayload",
-        "a local UDP send socket, loopback receiver, header, payload, and release context",
-        "the Linux transport sends one datagram and returns",
-        "the receiver gets the header and payload unchanged, and the context is released before return");
+        "a local UDP send socket, a second opened socket, loopback receiver, header, payload, and release context",
+        "the Linux transport sends through the first socket handle after the second socket is opened",
+        "the handle still selects the original port, the receiver gets the header and payload unchanged, and the "
+        "context is released before return");
     const int source_reservation = ::socket(AF_INET, SOCK_DGRAM, 0);
+    const int second_source_reservation = ::socket(AF_INET, SOCK_DGRAM, 0);
     const int receiver = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(source_reservation, 0);
+    ASSERT_GE(second_source_reservation, 0);
     ASSERT_GE(receiver, 0);
     const unsigned short local_port = BoundPort(source_reservation);
+    const unsigned short second_local_port = BoundPort(second_source_reservation);
     const unsigned short receiver_port = BoundPort(receiver);
     ASSERT_NE(local_port, 0U);
+    ASSERT_NE(second_local_port, 0U);
     ASSERT_NE(receiver_port, 0U);
     ::close(source_reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ::close(second_source_reservation);
+    someip_transport_socket* socket = nullptr;
+    someip_transport_socket* opened_socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, &socket), 0);
+    ASSERT_NE(socket, nullptr);
+    someip_transport_socket* duplicate_socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, &duplicate_socket), 0);
+    EXPECT_EQ(duplicate_socket, socket);
+    ASSERT_EQ(someip_transport_open_udp_socket(second_local_port, &opened_socket), 0);
+    ASSERT_NE(opened_socket, nullptr);
+    EXPECT_NE(socket, opened_socket);
 
     constexpr std::array<unsigned char, 4U> kDestinationIp{127U, 0U, 0U, 1U};
     constexpr std::array<unsigned char, 16U> kHeader{
@@ -455,7 +470,7 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
                                            &release_count,
                                            0U};
 
-    EXPECT_EQ(someip_transport_send_datagram(local_port,
+    EXPECT_EQ(someip_transport_send_datagram(socket,
                                              kDestinationIp.data(),
                                              receiver_port,
                                              kHeader.data(),
@@ -469,7 +484,16 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
     pollfd readiness{receiver, POLLIN, 0};
     ASSERT_EQ(::poll(&readiness, 1U, 1000), 1);
     std::array<unsigned char, kHeader.size() + kPayload.size()> received{};
-    ASSERT_EQ(::recv(receiver, received.data(), received.size(), MSG_DONTWAIT), static_cast<ssize_t>(received.size()));
+    sockaddr_in sender{};
+    socklen_t sender_size = sizeof(sender);
+    ASSERT_EQ(::recvfrom(receiver,
+                         received.data(),
+                         received.size(),
+                         MSG_DONTWAIT,
+                         reinterpret_cast<sockaddr*>(&sender),
+                         &sender_size),
+              static_cast<ssize_t>(received.size()));
+    EXPECT_EQ(ntohs(sender.sin_port), local_port);
     EXPECT_TRUE(std::equal(kHeader.cbegin(), kHeader.cend(), received.cbegin()));
     EXPECT_TRUE(std::equal(kPayload.cbegin(), kPayload.cend(), received.cbegin() + kHeader.size()));
 
@@ -480,7 +504,7 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
                                                  &empty_release_count,
                                                  0U};
     EXPECT_EQ(someip_transport_send_datagram(
-                  local_port, kDestinationIp.data(), receiver_port, kHeader.data(), nullptr, 0U, &empty_context),
+                  socket, kDestinationIp.data(), receiver_port, kHeader.data(), nullptr, 0U, &empty_context),
               0);
     EXPECT_EQ(empty_release_count, 1U);
     ASSERT_EQ(::poll(&readiness, 1U, 1000), 1);
@@ -502,7 +526,9 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenSendmsgFails)
     const unsigned short local_port = BoundPort(source_reservation);
     ASSERT_NE(local_port, 0U);
     ::close(source_reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    someip_transport_socket* socket = nullptr;
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, &socket), 0);
+    ASSERT_NE(socket, nullptr);
 
     constexpr std::array<unsigned char, 4U> kDestinationIp{127U, 0U, 0U, 1U};
     constexpr std::array<unsigned char, 16U> kHeader{};
@@ -515,7 +541,7 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenSendmsgFails)
     send_error = ENOBUFS;
 
     EXPECT_EQ(someip_transport_send_datagram(
-                  local_port, kDestinationIp.data(), 30599U, kHeader.data(), nullptr, 0U, &context),
+                  socket, kDestinationIp.data(), 30599U, kHeader.data(), nullptr, 0U, &context),
               ENOBUFS);
     EXPECT_EQ(send_calls, 1U);
     EXPECT_EQ(release_count, 1U);
@@ -537,7 +563,7 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenLocalPortIsNotOpen)
                                            0U};
 
     EXPECT_EQ(
-        someip_transport_send_datagram(30599U, kDestinationIp.data(), 30598U, kHeader.data(), nullptr, 0U, &context),
+        someip_transport_send_datagram(nullptr, kDestinationIp.data(), 30598U, kHeader.data(), nullptr, 0U, &context),
         ENOTCONN);
     EXPECT_EQ(send_calls, 0U);
     EXPECT_EQ(release_count, 1U);
@@ -550,7 +576,7 @@ TEST_F(LinuxTransportTest, LogsAndDropsDatagramsShorterThanAHeader)
     const auto local_port = BoundPort(reservation);
     ASSERT_NE(local_port, 0U);
     ::close(reservation);
-    ASSERT_EQ(someip_transport_open_udp_socket(local_port), 0);
+    ASSERT_EQ(someip_transport_open_udp_socket(local_port, nullptr), 0);
     const int sender = ::socket(AF_INET, SOCK_DGRAM, 0);
     ASSERT_GE(sender, 0);
     const std::array<unsigned char, 3U> datagram{1U, 2U, 3U};

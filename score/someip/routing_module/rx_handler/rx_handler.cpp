@@ -89,7 +89,7 @@ CommandResult RxHandler::AddRemoteService(const routing_control_protocol::Messag
             << score::mw::log::LogHex16{command.service} << "instance" << score::mw::log::LogHex16{command.instance};
         return CommandResult::kRejected;
     }
-    const int udp_open_error = someip_transport_open_udp_socket(command.local_port);
+    const int udp_open_error = someip_transport_open_udp_socket(command.local_port, nullptr);
     if (udp_open_error != 0)
     {
         score::mw::log::LogError(kLogContext)
