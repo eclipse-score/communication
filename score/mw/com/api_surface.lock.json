@@ -970,12 +970,6 @@
       "signature": "operator-> : pointer () const noexcept"
     },
     {
-      "name": "operator<",
-      "qualified_name": "score::mw::com::SamplePtr::operator<",
-      "kind": "method",
-      "signature": "operator< : bool (const SamplePtr<SampleType> &) const noexcept"
-    },
-    {
       "name": "operator=",
       "qualified_name": "score::mw::com::SamplePtr::operator=",
       "kind": "method",
@@ -986,12 +980,6 @@
       "qualified_name": "score::mw::com::SamplePtr::operator=",
       "kind": "method",
       "signature": "operator= : SamplePtr<SampleType> &(std::nullptr_t) noexcept"
-    },
-    {
-      "name": "operator>",
-      "qualified_name": "score::mw::com::SamplePtr::operator>",
-      "kind": "method",
-      "signature": "operator> : bool (const SamplePtr<SampleType> &) const noexcept"
     },
     {
       "name": "~SamplePtr<SampleType>",
@@ -1012,6 +1000,12 @@
       "signature": "operator!= : bool (const SamplePtr<SampleType> &, std::nullptr_t) noexcept"
     },
     {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "friend",
+      "signature": "operator< : bool (const SamplePtr<SampleType> &, const SamplePtr<SampleType> &) noexcept"
+    },
+    {
       "name": "operator==",
       "qualified_name": "score::mw::com::operator==",
       "kind": "template_free_operator",
@@ -1022,6 +1016,12 @@
       "qualified_name": "score::mw::com::operator==",
       "kind": "template_free_operator",
       "signature": "operator== : bool (const SamplePtr<SampleType> &, std::nullptr_t) noexcept"
+    },
+    {
+      "name": "operator>",
+      "qualified_name": "score::mw::com::operator>",
+      "kind": "friend",
+      "signature": "operator> : bool (const SamplePtr<SampleType> &, const SamplePtr<SampleType> &) noexcept"
     },
     {
       "name": "SampleAllocateePtr",
@@ -1264,22 +1264,10 @@
       "signature": "InjectMock : void (ISkeletonBase &)"
     },
     {
-      "name": "OfferService",
-      "qualified_name": "score::mw::com::GenericSkeleton::OfferService",
-      "kind": "method",
-      "signature": "OfferService : Result<void> () [[nodiscard]]"
-    },
-    {
       "name": "SkeletonBase",
       "qualified_name": "score::mw::com::GenericSkeleton::SkeletonBase",
       "kind": "constructor",
       "signature": "SkeletonBase : void (std::unique_ptr<SkeletonBinding>, InstanceIdentifier)"
-    },
-    {
-      "name": "StopOfferService",
-      "qualified_name": "score::mw::com::GenericSkeleton::StopOfferService",
-      "kind": "method",
-      "signature": "StopOfferService : void ()"
     },
     {
       "name": "~SkeletonBase",
