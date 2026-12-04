@@ -16,7 +16,14 @@ import ScoreReq
 
 
 section "SkeletonMethod::RegisterHandler" {
-}
+    
+    ScoreReq.FailureMode RegisteredHandlerIsNotStored {
+        guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+        description = "The handler which is provided to RegisterHandler is not stored so it cannot be called when the method is called by a Proxy."
+        failureeffect = "When the method is called, the handler will not be called."
+        version = 1
+        safety = ScoreReq.Asil.B
+        // interface = [ Method.RegisterHandler, Field.RegisterSetHandler ]
+    }
 
-section "MethodHandler::Invoke" {
 }

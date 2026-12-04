@@ -23,7 +23,7 @@ section "Skeleton::Create" {
         failureeffect = "Service discovery may expose multiple providers for the same service instance. Clients may connect to an unintended provider or receive inconsistent service data."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = ["mw.com.Skeleton.CreateWithSpecifier", "mw.com.Skeleton.CreateWithIdentifier"]
+        // interface = ["mw.com.Skeleton.CreateWithSpecifier", "mw.com.Skeleton.CreateWithIdentifier", "mw.com.GenericSkeleton.CreateWithSpecifier", "mw.com.GenericSkeleton.CreateWithIdentifier"]
     }
 
     ScoreReq.FailureMode CreatedWithWrongInstanceIdentifier {
@@ -32,7 +32,7 @@ section "Skeleton::Create" {
         failureeffect = "The service is offered under the wrong identity. Intended clients may not find it, while clients requesting a different service instance may communicate with it."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = ["mw.com.Skeleton.CreateWithSpecifier"]
+        // interface = ["mw.com.Skeleton.CreateWithSpecifier", "mw.com.Skeleton.GenericCreateWithSpecifier"]
     }
 
 }
@@ -48,7 +48,7 @@ section "Skeleton::OfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "By explicitly requesting this case in our requirements and testing the requirement we make sure that the error case is tackled. The not working update functionality is covered already by other FMEA elements in Section SendAnEventOrField"
-        // interface = "mw.com.Skeleton.OfferService"
+        // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     // ID: 6164070
@@ -59,7 +59,7 @@ section "Skeleton::OfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "If a service is offered on a wrong binding, then the initial service is not offered. Covered by our AoU (\"No guarantee in availability of services\"). It looks different if we overwrite this way another service. This is prevented with explicit preventive measures for each root cause. The Service Discovery Marker files are already handled in the failure mode \"ServiceNotOffered\""
-        // interface = "mw.com.Skeleton.OfferService"
+        // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     ScoreReq.FailureMode SharedMemoryNotSetupCorrectly {
@@ -68,7 +68,7 @@ section "Skeleton::OfferService" {
         failureeffect = "Consumers can't open shared memory or it's not initialized correctly preventing them from receiving valid data."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = "mw.com.Skeleton.OfferService"
+        // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     // ID: 6164082
@@ -79,7 +79,7 @@ section "Skeleton::OfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "We avoid to overwrite shared memory segments of different processes by having ownership by a single UID which is assigned to a process. (This was in place before the FMEA) In addition we support partial restart, which is implemented and traced according to ASIL-B which enables to re-offer a previously offered service in a sane manner. To identify already offered services, control measures via marker files have been introduced."
-        // interface = "mw.com.Skeleton.OfferService"
+        // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     // ID: 6164086
@@ -89,7 +89,7 @@ section "Skeleton::OfferService" {
         failureeffect = "Consumers can only receive data from a subset of service elements leading to data loss."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = "mw.com.Skeleton.OfferService"
+        // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     ScoreReq.FailureMode OnRestartDidNotReuseSharedMemoryUsedByExistingConsumers {
@@ -98,7 +98,7 @@ section "Skeleton::OfferService" {
         failureeffect = "Existing consumers will no longer receive data from the skeleton which violates the guarantees of proxy auto reconnect."
         version = 1
         safety = ScoreReq.Asil.B
-       // interface = "mw.com.Skeleton.OfferService"
+       // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     ScoreReq.FailureMode OnRestartDidReuseSharedMemoryAlthoughNotUsedByExistingConsumers {
@@ -107,7 +107,7 @@ section "Skeleton::OfferService" {
         failureeffect = "If no consumers are currently connected, creator may have crashed during initialization under lock. The lock may still exist preventing us from opening the shared memory."
         version = 1
         safety = ScoreReq.Asil.B
-       // interface = "mw.com.Skeleton.OfferService"
+       // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
     ScoreReq.FailureMode OnRestartDidNotCleanupAllocatedSlotsInReusedSharedMemory {
@@ -116,7 +116,7 @@ section "Skeleton::OfferService" {
         failureeffect = "Slots left allocated reduce the available buffer capacity and can prevent the Skeleton from publishing new samples preventing sending of data."
         version = 1
         safety = ScoreReq.Asil.B
-       // interface = "mw.com.Skeleton.OfferService"
+       // interface = ["mw.com.Skeleton.OfferService", "mw.com.GenericSkeleton.OfferService"]
     }
 
 }
@@ -130,7 +130,7 @@ section "Skeleton::StopOfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "Consumers might expect, that they will still get event or field data updates, although they won't happen. They also might expect, they can successfully call a method, which they can't."
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
     }
 
     ScoreReq.FailureMode WrongInstanceStopOfferedByServiceDiscovery {
@@ -140,7 +140,7 @@ section "Skeleton::StopOfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "Same as in StopOfferNotStoppedInSD. In addition: Other consumers might falsely deduce, that they won't receive any new data from the service instance"
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
     }
 
     ScoreReq.FailureMode UnlinkedWrongShmObjects {
@@ -150,7 +150,7 @@ section "Skeleton::StopOfferService" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "From the consumer's point of view, this is an unexpected failure when creating a proxy instance from a handle, eventually leading to a termination."
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
     }
 
     ScoreReq.FailureMode UnlinkedShmObjectsWhichAreStillUsedByConsumers {
@@ -159,7 +159,7 @@ section "Skeleton::StopOfferService" {
         failureeffect = "Consumers finding the service instance of which the shared memory objects have been falsely unlinked, will fail to create a proxy instance and thus will not be able to communicate with the service instance."
         version = 1
         safety = ScoreReq.Asil.B   
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
     }
 
     ScoreReq.FailureMode DidNotUnregisterMethodCallHandler {
@@ -168,7 +168,7 @@ section "Skeleton::StopOfferService" {
         failureeffect = "Method of this service can still be called by connected ProxyMethods although the service is no longer offered."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
         //rationale = "The user might see unexpected errors from later calls to OfferService. The user might see unexpected calls to his service method handlers."
     }
 
@@ -178,7 +178,7 @@ section "Skeleton::StopOfferService" {
         failureeffect = "The events and fields can still be used although the service is no longer offered and resources such as shared memory may have already been cleaned up."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = "mw.com.Skeleton.StopOfferService"
+        // interface = ["mw.com.Skeleton.StopOfferService", "mw.com.GenericSkeleton.StopOfferService"]
     }
 
 }

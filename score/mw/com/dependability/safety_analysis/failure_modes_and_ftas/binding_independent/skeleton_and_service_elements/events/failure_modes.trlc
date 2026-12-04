@@ -24,7 +24,7 @@ section "SkeletonEvent::Allocate" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "Any user faults are covered by the AoU, that no user provided types shall be used with the mw::com. The following faults * \"Middleware provided type is wrong\" * \"Shared memory resource not forwarded\" * \"Shared Memory Factory returns wrong memory resource\" * \"Shared Memory resource returns wrong proxy\" * \"Forwarded wrong shared memory segment from the beginning\" * \"Shared Memory Resource opens wrong shared memory segment\" * Stack allocations are prevented by ensure correct working functionality assigned by single requirements. ProxyID overwritten is the most critical part, which needs another safety mechanism. An accidentally overwrite will be covered by additional checks (e.g. CRC). An OffsetPTR corruption would be covered by our active bound checking, so this is no new issue that could occur."
-        // interface = [ Event.Allocate, Field.Allocate ]
+        // interface = [ Event.Allocate, Field.Allocate, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
     // ID: 6164791
@@ -36,7 +36,7 @@ section "SkeletonEvent::Allocate" {
         version = 1
         safety = ScoreReq.Asil.B
         // rationale = "1. \"Literally wrong number of slots reserved\": Covered by preventive measure \"reserve configured number of slots\" 2. \"More than one SampleAllocateePtr in parallel\": Covered by AoUs (\"one producer, one allocatee ptr\", \"no-copy on send, while holding allocatee ptr\", since copy-send calls allocate implicitly) 3. \"Holds more sample ptr than announced\": Covered by \"a proxy instance shall not retrieve more sample ptr...\" 4. \"Holds more sample ptr than configured\": Covered by AoUs (\"configured maximum number of subscriber\", \" configured maximum number of elements\") 5. \"slot allocation logic broken\": Covered by \"Slot allocation synchronisation\" 6. \"Mapping of wrong EventId\": Covered by \"EventFqId shall be constructed from the associated configuration values\" 7. \"Shared memory truncation fails\": Is controlled by \" A process shall terminate, if the truncation of a shared memory segment fails.\" by transitioning into a safe state. 8. The necessary size calculation cannot fail, since it is just a sizeof() 9. \"Allocate claims to few memory\": Is covered by \"SharedMemoryResource shall allocate the requested memory on an allocate call\" Note: A Proxy can either be a \"regular\" proxy, or an \"ipc tracing\" proxy."
-        // interface = [ Event.Allocate, Field.Allocate ]
+        // interface = [ Event.Allocate, Field.Allocate, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
     // ID: 6164821
@@ -46,7 +46,7 @@ section "SkeletonEvent::Allocate" {
         failureeffect = "Multiple providers writing to the same memory corrupting data."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [ Event.Allocate, Field.Allocate ]
+        // interface = [ Event.Allocate, Field.Allocate, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
     ScoreReq.FailureMode AllocatesSlotWithoutReturningValidSampleAllocateePtr {
@@ -55,7 +55,7 @@ section "SkeletonEvent::Allocate" {
         failureeffect = "Since a SampleAllocateePtr referencing the slot is not created, the slot will never be freed potentially leading to resource exhaustion."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [ Event.Allocate, Field.Allocate ]
+        // interface = [ Event.Allocate, Field.Allocate, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
 }
@@ -68,7 +68,7 @@ section "SkeletonEvent::Send" {
         failureeffect = "Consumers cannot read the newly sent sample, causing loss of the event data."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [ Event.Send, Field.Update ]
+        // interface = [ Event.Send, Field.Update, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
     ScoreReq.FailureMode MarksWrongSlotReadyForReading {
@@ -77,7 +77,7 @@ section "SkeletonEvent::Send" {
         failureeffect = "Consumers may read stale or unrelated data instead of the newly sent sample."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [ Event.Send, Field.Update ]
+        // interface = [ Event.Send, Field.Update, GenericEvent.Allocate, GenericField.Allocate ]
     }
 
     ScoreReq.FailureMode DoesNotNotifyAllConsumersThatNewSampleIsAvailable {
@@ -86,19 +86,7 @@ section "SkeletonEvent::Send" {
         failureeffect = "Consumers may not process the newly sent sample, causing delayed or missed event data."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [ Event.Send, Field.Update ]
+        // interface = [ Event.Send, Field.Update, GenericEvent.Allocate, GenericField.Allocate ]
     }
     
-}
-
-section "SkeletonFieldWithSetter::RegisterSetHandler" {
-}
-
-section "SkeletonMethod::RegisterHandler" {
-}
-
-section "SetHandler::Invoke" {
-}
-
-section "MethodHandler::Invoke" {
 }
