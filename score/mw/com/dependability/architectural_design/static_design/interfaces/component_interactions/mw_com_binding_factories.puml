@@ -15,16 +15,23 @@
 skinparam linetype ortho
 title "Binding Factories Interface"
 
-component mw_com_binding_factories <<unit>>
+component mw_com_component <<component>> {
 
-component binding_independent <<component>> {
-  component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
-  component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
-  component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
-  component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
+  component mw_com_binding_factories <<unit>> {
+
+    interface "BindingFactoriesInterface" as binding_factories_interface <<interface>>
+
+  }
+
+  component binding_independent <<component>> {
+    component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
+    component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
+    component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
+    component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
+  }
+
 }
 
-interface "BindingFactoriesInterface" as binding_factories_interface <<interface>>
 binding_independent_proxy_and_service_elements -up-( binding_factories_interface
 binding_independent_generic_proxy_and_service_elements -up-( binding_factories_interface
 binding_independent_skeleton_and_service_elements -up-( binding_factories_interface

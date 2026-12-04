@@ -16,17 +16,18 @@ skinparam linetype ortho
 title "Lola Partial Restart Interfaces"
 
 component lola_binding <<component>> {
-  component partial_restart as lola_binding_partial_restart <<unit>>
+  component partial_restart as lola_binding_partial_restart <<unit>> {
+    interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>>
+    interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>>
+  }
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
   component event_data_control as lola_binding_event_data_control <<unit>>
 
-  interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>>
   lola_binding_skeleton_and_service_elements -up-( lola_transaction_log_set_interface
   lola_binding_proxy_and_service_elements -up-( lola_transaction_log_set_interface
   lola_binding_partial_restart -down- lola_transaction_log_set_interface
 
-  interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>>
   lola_binding_proxy_and_service_elements -up-( lola_transaction_log_interface
   lola_binding_event_data_control -up-( lola_transaction_log_interface
   lola_binding_partial_restart -down- lola_transaction_log_interface

@@ -16,7 +16,9 @@ skinparam linetype ortho
 title "Binding Independent Service Discovery Interface"
 
 component binding_independent <<component>> {
-  component service_discovery as binding_independent_service_discovery <<unit>>
+  component service_discovery as binding_independent_service_discovery <<unit>> {
+    interface "ServiceDiscoveryInterface" as service_discovery_interface <<interface>>
+  }
   component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
   component generic_proxy_and_service_elements as binding_independent_generic_proxy_and_service_elements <<unit>>
   component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
@@ -27,7 +29,6 @@ component lola_binding <<component>> {
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
 }
 
-interface "ServiceDiscoveryInterface" as service_discovery_interface <<interface>>
 binding_independent_proxy_and_service_elements --( service_discovery_interface
 binding_independent_generic_proxy_and_service_elements --( service_discovery_interface
 binding_independent_skeleton_and_service_elements --( service_discovery_interface

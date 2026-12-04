@@ -14,18 +14,22 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "SamplePtrInterface" as lola_sample_ptr_interface <<interface>> {
-      +ConstructSamplePtr(pointer_to_sample, slot_index) : SamplePtr
-      +ReadSample() : type_erased_sample_value
-      +Release()
-    }
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace sample_management_pointers {
+        interface "SamplePtrInterface" as lola_sample_ptr_interface <<interface>> {
+          +ConstructSamplePtr(pointer_to_sample, slot_index) : SamplePtr
+          +ReadSample() : type_erased_sample_value
+          +Release()
+        }
 
-    interface "SampleAllocateePtrInterface" as lola_sample_allocatee_ptr_interface <<interface>> {
-      +ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index) : SampleAllocateePtr
-      +WriteSample(type_erased_sample_value)
-      +Release()
-      GetSlotIndex() : slot_index
+        interface "SampleAllocateePtrInterface" as lola_sample_allocatee_ptr_interface <<interface>> {
+          +ConstructSampleAllocateePtr(type_erased_pointer_to_sample, slot_index) : SampleAllocateePtr
+          +WriteSample(type_erased_sample_value)
+          +Release()
+          GetSlotIndex() : slot_index
+        }
+      }
     }
   }
 }

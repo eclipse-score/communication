@@ -16,11 +16,12 @@ skinparam linetype ortho
 title "Lola Message Passing Service Interface"
 
 component lola_binding <<component>> {
-  component message_passing_service as lola_binding_message_passing_service <<unit>>
+  component message_passing_service as lola_binding_message_passing_service <<unit>> {
+    interface "MessagePassingServiceInterface" as lola_message_passing_service_interface <<interface>>
+  }
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
 
-  interface "MessagePassingServiceInterface" as lola_message_passing_service_interface <<interface>>
   lola_binding_proxy_and_service_elements -up-( lola_message_passing_service_interface
   lola_binding_skeleton_and_service_elements -up-( lola_message_passing_service_interface
   lola_binding_message_passing_service -down- lola_message_passing_service_interface

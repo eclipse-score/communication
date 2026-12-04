@@ -14,17 +14,21 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>> {
-      +CreateInShm()
-      +OpenInShm(): TransactionLogSet
-      +Register(TransactionLogId): TransactionLog
-      +RollbackTransactions(TransactionLogId)
-    }
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace partial_restart {
+        interface "TransactionLogSetInterface" as lola_transaction_log_set_interface <<interface>> {
+          +CreateInShm()
+          +OpenInShm(): TransactionLogSet
+          +Register(TransactionLogId): TransactionLog
+          +RollbackTransactions(TransactionLogId)
+        }
 
-    interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>> {
-      +RecordSubscription(max_sample_count)
-      +RecordReferenceTransaction()
+        interface "TransactionLogInterface" as lola_transaction_log_interface <<interface>> {
+          +RecordSubscription(max_sample_count)
+          +RecordReferenceTransaction()
+        }
+      }
     }
   }
 }

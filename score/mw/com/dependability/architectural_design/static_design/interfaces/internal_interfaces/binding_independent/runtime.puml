@@ -14,10 +14,12 @@
 @startuml
 
 namespace mw_com {
-  namespace binding_independent {
-    namespace runtime {
-      interface "RuntimeInterface" as runtime_interface <<interface>> {
-        resolve(specifier : InstanceSpecifier) : InstanceIdentifier
+  namespace mw_com_component {
+    namespace binding_independent {
+      namespace runtime {
+        interface "RuntimeInterface" as runtime_interface <<interface>> {
+          resolve(specifier : InstanceSpecifier) : InstanceIdentifier
+        }
       }
     }
   }

@@ -14,44 +14,48 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>> {
-      CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
-      Subscribe(max_sample_count) : Result
-      ' Unsubscribe()
-    }
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace event_data_control {
+        interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>> {
+          CreateInShm(max_slot_count, max_subscribers, enforce_max_samples)
+          Subscribe(max_sample_count) : Result
+          ' Unsubscribe()
+        }
 
-    interface "EventControlInterface" as lola_event_control_interface <<interface>> {
-      CreateQmServiceDataControlInShm()
-      CreateAsilBServiceDataControlInShm()
-      OpenQmServiceDataControlInShm()
-      OpenAsilBServiceDataControlInShm()
+        interface "EventControlInterface" as lola_event_control_interface <<interface>> {
+          CreateQmServiceDataControlInShm()
+          CreateAsilBServiceDataControlInShm()
+          OpenQmServiceDataControlInShm()
+          OpenAsilBServiceDataControlInShm()
 
-      CreateQmEventDataControlInShm(element_fq_id : ElementFqId)
-      CreateAsilBEventDataControlInShm(element_fq_id : ElementFqId)
-      OpenQmEventDataControlInShm()
-      OpenAsilBEventDataControlInShm()
+          CreateQmEventDataControlInShm(element_fq_id : ElementFqId)
+          CreateAsilBEventDataControlInShm(element_fq_id : ElementFqId)
+          OpenQmEventDataControlInShm()
+          OpenAsilBEventDataControlInShm()
 
-      ' Skeleton
-      GetNextFreeSlot(): slot_index
-      MarkInWriting(slot_index)
-      MarkReadyForReading(slot_index)
+          ' Skeleton
+          GetNextFreeSlot(): slot_index
+          MarkInWriting(slot_index)
+          MarkReadyForReading(slot_index)
 
-      ' Proxy
-      FindNextAvailableSlot(): slot_index[0..1]
-      IncrementRefCount(slot_index)
-      DecrementRefCount(slot_index)
-      CheckEventExistsInServiceDataControl(event_name) : bool
-    }
+          ' Proxy
+          FindNextAvailableSlot(): slot_index[0..1]
+          IncrementRefCount(slot_index)
+          DecrementRefCount(slot_index)
+          CheckEventExistsInServiceDataControl(event_name) : bool
+        }
 
-    interface "EventDataInterface" as lola_event_data_interface <<interface>> {
-      CreateServiceDataStorageInShm()
-      OpenServiceDataStorageInShm()
+        interface "EventDataInterface" as lola_event_data_interface <<interface>> {
+          CreateServiceDataStorageInShm()
+          OpenServiceDataStorageInShm()
 
-      CreateEventDataStorageInShm(element_fq_id : ElementFqId)
-      OpenEventDataStorageInShm()
+          CreateEventDataStorageInShm(element_fq_id : ElementFqId)
+          OpenEventDataStorageInShm()
 
-      GetPointerToSample(slot_index): TypeErasedPointerToSample
+          GetPointerToSample(slot_index): TypeErasedPointerToSample
+        }
+        }
     }
   }
 }

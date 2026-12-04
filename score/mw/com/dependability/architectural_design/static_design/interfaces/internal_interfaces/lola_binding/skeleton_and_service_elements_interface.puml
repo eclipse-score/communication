@@ -1,35 +1,39 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "LolaSkeletonInterface" as lola_skeleton_interface <<interface>> {
-        Create() : std::unique_ptr<lola::Skeleton>
-        OfferSkeleton()
-        StopOffer()
-        VerifyAllMethodHandlersRegistered()
-        OnServiceMethodSubscribed(proxy_instance_identifier)
-    }
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace skeleton_and_service_elements {
+        interface "LolaSkeletonInterface" as lola_skeleton_interface <<interface>> {
+            Create() : std::unique_ptr<lola::Skeleton>
+            OfferSkeleton()
+            StopOffer()
+            VerifyAllMethodHandlersRegistered()
+            OnServiceMethodSubscribed(proxy_instance_identifier)
+        }
 
-    interface "LolaSkeletonEventInterface" as lola_skeleton_event_interface <<interface>> {
-      Create() : std::unique_ptr<lola::SkeletonEvent>
-      Send(sample_allocatee_ptr) : Result
-      Allocate() : Result<SampleAllocateePtr>
-      OfferSkeletonEvent()
-      StopOffer()
-    }
+        interface "LolaSkeletonEventInterface" as lola_skeleton_event_interface <<interface>> {
+          Create() : std::unique_ptr<lola::SkeletonEvent>
+          Send(sample_allocatee_ptr) : Result
+          Allocate() : Result<SampleAllocateePtr>
+          OfferSkeletonEvent()
+          StopOffer()
+        }
 
-    interface "LolaSkeletonFieldInterface" as lola_skeleton_field_interface <<interface>> {
-      Update(initial_field_value) : Result
-    }
+        interface "LolaSkeletonFieldInterface" as lola_skeleton_field_interface <<interface>> {
+          Update(initial_field_value) : Result
+        }
 
-    interface "LolaSkeletonMethodInterface" as lola_skeleton_method_interface <<interface>> {
-      Create() : std::unique_ptr<lola::SkeletonMethod>
-      RegisterMethodHandler(method_handler)
-      OnMethodCalled(queue_index)
-    }
+        interface "LolaSkeletonMethodInterface" as lola_skeleton_method_interface <<interface>> {
+          Create() : std::unique_ptr<lola::SkeletonMethod>
+          RegisterMethodHandler(method_handler)
+          OnMethodCalled(queue_index)
+        }
 
-    interface "BindingMethodHandler" as method_handler <<interface>> {
-      +operator()(QualityType, type_erased_in_args, type_erased_return)
+        interface "BindingMethodHandler" as method_handler <<interface>> {
+          +operator()(QualityType, type_erased_in_args, type_erased_return)
+        }
+      }
     }
   }
 }

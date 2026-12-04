@@ -14,25 +14,28 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "MessagePassingServiceInterface" as lola_message_passing_service_interface <<interface>> {
-      ' +Construct()
-      +RegisterEventNotificationHandler(callback)
-      ' +UnregisterEventNotificationHandler()
-      +NotifyNewEventWritten()
-      +NotifyNewEventReceived()
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace message_passing_service {
+        interface "MessagePassingServiceInterface" as lola_message_passing_service_interface <<interface>> {
+          ' +Construct()
+          +RegisterEventNotificationHandler(callback)
+          ' +UnregisterEventNotificationHandler()
+          +NotifyNewEventWritten()
+          +NotifyNewEventReceived()
 
-      +SubscribeServiceMethod()
-      +RegisterMethodCallHandler()
-      +UnregisterMethodCallHandler()
-      +RegisterAsilBOnServiceMethodSubscribedHandler()
-      +RegisterQmOnServiceMethodSubscribedHandler()
-      +UnregisterAsilBOnServiceMethodSubscribedHandler()
-      +UnregisterQmOnServiceMethodSubscribedHandler()
+          +SubscribeServiceMethod()
+          +RegisterMethodCallHandler()
+          +UnregisterMethodCallHandler()
+          +RegisterAsilBOnServiceMethodSubscribedHandler()
+          +RegisterQmOnServiceMethodSubscribedHandler()
+          +UnregisterAsilBOnServiceMethodSubscribedHandler()
+          +UnregisterQmOnServiceMethodSubscribedHandler()
 
-      +CallMethod(queue_index)
+          +CallMethod(queue_index)
+        }
+      }
     }
-
   }
 }
 

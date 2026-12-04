@@ -16,23 +16,24 @@ skinparam linetype ortho
 title "Lola Event Data Control Interfaces"
 
 component lola_binding <<component>> {
-  component event_data_control as lola_binding_event_data_control <<unit>>
+  component event_data_control as lola_binding_event_data_control <<unit>> {
+    interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>>
+    interface "EventControlInterface" as lola_event_control_interface <<interface>>
+    interface "EventDataInterface" as lola_event_data_interface <<interface>>
+  }
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
   component proxy_and_service_elements as lola_binding_proxy_and_service_elements <<unit>>
   component sample_management_pointers as lola_binding_sample_management_pointers <<unit>>
 
-  interface "EventSubscriptionControlInterface" as lola_event_subscription_control_interface <<interface>>
   lola_binding_skeleton_and_service_elements -up-( lola_event_subscription_control_interface
   lola_binding_proxy_and_service_elements -up-( lola_event_subscription_control_interface
   lola_binding_event_data_control -down- lola_event_subscription_control_interface
 
-  interface "EventControlInterface" as lola_event_control_interface <<interface>>
   lola_binding_skeleton_and_service_elements -up-( lola_event_control_interface
   lola_binding_proxy_and_service_elements -up-( lola_event_control_interface
   lola_binding_sample_management_pointers -up-( lola_event_control_interface
   lola_binding_event_data_control -down- lola_event_control_interface
 
-  interface "EventDataInterface" as lola_event_data_interface <<interface>>
   lola_binding_skeleton_and_service_elements -up-( lola_event_data_interface
   lola_binding_proxy_and_service_elements -up-( lola_event_data_interface
   lola_binding_event_data_control -down- lola_event_data_interface

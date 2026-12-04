@@ -1,41 +1,45 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    interface "LolaProxyInterface" as lola_proxy_interface <<interface>> {
-      Create() : unique_ptr<lola::Proxy>
-      SetupMethodsInShm()
-      ' PrepareDeinitialize()
-      ' FinalizeDeinitialize()
-      IsEventProvided(event_name) : bool
-      ServiceAvailabilityChangeHandler(is_service_instance_available)
-    }
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace proxy_and_service_elements {
+        interface "LolaProxyInterface" as lola_proxy_interface <<interface>> {
+          Create() : unique_ptr<lola::Proxy>
+          SetupMethodsInShm()
+          ' PrepareDeinitialize()
+          ' FinalizeDeinitialize()
+          IsEventProvided(event_name) : bool
+          ServiceAvailabilityChangeHandler(is_service_instance_available)
+        }
 
-    interface "LolaProxyEventInterface" as lola_proxy_event_interface <<interface>> {
-      Create() : unique_ptr<lola::ProxyEvent>
-      Subscribe(max_sample_count) : Result
-      ' Unsubscribe()
-      ' GetSubscriptionState()
-      ' GetNumNewSamplesAvailable()
-      GetNewSamples(receiver, max_num_samples) : Result<Integer>
-      SetReceiveHandler(callback) : Result
-      ' UnsetReceiveHandler()
-      ' SetSubscriptionStateChangeHandler()
-      ' UnsetSubscriptionStateChangeHandler()
-      ' GetMaxSampleCount()
-      ' GetBindingType()
-      ' GetSampleSize()
-      ' HasSerializedFormat()
+        interface "LolaProxyEventInterface" as lola_proxy_event_interface <<interface>> {
+          Create() : unique_ptr<lola::ProxyEvent>
+          Subscribe(max_sample_count) : Result
+          ' Unsubscribe()
+          ' GetSubscriptionState()
+          ' GetNumNewSamplesAvailable()
+          GetNewSamples(receiver, max_num_samples) : Result<Integer>
+          SetReceiveHandler(callback) : Result
+          ' UnsetReceiveHandler()
+          ' SetSubscriptionStateChangeHandler()
+          ' UnsetSubscriptionStateChangeHandler()
+          ' GetMaxSampleCount()
+          ' GetBindingType()
+          ' GetSampleSize()
+          ' HasSerializedFormat()
 
-      CallReceiveHandler()
-    }
+          CallReceiveHandler()
+        }
 
-    interface "LolaProxyMethodInterface" as lola_proxy_method_interface <<interface>> {
-      Create() : unique_ptr<lola::ProxyMethod>
-      ' SetInArgsAndReturnStorages(in_arg_values_storage, return_value_storage)
-      GetInArgStorage(queue_index) : in_arg_storage
-      GetReturnValueStorage(queue_index) : return_value_storage
-      DoCall(queue_index)
+        interface "LolaProxyMethodInterface" as lola_proxy_method_interface <<interface>> {
+          Create() : unique_ptr<lola::ProxyMethod>
+          ' SetInArgsAndReturnStorages(in_arg_values_storage, return_value_storage)
+          GetInArgStorage(queue_index) : in_arg_storage
+          GetReturnValueStorage(queue_index) : return_value_storage
+          DoCall(queue_index)
+        }
+      }
     }
   }
 }

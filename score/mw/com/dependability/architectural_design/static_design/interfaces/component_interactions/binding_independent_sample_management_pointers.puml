@@ -16,7 +16,12 @@ skinparam linetype ortho
 title "Binding Independent Sample Management Pointers Interfaces"
 
 component binding_independent <<component>> {
-  component sample_management_pointers as binding_independent_sample_management_pointers <<unit>>
+  component sample_management_pointers as binding_independent_sample_management_pointers <<unit>> {
+    interface "SamplePtrInterface" as sample_ptr_internal_interface <<interface>>
+    interface "SampleAllocateePtrInterface" as sample_allocatee_ptr_internal_interface <<interface>>
+    interface "MethodInArgTypePtrInterface" as method_in_arg_type_ptr_internal_interface <<interface>>
+    interface "MethodReturnTypePtrInterface" as method_return_type_ptr_internal_interface <<interface>>
+  }
   component proxy_and_service_elements as binding_independent_proxy_and_service_elements <<unit>>
 }
 
@@ -25,19 +30,15 @@ component lola_binding <<component>> {
   component skeleton_and_service_elements as lola_binding_skeleton_and_service_elements <<unit>>
 }
 
-interface "SamplePtrInterface" as sample_ptr_internal_interface <<interface>>
 lola_binding_proxy_and_service_elements -up-( sample_ptr_internal_interface
 binding_independent_sample_management_pointers -down- sample_ptr_internal_interface
 
-interface "SampleAllocateePtrInterface" as sample_allocatee_ptr_internal_interface <<interface>>
 lola_binding_skeleton_and_service_elements -up-( sample_allocatee_ptr_internal_interface
 binding_independent_sample_management_pointers -down- sample_allocatee_ptr_internal_interface
 
-interface "MethodInArgTypePtrInterface" as method_in_arg_type_ptr_internal_interface <<interface>>
 binding_independent_proxy_and_service_elements --( method_in_arg_type_ptr_internal_interface
 binding_independent_sample_management_pointers -down- method_in_arg_type_ptr_internal_interface
 
-interface "MethodReturnTypePtrInterface" as method_return_type_ptr_internal_interface <<interface>>
 binding_independent_proxy_and_service_elements --( method_return_type_ptr_internal_interface
 binding_independent_sample_management_pointers -down- method_return_type_ptr_internal_interface
 

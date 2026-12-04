@@ -14,10 +14,12 @@
 @startuml
 
 namespace mw_com {
-  namespace binding_independent {
-    namespace generic_proxy_and_service_elements {
-      interface "GenericProxyInterface" as generic_proxy_internal_interface <<interface>> {
-        GetEventNameList(instance_identifier : InstanceIdentifier)
+  namespace mw_com_component {
+    namespace binding_independent {
+      namespace generic_proxy_and_service_elements {
+        interface "GenericProxyInterface" as generic_proxy_internal_interface <<interface>> {
+          GetEventNameList(instance_identifier : InstanceIdentifier)
+        }
       }
     }
   }

@@ -14,13 +14,15 @@
 @startuml
 
 namespace mw_com {
-  namespace binding_independent {
-    namespace service_discovery {
-      interface "ServiceDiscoveryInterface" as service_discovery_interface <<interface>> {
-        FindService(specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
-        StartFindService(handler : FindServiceHandler, instance_identifier : InstanceIdentifier) : Result<FindServiceHandle>
-        StopOfferService(instance_identifier : InstanceIdentifier) : Result
-        OfferService(instance_identifier : InstanceIdentifier) : Result
+  namespace mw_com_component {
+    namespace binding_independent {
+      namespace service_discovery {
+        interface "ServiceDiscoveryInterface" as service_discovery_interface <<interface>> {
+          FindService(specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
+          StartFindService(handler : FindServiceHandler, instance_identifier : InstanceIdentifier) : Result<FindServiceHandle>
+          StopOfferService(instance_identifier : InstanceIdentifier) : Result
+          OfferService(instance_identifier : InstanceIdentifier) : Result
+        }
       }
     }
   }

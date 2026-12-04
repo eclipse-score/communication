@@ -1,26 +1,29 @@
 @startuml
 
 namespace mw_com {
-  namespace lola_binding {
-    ' interface "MethodControlInterface" as lola_method_control_interface <<interface>> {
-    '   ' CreateInShm()
-    '   ' Subscribe()
-    '   ' Unsubscribe()
+  namespace mw_com_component {
+    namespace lola_binding {
+      namespace method_data_control {
+        ' interface "MethodControlInterface" as lola_method_control_interface <<interface>> {
+        '   ' CreateInShm()
+        '   ' Subscribe()
+        '   ' Unsubscribe()
 
 
 
 
-    '   FindEmptyQueueIndex(): queue_index[0..1]
-    '   MarkQueueSlotInUse(queue_index)
-    '   MarkQueueSlotFree(queue_index)
-    ' }
+        '   FindEmptyQueueIndex(): queue_index[0..1]
+        '   MarkQueueSlotInUse(queue_index)
+        '   MarkQueueSlotFree(queue_index)
+        ' }
 
-    interface "MethodDataInterface" as lola_method_data_interface <<interface>> {
-      ConstructMethodDataInShm()
-      GetInArgValuesStorage(queue_index) : in_arg_values_storage
-      GetReturnValueStorage(queue_index) : return_value_storage
+        interface "MethodDataInterface" as lola_method_data_interface <<interface>> {
+          ConstructMethodDataInShm()
+          GetInArgValuesStorage(queue_index) : in_arg_values_storage
+          GetReturnValueStorage(queue_index) : return_value_storage
+        }
+      }
     }
-
   }
 }
 

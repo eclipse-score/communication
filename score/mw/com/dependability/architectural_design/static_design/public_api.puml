@@ -54,11 +54,11 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::runtime <<unit>> {
 
-        class "runtime" as mw_com_binding_independent_runtime_runtime <<free_functions>> {
+        interface "runtime" as mw_com_binding_independent_runtime_runtime <<free_functions>> {
             +InitializeRuntime(in configuration : RuntimeConfiguration)
         }
 
-        class "RuntimeConfiguration" as mw_com_binding_independent_runtime_RuntimeConfiguration <<datatype>>
+        interface "RuntimeConfiguration" as mw_com_binding_independent_runtime_RuntimeConfiguration <<datatype>>
 
         note bottom of mw_com_binding_independent_runtime_RuntimeConfiguration
           Holds the path of the mw::com configuration file used by the runtime.
@@ -74,7 +74,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::service_discovery <<unit>> {
 
-        class "FindServiceHandle" as mw_com_binding_independent_service_discovery_FindServiceHandle <<datatype>>
+        interface "FindServiceHandle" as mw_com_binding_independent_service_discovery_FindServiceHandle <<datatype>>
 
         note bottom of mw_com_binding_independent_service_discovery_FindServiceHandle
           Opaque token of one StartFindService search.
@@ -82,11 +82,11 @@ namespace score::mw::com {
           * Ownership: copyable and movable.
         end note
 
-        class "FindServiceHandler<ServiceHandleType>" as mw_com_binding_independent_service_discovery_FindServiceHandler <<callback>> {
-            +Invoke(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
+        interface "FindServiceHandler<ServiceHandleType>" as mw_com_binding_independent_service_discovery_FindServiceHandler <<callback>> {
+            +operator()(in handles : ServiceHandleContainer, in handle : FindServiceHandle)
         }
 
-        class "ServiceHandleContainer<ServiceHandleType>" as mw_com_binding_independent_service_discovery_ServiceHandleContainer <<datatype>>
+        interface "ServiceHandleContainer<ServiceHandleType>" as mw_com_binding_independent_service_discovery_ServiceHandleContainer <<datatype>>
 
         note bottom of mw_com_binding_independent_service_discovery_ServiceHandleContainer
           Ordered sequence (std::vector) of the service handles returned by
@@ -103,7 +103,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::sample_management_pointers <<unit>> {
 
-        class "SamplePtr<SampleType>" as mw_com_binding_independent_sample_management_pointers_SamplePtr {
+        interface "SamplePtr<SampleType>" as mw_com_binding_independent_sample_management_pointers_SamplePtr {
             +ReadSample() : SampleType[0..1]
             +Release()
         }
@@ -112,7 +112,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SampleAllocateePtr<SampleType>" as mw_com_binding_independent_sample_management_pointers_SampleAllocateePtr {
+        interface "SampleAllocateePtr<SampleType>" as mw_com_binding_independent_sample_management_pointers_SampleAllocateePtr {
             +WriteSample(in sample : SampleType[1])
             +Release()
         }
@@ -121,13 +121,13 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "UntypedSampleMemory" as mw_com_binding_independent_sample_management_pointers_UntypedSampleMemory <<datatype>>
+        interface "UntypedSampleMemory" as mw_com_binding_independent_sample_management_pointers_UntypedSampleMemory <<datatype>>
 
         note bottom of mw_com_binding_independent_sample_management_pointers_UntypedSampleMemory
           Untyped memory region of one sample slot (C++: void* / const void*).
         end note
 
-        class "TypeErasedSamplePtr" as mw_com_binding_independent_sample_management_pointers_TypeErasedSamplePtr <<type-erased>> {
+        interface "TypeErasedSamplePtr" as mw_com_binding_independent_sample_management_pointers_TypeErasedSamplePtr <<type-erased>> {
             +ReadSample() : UntypedSampleMemory[0..1]
             +Release()
         }
@@ -136,7 +136,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "TypeErasedSampleAllocateePtr" as mw_com_binding_independent_sample_management_pointers_TypeErasedSampleAllocateePtr <<type-erased>> {
+        interface "TypeErasedSampleAllocateePtr" as mw_com_binding_independent_sample_management_pointers_TypeErasedSampleAllocateePtr <<type-erased>> {
             +WriteSample(in sample : UntypedSampleMemory[1])
             +Release()
         }
@@ -145,7 +145,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "MethodReturnTypePtr<SignatureElement>" as mw_com_binding_independent_sample_management_pointers_MethodReturnTypePtr {
+        interface "MethodReturnTypePtr<SignatureElement>" as mw_com_binding_independent_sample_management_pointers_MethodReturnTypePtr {
             +WriteSample(in sample : SignatureElement[1])
             +Release()
         }
@@ -154,7 +154,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "MethodInArgTypePtr<SignatureElement>" as mw_com_binding_independent_sample_management_pointers_MethodInArgTypePtr {
+        interface "MethodInArgTypePtr<SignatureElement>" as mw_com_binding_independent_sample_management_pointers_MethodInArgTypePtr {
             +WriteSample(in sample : SignatureElement[1])
             +Release()
         }
@@ -163,7 +163,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "MethodInArgTypePtrs" as mw_com_binding_independent_sample_management_pointers_MethodInArgTypePtrs <<datatype>>
+        interface "MethodInArgTypePtrs" as mw_com_binding_independent_sample_management_pointers_MethodInArgTypePtrs <<datatype>>
 
         note bottom of mw_com_binding_independent_sample_management_pointers_MethodInArgTypePtrs
           The group of in arg pointers returned by ProxyMethod::Allocate(): exactly one
@@ -185,7 +185,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::proxy_and_service_elements <<unit>> {
 
-        class "Proxy<Interface>" as mw_com_binding_independent_proxy_and_service_elements_Proxy {
+        interface "Proxy<Interface>" as mw_com_binding_independent_proxy_and_service_elements_Proxy {
             +Create(in handle : HandleType) : Result<Proxy>
             +FindService(in specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
             +StartFindService(in handler : FindServiceHandler, in specifier : InstanceSpecifier) : Result<FindServiceHandle>
@@ -199,7 +199,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyEvent<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyEvent {
+        interface "ProxyEvent<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyEvent {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -211,7 +211,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyFieldWithNotifier<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithNotifier {
+        interface "ProxyFieldWithNotifier<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithNotifier {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -223,7 +223,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyFieldWithGetter<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithGetter {
+        interface "ProxyFieldWithGetter<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithGetter {
             +Get() : Result<MethodReturnTypePtr>
         }
 
@@ -231,7 +231,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyFieldWithSetter<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithSetter {
+        interface "ProxyFieldWithSetter<FieldType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyFieldWithSetter {
             +Set(in new_field_value : FieldType) : Result<MethodReturnTypePtr>
         }
 
@@ -239,53 +239,53 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyMethodWithInArgs<ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgs {
+        interface "ProxyMethodWithInArgs<ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgs {
             +Allocate() : Result<MethodInArgTypePtrs>
-            +Invoke(in args : MethodInArgTypePtr[1..*]) : Result
+            +operator()(in args : MethodInArgTypePtr[1..*]) : Result
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgs
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgsAndReturn {
+        interface "ProxyMethodWithInArgsAndReturn<ReturnType, ArgTypes>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgsAndReturn {
             +Allocate() : Result<MethodInArgTypePtrs>
-            +Invoke(in args : MethodInArgTypePtr[1..*]) : Result<MethodReturnTypePtr>
+            +operator()(in args : MethodInArgTypePtr[1..*]) : Result<MethodReturnTypePtr>
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithInArgsAndReturn
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyMethodWithReturnType<ReturnType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithReturnType {
-            +Invoke() : Result<MethodReturnTypePtr>
+        interface "ProxyMethodWithReturnType<ReturnType>" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithReturnType {
+            +operator()() : Result<MethodReturnTypePtr>
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithReturnType
           * Ownership: moveable only and not copyable.
         end note
 
-        class "ProxyMethodWithoutInArgsOrReturn" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithoutInArgsOrReturn {
-            +Invoke() : Result
+        interface "ProxyMethodWithoutInArgsOrReturn" as mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithoutInArgsOrReturn {
+            +operator()() : Result
         }
 
         note bottom of mw_com_binding_independent_proxy_and_service_elements_ProxyMethodWithoutInArgsOrReturn
           * Ownership: moveable only and not copyable.
         end note
 
-        class "EventReceiveHandler" as mw_com_binding_independent_proxy_and_service_elements_EventReceiveHandler <<callback>> {
-            +Invoke()
+        interface "EventReceiveHandler" as mw_com_binding_independent_proxy_and_service_elements_EventReceiveHandler <<callback>> {
+            +operator()()
         }
 
-        class "SampleReceiver<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_SampleReceiver <<callback>> {
-            +Invoke(in sample : SamplePtr)
+        interface "SampleReceiver<SampleType>" as mw_com_binding_independent_proxy_and_service_elements_SampleReceiver <<callback>> {
+            +operator()(in sample : SamplePtr)
         }
 
-        class "WithGetter" as mw_com_binding_independent_proxy_and_service_elements_WithGetter <<tag>>
+        interface "WithGetter" as mw_com_binding_independent_proxy_and_service_elements_WithGetter <<tag>>
 
-        class "WithSetter" as mw_com_binding_independent_proxy_and_service_elements_WithSetter <<tag>>
+        interface "WithSetter" as mw_com_binding_independent_proxy_and_service_elements_WithSetter <<tag>>
 
-        class "WithNotifier" as mw_com_binding_independent_proxy_and_service_elements_WithNotifier <<tag>>
+        interface "WithNotifier" as mw_com_binding_independent_proxy_and_service_elements_WithNotifier <<tag>>
 
         ' --- relationships inside proxy_and_service_elements ---
         mw_com_binding_independent_proxy_and_service_elements_Proxy *-- mw_com_binding_independent_proxy_and_service_elements_ProxyEvent
@@ -312,7 +312,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::skeleton_and_service_elements <<unit>> {
 
-        class "Skeleton<Interface>" as mw_com_binding_independent_skeleton_and_service_elements_Skeleton {
+        interface "Skeleton<Interface>" as mw_com_binding_independent_skeleton_and_service_elements_Skeleton {
             +Create(in specifier : InstanceSpecifier) : Result<Skeleton>
             +OfferService() : Result
             +StopOfferService()
@@ -325,7 +325,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonEvent<SampleType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonEvent {
+        interface "SkeletonEvent<SampleType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonEvent {
             +Allocate() : Result<SampleAllocateePtr>
             +Send(in sample : SampleAllocateePtr) : Result
         }
@@ -334,7 +334,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonFieldWithNotifierOrGetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithNotifierOrGetter {
+        interface "SkeletonFieldWithNotifierOrGetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithNotifierOrGetter {
             +Allocate() : Result<SampleAllocateePtr>
             +Update(in sample : SampleAllocateePtr) : Result
         }
@@ -345,7 +345,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonFieldWithSetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithSetter {
+        interface "SkeletonFieldWithSetter<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonFieldWithSetter {
             +Allocate() : Result<SampleAllocateePtr>
             +Update(in sample : SampleAllocateePtr) : Result
             +RegisterSetHandler(in handler : SetHandler) : Result
@@ -355,7 +355,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SkeletonMethod<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonMethod {
+        interface "SkeletonMethod<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_SkeletonMethod {
             +RegisterHandler(in handler : MethodHandler) : Result
         }
 
@@ -363,22 +363,22 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "SetHandler<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SetHandler <<callback>> {
-            +Invoke(inout new_value : FieldType)
+        interface "SetHandler<FieldType>" as mw_com_binding_independent_skeleton_and_service_elements_SetHandler <<callback>> {
+            +operator()(inout new_value : FieldType)
         }
 
-        class "MethodHandler<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_MethodHandler <<callback>> {
-            +Invoke(out return_value : ReturnType, in args : ArgTypes[1..*])
+        interface "MethodHandler<ReturnType, ArgTypes>" as mw_com_binding_independent_skeleton_and_service_elements_MethodHandler <<callback>> {
+            +operator()(out return_value : ReturnType, in args : ArgTypes[1..*])
         }
 
         note bottom of mw_com_binding_independent_skeleton_and_service_elements_MethodHandler
           MethodHandler callable passed to SkeletonMethod::RegisterHandler().
           Its signature follows the method
           signature category, mirroring the ProxyMethod* classes above:
-            ReturnType(ArgTypes...)  ->  Invoke(out return_value, in args)
-            ReturnType()             ->  Invoke(out return_value)
-            void(ArgTypes...)        ->  Invoke(in args)
-            void()                   ->  Invoke()
+            ReturnType(ArgTypes...)  ->  operator()(out return_value, in args)
+            ReturnType()             ->  operator()(out return_value)
+            void(ArgTypes...)        ->  operator()(in args)
+            void()                   ->  operator()()
         end note
 
         ' --- relationships inside skeleton_and_service_elements ---
@@ -396,7 +396,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::generic_proxy_and_service_elements <<unit>> {
 
-        class "GenericProxy" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxy {
+        interface "GenericProxy" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxy {
             +Create(in handle : HandleType) : Result<GenericProxy>
             +FindService(in specifier : InstanceSpecifier) : Result<ServiceHandleContainer<HandleType>>
             +StartFindService(in handler : FindServiceHandler, in specifier : InstanceSpecifier) : Result<FindServiceHandle>
@@ -407,7 +407,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "GenericProxyEvent" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxyEvent {
+        interface "GenericProxyEvent" as mw_com_binding_independent_generic_proxy_and_service_elements_GenericProxyEvent {
             +Subscribe(in max_sample_count : Integer) : Result
             +Unsubscribe()
             +SetReceiveHandler(in handler : EventReceiveHandler) : Result
@@ -419,8 +419,8 @@ namespace score::mw::com {
           * Ownership: created and owned by GenericProxy; neither copyable nor movable.
         end note
 
-        class "TypeErasedSampleReceiver" as mw_com_binding_independent_generic_proxy_and_service_elements_TypeErasedSampleReceiver <<callback>> {
-            +Invoke(in sample : TypeErasedSamplePtr)
+        interface "TypeErasedSampleReceiver" as mw_com_binding_independent_generic_proxy_and_service_elements_TypeErasedSampleReceiver <<callback>> {
+            +operator()(in sample : TypeErasedSamplePtr)
         }
 
         ' --- relationships inside generic_proxy_and_service_elements ---
@@ -433,7 +433,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::binding_independent::generic_skeleton_and_service_elements <<unit>> {
 
-        class "GenericSkeleton" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeleton {
+        interface "GenericSkeleton" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeleton {
             +Create(in specifier : InstanceSpecifier, in service_elements : GenericSkeletonServiceElementInfo) : Result<GenericSkeleton>
             +OfferService() : Result
             +StopOfferService()
@@ -443,7 +443,7 @@ namespace score::mw::com {
           * Ownership: moveable only and not copyable.
         end note
 
-        class "GenericSkeletonEvent" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeletonEvent {
+        interface "GenericSkeletonEvent" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeletonEvent {
             +Allocate() : Result<TypeErasedSampleAllocateePtr>
             +Send(in sample : TypeErasedSampleAllocateePtr) : Result
         }
@@ -452,9 +452,9 @@ namespace score::mw::com {
           * Ownership: created and owned by GenericSkeleton; moveable only and not copyable.
         end note
 
-        class "GenericSkeletonServiceElementInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeletonServiceElementInfo <<struct>>
+        interface "GenericSkeletonServiceElementInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_GenericSkeletonServiceElementInfo <<struct>>
 
-        class "EventInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_EventInfo <<datatype>>
+        interface "EventInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_EventInfo <<datatype>>
 
         note bottom of mw_com_binding_independent_generic_skeleton_and_service_elements_EventInfo
           Describes one event to be created by GenericSkeleton::Create():
@@ -463,7 +463,7 @@ namespace score::mw::com {
           * Ownership: copyable and movable.
         end note
 
-        class "DataTypeMetaInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_DataTypeMetaInfo <<datatype>>
+        interface "DataTypeMetaInfo" as mw_com_binding_independent_generic_skeleton_and_service_elements_DataTypeMetaInfo <<datatype>>
 
         note bottom of mw_com_binding_independent_generic_skeleton_and_service_elements_DataTypeMetaInfo
           Size and alignment of the event sample data type. The alignment must be a
@@ -484,7 +484,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::service_instance_identifiers <<unit>> {
 
-        class "InstanceSpecifier" as mw_com_service_instance_identifiers_InstanceSpecifier {
+        interface "InstanceSpecifier" as mw_com_service_instance_identifiers_InstanceSpecifier {
             +Create(in specifier : String) : Result<InstanceSpecifier>
         }
 
@@ -493,7 +493,7 @@ namespace score::mw::com {
           * Ownership: copyable and movable.
         end note
 
-        class "HandleType" as mw_com_service_instance_identifiers_HandleType <<datatype>>
+        interface "HandleType" as mw_com_service_instance_identifiers_HandleType <<datatype>>
 
         note bottom of mw_com_service_instance_identifiers_HandleType
           Opaque token of one found service instance.
@@ -506,7 +506,7 @@ namespace score::mw::com {
     ' =======================================================================
     namespace mw_com::mw_com_component::errors <<unit>> {
 
-        class "Result<T>" as mw_com_errors_Result <<datatype>>
+        interface "Result<T>" as mw_com_errors_Result <<datatype>>
 
         note bottom of mw_com_errors_Result
           Abstracts score::cpp::expected<T, score::os::Error> (success value of type T)
@@ -521,7 +521,7 @@ namespace score::mw::com {
     ' =======================================================================
 
     ' TODO external type, reference to the corresponding SEooC
-    class "Path" as score_filesystem_Path <<datatype>>
+    interface "Path" as score_filesystem_Path <<datatype>>
 
     note bottom of score_filesystem_Path
       Types defined outside mw::com, modelled without content so that the

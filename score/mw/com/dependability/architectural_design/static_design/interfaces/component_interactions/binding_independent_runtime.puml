@@ -16,11 +16,12 @@ skinparam linetype ortho
 title "Binding Independent Runtime Interface"
 
 component binding_independent <<component>> {
-  component runtime as binding_independent_runtime <<unit>>
+  component runtime as binding_independent_runtime <<unit>> {
+    interface "RuntimeInterface" as runtime_interface <<interface>>
+  }
   component skeleton_and_service_elements as binding_independent_skeleton_and_service_elements <<unit>>
   component generic_skeleton_and_service_elements as binding_independent_generic_skeleton_and_service_elements <<unit>>
 
-  interface "RuntimeInterface" as runtime_interface <<interface>>
   binding_independent_skeleton_and_service_elements -up-( runtime_interface
   binding_independent_generic_skeleton_and_service_elements -up-( runtime_interface
   binding_independent_runtime -down- runtime_interface
