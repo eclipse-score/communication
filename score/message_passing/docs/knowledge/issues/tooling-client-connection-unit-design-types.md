@@ -2,17 +2,19 @@
 
 Status: open
 Area: tooling
-Scope: common-client class comparison; tooling pin 3.0.2
-Evidence checked: 2026-11-13; focused unit build and generated validation report
-Additional evidence: 2026-11-17; engine parser reproduction and project
-clarification of parameter constness and upstream fix status
+Scope: common-client class comparison; tooling pin 3.1.0
+Evidence checked: 2026-12-01; owning-unit build, strict extraction/comparison
+replays, and isolated pointer-qualifier probes
+Historical evidence: 2026-11-13 and 2026-11-17 with tooling 3.0.2
 
 ## Finding
 
 The [class view](../../../dependability/software_unit_design/client_connection_class_diagram.puml)
 uses declaration-level C++ type names. The unit's class validator reports 12
 type-representation differences, while its build succeeds with explicit
-development maturity. Before this pilot the same wrapper built successfully
+development maturity. This count was reproduced on tooling 3.1.0; its
+pointer-qualifier fixes do not resolve these field-type differences.
+Before this pilot the same wrapper built successfully
 but reported `SKIPPED` because there were no design-class inputs.
 The earlier baseline had 11 findings. The original `const ReplyCallback*` owner
 added one callback-alias expansion difference. The owner is now
@@ -54,6 +56,21 @@ release maturity, independently of the enclosing DE's development setting.
 Do not assume that a successful `unit_design` target build alone runs the
 implementation comparison; the owning unit does that.
 
+On 2026-12-01, replaying the owning unit's C++ extraction without
+`--allow-parse-errors` exited 0 and produced a byte-identical class model.
+Replaying its validator without `--warn-on-errors` exited 1 with the same
+12 findings. The baseline therefore does not depend on tolerated C++ parse
+errors, but it is not zero-finding design acceptance.
+
+Obtain the active commands with:
+
+```sh
+bazel aquery 'mnemonic("CppAnalyze|UnitValidate", //score/message_passing:client_connection)'
+```
+
+For strict replays, remove the respective leniency flag and redirect outputs
+to temporary files; do not overwrite Bazel-managed outputs.
+
 ## Representation Differences
 
 | Count | Surface | Observed difference |
@@ -73,12 +90,13 @@ parameter qualifier differences in [TimedCommandQueue](../../../timed_command_qu
 These remain relevant when authoring the engine designs, not findings in the
 current client view.
 
-The parser accepted `const void*` but rejected the source spelling
+On tooling 3.0.2, the parser accepted `const void*` but rejected the source spelling
 `const void* const` at `RegisterImmediateEntry` before validation could run.
 The validator subsequently treated the omitted top-level pointer `const` as
 a mismatch. Dropping that qualifier from a by-value parameter does not change
 the C++ function type; pointer-to-const was retained. Do not remove const from
-the implementation to accommodate this notation limitation.
+the implementation to accommodate a notation limitation. These qualifier
+failures are historical, not the 3.1.0 result below.
 
 ## Parameter Constness and Pointer Qualifiers
 
@@ -88,18 +106,29 @@ pointer value independently of the pointed-to object: `T* const p` prevents
 reassignment of `p`, but permits modification of `*p`. Pointee constness
 (`const T*`) is a separate property and must not be discarded.
 
-The pinned tooling's failures to parse or compare `* const` parameters are
-known limitations, not reasons to change lint-compliant implementation
-declarations. The engine pilot also reproduced rejection of the
+The 3.0.2 engine pilot also reproduced rejection of the
 `memory_resource* const` member declarator. Its selected class view omits that
-member rather than changing the type; ownership is still described.
-Unlike top-level const on a by-value parameter, member constness is meaningful
-to the class design and must not be normalized away.
+member rather than changing the type; ownership is still described. The
+2026-11-17 project clarification identified upstream qualifier fixes. The
+following 3.1.0 probes now confirm their relevant parsing/comparison behavior.
 
-Per project clarification on 2026-11-17, fixes for this handling are already on
-tooling main and are expected in the next tooling version. They have not yet
-been adopted by this checkout's 3.0.2 pin. Recheck parsing and comparison after
-the dependency update before treating the limitation as resolved.
+A minimal C++ class declaring `Call(const void* const owner)` and
+`int* const pointer_{nullptr}` was extracted strictly. Each design was parsed
+separately and compared without development leniency:
+
+| Design probe | Observed 3.1.0 result |
+| --- | --- |
+| Parameter `const void* const` | Parses; strict comparison exits 0 |
+| Parameter `const void*` | Parses; strict comparison exits 0, ignoring only top-level parameter const |
+| Parameter `void*` | Parses; strict comparison exits 1 with one parameter-type finding |
+| Member `int* const` | Parses; strict comparison exits 0 |
+| Member `int*` | Parses; strict comparison exits 1 with one field-type finding |
+| Member `score::cpp::pmr::memory_resource* const` | Parses; parser-only probe, not an allocator-type comparison |
+
+Pointer-qualifier parsing and the tested top-level parameter-const comparison
+are no longer blockers on 3.1.0. Pointee const and member const remain meaningful
+and were not erased by normalization. The selected engine view was not expanded
+during this recheck, and native QNX implementation comparison remains separate.
 
 Keep the constness convention and parser-workaround explanations in developer
 knowledge, not the published unit-design artifacts. Those artifacts should
@@ -108,12 +137,11 @@ or temporary notation restrictions.
 
 ## Follow-Up
 
-Keep readable source spellings and development-mode findings visible during
-this pilot. Recheck on tooling upgrades before moving the unit to release
-maturity. Separately reviewed tooling work should preserve qualified type and
-alias identity across extraction and comparison, support pointer qualifiers,
-and ignore only function-type-irrelevant top-level const on by-value parameters.
-It must not erase pointee const or meaningful allocator distinctions.
+Keep readable source spellings and the remaining development-mode findings
+visible during this pilot. Recheck on tooling upgrades before moving the unit
+to release maturity. Separately reviewed tooling work still needs to preserve
+qualified type and alias identity across extraction and comparison, without
+erasing pointee const, member const or meaningful allocator distinctions.
 
 The [unit rationale](../../../dependability/software_unit_design/client_connection.rst)
 records cleanup behavior; the [verification inventory](../client-connection-verification.md)

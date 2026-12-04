@@ -16,8 +16,8 @@
 Read when interpreting server admission, message, lifetime and documentation
 checks. Scope: the [server design](../../dependability/software_unit_design/qnx_dispatch_server.rst),
 not factory/engine requalification or new requirement coverage.
-Evidence: source/contracts and existing-test inspection, plus the fresh VM run
-below, on 2026-11-19.
+Evidence: source/contracts and existing-test inspection, plus the recorded VM
+run on 2026-11-19. Diagram/analysis-readiness recheck: 2026-12-01, tooling 3.1.0.
 
 ## Existing Runtime Evidence
 
@@ -64,7 +64,9 @@ all nine views and caption navigation. The design includes every implemented
 operation through a view or behavior table, not a diagram for trivial accessors.
 
 The current Linux-only QNX unit wrapper selects no implementation on Linux and
-has an empty test list. A successful host build cannot establish QNX class/code
+has an empty test list. On 2026-12-01, both class views and all seven activities
+parsed and rendered, while the host wrapper's comparison reported `SKIPPED`.
+The runtime baseline above was not rerun. A successful host build cannot establish QNX class/code
 comparison. Do not remove its compatibility guard or attach a guest test through
 an unsupported host execution path; see [the QNX analysis record](issues/tooling-qnx-unit-analysis.md).
 

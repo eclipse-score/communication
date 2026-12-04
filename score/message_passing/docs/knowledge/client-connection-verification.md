@@ -17,7 +17,8 @@ Read when interpreting common-client pilot tests, class-comparison results,
 or callback/lifetime coverage.
 Scope: `ClientConnection`, `ClientConnectionLifetime` and `ClientSendQueue`.
 Evidence: carried from the unit-design pilot notes; the historical normal/debug
-runs below were not rerun by this documentation cleanup.
+runs below retain their dates. The 2026-12-01 Linux facade refresh is recorded
+separately below.
 
 The [unit design](../../dependability/software_unit_design/client_connection.rst)
 owns behavior and resource boundaries. This page owns investigative test
@@ -31,6 +32,13 @@ cases and separate [lifetime](../../client_connection_lifetime_test.cpp) and
 [send-queue](../../client_send_queue_test.cpp) suites with 8 and 14 cases passing
 in normal and assertion-enabled/debug runs. These are retained reports, not a
 fresh result for every configuration.
+
+On 2026-12-01, building the owning `//score/message_passing:client_connection`
+unit with tooling 3.1.0 executed all 58 Linux facade cases through its GoogleTest
+report action; all passed. This did not repeat the separate helper, debug or
+QNX runtime runs. The unit's remaining class-comparison findings are recorded
+in [the type-comparison baseline](issues/tooling-client-connection-unit-design-types.md).
+All 21 registered client class/activity views also parsed and rendered.
 
 The helper cases use Given/When/Then comments, not Lobster IDs or new SEooC
 units. The four focused facade callback/competing-stop cases trace to

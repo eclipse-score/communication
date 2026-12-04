@@ -17,7 +17,7 @@ Read when interpreting engine test coverage, development evidence or the
 distinction between documentation checks and QNX implementation analysis.
 Scope: the [engine unit design](../../dependability/software_unit_design/qnx_dispatch_engine.rst).
 Evidence: source review and the recorded pilot runs below, not new fault
-reproductions from documentation cleanup.
+reproductions. Diagram and analysis-readiness checks were repeated on 2026-12-01.
 
 ## Source Review Boundary
 
@@ -76,8 +76,9 @@ The wrapper consumes diagram-parser outputs; the render target uses real
 PlantUML. The HTML contract checks published views and caption navigation.
 None proves C++ implementation fidelity or complete behavioral coverage.
 
-With the 3.0.2 tooling pin, the Linux-only wrapper selects no implementation on
-Linux and is incompatible with QNX. The observed `validation.log` reports
+Rechecked on 2026-12-01 with tooling 3.1.0, both class views and all nine
+activities parse and render. The Linux-only wrapper still selects no
+implementation on Linux and is incompatible with QNX. Its `validation.log` reports
 `SKIPPED` because required inputs are absent. Its test list also remains empty;
 this inventory adds no requirement-coverage claim or QNX-test attachment to
 the Linux wrapper. See [the QNX analysis record](issues/tooling-qnx-unit-analysis.md).

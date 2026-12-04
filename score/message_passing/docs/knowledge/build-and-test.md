@@ -173,9 +173,25 @@ The [server verification inventory](qnx-dispatch-server-verification.md) records
 the existing aggregate VM test scope and source-level review limits. Its host
 wrapper still selects no QNX implementation and does not execute the native suite.
 
+The two QNX factory designs use separate render and manual HTML checks too:
+
+```sh
+bazel build //score/message_passing:qnx_dispatch_client_factory //score/message_passing:qnx_dispatch_server_factory //score/message_passing/dependability/software_unit_design:qnx_dispatch_client_factory_render //score/message_passing/dependability/software_unit_design:qnx_dispatch_server_factory_render
+bazel test //score/message_passing/dependability/software_unit_design:qnx_dispatch_client_factory_html_test //score/message_passing/dependability/software_unit_design:qnx_dispatch_server_factory_html_test
+```
+
+On 2026-12-01 with tooling 3.1.0, all six factory views parsed and rendered;
+both factory HTML contracts and the existing server HTML contract passed.
+The server render target still selects only its nine server views, excluding
+the new factory-prefixed sources. Both factory wrappers reported `SKIPPED`
+for class/implementation comparison because their host implementation inputs
+remain empty. These checks do not attach native runtime tests to the wrappers,
+qualify allocation containment, or resolve the QNX analysis dependency.
+
 ```sh
 bazel test //score/message_passing/dependability/assumed_system/... //score/message_passing/dependability/requirements/...
 bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design
+bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design_render
 ```
 
 The requirement command runs generated TRLC verification tests. The optional
@@ -191,7 +207,11 @@ cat bazel-bin/score/message_passing/dependability/software_architectural_design/
 
 Development maturity permits findings without a failing build. Use the actual
 findings and their scope, not just the exit code. For changed diagrams, also
-check real PlantUML rendering; its accepted syntax differs from `puml_cli`.
+run the separate architecture render target: it checks the public API and all
+six sequence diagrams with real PlantUML, whose accepted syntax differs from
+`puml_cli`. The [sequence-validation research](integration-sequence-validation-research.md#tooling-310-readiness)
+records the current seven-finding pilot baseline and strict implementation-only
+checks; these are not C++ runtime or argument-type validation.
 
 ## Explicit SEooC Checks and Reports
 

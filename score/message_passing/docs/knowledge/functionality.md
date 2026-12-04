@@ -19,6 +19,7 @@ Evidence: source inspection on 2026-11-04; queue-cleanup contract updated and
 tested on 2026-11-06; client send-node recycling source-rechecked on 2026-11-10.
 Client admission, retirement, and the non-empty reply guard were tested on 2026-11-11.
 The two-helper extraction and lifetime-only transaction hook were tested on 2026-11-12.
+QNX factory construction and ownership were source-rechecked on 2026-12-01.
 
 ## Start at the Owning Abstraction
 
@@ -163,7 +164,12 @@ Factories expose engine sharing through their constructor and `GetEngine()`;
 see the [QNX client factory](../../qnx_dispatch/qnx_dispatch_client_factory.h)
 and [server factory](../../qnx_dispatch/qnx_dispatch_server_factory.h).
 Connections retain shared engine ownership. Do not assume destroying a factory
-also destroys resources still owned by live connections.
+also destroys resources still owned by live connections. The
+[client factory contract](../../i_client_factory.h) nevertheless requires the
+factory to outlive active connections; shared ownership does not relax that
+obligation. The [client factory unit design](../../dependability/software_unit_design/qnx_dispatch_client_factory.rst)
+and [server factory unit design](../../dependability/software_unit_design/qnx_dispatch_server_factory.rst)
+describe constructor delegation, PMR product creation and default destruction.
 
 | Backend | Implementation starting points | Scope |
 | --- | --- | --- |
