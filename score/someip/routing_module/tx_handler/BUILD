@@ -34,8 +34,6 @@ cc_library(
 cc_unit_test(
     name = "tx_handler_test",
     srcs = ["tx_handler_test.cpp"],
-    linkopts = ["-Wl,--wrap=_ZnwmRKSt9nothrow_t"],
-    linkstatic = True,
     tags = ["exclusive"],
     deps = [
         ":tx_handler",

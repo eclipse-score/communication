@@ -45,9 +45,10 @@ opened local port. It uses the header only during the call and references the pa
 ``someip_routing_release_payload()`` with the context of the call. It calls it exactly once per call, also if sending
 fails or the payload is empty, possibly before returning and from any thread. The payload is read-only and shall remain
 unchanged until it is released. The context points to a routing-owned release descriptor; its handler is invoked with
-the descriptor's owner context and is responsible for disposing of the allocation containing the descriptor. Ownership
-of that allocation transfers when the call starts. It returns 0 or the errno of a failed local send; datagrams lost
-after a successful return are not reported.
+the descriptor's owner context and ends the send's use of the storage containing the descriptor. The transport owns
+the descriptor from the start of the call until the release and may use its reserved ``transport_references`` field
+meanwhile. It returns 0 or the errno of a failed local send; datagrams lost after a successful return are not
+reported.
 
 The Linux ``udp_transport_send_contract_test`` uses a fake transport to retain payload pointers and release contexts
 in a controlled order, including from another thread and before the send call returns. It verifies the interface

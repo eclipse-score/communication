@@ -111,6 +111,14 @@ ScoreReq.CompReq CR_RoutingModule_SubscriptionRenewal {
     version = 1
 }
 
+ScoreReq.CompReq CR_RoutingModule_RemoteSubscriberLimit {
+    description = "The routing module shall reject the addition of a remote subscription to a local event that already has the maximum number of remote subscribers."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ RoutingModule.FEAT_SomeipRoutingLifecycle@1 ]
+    note = "The maximum is one remote subscriber per event until it is taken from the deployment. Renewing an existing subscription is not rejected."
+    version = 1
+}
+
 ScoreReq.CompReq CR_RoutingModule_ControlOrdering {
     description = "The routing module shall apply queued routing updates in arrival order before forwarding subsequent samples."
     safety = ScoreReq.Asil.QM

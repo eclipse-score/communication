@@ -19,12 +19,13 @@ extern "C" {
 
 typedef void (*someip_payload_release_handler)(void* owner);
 
-/* Embed this descriptor in the routing-owned allocation passed as owner; the release handler disposes that allocation.
- */
+/* Embed this descriptor in routing-owned storage passed as owner; the release handler ends the send's use of it. */
 typedef struct
 {
     someip_payload_release_handler release;
     void* owner;
+    /* Reserved for the transport until the release. */
+    unsigned int transport_references;
 } someip_payload_release_context;
 
 /* Implemented by the platform transport. Except for wakeup, call on the data-path thread only. */

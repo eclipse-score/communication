@@ -452,7 +452,8 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
     someip_payload_release_context context{[](void* const owner) {
                                                ++*static_cast<unsigned int*>(owner);
                                            },
-                                           &release_count};
+                                           &release_count,
+                                           0U};
 
     EXPECT_EQ(someip_transport_send_datagram(local_port,
                                              kDestinationIp.data(),
@@ -476,7 +477,8 @@ TEST_F(LinuxTransportTest, SendsHeaderAndPayloadAndReleasesBeforeReturning)
     someip_payload_release_context empty_context{[](void* const owner) {
                                                      ++*static_cast<unsigned int*>(owner);
                                                  },
-                                                 &empty_release_count};
+                                                 &empty_release_count,
+                                                 0U};
     EXPECT_EQ(someip_transport_send_datagram(
                   local_port, kDestinationIp.data(), receiver_port, kHeader.data(), nullptr, 0U, &empty_context),
               0);
@@ -508,7 +510,8 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenSendmsgFails)
     someip_payload_release_context context{[](void* const owner) {
                                                ++*static_cast<unsigned int*>(owner);
                                            },
-                                           &release_count};
+                                           &release_count,
+                                           0U};
     send_error = ENOBUFS;
 
     EXPECT_EQ(someip_transport_send_datagram(
@@ -530,7 +533,8 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenLocalPortIsNotOpen)
     someip_payload_release_context context{[](void* const owner) {
                                                ++*static_cast<unsigned int*>(owner);
                                            },
-                                           &release_count};
+                                           &release_count,
+                                           0U};
 
     EXPECT_EQ(
         someip_transport_send_datagram(30599U, kDestinationIp.data(), 30598U, kHeader.data(), nullptr, 0U, &context),

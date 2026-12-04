@@ -48,6 +48,6 @@ deactivate TxHandler
 == Any thread ==
 UdpTransport -> RoutingBridge : someip_routing_release_payload(sample)
 RoutingBridge -> TxHandler : OnPayloadReleased(sample)
-note right of TxHandler : counts down the sample references, at zero wakes the data-path thread
+note right of TxHandler : marks the send context free and wakes the data-path thread
 
 @enduml

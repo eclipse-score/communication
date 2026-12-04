@@ -40,7 +40,9 @@ Remote subscriptions
 """"""""""""""""""""
 
 - ``AddRemoteSubscription()`` adds a remote endpoint to one event of a local service; repeating it changes nothing.
-  If the event is a field with a cached value, that value is sent to the new subscriber only.
+  An event has at most ``kTxMaxSubscriberCount`` (1) remote subscribers; adding another one is rejected.
+  If the event is a field with a cached value, that value is sent to the new subscriber only. While a send of the
+  cached value is outstanding, the replay waits until the transport releases it.
 - ``RemoveRemoteSubscription()`` removes the endpoint; removing an absent endpoint changes nothing.
 - Subscriptions of unknown instances or events are rejected.
 
@@ -52,7 +54,8 @@ routing commands, ``ProcessPendingSamples()``:
 
 1. releases the samples that are no longer referenced and destroys retired proxies without referenced samples,
 2. creates the proxies of discovered providers,
-3. takes the new samples of each pending event, at most its free sample count, and sends each of them.
+3. takes the new samples of each pending event, at most its free sample count, and sends each of them,
+4. sends the waiting field replays.
 
 A sample whose payload size exceeds ``kMaxPayloadSize`` is dropped. Otherwise ``TxHandler`` writes the SOME/IP
 notification header with ``SomeipHeader`` and calls ``someip_transport_send_datagram()`` once per remote subscriber,
@@ -64,11 +67,12 @@ Sample ownership
 """"""""""""""""
 
 A sample stays allocated while a send references it or while it is the cached value of a field, which occupies one of
-the event's samples. The proxy of a sample is destroyed only after the sample is released. The transport calls
-``OnPayloadReleased()`` exactly once per send, possibly before ``someip_transport_send_datagram()`` returns and on any
-thread. ``OnPayloadReleased()`` only counts down the references of the sample and, at zero, wakes the data-path
-thread, which releases the sample. Releasing a sample writes the transaction log of its proxy event, which LoLa expects
-to be used by a single thread.
+the event's samples. The proxy of a sample is destroyed only after the sample is released. Each subscribed event has
+``kTxMaxSampleCount`` sample leases with ``kTxMaxSubscriberCount`` send contexts each, created with the proxy, so
+sending and releasing do not allocate memory. The transport calls ``OnPayloadReleased()`` exactly once per send,
+possibly before ``someip_transport_send_datagram()`` returns and on any thread. ``OnPayloadReleased()`` only marks the
+send context free and wakes the data-path thread, which releases samples without busy send contexts. Releasing a
+sample writes the transaction log of its proxy event, which LoLa expects to be used by a single thread.
 
 If an event has more new samples than free samples, only the newest are taken and the others are skipped; while all
 three samples are referenced, none are taken. The pending event is retried when the transport releases a send and

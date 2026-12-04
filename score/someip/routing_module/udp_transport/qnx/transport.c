@@ -85,12 +85,6 @@ struct event_socket
     struct event_socket* next;
 };
 
-struct tx_payload
-{
-    volatile u_int fragments;
-    void* context;
-};
-
 /* Only accessed by the kernel thread; sockets are never closed. */
 static struct event_socket* sockets;
 static someip_log_limiter short_datagram_limiter;
@@ -164,11 +158,10 @@ int someip_transport_open_udp_socket(unsigned short port)
 
 static void payload_fragment_freed(struct mbuf* packet)
 {
-    struct tx_payload* tx = packet->m_ext.ext_arg1;
-    if (refcount_release(&tx->fragments))
+    someip_payload_release_context* context = packet->m_ext.ext_arg1;
+    if (refcount_release(&context->transport_references))
     {
-        someip_routing_release_payload(tx->context);
-        free(tx, M_SOMEIP_MODULE);
+        someip_routing_release_payload(context);
     }
 }
 
@@ -223,17 +216,11 @@ int someip_transport_send_datagram(unsigned short local_port,
         /* Allocate all fragments before attaching the sample, so allocation failure cannot partially transfer it. */
         const unsigned int fragments = page_fragment_count(payload, payload_size);
         struct mbuf* data[MAX_PAYLOAD_FRAGMENTS] = {NULL};
-        struct tx_payload* tx = NULL;
         int allocated = (fragments <= MAX_PAYLOAD_FRAGMENTS) ? 1 : 0;
         for (unsigned int index = 0U; (allocated != 0) && (index < fragments); ++index)
         {
             data[index] = m_get(M_NOWAIT, MT_DATA);
             allocated = (data[index] != NULL) ? 1 : 0;
-        }
-        if (allocated != 0)
-        {
-            tx = malloc(sizeof(*tx), M_SOMEIP_MODULE, M_NOWAIT);
-            allocated = (tx != NULL) ? 1 : 0;
         }
         if (allocated == 0)
         {
@@ -248,10 +235,10 @@ int someip_transport_send_datagram(unsigned short local_port,
             someip_routing_release_payload(context);
             return (fragments <= MAX_PAYLOAD_FRAGMENTS) ? ENOMEM : EMSGSIZE;
         }
-        tx->context = context;
 
-        /* Each fragment holds one reference; the last free releases the shared send context. */
-        refcount_init(&tx->fragments, fragments);
+        /* Each fragment holds one reference; the last free releases the send context. */
+        someip_payload_release_context* release_context = context;
+        refcount_init(&release_context->transport_references, fragments);
 
         /* Attach each fragment to the mbuf chain, extending the packet with the payload fragments. */
         struct mbuf* tail = packet;
@@ -265,7 +252,7 @@ int someip_transport_send_datagram(unsigned short local_port,
                     (char*)fragment,
                     fragment_size,
                     payload_fragment_freed,
-                    tx,
+                    release_context,
                     NULL,
                     M_RDONLY,
                     EXT_MOD_TYPE);

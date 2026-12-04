@@ -12,7 +12,6 @@
  ********************************************************************************/
 #include "score/someip/routing_module/tx_handler/tx_handler.h"
 
-#include "score/someip/routing_module/someip_header/someip_message_header.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
 #include "score/mw/log/logging.h"
@@ -20,7 +19,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <limits>
-#include <new>
 #include <string>
 
 namespace score::someip::routing_module
@@ -32,37 +30,79 @@ namespace com = score::mw::com;
 
 constexpr auto kLogContext{"SRTM"};
 
+bool SameEndpoint(const Endpoint& lhs, const Endpoint& rhs) noexcept
+{
+    return (lhs.address == rhs.address) && (lhs.port == rhs.port);
+}
+
 }  // namespace
+
 
 TxHandler::~TxHandler() noexcept
 {
     RemoveAll();
 }
 
-bool TxHandler::EndpointLess::operator()(const Endpoint& lhs, const Endpoint& rhs) const noexcept
+TxHandler::SendContext::SendContext() noexcept : release_context{&TxHandler::OnPayloadReleased, this, 0U} {}
+
+bool TxHandler::SampleLease::IsIdle() const noexcept
 {
-    if (lhs.address != rhs.address)
+    return std::none_of(sends.begin(), sends.end(), [](const SendContext& send) {
+        return send.in_use.load(std::memory_order_acquire);
+    });
+}
+
+TxHandler::SendContext* TxHandler::SampleLease::FindFreeSendContext() noexcept
+{
+    for (SendContext& send : sends)
     {
-        return lhs.address < rhs.address;
+        if (!send.in_use.load(std::memory_order_acquire))
+        {
+            return &send;
+        }
     }
-    return lhs.port < rhs.port;
+    return nullptr;
+}
+
+TxHandler::SampleLease* TxHandler::SubscribedEvent::FindFreeLease() noexcept
+{
+    for (SampleLease& lease : leases)
+    {
+        if (lease.sample == nullptr)
+        {
+            return &lease;
+        }
+    }
+    return nullptr;
+}
+
+bool TxHandler::SubscribedEvent::ReleaseIdleSamples(const SampleLease* const retained) noexcept
+{
+    bool holds_sample{false};
+    for (SampleLease& lease : leases)
+    {
+        if ((lease.sample != nullptr) && (&lease != retained) && lease.IsIdle())
+        {
+            lease.sample = nullptr;
+        }
+        holds_sample = holds_sample || (lease.sample != nullptr);
+    }
+    return holds_sample;
 }
 
 TxHandler::ProxyOwner::~ProxyOwner() noexcept
 {
     for (auto& entry : events)
     {
+        for (SampleLease& lease : entry.second.leases)
+        {
+            lease.sample = nullptr;
+        }
         if (entry.second.event != nullptr)
         {
             entry.second.event->Unsubscribe();
         }
     }
-}
-
-TxHandler::SampleLease::SampleLease(std::shared_ptr<ProxyOwner> proxy_owner,
-                                    score::mw::com::SamplePtr<void> received_sample) noexcept
-    : owner{std::move(proxy_owner)}, sample{std::move(received_sample)}
-{
 }
 
 std::optional<std::uint64_t> TxHandler::ShouldLog(const LogReason reason) noexcept
@@ -201,20 +241,22 @@ CommandResult TxHandler::AddRemoteSubscription(const ServiceInstance service_ins
     {
         return CommandResult::kRejected;
     }
-    const auto inserted = provided_event->second.subscribers.insert(subscriber);
-
-    /* If the subscription was successfully inserted and the event is a field with a last value, send a notification to
-     * the new subscriber */
-    if (inserted.second && provided_event->second.is_field && (provided_event->second.last_value != nullptr))
+    ProvidedEvent& provided = provided_event->second;
+    for (std::size_t index = 0U; index < provided.subscriber_count; ++index)
     {
-        std::set<Endpoint, EndpointLess> receiver{subscriber};
-        SendNotification(service->first,
-                         service->second,
-                         event,
-                         provided_event->second,
-                         provided_event->second.last_value,
-                         receiver);
+        if (SameEndpoint(provided.subscribers.at(index).endpoint, subscriber))
+        {
+            return CommandResult::kApplied;
+        }
     }
+    if (provided.subscriber_count >= kTxMaxSubscriberCount)
+    {
+        return CommandResult::kRejected;
+    }
+    provided.subscribers.at(provided.subscriber_count) =
+        RemoteSubscriber{subscriber, provided.is_field && (provided.last_value != nullptr)};
+    ++provided.subscriber_count;
+    ReplayFieldValue(service->first, service->second, event, provided);
     return CommandResult::kApplied;
 }
 
@@ -232,7 +274,17 @@ CommandResult TxHandler::RemoveRemoteSubscription(const ServiceInstance service_
     {
         return CommandResult::kRejected;
     }
-    provided_event->second.subscribers.erase(subscriber);
+    ProvidedEvent& provided = provided_event->second;
+    for (std::size_t index = 0U; index < provided.subscriber_count; ++index)
+    {
+        if (SameEndpoint(provided.subscribers.at(index).endpoint, subscriber))
+        {
+            --provided.subscriber_count;
+            provided.subscribers.at(index) = provided.subscribers.at(provided.subscriber_count);
+            provided.subscribers.at(provided.subscriber_count) = RemoteSubscriber{};
+            break;
+        }
+    }
     return CommandResult::kApplied;
 }
 
@@ -259,13 +311,8 @@ void TxHandler::ProcessPendingSamples() noexcept
 
 void TxHandler::OnPayloadReleased(void* const context) noexcept
 {
-    auto* const send_context = static_cast<SendContext*>(context);
-    const std::uint32_t previous = send_context->sample->pending_sends.fetch_sub(1U, std::memory_order_acq_rel);
-    delete send_context;
-    if (previous == 1U)
-    {
-        someip_transport_wakeup();
-    }
+    static_cast<SendContext*>(context)->in_use.store(false, std::memory_order_release);
+    someip_transport_wakeup();
 }
 
 void TxHandler::StopFindService(LocalService& service) noexcept
@@ -281,7 +328,7 @@ void TxHandler::StopFindService(LocalService& service) noexcept
     }
 }
 
-std::shared_ptr<TxHandler::ProxyOwner> TxHandler::CreateProxyOwner(const ServiceKey& key,
+std::unique_ptr<TxHandler::ProxyOwner> TxHandler::CreateProxyOwner(const ServiceKey& key,
                                                                    LocalService& service,
                                                                    const score::mw::com::HandleType& handle) noexcept
 {
@@ -293,7 +340,7 @@ std::shared_ptr<TxHandler::ProxyOwner> TxHandler::CreateProxyOwner(const Service
         return nullptr;
     }
 
-    auto owner = std::make_shared<ProxyOwner>();
+    auto owner = std::make_unique<ProxyOwner>();
     owner->proxy = std::make_unique<score::mw::com::GenericProxy>(std::move(proxy).value());
     auto proxy_events = owner->proxy->GetEvents();
     for (auto& provided_event : service.events)
@@ -408,25 +455,35 @@ void TxHandler::DrainRetiredProxySamples() noexcept
 
 void TxHandler::ReclaimCompletedSamples() noexcept
 {
-    in_flight_samples_.erase(std::remove_if(in_flight_samples_.begin(),
-                                            in_flight_samples_.end(),
-                                            [](const auto& sample) {
-                                                return sample->pending_sends.load(std::memory_order_acquire) == 0U;
-                                            }),
-                             in_flight_samples_.end());
+    for (auto& service : services_)
+    {
+        for (auto& provided_event : service.second.events)
+        {
+            if (provided_event.second.subscription != nullptr)
+            {
+                static_cast<void>(
+                    provided_event.second.subscription->ReleaseIdleSamples(provided_event.second.last_value));
+            }
+        }
+    }
 }
 
 void TxHandler::ReclaimRetiredProxies() noexcept
 {
     for (auto retired = retired_proxies_.begin(); retired != retired_proxies_.end();)
     {
-        if (retired->second.use_count() == 1)
+        bool holds_sample{false};
+        for (auto& subscribed : retired->second->events)
         {
-            retired = retired_proxies_.erase(retired);
+            holds_sample = subscribed.second.ReleaseIdleSamples(nullptr) || holds_sample;
+        }
+        if (holds_sample)
+        {
+            ++retired;
         }
         else
         {
-            ++retired;
+            retired = retired_proxies_.erase(retired);
         }
     }
 }
@@ -439,50 +496,58 @@ void TxHandler::ProcessServiceSamples(const ServiceKey& key, LocalService& servi
     }
     for (auto& provided_event : service.events)
     {
-        SubscribedEvent* const subscription = provided_event.second.subscription;
-        if ((subscription == nullptr) || !subscription->pending.exchange(false, std::memory_order_acq_rel))
-        {
-            continue;
-        }
-        auto& proxy_event = *subscription->event;
-        if (proxy_event.GetSubscriptionState() != score::mw::com::SubscriptionState::kSubscribed)
-        {
-            continue;
-        }
+        ProcessEventSamples(key, service, provided_event.first, provided_event.second);
+        ReplayFieldValue(key, service, provided_event.first, provided_event.second);
+    }
+}
 
-        const std::size_t free_samples = proxy_event.GetFreeSampleCount();
-        const std::size_t max_new_samples =
-            provided_event.second.is_field && (provided_event.second.last_value != nullptr) ? (kTxMaxSampleCount - 1U)
-                                                                                            : kTxMaxSampleCount;
-        const std::size_t limit = std::min(free_samples, max_new_samples);
-        if (limit == 0U)
-        {
-            subscription->pending.store(true, std::memory_order_release);
-            continue;
-        }
-        const auto available_result = proxy_event.GetNumNewSamplesAvailable();
-        if (!available_result.has_value())
-        {
-            LogError(LogReason::kSample, "Querying new local LoLa samples failed");
-            continue;
-        }
-        const std::size_t available = available_result.value();
-        if (available > limit)
-        {
-            const auto skipped = static_cast<std::uint64_t>(available - limit);
-            const std::uint64_t remaining = std::numeric_limits<std::uint64_t>::max() - provided_event.second.skipped;
-            provided_event.second.skipped += std::min(skipped, remaining);
-            LogWarning(LogReason::kSkipped, "Older local LoLa samples were skipped", skipped);
-        }
-        const auto result = proxy_event.GetNewSamples(
-            [this, &key, &service, &provided_event](score::mw::com::SamplePtr<void> sample) noexcept {
-                ProcessSample(key, service, provided_event.first, provided_event.second, std::move(sample));
-            },
-            limit);
-        if (!result.has_value())
-        {
-            LogError(LogReason::kSample, "Receiving new local LoLa samples failed");
-        }
+void TxHandler::ProcessEventSamples(const ServiceKey& key,
+                                    LocalService& service,
+                                    const std::uint16_t event_id,
+                                    ProvidedEvent& event) noexcept
+{
+    SubscribedEvent* const subscription = event.subscription;
+    if ((subscription == nullptr) || !subscription->pending.exchange(false, std::memory_order_acq_rel))
+    {
+        return;
+    }
+    auto& proxy_event = *subscription->event;
+    if (proxy_event.GetSubscriptionState() != score::mw::com::SubscriptionState::kSubscribed)
+    {
+        return;
+    }
+
+    const std::size_t free_samples = proxy_event.GetFreeSampleCount();
+    const std::size_t max_new_samples =
+        event.is_field && (event.last_value != nullptr) ? (kTxMaxSampleCount - 1U) : kTxMaxSampleCount;
+    const std::size_t limit = std::min(free_samples, max_new_samples);
+    if (limit == 0U)
+    {
+        subscription->pending.store(true, std::memory_order_release);
+        return;
+    }
+    const auto available_result = proxy_event.GetNumNewSamplesAvailable();
+    if (!available_result.has_value())
+    {
+        LogError(LogReason::kSample, "Querying new local LoLa samples failed");
+        return;
+    }
+    const std::size_t available = available_result.value();
+    if (available > limit)
+    {
+        const auto skipped = static_cast<std::uint64_t>(available - limit);
+        const std::uint64_t remaining = std::numeric_limits<std::uint64_t>::max() - event.skipped;
+        event.skipped += std::min(skipped, remaining);
+        LogWarning(LogReason::kSkipped, "Older local LoLa samples were skipped", skipped);
+    }
+    const auto result = proxy_event.GetNewSamples(
+        [this, &key, &service, event_id, &event](score::mw::com::SamplePtr<void> sample) noexcept {
+            ProcessSample(key, service, event_id, event, std::move(sample));
+        },
+        limit);
+    if (!result.has_value())
+    {
+        LogError(LogReason::kSample, "Receiving new local LoLa samples failed");
     }
 }
 
@@ -498,31 +563,94 @@ void TxHandler::ProcessSample(const ServiceKey& key,
         LogError(LogReason::kSample, "Local LoLa sample has an invalid payload size");
         return;
     }
-    auto lease = std::make_shared<SampleLease>(service.owner, std::move(sample));
+    SampleLease* const lease = event.subscription->FindFreeLease();
+    if (lease == nullptr)
+    {
+        LogError(LogReason::kSample, "No free TX sample lease");
+        return;
+    }
+    lease->sample = std::move(sample);
     if (event.is_field)
     {
         event.last_value = lease;
     }
-    SendNotification(key, service, event_id, event, lease, event.subscribers);
+    ForwardSample(key, service, event_id, event, *lease);
+    static_cast<void>(event.subscription->ReleaseIdleSamples(event.last_value));
 }
 
-void TxHandler::SendNotification(const ServiceKey& key,
-                                 LocalService& service,
-                                 const std::uint16_t event_id,
-                                 ProvidedEvent& event,
-                                 const std::shared_ptr<SampleLease>& sample,
-                                 const std::set<Endpoint, EndpointLess>& receivers) noexcept
+void TxHandler::ForwardSample(const ServiceKey& key,
+                              const LocalService& service,
+                              const std::uint16_t event_id,
+                              ProvidedEvent& event,
+                              SampleLease& lease) noexcept
 {
-    const auto* const event_sample = static_cast<const EventSample*>(sample->sample.Get());
-    if ((event_sample == nullptr) || (event_sample->size > kMaxPayloadSize) || receivers.empty())
+    if (event.subscriber_count == 0U)
     {
         return;
     }
+    const auto& event_sample = *static_cast<const EventSample*>(lease.sample.Get());
+    const auto header = WriteNotificationHeader(key, service, event_id, event, event_sample.size);
+    if (!header.has_value())
+    {
+        return;
+    }
+    for (std::size_t index = 0U; index < event.subscriber_count; ++index)
+    {
+        RemoteSubscriber& subscriber = event.subscribers.at(index);
+        subscriber.replay_pending = false;
+        SendContext* const context = lease.FindFreeSendContext();
+        if (context == nullptr)
+        {
+            LogError(LogReason::kSend, "No free TX send context");
+            continue;
+        }
+        SendDatagram(service, subscriber.endpoint, header.value(), event_sample, *context);
+    }
+}
 
+void TxHandler::ReplayFieldValue(const ServiceKey& key,
+                                 const LocalService& service,
+                                 const std::uint16_t event_id,
+                                 ProvidedEvent& event) noexcept
+{
+    if (event.last_value == nullptr)
+    {
+        return;
+    }
+    SampleLease& lease = *event.last_value;
+    const auto& event_sample = *static_cast<const EventSample*>(lease.sample.Get());
+    for (std::size_t index = 0U; index < event.subscriber_count; ++index)
+    {
+        RemoteSubscriber& subscriber = event.subscribers.at(index);
+        if (!subscriber.replay_pending)
+        {
+            continue;
+        }
+        /* Retried when a release of the cached sample wakes the data-path thread. */
+        SendContext* const context = lease.FindFreeSendContext();
+        if (context == nullptr)
+        {
+            return;
+        }
+        subscriber.replay_pending = false;
+        const auto header = WriteNotificationHeader(key, service, event_id, event, event_sample.size);
+        if (header.has_value())
+        {
+            SendDatagram(service, subscriber.endpoint, header.value(), event_sample, *context);
+        }
+    }
+}
+
+std::optional<TxHandler::HeaderBytes> TxHandler::WriteNotificationHeader(const ServiceKey& key,
+                                                                         const LocalService& service,
+                                                                         const std::uint16_t event_id,
+                                                                         ProvidedEvent& event,
+                                                                         const std::uint32_t payload_size) noexcept
+{
     event.session = (event.session == std::numeric_limits<std::uint16_t>::max())
                         ? 1U
                         : static_cast<std::uint16_t>(event.session + 1U);
-    std::array<std::uint8_t, kSomeipHeaderSize> header{};
+    HeaderBytes header{};
     const SomeipMessageHeader message{key.first,
                                       event_id,
                                       0U,
@@ -531,42 +659,38 @@ void TxHandler::SendNotification(const ServiceKey& key,
                                       service.major,
                                       kSomeipNotificationMessageType,
                                       0U,
-                                      kSomeipHeaderSize + event_sample->size,
-                                      event_sample->size};
+                                      kSomeipHeaderSize + payload_size,
+                                      payload_size};
     if (!SomeipMessageHeaderWriter::Write(message, header))
     {
         LogError(LogReason::kSend, "Writing a local SOME/IP notification header failed");
-        return;
+        return std::nullopt;
     }
+    return header;
+}
 
-    in_flight_samples_.push_back(sample);
-    for (const Endpoint& receiver : receivers)
+void TxHandler::SendDatagram(const LocalService& service,
+                             const Endpoint& receiver,
+                             const HeaderBytes& header,
+                             const EventSample& sample,
+                             SendContext& context) noexcept
+{
+    context.in_use.store(true, std::memory_order_relaxed);
+    const int error = someip_transport_send_datagram(service.port,
+                                                     receiver.address.data(),
+                                                     receiver.port,
+                                                     header.data(),
+                                                     sample.payload.data(),
+                                                     sample.size,
+                                                     &context.release_context);
+    if (error != 0)
     {
-        auto* const send_context = new (std::nothrow) SendContext{};
-        if (send_context == nullptr)
+        const auto suppressed = ShouldLog(LogReason::kSend);
+        if (suppressed.has_value())
         {
-            LogError(LogReason::kSend, "Allocating the TX release context failed");
-            continue;
-        }
-        send_context->sample = sample.get();
-        send_context->release_context = someip_payload_release_context{&TxHandler::OnPayloadReleased, send_context};
-        sample->pending_sends.fetch_add(1U, std::memory_order_release);
-        const int error = someip_transport_send_datagram(service.port,
-                                                         receiver.address.data(),
-                                                         receiver.port,
-                                                         header.data(),
-                                                         event_sample->payload.data(),
-                                                         event_sample->size,
-                                                         &send_context->release_context);
-        if (error != 0)
-        {
-            const auto suppressed = ShouldLog(LogReason::kSend);
-            if (suppressed.has_value())
-            {
-                score::mw::log::LogError(kLogContext)
-                    << "Sending a local LoLa sample failed, error" << error << "local port" << service.port
-                    << "remote port" << receiver.port << "suppressed" << suppressed.value();
-            }
+            score::mw::log::LogError(kLogContext)
+                << "Sending a local LoLa sample failed, error" << error << "local port" << service.port << "remote port"
+                << receiver.port << "suppressed" << suppressed.value();
         }
     }
 }

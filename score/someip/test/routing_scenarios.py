@@ -32,12 +32,19 @@ def test_tx_field_replay_and_fanout(loaded_module, record_property):
         "RoutingModule.CR_RoutingModule_InitialFieldValue,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
         "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_TransmitSessionId,"
         "RoutingModule.CR_RoutingModule_EmptyPayload,RoutingModule.CR_RoutingModule_PayloadCapacity,"
-        "RoutingModule.CR_RoutingModule_OversizedPayload,RoutingModule.CR_RoutingModule_RemoteSubscriptions",
+        "RoutingModule.CR_RoutingModule_OversizedPayload,RoutingModule.CR_RoutingModule_RemoteSubscriptions,"
+        "RoutingModule.CR_RoutingModule_RemoteSubscriberLimit",
     )
     record_property("given", "a local field provider and a remote UDP subscriber")
-    record_property("when", "the field is published, a second subscriber is added, renewed and removed")
     record_property(
-        "then", "replay and valid notifications reach the expected subscribers, and an oversized sample is dropped"
+        "when",
+        "the field is published, another subscriber is added beyond the limit, then replaces the first one, is "
+        "renewed and removed",
+    )
+    record_property(
+        "then",
+        "the subscriber beyond the limit is ignored, replay and valid notifications reach the current subscriber, and "
+        "an oversized sample is dropped",
     )
     exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe tx-field")
     assert exit_code == 0, output.decode(errors="replace")

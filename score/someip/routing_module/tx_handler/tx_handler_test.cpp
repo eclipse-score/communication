@@ -34,7 +34,6 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <new>
 #include <string>
 #include <thread>
 
@@ -56,7 +55,6 @@ const score::someip::routing_module::Endpoint kRemoteSubscriber{
     score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
     kRemotePort};
 std::atomic<std::size_t> wakeup_count{0U};
-thread_local bool fail_next_nothrow_allocation{false};
 
 std::uint16_t Service()
 {
@@ -362,10 +360,13 @@ TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_NotificationFanout,RoutingModule.CR_RoutingModule_InitialFieldValue,"
-        "RoutingModule.CR_RoutingModule_TransmitHeader,RoutingModule.CR_RoutingModule_TransmitSessionId",
+        "RoutingModule.CR_RoutingModule_TransmitHeader,RoutingModule.CR_RoutingModule_TransmitSessionId,"
+        "RoutingModule.CR_RoutingModule_SubscriptionRenewal",
         "an offered field provider and one remote subscriber",
-        "the field is published, a second subscriber is added and renewed, and another value is published",
-        "replay uses a new session and both subscribers get the next notification with the same session");
+        "the field is published, the subscriber is replaced while its send is outstanding and renewed, and another "
+        "value is published",
+        "replay waits for the outstanding send and uses a new session, and the next notification reaches the new "
+        "subscriber only");
     auto provider = LocalProvider::Create();
     ASSERT_NE(provider, nullptr);
     Message command = AddLocalService();
@@ -404,13 +405,18 @@ TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
     EXPECT_EQ(first_header->return_code, 0U);
     EXPECT_EQ(first_header->payload_size, 2U);
 
+    ASSERT_EQ(handler_.RemoveRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
     const score::someip::routing_module::Endpoint second_subscriber{
         score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
         static_cast<std::uint16_t>(kRemotePort + 1U)};
     ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
               score::someip::routing_module::CommandResult::kApplied);
+    EXPECT_EQ(transport_.DatagramCount(), 1U);
+    ASSERT_TRUE(transport_.ReleasePending(0U));
+    handler_.ProcessPendingSamples();
     ASSERT_EQ(transport_.DatagramCount(), 2U);
-    const auto& replay = transport_.GetDatagram(1U);
+    const auto replay = transport_.GetDatagram(1U);
     const auto replay_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
         replay.header, replay.header.size() + replay.payload_size);
     ASSERT_TRUE(replay_header.has_value());
@@ -425,27 +431,18 @@ TEST_F(TxHandlerTest, ForwardsNotificationHeaderAndReplaysFieldToNewSubscriber)
     EXPECT_EQ(transport_.DatagramCount(), 2U);
 
     ASSERT_TRUE(transport_.ReleasePending(0U));
-    ASSERT_TRUE(transport_.ReleasePending(0U));
     handler_.ProcessPendingSamples();
     sample.payload[0U] = 0xC3U;
     ASSERT_TRUE(provider->Publish(sample));
-    ASSERT_TRUE(PumpUntil(handler_, transport_, 4U));
-    ASSERT_EQ(transport_.DatagramCount(), 4U);
-    const auto& first_recipient = transport_.GetDatagram(2U);
-    const auto& second_recipient = transport_.GetDatagram(3U);
-    const auto first_recipient_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
-        first_recipient.header, first_recipient.header.size() + first_recipient.payload_size);
-    const auto second_recipient_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
-        second_recipient.header, second_recipient.header.size() + second_recipient.payload_size);
-    ASSERT_TRUE(first_recipient_header.has_value());
-    ASSERT_TRUE(second_recipient_header.has_value());
-    EXPECT_EQ(first_recipient.destination_port, kRemotePort);
-    EXPECT_EQ(second_recipient.destination_port, second_subscriber.port);
-    EXPECT_EQ(first_recipient_header->session_id, 3U);
-    EXPECT_EQ(second_recipient_header->session_id, 3U);
-    EXPECT_EQ(first_recipient.payload[0U], 0xC3U);
-    EXPECT_EQ(second_recipient.payload[0U], 0xC3U);
-    ASSERT_TRUE(transport_.ReleasePending(0U));
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 3U));
+    ASSERT_EQ(transport_.DatagramCount(), 3U);
+    const auto next = transport_.GetDatagram(2U);
+    const auto next_header = score::someip::routing_module::SomeipMessageHeaderParser::Parse(
+        next.header, next.header.size() + next.payload_size);
+    ASSERT_TRUE(next_header.has_value());
+    EXPECT_EQ(next.destination_port, second_subscriber.port);
+    EXPECT_EQ(next_header->session_id, 3U);
+    EXPECT_EQ(next.payload[0U], 0xC3U);
     ASSERT_TRUE(transport_.ReleasePending(0U));
     handler_.ProcessPendingSamples();
     EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
@@ -483,22 +480,17 @@ TEST_F(TxHandlerTest, ForwardsAnEmptyNotificationPayload)
     provider->Stop();
 }
 
-TEST_F(TxHandlerTest, ContinuesFanoutWhenOneTransportSubmissionFails)
+TEST_F(TxHandlerTest, ReleasesTheSampleWhenTransportSubmissionFails)
 {
-    Trace("RoutingModule.CR_RoutingModule_NotificationFanout",
-          "a local provider with two remote subscribers and a transport that rejects the first submission",
-          "the provider publishes a sample and the transport releases each submission immediately",
-          "both subscribers are attempted and the failed submission does not prevent the second send");
+    Trace("RoutingModule.CR_RoutingModule_TransmitSampleLifetime",
+          "a local provider with a remote subscriber and a transport that rejects the first submission",
+          "the provider publishes more samples than the TX sample budget, one at a time",
+          "the failed submission releases its sample and every following sample is forwarded");
     auto provider = LocalProvider::Create();
     ASSERT_NE(provider, nullptr);
     const ServiceInstance service_instance{Service(), kInstance};
     ASSERT_EQ(handler_.AddLocalService(AddLocalService()), score::someip::routing_module::CommandResult::kApplied);
     ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
-              score::someip::routing_module::CommandResult::kApplied);
-    const score::someip::routing_module::Endpoint second_subscriber{
-        score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
-        static_cast<std::uint16_t>(kRemotePort + 1U)};
-    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
               score::someip::routing_module::CommandResult::kApplied);
     transport_.SetNextResult(ENOBUFS);
     transport_.ReleaseBeforeReturn(true);
@@ -511,12 +503,14 @@ TEST_F(TxHandlerTest, ContinuesFanoutWhenOneTransportSubmissionFails)
     ASSERT_TRUE(provider->HasProxySubscriber());
     EventSample sample{};
     sample.size = 1U;
-    sample.payload[0U] = 0x5AU;
-    ASSERT_TRUE(provider->Publish(sample));
-    ASSERT_TRUE(PumpUntil(handler_, transport_, 2U));
-    ASSERT_EQ(transport_.DatagramCount(), 2U);
-    EXPECT_EQ(transport_.GetDatagram(0U).destination_port, kRemotePort);
-    EXPECT_EQ(transport_.GetDatagram(1U).destination_port, second_subscriber.port);
+    for (std::size_t count = 1U; count <= 4U; ++count)
+    {
+        sample.payload[0U] = static_cast<std::uint8_t>(count);
+        ASSERT_TRUE(provider->Publish(sample));
+        ASSERT_TRUE(PumpUntil(handler_, transport_, count));
+    }
+    ASSERT_EQ(transport_.DatagramCount(), 4U);
+    EXPECT_EQ(transport_.GetDatagram(3U).payload[0U], 4U);
     EXPECT_EQ(transport_.PendingCount(), 0U);
     handler_.ProcessPendingSamples();
     EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
@@ -524,12 +518,12 @@ TEST_F(TxHandlerTest, ContinuesFanoutWhenOneTransportSubmissionFails)
     provider->Stop();
 }
 
-TEST_F(TxHandlerTest, ContinuesFanoutWhenSendContextAllocationFails)
+TEST_F(TxHandlerTest, RejectsRemoteSubscribersBeyondTheLimit)
 {
-    Trace("RoutingModule.CR_RoutingModule_NotificationFanout",
-          "a local provider with two remote subscribers",
-          "allocation of the first send context fails",
-          "the first recipient is skipped and the second recipient still receives the notification");
+    Trace("RoutingModule.CR_RoutingModule_RemoteSubscriberLimit,RoutingModule.CR_RoutingModule_RemoteSubscriptions",
+          "a local event with one remote subscriber, which is the maximum",
+          "another subscriber is added, the first one is removed, and the other one is added again",
+          "the subscriber beyond the limit is rejected, the replacement is accepted and only it gets the notification");
     auto provider = LocalProvider::Create();
     ASSERT_NE(provider, nullptr);
     const ServiceInstance service_instance{Service(), kInstance};
@@ -539,8 +533,15 @@ TEST_F(TxHandlerTest, ContinuesFanoutWhenSendContextAllocationFails)
     const score::someip::routing_module::Endpoint second_subscriber{
         score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
         static_cast<std::uint16_t>(kRemotePort + 1U)};
+    EXPECT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
+              score::someip::routing_module::CommandResult::kRejected);
+    EXPECT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
+    ASSERT_EQ(handler_.RemoveRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
+              score::someip::routing_module::CommandResult::kApplied);
     ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
               score::someip::routing_module::CommandResult::kApplied);
+
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
     while (!provider->HasProxySubscriber() && (std::chrono::steady_clock::now() < deadline))
     {
@@ -552,34 +553,27 @@ TEST_F(TxHandlerTest, ContinuesFanoutWhenSendContextAllocationFails)
     sample.size = 1U;
     sample.payload[0U] = 0x4DU;
     ASSERT_TRUE(provider->Publish(sample));
-    fail_next_nothrow_allocation = true;
-    const auto send_deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
-    while ((transport_.DatagramCount() == 0U) && (std::chrono::steady_clock::now() < send_deadline))
-    {
-        handler_.ProcessPendingSamples();
-        std::this_thread::yield();
-    }
-    const bool allocation_failed = !fail_next_nothrow_allocation;
-    fail_next_nothrow_allocation = false;
-    ASSERT_TRUE(allocation_failed);
-    ASSERT_EQ(transport_.DatagramCount(), 1U);
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 1U));
+    EXPECT_EQ(transport_.DatagramCount(), 1U);
     EXPECT_EQ(transport_.GetDatagram(0U).destination_port, second_subscriber.port);
-    EXPECT_EQ(transport_.GetDatagram(0U).payload[0U], 0x4DU);
-    ASSERT_TRUE(transport_.ReleasePending(0U));
+    while (transport_.PendingCount() > 0U)
+    {
+        ASSERT_TRUE(transport_.ReleasePending(0U));
+    }
     handler_.ProcessPendingSamples();
     EXPECT_EQ(handler_.RemoveLocalService(service_instance), score::someip::routing_module::CommandResult::kApplied);
     handler_.ProcessPendingSamples();
     provider->Stop();
 }
 
-TEST_F(TxHandlerTest, RemoveAllRetainsFieldSampleUntilEverySendIsReleased)
+TEST_F(TxHandlerTest, RemoveAllRetainsFieldSampleUntilItsSendIsReleased)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_ControllerShutdown,RoutingModule.CR_RoutingModule_FieldCacheRelease,"
         "RoutingModule.CR_RoutingModule_TransmitSampleLifetime,RoutingModule.CR_RoutingModule_TransmitProxyLifetime",
-        "a cached field sample sent to two remote subscribers with both sends outstanding",
-        "all routing state is removed and the sends are released in reverse order",
-        "the sample and proxy survive the first release and the proxy unsubscribes after the last release");
+        "a cached field sample whose send to the remote subscriber is outstanding",
+        "all routing state is removed and the send is released afterwards",
+        "the sample and proxy survive until the release and the proxy unsubscribes after it");
     auto provider = LocalProvider::Create();
     ASSERT_NE(provider, nullptr);
     Message command = AddLocalService();
@@ -587,11 +581,6 @@ TEST_F(TxHandlerTest, RemoveAllRetainsFieldSampleUntilEverySendIsReleased)
     const ServiceInstance service_instance{Service(), kInstance};
     ASSERT_EQ(handler_.AddLocalService(command), score::someip::routing_module::CommandResult::kApplied);
     ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, kRemoteSubscriber),
-              score::someip::routing_module::CommandResult::kApplied);
-    const score::someip::routing_module::Endpoint second_subscriber{
-        score::someip::routing_control_protocol::Ipv4Address{127U, 0U, 0U, 1U},
-        static_cast<std::uint16_t>(kRemotePort + 1U)};
-    ASSERT_EQ(handler_.AddRemoteSubscription(service_instance, kEvent, second_subscriber),
               score::someip::routing_module::CommandResult::kApplied);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
     while (!provider->HasProxySubscriber() && (std::chrono::steady_clock::now() < deadline))
@@ -604,16 +593,12 @@ TEST_F(TxHandlerTest, RemoveAllRetainsFieldSampleUntilEverySendIsReleased)
     sample.size = 1U;
     sample.payload[0U] = 0x7CU;
     ASSERT_TRUE(provider->Publish(sample));
-    ASSERT_TRUE(PumpUntil(handler_, transport_, 2U));
-    ASSERT_EQ(transport_.PendingCount(), 2U);
+    ASSERT_TRUE(PumpUntil(handler_, transport_, 1U));
+    ASSERT_EQ(transport_.PendingCount(), 1U);
     const auto* const retained_payload = transport_.GetDatagram(0U).payload;
     ASSERT_NE(retained_payload, nullptr);
 
     handler_.RemoveAll();
-    handler_.ProcessPendingSamples();
-    EXPECT_TRUE(provider->HasProxySubscriber());
-    EXPECT_EQ(retained_payload[0U], 0x7CU);
-    ASSERT_TRUE(transport_.ReleasePending(1U));
     handler_.ProcessPendingSamples();
     EXPECT_TRUE(provider->HasProxySubscriber());
     EXPECT_EQ(retained_payload[0U], 0x7CU);
@@ -824,18 +809,6 @@ TEST_F(TxHandlerTest, RemoveAllUnsubscribesAndClearsLocalTxState)
 }
 
 }  // namespace
-
-extern "C" void* __real__ZnwmRKSt9nothrow_t(std::size_t, const std::nothrow_t&) noexcept;
-
-extern "C" void* __wrap__ZnwmRKSt9nothrow_t(const std::size_t size, const std::nothrow_t& tag) noexcept
-{
-    if (fail_next_nothrow_allocation)
-    {
-        fail_next_nothrow_allocation = false;
-        return nullptr;
-    }
-    return __real__ZnwmRKSt9nothrow_t(size, tag);
-}
 
 extern "C" void someip_routing_log(someip_log_severity, const char*) {}
 
