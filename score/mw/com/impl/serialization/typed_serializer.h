@@ -51,8 +51,6 @@ score::Result<T> TranslateLibraryResult(score::Result<T> library_result) noexcep
 
 }  // namespace detail
 
-class SerializerLibrary;
-
 /// \brief Serializer for one datatype of a loaded library.
 /// \details This is the only place where a Sample is turned into the void* of the ISerializer interface. The
 ///          pairing of a datatype and its serializer is fixed when the serializer is created, so it cannot be
@@ -62,6 +60,11 @@ template <typename Sample>
 class TypedSerializer final
 {
   public:
+    /// \brief Wraps a serializer that was created by a SerializerLibrary.
+    /// \details The parameter type lives in the detail namespace: only SerializerLibrary::Create is meant to call
+    ///          this.
+    explicit TypedSerializer(detail::SerializerPtr serializer) noexcept : serializer_{std::move(serializer)} {}
+
     /// \brief Encodes sample into buffer using the SOME/IP wire format.
     /// \return The number of bytes written to buffer, or an error.
     score::Result<std::size_t> Serialize(const Sample& sample,
@@ -83,10 +86,6 @@ class TypedSerializer final
     }
 
   private:
-    friend class SerializerLibrary;
-
-    explicit TypedSerializer(detail::SerializerPtr serializer) noexcept : serializer_{std::move(serializer)} {}
-
     detail::SerializerPtr serializer_;
 };
 
