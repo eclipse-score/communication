@@ -1,0 +1,57 @@
+{
+  "serviceTypes": [
+    {
+      "serviceTypeName": "/tutorial/VehicleMethodsInterface",
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "bindings": [
+        {
+          "binding": "SHM",
+          "serviceId": 6434,
+          "methods": [
+            {
+              "methodName": "update_front_tires_pressure",
+              "methodId": 1
+            },
+            {
+              "methodName": "calculate_pressure_imbalance",
+              "methodId": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "global": {
+    "applicationID": 4701
+  },
+  "serviceInstances": [
+    {
+      "instanceSpecifier": "/Vehicle/Methods/Instance",
+      "serviceTypeName": "/tutorial/VehicleMethodsInterface",
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "instances": [
+        {
+          "instanceId": 1,
+          "asil-level": "QM",
+          "binding": "SHM",
+          "methods": [
+            {
+              "methodName": "update_front_tires_pressure",
+              "queueSize": 2
+            },
+            {
+              "methodName": "calculate_pressure_imbalance",
+              "queueSize": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -45,6 +45,28 @@ class VehicleInterface : public Trait::Base
 using VehicleProxy = AsProxy<VehicleInterface>;
 using VehicleSkeleton = AsSkeleton<VehicleInterface>;
 
+// Result type of calculate_pressure_imbalance
+struct PressureImbalance
+{
+    float delta_kpa;
+};
+
+// VehicleMethods interface template, the C++ side of the Rust VehicleMethods interface
+template <typename Trait>
+class VehicleMethodsInterface : public Trait::Base
+{
+  public:
+    using Trait::Base::Base;
+
+    typename Trait::template Method<void(Tire, Tire)> update_front_tires_pressure{*this, "update_front_tires_pressure"};
+    typename Trait::template Method<PressureImbalance(Tire, Tire)> calculate_pressure_imbalance{
+        *this,
+        "calculate_pressure_imbalance"};
+};
+
+using VehicleMethodsProxy = AsProxy<VehicleMethodsInterface>;
+using VehicleMethodsSkeleton = AsSkeleton<VehicleMethodsInterface>;
+
 }  // namespace score::mw::com
 
 #endif  // SCORE_MW_COM_EXAMPLE_COM_API_EXAMPLE_VEHICLE_DATATYPE_H
