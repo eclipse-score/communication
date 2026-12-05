@@ -275,7 +275,6 @@ class ConsumerEventControlLocalView {
 
 class ProxyServiceDataControlLocalView {
   +event_controls_: Map<ElementFqId, ConsumerEventControlLocalView>
-  +application_id_pid_mapping_: ApplicationIdPidMapping<...>&
   +ProxyServiceDataControlLocalView(service_data_control: ServiceDataControl&)
   ..
   <u>Notes:</u>

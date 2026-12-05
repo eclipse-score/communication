@@ -333,8 +333,6 @@ cc_library(
         "//score/mw/com/impl/bindings/lola/test_doubles:__pkg__",
     ],
     deps = [
-        ":application_id_pid_mapping",
-        ":application_id_pid_mapping_entry",
         ":element_fq_id",
         ":event_control",
         ":event_data_control",
@@ -571,43 +569,6 @@ cc_library(
     deps = [
         ":consumer_event_data_control_local_view",
         ":event_slot_status",
-    ],
-)
-
-cc_library(
-    name = "application_id_pid_mapping",
-    srcs = ["application_id_pid_mapping.cpp"],
-    hdrs = ["application_id_pid_mapping.h"],
-    implementation_deps = ["@score_baselibs//score/mw/log"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
-    deps = [
-        ":application_id_pid_mapping_entry",
-        ":register_pid_fake",
-        "@score_baselibs//score/concurrency:atomic_indirector",
-        "@score_baselibs//score/containers:dynamic_array",
-    ],
-)
-
-cc_library(
-    name = "application_id_pid_mapping_entry",
-    srcs = ["application_id_pid_mapping_entry.cpp"],
-    hdrs = ["application_id_pid_mapping_entry.h"],
-    implementation_deps = ["@score_baselibs//score/mw/log"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
-    deps = [],
-)
-
-cc_library(
-    name = "register_pid_fake",
-    srcs = ["register_pid_fake.cpp"],
-    hdrs = ["register_pid_fake.h"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl:__subpackages__"],
-    deps = [
-        ":application_id_pid_mapping_entry",
-        "@score_baselibs//score/containers:dynamic_array",
     ],
 )
 
@@ -973,16 +934,6 @@ cc_unit_test(
 )
 
 cc_unit_test(
-    name = "application_id_pid_mapping_test",
-    srcs = ["application_id_pid_mapping_test.cpp"],
-    deps = [
-        ":application_id_pid_mapping",
-        "@score_baselibs//score/concurrency:atomic_indirector",
-        "@score_baselibs//score/concurrency:atomic_indirector_mock_binding",
-    ],
-)
-
-cc_unit_test(
     name = "skeleton_method_test",
     srcs = ["skeleton_method_test.cpp"],
     features = [
@@ -1242,7 +1193,6 @@ cc_unit_test(
         "//score/memory/shared:shared_memory_resource_heap_allocator_mock",
         "//score/mw/com/impl:runtime",
         "//score/mw/com/impl:runtime_mock",
-        "//score/mw/com/impl/bindings/lola/messaging:message_passing_service_mock",
         "//score/mw/com/impl/bindings/lola/test:transaction_log_test_resources",
         "//score/mw/com/impl/test:runtime_mock_guard",
     ],
