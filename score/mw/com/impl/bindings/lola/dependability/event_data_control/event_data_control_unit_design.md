@@ -224,8 +224,6 @@ This anchor element of the `SharedMemoryResource` contains the members:
   up-front, so the required shared-memory size can be computed analytically (no simulation run). Each `EventControl`
   aggregates the event's data control slots (`EventDataControl`), subscription control (`EventSubscriptionControl`), and
   the transaction log set (`TransactionLogSet`).
-* `application_id_pid_mapping_`: a mapping from application identifiers to process IDs, used by proxy instances to
-  detect crashes and register their current PID.
 
 ### Local Views (Performance Optimization)
 

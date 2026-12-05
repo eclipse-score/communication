@@ -171,23 +171,22 @@ void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_no
     std::lock_guard<std::mutex> lck(mutex_);
 
     auto search = clients_.find(target_node_id);
-    if (search != clients_.end())
+    if (search == clients_.end())
+    {
+        return;
+    }
+
+    if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
     {
         search->second->Stop();
-        std::uint32_t try_attempt{0U};
-        while (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
+        // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map. The
+        // next GetMessagePassingClient() call for this node id evicts it.
+        if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
         {
-            ++try_attempt;
-            if (try_attempt >= kStateTryAttempts)
-            {
-                score::mw::log::LogFatal("lola") << "MessagePassingClientCache: Cannot close connection to target "
-                                                 << target_node_id << " in reasonable time";
-                std::terminate();
-            }
-            std::this_thread::sleep_for(kStateRetryDelay);
+            return;
         }
-        score::cpp::ignore = clients_.erase(search);
     }
+    score::cpp::ignore = clients_.erase(search);
 }
 
 std::string MessagePassingClientCache::CreateMessagePassingName(const ClientQualityType asil_level,

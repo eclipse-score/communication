@@ -47,7 +47,6 @@ class "lola::EventDataStorage<SampleType>" <<Shared Memory>> <<typedef>> {
 
 class "lola::ServiceDataControl" <<Shared Memory>> {
   +event_controls_ : lola::LinearSearchMap<ElementFqId, EventControl>
-  +application_id_pid_mapping_ : ApplicationIdPidMapping<score::memory::shared::PolymorphicOffsetPtrAllocator<ApplicationIdPidMappingEntry>>
 }
 
 class "lola::EventDataControl" <<Shared Memory>> <<typedef>> {
@@ -108,16 +107,6 @@ class "lola::EventSubscriptionControl<>" as EventSubscriptionControl <<Shared Me
   -enforce_max_samples_ : const bool
 }
 
-class "lola::ApplicationIdPidMapping" <<Shared Memory>> {
-  +RegisterPid(const std::uint32_t application_id, const pid_t pid) : std::optional<pid_t>
-  -mapping_entries_ : score::containers::DynamicArray<ApplicationIdPidMappingEntry, mapping_entry_alloc>
-}
-
-class "lola::ApplicationIdPidMappingEntry" <<Shared Memory>> {
-  +key_application_id_status_ : std::atomic<key_type>
-  +pid_ : pid_t
-}
-
 ' Local view classes (process-local, non-shared-memory)
 class "ProviderEventDataControlLocalView" {
   -state_slots_ : score::cpp::span<ControlSlotType>
@@ -144,7 +133,6 @@ class "ConsumerEventControlLocalView" {
 
 class "ProxyServiceDataControlLocalView" {
   +event_controls_ : score::memory::shared::Map<ElementFqId, ConsumerEventControlLocalView>
-  +application_id_pid_mapping_ : ApplicationIdPidMapping<...>&
   +ProxyServiceDataControlLocalView(service_data_control: ServiceDataControl&)
 }
 
@@ -200,13 +188,10 @@ lola::ServiceDataStorage *-- "1..n" lola::EventMetaInfo
 lola::EventMetaInfo *-- lola::DataTypeMetaInfo
 
 lola::ServiceDataControl *-- "1..n" lola::EventControl
-lola::ServiceDataControl *-- lola::ApplicationIdPidMapping
 
 lola::EventControl *-- lola::EventDataControl
 lola::EventControl *-- lola::EventSubscriptionControl
 lola::EventControl *-- lola::TransactionLogSet
-
-lola::ApplicationIdPidMapping *-- "0..n" lola::ApplicationIdPidMappingEntry
 
 lola::EventDataControl .> EventDataControl : type
 lola::EventSubscriptionControl .> EventSubscriptionControl : type

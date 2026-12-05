@@ -31,7 +31,6 @@ interface "messaging::IMessagePassingService" {
   {abstract} +ReregisterEventNotification(QualityType, ElementFqId, pid_t)
   {abstract} +UnregisterEventNotification(QualityType, HandlerRegistrationNoType): void
   {abstract} +NotifyEvent(QualityType, ElementFqId): void
-  {abstract} +NotifyOutdatedNodeId(QualityType asil_level, pid_t outdated_node_id, pid_t target_node_id): void
 }
 
 enum "lola::ASILType" {
@@ -55,7 +54,6 @@ class "lola::messaging::MessagePassingFacade" {
   +ReregisterEventNotification(QualityType, ElementFqId, pid_t)
   +UnregisterEventNotification(ASILType, RegistrationHandle) : void
   +NotifyEvent(ASILType, ElementFqId): void
-  +NotifyOutdatedNodeId(QualityType asil_level, pid_t outdated_node_id, pid_t target_node_id) : void
 }
 
 class "lola::ElementFqId" {
@@ -156,7 +154,6 @@ class "lola::messaging::NotifyEventHandler" {
   +RegisterEventNotification(QualityType, ElementFqId, IMessagePassingService::EventUpdateNotificationHandler, pid_t) : IMessagePassingService::HandlerRegistrationNoType
   +RegisterEventNotification(ASILType, ElementFqId, std::weak_ptr<ScopedEventReceiveHandler>, pid_t): RegistrationHandle
   +UnregisterEventNotification(QualityType, ElementFqId, IMessagePassingService::HandlerRegistrationNoType, pid_t) : void
-  +NotifyOutdatedNodeId(QualityType asil_level, pid_t outdated_node_id, pid_t target_node_id) : void
 }
 
 interface "lola::messaging::IMessagePassingControl" {

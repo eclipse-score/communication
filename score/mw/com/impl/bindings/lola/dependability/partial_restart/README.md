@@ -126,11 +126,10 @@ with the same proxy instance, which has crashed and left a `lola::TransactionLog
 
 <img alt="PROXY_RESTART_SEQUENCE" src="https://www.plantuml.com/plantuml/proxy?src=https://raw.githubusercontent.com/eclipse-score/communication/refs/heads/main/score/mw/com/impl/bindings/lola/dependability/partial_restart/proxy_restart_sequence.puml">
 
-The (re)start sequence, done during the proxy instance creation, shows three main steps, which have been introduced newly
+The (re)start sequence, done during the proxy instance creation, shows two main steps, which have been introduced newly
 for the partial restart support:
 - Placing shared lock on service instance usage marker file.
 - Rolling back existing transaction logs.
-- Registration with its current UID/PID pair.
 
 These steps take place within the static creation method `lola::Proxy::Create()`.
 
@@ -184,30 +183,6 @@ The guard, that only the 1st proxy instance for a service instance does this spe
 further instance sees it and skips doing this preparation step. Therefore, all transaction logs related to the
 restarting proxy instance get marked as `needing rollback` initially and any transaction log created later does not have
 this marker, which allows for the needed differentiation.
-
-### UID/PID registration
-A proxy instance registers its application identifier (configured `applicationID` or fallback `uid`) with its current
-`pid` at the `lola::ApplicationIdPidMapping` member held by `lola::ServiceDataControl`.
-If the application identifier wasn't previously registered, it will get back its current `pid`. Otherwise, it will get back the `pid`,
-which it registered in its last run (where it exited normally or crashed). The latter only happens, when the provider
-did not remove the shared memory in the meantime and the proxy instance opens/maps exactly the same shared memory object
-again.
-
-If `lola::ApplicationIdPidMapping::RegisterPid()` returns a `pid`, which is not equal to the calling process current `pid`, this
-means, the last registration stems from a process/`pid`, which doesn't exist anymore. Then the proxy instance detecting
-this shall notify its provider side (where the related skeleton instance is running) about this previous `pid` being
-outdated, to allow the target `LoLa` process to clean up any artifacts related to the old/outdated `pid`. This is done
-via `MessagePassingFacade::NotifyOutdatedNodeId()`.
-
-Technically there is some **redundancy** in this process: The `uid`/`pid` registration and the entire recovery happens
-on the granularity level of a single/specific service instance! Since we could have several proxy instances (either of
-different or even the same service type) within one `LoLa` process, which interact with the same remote `LoLa`
-(provider) process, the `uid`/`pid` registration is done for each proxy instance and could lead to redundant
-notifications via `MessagePassingFacade::NotifyOutdatedNodeId()` to the same target (server/provider) process. This is
-no functional problem as the processing of such a `NotifyOutdatedNodeId message` is **idempotent**. To optimize and
-avoid redundant message sending, the implementation of `MessagePassingFacade::NotifyOutdatedNodeId()` (which is
-technically a process wide singleton anyhow) could cache, to what target nodes it already sent
-`NotifyOutdatedNodeId message` and avoid unnecessary resending. Topic will be addressed in ticket `Ticket-130211`.
 
 ## Skeleton side startup sequence
 

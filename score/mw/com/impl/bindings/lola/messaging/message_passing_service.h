@@ -125,12 +125,6 @@ class MessagePassingService final : public IMessagePassingService
         MethodCallHandler method_call_callback,
         uid_t allowed_proxy_uid) override;
 
-    /// \brief Notifies target node about outdated_node_id being an old/outdated node id, not being used anymore.
-    /// \details see IMessagePassingService::NotifyOutdatedNodeId
-    void NotifyOutdatedNodeId(const QualityType asil_level,
-                              const pid_t outdated_node_id,
-                              const pid_t target_node_id) noexcept override;
-
     /// \brief Registers a callback for event notification existence changes.
     /// \details See IMessagePassingService::RegisterEventNotificationExistenceChangedCallback for detailed
     /// documentation.
