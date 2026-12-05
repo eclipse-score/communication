@@ -70,8 +70,6 @@ class IMessagePassingServiceInstance
 
     virtual void UnregisterMethodCallHandler(ProxyMethodInstanceIdentifier proxy_method_instance_identifier) = 0;
 
-    virtual void NotifyOutdatedNodeId(const pid_t outdated_node_id, const pid_t target_node_id) noexcept = 0;
-
     virtual void RegisterEventNotificationExistenceChangedCallback(
         const ElementFqId event_id,
         IMessagePassingService::HandlerStatusChangeCallback callback) noexcept = 0;
