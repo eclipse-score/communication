@@ -295,50 +295,6 @@ TEST_F(MessagePassingServiceDeathTest, UnregisterEventNotificationAbortsWithInva
     EXPECT_DEATH(unit.UnregisterEventNotification(QualityType::kInvalid, event_id, handler_no, pid), "");
 }
 
-TEST_F(MessagePassingServiceTest, NotifyOutdatedNodeIdDispatchesToAsilQMInstance)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // Expecting a call to RegisterEventNotification of ASIL-QM mock instance
-    EXPECT_CALL(*asil_qm_message_passing_service_instance_mock_, NotifyOutdatedNodeId(pid, old_pid)).Times(1);
-    EXPECT_CALL(*asil_b_message_passing_service_instance_mock_, NotifyOutdatedNodeId(_, _)).Times(0);
-
-    // When calling RegisterEventNotification
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    unit.NotifyOutdatedNodeId(QualityType::kASIL_QM, pid, old_pid);
-}
-
-TEST_F(MessagePassingServiceTest, NotifyOutdatedNodeIdDispatchesToAsilBInstance)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // Expecting a call to RegisterEventNotification of ASIL-B mock instance
-    EXPECT_CALL(*asil_qm_message_passing_service_instance_mock_, NotifyOutdatedNodeId(_, _)).Times(0);
-    EXPECT_CALL(*asil_b_message_passing_service_instance_mock_, NotifyOutdatedNodeId(pid, old_pid)).Times(1);
-
-    // When calling RegisterEventNotification
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    unit.NotifyOutdatedNodeId(QualityType::kASIL_B, pid, old_pid);
-}
-
-TEST_F(MessagePassingServiceDeathTest, NotifyOutdatedNodeIdAbortsWithInvalidAsilLevel)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // When calling NotifyOutdatedNodeId with an invalid ASIL level THEN it terminates
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    EXPECT_DEATH(unit.NotifyOutdatedNodeId(QualityType::kInvalid, pid, old_pid), "");
-}
-
 TEST_F(MessagePassingServiceTest, RegisterEventNotificationExistenceChangedCallbackDispatchesToAsilBInstance)
 {
     // Given some input parameters to the tested function call

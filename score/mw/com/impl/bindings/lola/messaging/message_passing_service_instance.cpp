@@ -247,9 +247,25 @@ MessagePassingServiceInstance::MessagePassingServiceInstance(
         const pid_t client_pid = connection.GetClientIdentity().pid;
         return static_cast<std::uintptr_t>(client_pid);
     };
-    auto disconnect_callback = [](score::message_passing::IServerConnection& /*connection*/) noexcept {
-        // TODO: outdated node id?
-        // TODO: update related unit test as well
+    auto disconnect_scoped_function = std::make_shared<score::safecpp::MoveOnlyScopedFunction<void(pid_t)>>(
+        message_callback_scope_, [this](pid_t disconnected_pid) noexcept -> void {
+            this->HandleClientDisconnect(disconnected_pid);
+        });
+    auto disconnect_callback = [scoped_function = disconnect_scoped_function](
+                                   score::message_passing::IServerConnection& connection) noexcept {
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(std::holds_alternative<std::uintptr_t>(connection.GetUserData()),
+                                                    "Message Passing: UserData does not contain a uintptr_t");
+        // coverity[autosar_cpp14_a15_5_3_violation]
+        const auto client_pid = score::safe_math::Cast<pid_t>(std::get<std::uintptr_t>(connection.GetUserData()));
+        SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
+            client_pid.has_value(), "Message Passing : Message Passing: PID is bigger than pid_t::max()");
+        const auto executed = (*scoped_function)(client_pid.value());
+        if (!executed.has_value())
+        {
+            score::mw::log::LogInfo("lola") << "MessagePassingServiceInstance: Message callback scope invalidated, "
+                                               "skipping disconnect processing for client "
+                                            << client_pid.value();
+        }
     };
 
     auto message_callback_scoped_function =
@@ -402,10 +418,6 @@ void MessagePassingServiceInstance::MessageCallback(const pid_t sender_pid,
         // Deviation of MISRA RULE-7-0-5: codeql::misra_deviation_next_line(switch-enum-underlying-type-discriminant)
         case score::cpp::to_underlying(MessageType::kNotifyEvent):
             HandleNotifyEventMsg(payload, sender_pid);
-            break;
-        // Deviation of MISRA RULE-7-0-5: codeql::misra_deviation_next_line(switch-enum-underlying-type-discriminant)
-        case score::cpp::to_underlying(MessageType::kOutdatedNodeId):
-            HandleOutdatedNodeIdMsg(payload, sender_pid);
             break;
         default:
             score::mw::log::LogError("lola")
@@ -588,32 +600,54 @@ void MessagePassingServiceInstance::HandleUnregisterNotificationMsg(const score:
     }
 }
 
-void MessagePassingServiceInstance::HandleOutdatedNodeIdMsg(const score::cpp::span<const std::uint8_t> payload,
-                                                            const pid_t sender_node_id) noexcept
+void MessagePassingServiceInstance::HandleClientDisconnect(const pid_t disconnected_node_id) noexcept
 {
-    pid_t pid_to_unregister{};
-
-    if (!DeserializeFromPayload(payload, pid_to_unregister))
-    {
-        return;
-    }
-
+    // Events, for which the disconnected node was the last remote interested node and which don't have local handlers
+    // either. Their SkeletonEvents have to be informed, that no handlers exist anymore.
+    std::vector<ElementFqId> events_without_handlers{};
     EventUpdateNodeIdMapType::size_type remove_count{0U};
-    std::unique_lock<std::shared_mutex> write_lock(event_update_interested_nodes_mutex_);
-    for (auto& element : event_update_interested_nodes_)
+
+    // Lock hierarchy: handlers before nodes.
     {
-        remove_count += element.second.erase(pid_to_unregister);
+        std::shared_lock<std::shared_mutex> handlers_read_lock(event_update_handlers_mutex_);
+        std::unique_lock<std::shared_mutex> nodes_write_lock(event_update_interested_nodes_mutex_);
+        for (auto& element : event_update_interested_nodes_)
+        {
+            const auto erased = element.second.erase(disconnected_node_id);
+            remove_count += erased;
+            if ((erased != 0U) && element.second.empty())
+            {
+                const auto handlers_search = event_update_handlers_.find(element.first);
+                const bool has_local_handlers =
+                    (handlers_search != event_update_handlers_.end()) && (!handlers_search->second.empty());
+                if (!has_local_handlers)
+                {
+                    events_without_handlers.push_back(element.first);
+                }
+            }
+        }
     }
-    write_lock.unlock();
 
     if (remove_count == 0U)
     {
-        score::mw::log::LogInfo("lola") << "MessagePassingService: HandleOutdatedNodeIdMsg for outdated node id:"
-                                        << pid_to_unregister << "from node" << sender_node_id
-                                        << ". No update notifications for outdated node existed.";
+        score::mw::log::LogInfo("lola") << "MessagePassingService: Client with node id " << disconnected_node_id
+                                        << " disconnected. No update notifications for this node existed.";
     }
 
-    client_cache_.RemoveMessagePassingClient(pid_to_unregister);
+    if (!events_without_handlers.empty())
+    {
+        std::shared_lock<std::shared_mutex> callback_read_lock(handler_status_change_callbacks_mutex_);
+        for (const auto& event_id : events_without_handlers)
+        {
+            const auto callback_search = handler_status_change_callbacks_.find(event_id);
+            if (callback_search != handler_status_change_callbacks_.end())
+            {
+                callback_search->second(false);  // No handlers remain
+            }
+        }
+    }
+
+    client_cache_.RemoveMessagePassingClient(disconnected_node_id);
 }
 
 score::Result<void> MessagePassingServiceInstance::HandleSubscribeServiceMethodMsg(
@@ -1320,24 +1354,6 @@ void MessagePassingServiceInstance::UnregisterMethodCallHandler(
     SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
         num_elements_erased != 0U,
         "Function must only be called when a method call handler was successfully registered!");
-}
-
-void MessagePassingServiceInstance::NotifyOutdatedNodeId(const pid_t outdated_node_id,
-                                                         const pid_t target_node_id) noexcept
-{
-    const auto message = SerializeToMessage(score::cpp::to_underlying(MessageType::kOutdatedNodeId), outdated_node_id);
-
-    // Suppress "AUTOSAR C++14 A18-5-8" rule finding. This rule states: "Objects that do not outlive a function shall
-    // have automatic storage duration".
-    // The object is a shared_ptr which is allocated in the heap.
-    // coverity[autosar_cpp14_a18_5_8_violation]
-    auto sender = client_cache_.GetMessagePassingClient(target_node_id);
-    const auto result = sender->Send(message);
-    if (!result.has_value())
-    {
-        score::mw::log::LogError("lola") << "MessagePassingService: Sending OutdatedNodeIdMessage to node_id "
-                                         << target_node_id << " failed with error: " << result.error();
-    }
 }
 
 void MessagePassingServiceInstance::RegisterEventNotificationRemote(const ElementFqId event_id,

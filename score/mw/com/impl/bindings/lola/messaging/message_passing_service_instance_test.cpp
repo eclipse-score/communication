@@ -176,15 +176,6 @@ TEST_F(MessagePassingServiceInstanceTest, ConnectCallbackReturnsClientPid)
     EXPECT_EQ(std::get<uintptr_t>(pid_result.value()), client_identity_.pid);
 }
 
-TEST_F(MessagePassingServiceInstanceTest, DisconnectCallbackSuccessfullyExecuted)
-{
-    // Just a placeholder due to disconnect callback being empty
-    MessagePassingServiceInstance instance{
-        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
-
-    disconnect_callback_(*server_connection_mock_);
-}
-
 // received_send_message
 TEST_F(MessagePassingServiceInstanceTest, DoesNotTerminateUponReceivingAnEmptyMessage)
 {
@@ -233,15 +224,6 @@ TEST_F(MessagePassingServiceInstanceTest, DoesNotTerminateUponReceivingNotifyEve
         quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
 
     received_send_message_callback_(*server_connection_mock_, Serialize(event_id_, MessageType::kNotifyEvent, false));
-}
-
-TEST_F(MessagePassingServiceInstanceTest, DoesNotTerminateUponReceivingOutdatedNodeIdWithWrongLengthPayload)
-{
-    MessagePassingServiceInstance instance{
-        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
-
-    received_send_message_callback_(*server_connection_mock_,
-                                    Serialize(std::get<uintptr_t>(user_data_), MessageType::kOutdatedNodeId, false));
 }
 
 TEST_F(MessagePassingServiceInstanceTest, NotifyEventLocallyCallsRegisteredHandler)
@@ -762,30 +744,29 @@ TEST_F(MessagePassingServiceInstanceTest, MultipleUnregistrationsForTheSameClien
     instance.NotifyEvent(event_id_);
 }
 
-// handle outdated msg
-TEST_F(MessagePassingServiceInstanceTest, HandleOutdatedNodeIdMsgRemovesOutdatedPid)
+// client disconnect
+TEST_F(MessagePassingServiceInstanceTest, DisconnectCallbackRemovesDisconnectedNodeFromEventNotification)
 {
     // Given service instance
     MessagePassingServiceInstance instance{
         quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
 
-    // Given register event notifier message is received
+    // and a register event notifier message received from the (soon to be disconnected) client
     received_send_message_callback_(*server_connection_mock_,
                                     Serialize(event_id_, MessageType::kRegisterEventNotifier));
 
-    // Expect, that client factory mock is not requested to create a new client
+    // Expect, that no client is created and nothing is sent, when the event is updated afterwards
     EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_)).Times(0);
+    EXPECT_CALL(client_connection_mock_, Send(::testing::_)).Times(0);
 
-    // When pid which was registered for event marked as outdated
-    received_send_message_callback_(
-        *server_connection_mock_,
-        Serialize(static_cast<pid_t>(std::get<uintptr_t>(user_data_)), MessageType::kOutdatedNodeId));
+    // When the client disconnects
+    disconnect_callback_(*server_connection_mock_);
 
-    // Then NotifyEvent() for the same event is called
+    // Then NotifyEvent() for the same event does not reach the disconnected node
     instance.NotifyEvent(event_id_);
 }
 
-TEST_F(MessagePassingServiceInstanceTest, HandleOutdatedNodeIdCalledWithUnregisteredPidDoesNotAffectOtherRegistrations)
+TEST_F(MessagePassingServiceInstanceTest, DisconnectCallbackOfOtherNodeDoesNotAffectOtherRegistrations)
 {
     // Given service instance
     MessagePassingServiceInstance instance{
@@ -794,17 +775,178 @@ TEST_F(MessagePassingServiceInstanceTest, HandleOutdatedNodeIdCalledWithUnregist
     // Expect client connection Send() to be called
     EXPECT_CALL(client_connection_mock_, Send(::testing::_)).Times(1);
 
-    // Given notification is registered
+    // Given notification is registered by one node
     received_send_message_callback_(*server_connection_mock_,
                                     Serialize(event_id_, MessageType::kRegisterEventNotifier));
 
-    // When kOutdatedNodeId message received for another pid
-    received_send_message_callback_(
-        *server_connection_mock_,
-        Serialize(static_cast<pid_t>(std::get<uintptr_t>(user_data_) + 1), MessageType::kOutdatedNodeId));
+    // When a different node disconnects
+    user_data_ = UserData{std::in_place_type<uintptr_t>, std::get<uintptr_t>(user_data_) + 1U};
+    disconnect_callback_(*server_connection_mock_);
 
-    // Then NotifyEvent is called
+    // Then NotifyEvent is still sent to the registered node
     instance.NotifyEvent(event_id_);
+}
+
+TEST_F(MessagePassingServiceInstanceTest, DisconnectCallbackOfUnknownNodeDoesNotTerminate)
+{
+    // Given service instance without any registrations
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+
+    // When an unknown client disconnects
+    // Expect no termination
+    disconnect_callback_(*server_connection_mock_);
+}
+
+TEST_F(MessagePassingServiceInstanceTest, DisconnectCallbackStopsAndEvictsClientConnectionToDisconnectedNode)
+{
+    // Given service instance, which has a client connection to the node (created by a remote registration)
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    const pid_t disconnecting_pid = static_cast<pid_t>(std::get<uintptr_t>(user_data_));
+    EXPECT_CALL(client_connection_mock_, Send(::testing::_)).Times(2);
+    instance.RegisterEventNotification(event_id_, {}, disconnecting_pid);
+
+    // Expect that the client connection gets stopped, and the (stopped) connection is dropped from the cache so that
+    // a new client connection is created on next use
+    EXPECT_CALL(client_connection_mock_, Stop()).Times(1);
+    EXPECT_CALL(client_connection_mock_, GetState())
+        .WillOnce(testing::Return(IClientConnection::State::kReady))
+        .WillRepeatedly(testing::Return(IClientConnection::State::kStopped));
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(
+            ::testing::ByMove(score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMockFacade>>(
+                score::cpp::pmr::new_delete_resource(), client_connection_mock_))));
+
+    // When the node disconnects
+    disconnect_callback_(*server_connection_mock_);
+
+    // and the client connection to the node is requested again
+    instance.RegisterEventNotification(event_id_, {}, disconnecting_pid + 100);
+}
+
+class MessagePassingServiceInstanceDisconnectCallbackTest : public MessagePassingServiceInstanceTest
+{
+  public:
+    void SetUp() override
+    {
+        MessagePassingServiceInstanceTest::SetUp();
+        ON_CALL(client_connection_mock_, Send(::testing::_))
+            .WillByDefault(testing::Return(score::cpp::expected_blank<score::os::Error>{}));
+    }
+
+    void RegisterStatusCallback(MessagePassingServiceInstance& instance)
+    {
+        instance.RegisterEventNotificationExistenceChangedCallback(event_id_, [this](bool has_handlers) noexcept {
+            status_changes_.push_back(has_handlers);
+        });
+        status_changes_.clear();
+    }
+
+    void RegisterRemoteNode(const std::uintptr_t node_id)
+    {
+        user_data_ = UserData{std::in_place_type<uintptr_t>, node_id};
+        received_send_message_callback_(*server_connection_mock_,
+                                        Serialize(event_id_, MessageType::kRegisterEventNotifier));
+    }
+
+    void DisconnectRemoteNode(const std::uintptr_t node_id)
+    {
+        user_data_ = UserData{std::in_place_type<uintptr_t>, node_id};
+        disconnect_callback_(*server_connection_mock_);
+    }
+
+    std::vector<bool> status_changes_{};
+};
+
+TEST_F(MessagePassingServiceInstanceDisconnectCallbackTest,
+       DisconnectOfLastRemoteNodeInvokesStatusChangeCallbackWithFalse)
+{
+    // Given service instance with a registered status change callback and one remote node having a registration
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    RegisterStatusCallback(instance);
+    RegisterRemoteNode(10U);
+    ASSERT_EQ(status_changes_, std::vector<bool>{true});
+    status_changes_.clear();
+
+    // When this node disconnects
+    DisconnectRemoteNode(10U);
+
+    // Then the status change callback is invoked with false
+    EXPECT_EQ(status_changes_, std::vector<bool>{false});
+}
+
+TEST_F(MessagePassingServiceInstanceDisconnectCallbackTest,
+       DisconnectOfNonLastRemoteNodeDoesNotInvokeStatusChangeCallback)
+{
+    // Given service instance with a registered status change callback and two remote nodes having a registration
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    RegisterStatusCallback(instance);
+    RegisterRemoteNode(10U);
+    RegisterRemoteNode(11U);
+    status_changes_.clear();
+
+    // When one node disconnects
+    DisconnectRemoteNode(10U);
+
+    // Then the status change callback is not invoked
+    EXPECT_TRUE(status_changes_.empty());
+
+    // When also the 2nd node disconnects
+    DisconnectRemoteNode(11U);
+
+    // Then the status change callback is invoked with false
+    EXPECT_EQ(status_changes_, std::vector<bool>{false});
+}
+
+TEST_F(MessagePassingServiceInstanceDisconnectCallbackTest,
+       DisconnectOfNodeWithoutRegistrationDoesNotInvokeStatusChangeCallback)
+{
+    // Given service instance with a registered status change callback and a remote node having a registration
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    RegisterStatusCallback(instance);
+    RegisterRemoteNode(10U);
+    status_changes_.clear();
+
+    // When another node disconnects
+    DisconnectRemoteNode(12U);
+
+    // Then the status change callback is not invoked
+    EXPECT_TRUE(status_changes_.empty());
+}
+
+TEST_F(MessagePassingServiceInstanceDisconnectCallbackTest, DisconnectWithLocalHandlerDoesNotInvokeStatusChangeCallback)
+{
+    // Given service instance with a local handler and a remote node having a registration
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    auto handler = std::make_shared<ScopedEventReceiveHandler>(scope_, []() noexcept {});
+    instance.RegisterEventNotification(event_id_, handler, local_pid_);
+    RegisterStatusCallback(instance);
+    RegisterRemoteNode(10U);
+    status_changes_.clear();
+
+    // When the remote node disconnects
+    DisconnectRemoteNode(10U);
+
+    // Then the status change callback is not invoked, as the local handler still exists
+    EXPECT_TRUE(status_changes_.empty());
+}
+
+TEST_F(MessagePassingServiceInstanceDisconnectCallbackTest,
+       DisconnectWithoutStatusChangeCallbackRegisteredDoesNotTerminate)
+{
+    // Given service instance without a registered status change callback and a remote node having a registration
+    MessagePassingServiceInstance instance{
+        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
+    RegisterRemoteNode(10U);
+
+    // When the node disconnects
+    // Expect no termination
+    DisconnectRemoteNode(10U);
 }
 
 // notify event message
@@ -980,41 +1122,6 @@ TEST_F(MessagePassingServiceInstanceTest, ReregisterEventNotificationWithDiffere
 
     // When event notification for the same event is reregistered with a different pid
     instance.ReregisterEventNotification(event_id_, remote_pid_ + 5);
-}
-
-// NotifyOutdatedNode()
-TEST_F(MessagePassingServiceInstanceTest, NotifyOutdatedNodeCreatesClientAndSendsMessage)
-{
-    RecordProperty("Verifies", "SCR-5898962, SCR-5899276, SCR-5899282");
-    RecordProperty("Description", "Outdated Node Id notification is exchanged via message-passing");
-    RecordProperty("TestType", "Requirements-based test");
-    RecordProperty("Priority", "1");
-    RecordProperty("DerivationTechnique", "Analysis of requirements");
-
-    // Given service instance
-    MessagePassingServiceInstance instance{
-        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
-
-    // Expect client connection Send() to be called
-    EXPECT_CALL(client_connection_mock_, Send(::testing::_))
-        .WillOnce(testing::Return(score::cpp::expected_blank<score::os::Error>{}));
-
-    // When NotifyOutdatedNodeId() is called for a previously unused target_node_id
-    instance.NotifyOutdatedNodeId(remote_pid_, remote_pid_ + 2);
-}
-
-TEST_F(MessagePassingServiceInstanceTest, NotifyOutdatedNodeDoesNotTerminateOnFailedSend)
-{
-    // Given service instance
-    MessagePassingServiceInstance instance{
-        quality_type_, asil_cfg_, server_factory_mock_, client_factory_mock_, executor_mock_};
-
-    // Expect client connection Send() to be called
-    EXPECT_CALL(client_connection_mock_, Send(::testing::_))
-        .WillOnce(testing::Return(score::cpp::make_unexpected<score::os::Error>(os::Error::createFromErrno(ENOMEM))));
-
-    // When NotifyOutdatedNodeId() is called for a previously unused target_node_id
-    instance.NotifyOutdatedNodeId(remote_pid_, remote_pid_ + 2);
 }
 
 TEST_F(MessagePassingServiceInstanceTest, RegisterCallbackWithNoExistingHandlersCallbackNotInvoked)
