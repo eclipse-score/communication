@@ -10,8 +10,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef SCORE_MW_COM_EXAMPLE_RUST_METHOD_LOLA_E2E_CALC_GEN_H
-#define SCORE_MW_COM_EXAMPLE_RUST_METHOD_LOLA_E2E_CALC_GEN_H
+#ifndef SCORE_MW_COM_TEST_RUST_METHODS_GEN_CALC_GEN_H
+#define SCORE_MW_COM_TEST_RUST_METHODS_GEN_CALC_GEN_H
 
 #include "score/mw/com/types.h"
 
@@ -61,4 +61,4 @@ using CalcSkeleton = AsSkeleton<CalcInterface>;
 
 }  // namespace score::mw::com
 
-#endif  // SCORE_MW_COM_EXAMPLE_RUST_METHOD_LOLA_E2E_CALC_GEN_H
+#endif  // SCORE_MW_COM_TEST_RUST_METHODS_GEN_CALC_GEN_H

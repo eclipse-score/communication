@@ -20,7 +20,7 @@ rust_library(
     srcs = ["calc_gen.rs"],
     crate_name = "rust_method_lola_e2e_gen",
     features = ["link_std_cpp_lib"],
-    visibility = ["//score/mw/com:__subpackages__"],
+    visibility = ["//score/mw/com/test/rust_methods:__pkg__"],
     deps = [
         ":calc_gen_cpp",
         "//score/mw/com/rust:score_com",

@@ -21,8 +21,8 @@ rust_binary(
     srcs = ["main.rs"],
     features = ["link_std_cpp_lib"],
     deps = [
-        "//score/mw/com/example/rust-method-lola-e2e/gen",
         "//score/mw/com/rust:score_com",
+        "//score/mw/com/test/rust_methods/gen",
         "@score_communication_crate_index//:futures",
     ],
 )
@@ -43,8 +43,10 @@ sh_test(
         "early",
         "crash",
         "handler_panic",
-        "dup_appid",
         "dup_appid_producer",
+        # dup_appid is left out: two consumers with one applicationID is a configuration LoLa does not
+        # support (see score/mw/com/impl/configuration/dependability/README.md). Their method channels
+        # replace each other, so the scenario can see wrong values. run_test.sh can still run it.
     ],
     data = [
         "etc/mw_com_config.json.in",
