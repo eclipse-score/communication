@@ -135,11 +135,24 @@ void TxHandler::LogWarning(const LogReason reason, const std::string_view messag
 CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message& command) noexcept
 {
     const ServiceKey key{command.service, command.instance};
+    const auto log_error = [&command](const std::string_view message) noexcept {
+        score::mw::log::LogError(kLogContext) << message << "service" << score::mw::log::LogHex16{command.service}
+                                              << "instance" << score::mw::log::LogHex16{command.instance};
+    };
+    const auto log_warning = [&command](const std::string_view message) noexcept {
+        score::mw::log::LogWarn(kLogContext) << message << "service" << score::mw::log::LogHex16{command.service}
+                                             << "instance" << score::mw::log::LogHex16{command.instance};
+    };
 
-    /* Validate that the local port is non-zero and the service is not already registered */
-    if ((command.local_port == 0U) || (services_.find(key) != services_.end()))
+    if (command.local_port == 0U)
     {
-        LogWarning(LogReason::kInvalidService, "Local service registration rejected");
+        log_warning("Local service registration rejected for zero local port");
+        return CommandResult::kRejected;
+    }
+
+    if (services_.find(key) != services_.end())
+    {
+        log_warning("Local service already registered");
         return CommandResult::kRejected;
     }
 
@@ -148,7 +161,7 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
     {
         if (std::find(command.events.begin(), command.events.end(), field) == command.events.end())
         {
-            LogWarning(LogReason::kInvalidService, "Local service field is not in its event list");
+            log_warning("Local service field is not in its event list");
             return CommandResult::kRejected;
         }
     }
@@ -156,7 +169,7 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
     const int open_error = someip_transport_open_udp_socket(command.local_port, &socket);
     if ((open_error != 0) || (socket == nullptr))
     {
-        LogError(LogReason::kInvalidService, "Opening the local UDP port failed");
+        log_error("Opening the local UDP port failed");
         return CommandResult::kRejected;
     }
 
@@ -164,7 +177,7 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
     auto specifier = com::InstanceSpecifier::Create(std::move(specifier_name));
     if (!specifier.has_value())
     {
-        LogError(LogReason::kDiscovery, "Creating the local LoLa instance specifier failed");
+        log_error("Creating the local LoLa instance specifier failed");
         return CommandResult::kRejected;
     }
 
@@ -185,9 +198,7 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
         std::move(*specifier));
     if (!find.has_value())
     {
-        score::mw::log::LogError(kLogContext)
-            << "Starting local LoLa service discovery failed for" << score::mw::log::LogHex16{command.service}
-            << "instance" << score::mw::log::LogHex16{command.instance};
+        log_error("Starting local LoLa service discovery failed");
         return CommandResult::kRejected;
     }
 
