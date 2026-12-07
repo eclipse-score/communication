@@ -185,7 +185,9 @@ CommandResult TxHandler::AddLocalService(const routing_control_protocol::Message
         std::move(*specifier));
     if (!find.has_value())
     {
-        LogError(LogReason::kDiscovery, "Starting local LoLa service discovery failed");
+        score::mw::log::LogError(kLogContext)
+            << "Starting local LoLa service discovery failed for" << score::mw::log::LogHex16{command.service}
+            << "instance" << score::mw::log::LogHex16{command.instance};
         return CommandResult::kRejected;
     }
 
