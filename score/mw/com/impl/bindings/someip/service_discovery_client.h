@@ -72,13 +72,26 @@ class ServiceDiscoveryClient final : public IServiceDiscoveryClient
 
   private:
     using ServiceInstance = std::pair<std::uint16_t, std::uint16_t>;
+    /// \brief Validated (service id, searched instance id); the instance id is the wildcard for a find-any search.
+    using SearchTarget = std::pair<std::uint16_t, std::uint16_t>;
+
+    struct Search
+    {
+        EnrichedInstanceIdentifier identifier;
+        SearchTarget target;
+        FindServiceHandler<HandleType> handler;
+    };
+
+    [[nodiscard]] static bool IsMatchingSearch(const SearchTarget& search,
+                                               const std::uint16_t service,
+                                               const std::uint16_t instance) noexcept;
 
     /// \brief Connects to the SD daemon unless already connected. Must not be called while holding mutex_, unless
     ///        already connected.
     [[nodiscard]] Result<void> EnsureConnected();
     void OnAvailability(const std::uint16_t service, const std::uint16_t instance, const bool available);
-    [[nodiscard]] ServiceHandleContainer<HandleType> GetAvailableHandles(
-        const EnrichedInstanceIdentifier& search) const;
+    [[nodiscard]] ServiceHandleContainer<HandleType> GetAvailableHandles(const EnrichedInstanceIdentifier& identifier,
+                                                                         const SearchTarget& target) const;
     void CallHandler(const FindServiceHandle& find_service_handle);
     void RemoveUnsearchedAvailability();
 
@@ -92,8 +105,7 @@ class ServiceDiscoveryClient final : public IServiceDiscoveryClient
     /// thread). It must stay recursive, so that StartFindService() and StopFindService() can be called from within
     /// the handler without deadlocking.
     std::recursive_mutex mutex_;
-    std::unordered_map<FindServiceHandle, std::pair<EnrichedInstanceIdentifier, FindServiceHandler<HandleType>>>
-        searches_;
+    std::unordered_map<FindServiceHandle, Search> searches_;
     /// \brief (service id, instance id) pairs currently reported available by the SD daemon.
     /// Only entries matching at least one search are kept.
     std::set<ServiceInstance> available_;

@@ -83,6 +83,7 @@ cc_unit_test(
         "//score/mw/com/impl/configuration:someip_service_instance_id",
         "//score/mw/com/impl/configuration:someip_service_type_deployment",
         "//score/someip/sd_client",
+        "//score/someip/sd_protocol",
         "@googletest//:gtest",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:errno",

@@ -91,12 +91,6 @@ Result<std::uint16_t> ValidateSearchedInstanceId(const EnrichedInstanceIdentifie
     return someip_instance_id->GetId();
 }
 
-/// \brief Returns the searched instance id of a search validated by ValidateSearchedInstanceId().
-std::uint16_t GetSearchedInstanceId(const EnrichedInstanceIdentifier& enriched_instance_identifier)
-{
-    return enriched_instance_identifier.GetBindingSpecificInstanceId<SomeIpServiceInstanceId>().value_or(kAnyInstance);
-}
-
 ServiceVersionType GetVersion(const InstanceIdentifier& instance_identifier)
 {
     return ServiceIdentifierTypeView{
@@ -119,23 +113,14 @@ std::uint32_t GetMinorVersion(const InstanceIdentifier& instance_identifier)
     return ServiceVersionTypeView{GetVersion(instance_identifier)}.getMinor();
 }
 
-bool IsMatchingSearch(const EnrichedInstanceIdentifier& search,
-                      const std::uint16_t service,
-                      const std::uint16_t instance) noexcept
-{
-    const std::uint16_t searched_instance = GetSearchedInstanceId(search);
-    return (search.GetBindingSpecificServiceId<SomeIpServiceTypeDeployment>() == service) &&
-           ((searched_instance == kAnyInstance) || (searched_instance == instance));
-}
-
-bool IsSameSearchTarget(const EnrichedInstanceIdentifier& lhs, const EnrichedInstanceIdentifier& rhs) noexcept
-{
-    return (lhs.GetBindingSpecificServiceId<SomeIpServiceTypeDeployment>() ==
-            rhs.GetBindingSpecificServiceId<SomeIpServiceTypeDeployment>()) &&
-           (GetSearchedInstanceId(lhs) == GetSearchedInstanceId(rhs));
-}
-
 }  // namespace
+
+bool ServiceDiscoveryClient::IsMatchingSearch(const SearchTarget& search,
+                                              const std::uint16_t service,
+                                              const std::uint16_t instance) noexcept
+{
+    return (search.first == service) && ((search.second == kAnyInstance) || (search.second == instance));
+}
 
 ServiceDiscoveryClient::ServiceDiscoveryClient(score::message_passing::IClientFactory& client_factory)
     : IServiceDiscoveryClient{},
@@ -248,13 +233,16 @@ Result<void> ServiceDiscoveryClient::StartFindService(const FindServiceHandle fi
         return connected;
     }
     std::lock_guard<std::recursive_mutex> lock{mutex_};
-    // Requested only once per target, symmetric to the release in StopFindService().
-    const bool already_requested =
-        std::any_of(searches_.cbegin(), searches_.cend(), [&enriched_instance_identifier](const auto& search) {
-            return IsSameSearchTarget(search.second.first, enriched_instance_identifier);
-        });
+    const SearchTarget target{service.value(), instance.value()};
+    // Requested only once per target, symmetric to the release in StopFindService(). Versions are not part of the
+    // target: ReleaseService and Availability carry no version, so the daemon cannot tell requests for different
+    // versions of the same target apart. A later search with another version shares the first request, i.e. the
+    // daemon matches against the first requested version. Distinguishing versions needs a protocol extension.
+    const bool already_requested = std::any_of(searches_.cbegin(), searches_.cend(), [&target](const auto& search) {
+        return search.second.target == target;
+    });
     const auto inserted =
-        searches_.emplace(find_service_handle, std::make_pair(enriched_instance_identifier, std::move(handler)));
+        searches_.emplace(find_service_handle, Search{enriched_instance_identifier, target, std::move(handler)});
     if (!inserted.second)
     {
         return MakeUnexpected(ComErrc::kBindingFailure, "FindServiceHandle is already in use");
@@ -267,10 +255,9 @@ Result<void> ServiceDiscoveryClient::StartFindService(const FindServiceHandle fi
         return MakeUnexpected(ComErrc::kBindingFailure, "Failed to send RequestService to the SOME/IP SD daemon");
     }
 
-    const bool already_available =
-        std::any_of(available_.cbegin(), available_.cend(), [&enriched_instance_identifier](const auto& entry) {
-            return IsMatchingSearch(enriched_instance_identifier, entry.first, entry.second);
-        });
+    const bool already_available = std::any_of(available_.cbegin(), available_.cend(), [&target](const auto& entry) {
+        return IsMatchingSearch(target, entry.first, entry.second);
+    });
     if (already_available)
     {
         CallHandler(find_service_handle);
@@ -286,22 +273,22 @@ Result<void> ServiceDiscoveryClient::StopFindService(const FindServiceHandle fin
     {
         return {};
     }
-    // Copy, as erasing the search destroys the stored identifier.
-    const EnrichedInstanceIdentifier stopped_search{search->second.first};
+    const SearchTarget stopped_target{search->second.target};
     score::cpp::ignore = searches_.erase(search);
 
     const bool still_searched =
-        std::any_of(searches_.cbegin(), searches_.cend(), [&stopped_search](const auto& remaining_search) {
-            return IsSameSearchTarget(remaining_search.second.first, stopped_search);
+        std::any_of(searches_.cbegin(), searches_.cend(), [&stopped_target](const auto& remaining_search) {
+            return remaining_search.second.target == stopped_target;
         });
     bool released{true};
     if (!still_searched)
     {
-        // Validated to be a SOME/IP search by StartFindService().
-        const auto service = stopped_search.GetBindingSpecificServiceId<SomeIpServiceTypeDeployment>();
-        released =
-            service.has_value() && sd_client_.ReleaseService(service.value(), GetSearchedInstanceId(stopped_search));
+        released = sd_client_.ReleaseService(stopped_target.first, stopped_target.second);
     }
+    // No race with availability changes: mutex_ serializes this against OnAvailability(), and the daemon connection
+    // delivers in order. A notification still in flight after the release is dropped by OnAvailability(), as only
+    // searched instances are cached. A new search relies on the daemon reporting the current availability in
+    // response to its RequestService.
     RemoveUnsearchedAvailability();
     if (!released)
     {
@@ -324,7 +311,7 @@ Result<ServiceHandleContainer<HandleType>> ServiceDiscoveryClient::FindService(
         return MakeUnexpected<ServiceHandleContainer<HandleType>>(instance.error());
     }
     std::lock_guard<std::recursive_mutex> lock{mutex_};
-    return GetAvailableHandles(enriched_instance_identifier);
+    return GetAvailableHandles(enriched_instance_identifier, SearchTarget{service.value(), instance.value()});
 }
 
 Result<void> ServiceDiscoveryClient::EnsureConnected()
@@ -364,7 +351,7 @@ void ServiceDiscoveryClient::OnAvailability(const std::uint16_t service,
         // Only searched instances are cached, which bounds available_ by the searches.
         const bool searched =
             std::any_of(searches_.cbegin(), searches_.cend(), [service, instance](const auto& search) {
-                return IsMatchingSearch(search.second.first, service, instance);
+                return IsMatchingSearch(search.second.target, service, instance);
             });
         changed = searched && available_.emplace(service, instance).second;
     }
@@ -381,7 +368,7 @@ void ServiceDiscoveryClient::OnAvailability(const std::uint16_t service,
     std::vector<FindServiceHandle> matching_searches{};
     for (const auto& search : searches_)
     {
-        if (IsMatchingSearch(search.second.first, service, instance))
+        if (IsMatchingSearch(search.second.target, service, instance))
         {
             matching_searches.push_back(search.first);
         }
@@ -393,14 +380,15 @@ void ServiceDiscoveryClient::OnAvailability(const std::uint16_t service,
 }
 
 ServiceHandleContainer<HandleType> ServiceDiscoveryClient::GetAvailableHandles(
-    const EnrichedInstanceIdentifier& search) const
+    const EnrichedInstanceIdentifier& identifier,
+    const SearchTarget& target) const
 {
     ServiceHandleContainer<HandleType> handles{};
     for (const auto& entry : available_)
     {
-        if (IsMatchingSearch(search, entry.first, entry.second))
+        if (IsMatchingSearch(target, entry.first, entry.second))
         {
-            handles.push_back(make_HandleType(search.GetInstanceIdentifier(),
+            handles.push_back(make_HandleType(identifier.GetInstanceIdentifier(),
                                               ServiceInstanceId{SomeIpServiceInstanceId{entry.second}}));
         }
     }
@@ -413,7 +401,7 @@ void ServiceDiscoveryClient::RemoveUnsearchedAvailability()
     while (entry != available_.end())
     {
         const bool searched = std::any_of(searches_.cbegin(), searches_.cend(), [&entry](const auto& search) {
-            return IsMatchingSearch(search.second.first, entry->first, entry->second);
+            return IsMatchingSearch(search.second.target, entry->first, entry->second);
         });
         entry = searched ? std::next(entry) : available_.erase(entry);
     }
@@ -423,19 +411,19 @@ void ServiceDiscoveryClient::CallHandler(const FindServiceHandle& find_service_h
 {
     auto search = searches_.find(find_service_handle);
     // The handler is empty while it is executing, i.e. it has been moved out below.
-    if ((search == searches_.end()) || search->second.second.empty())
+    if ((search == searches_.end()) || search->second.handler.empty())
     {
         return;
     }
     // Moved out while executing, so that StopFindService() from within the handler does not destroy it.
-    FindServiceHandler<HandleType> handler{std::move(search->second.second)};
-    handler(GetAvailableHandles(search->second.first), find_service_handle);
+    FindServiceHandler<HandleType> handler{std::move(search->second.handler)};
+    handler(GetAvailableHandles(search->second.identifier, search->second.target), find_service_handle);
 
     // Look up again, as the handler may have modified searches_.
     search = searches_.find(find_service_handle);
-    if ((search != searches_.end()) && search->second.second.empty())
+    if ((search != searches_.end()) && search->second.handler.empty())
     {
-        search->second.second = std::move(handler);
+        search->second.handler = std::move(handler);
     }
 }
 

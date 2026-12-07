@@ -10,8 +10,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef SCORE_SOMEIP_SD_CLIENT_SD_PROTOCOL_H
-#define SCORE_SOMEIP_SD_CLIENT_SD_PROTOCOL_H
+#ifndef SCORE_SOMEIP_SD_PROTOCOL_SD_PROTOCOL_H
+#define SCORE_SOMEIP_SD_PROTOCOL_SD_PROTOCOL_H
 
 #include <array>
 #include <cstddef>
@@ -104,4 +104,4 @@ inline std::optional<Message> Decode(const std::uint8_t* data, std::size_t size)
 
 }  // namespace score::someip_sd::protocol
 
-#endif  // SCORE_SOMEIP_SD_CLIENT_SD_PROTOCOL_H
+#endif  // SCORE_SOMEIP_SD_PROTOCOL_SD_PROTOCOL_H

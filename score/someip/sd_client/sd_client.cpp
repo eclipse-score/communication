@@ -12,7 +12,7 @@
  ********************************************************************************/
 #include "score/someip/sd_client/sd_client.h"
 
-#include <array>
+#include <chrono>
 #include <utility>
 
 namespace score::someip_sd
@@ -43,72 +43,132 @@ SdClient::SdClient(score::message_passing::IClientFactory& client_factory,
 SdClient::~SdClient()
 {
     CloseConnection();
+    std::unique_lock<std::recursive_mutex> lock{state_mutex_};
+    state_condition_.wait(lock, [this]() {
+        return connection_ == nullptr;
+    });
 }
 
 void SdClient::CloseConnection() noexcept
 {
+    std::lock_guard<std::recursive_mutex> lock{state_mutex_};
     if (connection_)
     {
-        connection_->Stop();
-        connection_.reset();
+        if (state_ != IClientConnection::State::kStopped)
+        {
+            connection_->Stop();
+        }
     }
 }
 
 std::optional<std::uint16_t> SdClient::Connect(std::chrono::milliseconds timeout)
 {
-    connection_ = client_factory_.Create(kProtocolConfig, kClientConfig);
-    if (!connection_)
+    const std::lock_guard<std::mutex> connect_lock{connect_mutex_};
+    if (!CreateConnection())
     {
         return std::nullopt;
     }
 
+    if ((!StartConnection()) || (!WaitUntilReady(timeout)))
     {
-        // Reset a state left over by a previous failed attempt.
-        std::lock_guard<std::mutex> lock{state_mutex_};
-        state_ = IClientConnection::State::kStarting;
+        CloseConnection();
+        return std::nullopt;
+    }
+
+    const auto client_id = SendRegistrationRequest();
+    if (!client_id.has_value())
+    {
+        CloseConnection();
+        return std::nullopt;
+    }
+    return client_id;
+}
+
+bool SdClient::CreateConnection()
+{
+    std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+    if (connection_ != nullptr)
+    {
+        return false;
+    }
+    connection_ = client_factory_.Create(kProtocolConfig, kClientConfig);
+    if (!connection_)
+    {
+        return false;
+    }
+    state_ = IClientConnection::State::kStarting;
+    return true;
+}
+
+bool SdClient::StartConnection()
+{
+    std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+    if (connection_ == nullptr)
+    {
+        return false;
     }
     connection_->Start(
         [this](IClientConnection::State state) {
             {
-                std::lock_guard<std::mutex> lock{state_mutex_};
+                std::lock_guard<std::recursive_mutex> callback_lock{state_mutex_};
                 state_ = state;
+                if ((state == IClientConnection::State::kStopped) && !registration_in_progress_)
+                {
+                    // Stopped is destruction-safe; an in-flight registration defers destruction until it returns.
+                    connection_.reset();
+                }
+                // Do not access this object after releasing the mutex: its destructor may be waiting here.
+                state_condition_.notify_all();
             }
-            state_condition_.notify_all();
         },
         [this](score::cpp::span<const std::uint8_t> data) {
             OnNotify(data);
         });
+    return true;
+}
 
-    bool ready{false};
-    {
-        std::unique_lock<std::mutex> lock{state_mutex_};
-        ready = state_condition_.wait_for(lock, timeout, [this]() {
-            return state_ != IClientConnection::State::kStarting;
-        }) && (state_ == IClientConnection::State::kReady);
-    }
-    if (!ready)
-    {
-        CloseConnection();
-        return std::nullopt;
-    }
+bool SdClient::WaitUntilReady(std::chrono::milliseconds timeout)
+{
+    std::unique_lock<std::recursive_mutex> lock{state_mutex_};
+    const auto ready = state_condition_.wait_for(lock, timeout, [this]() {
+        return state_ != IClientConnection::State::kStarting;
+    });
+    return ready && (state_ == IClientConnection::State::kReady);
+}
 
+std::optional<std::uint16_t> SdClient::SendRegistrationRequest()
+{
     protocol::Message request{};
     request.opcode = protocol::Opcode::kRegister;
     const auto request_buffer = protocol::Encode(request);
     protocol::Buffer reply_buffer{};
+    IClientConnection* connection{nullptr};
+    {
+        std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+        if ((!connection_) || (state_ != IClientConnection::State::kReady))
+        {
+            return std::nullopt;
+        }
+        // Pin before unlocking so even a stop before SendWaitReply starts cannot destroy the connection.
+        // The blocking call must run unlocked so stop and reply cancellation can make progress.
+        registration_in_progress_ = true;
+        connection = connection_.get();
+    }
     // TODO(someip-service-discovery): SendWaitReply() has no timeout, as message_passing does not support one.
     const auto reply =
-        connection_->SendWaitReply(score::cpp::span<const std::uint8_t>{request_buffer.data(), request_buffer.size()},
-                                   score::cpp::span<std::uint8_t>{reply_buffer.data(), reply_buffer.size()});
-    if (!reply.has_value())
+        connection->SendWaitReply(score::cpp::span<const std::uint8_t>{request_buffer.data(), request_buffer.size()},
+                                  score::cpp::span<std::uint8_t>{reply_buffer.data(), reply_buffer.size()});
+    const auto message = reply.has_value() ? protocol::Decode(reply->data(), reply->size()) : std::nullopt;
+    std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+    registration_in_progress_ = false;
+    if (state_ == IClientConnection::State::kStopped)
     {
-        CloseConnection();
-        return std::nullopt;
+        connection_.reset();
+        state_condition_.notify_all();
     }
-    const auto message = protocol::Decode(reply.value().data(), reply.value().size());
-    if ((!message.has_value()) || (message->opcode != protocol::Opcode::kRegister))
+    if ((state_ != IClientConnection::State::kReady) || (!message.has_value()) ||
+        (message->opcode != protocol::Opcode::kRegister))
     {
-        CloseConnection();
         return std::nullopt;
     }
     return message->client_id;
@@ -177,7 +237,8 @@ bool SdClient::StopOfferService(std::uint16_t service, std::uint16_t instance)
 
 bool SdClient::Send(const protocol::Message& message)
 {
-    if (!connection_)
+    std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+    if ((!connection_) || (state_ != IClientConnection::State::kReady))
     {
         return false;
     }

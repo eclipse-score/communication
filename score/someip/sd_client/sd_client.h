@@ -13,7 +13,7 @@
 #ifndef SCORE_SOMEIP_SD_CLIENT_SD_CLIENT_H
 #define SCORE_SOMEIP_SD_CLIENT_SD_CLIENT_H
 
-#include "score/someip/sd_client/sd_protocol.h"
+#include "score/someip/sd_protocol/sd_protocol.h"
 
 #include "score/message_passing/i_client_connection.h"
 #include "score/message_passing/i_client_factory.h"
@@ -39,10 +39,12 @@ class SdClient final
     using SubscriptionStateHandler =
         std::function<void(std::uint16_t service, std::uint16_t instance, std::uint16_t eventgroup, bool acknowledged)>;
 
-    /// Handlers are called on the message_passing thread. The client factory must outlive this object.
+    /// Handlers are called on a message_passing callback thread. The client factory must outlive this object.
     SdClient(score::message_passing::IClientFactory& client_factory,
              AvailabilityHandler availability_handler,
              SubscriptionStateHandler subscription_state_handler);
+    /// Destruction waits for stop completion. The caller must not destroy this object concurrently with its public
+    /// methods or from a message_passing callback thread.
     ~SdClient();
 
     SdClient(const SdClient&) = delete;
@@ -50,8 +52,11 @@ class SdClient final
     SdClient(SdClient&&) = delete;
     SdClient& operator=(SdClient&&) = delete;
 
-    /// Connects to the daemon and registers; returns the assigned client id. On failure the connection is closed
-    /// again, so that a later call starts from scratch.
+    /// Connects to the daemon and registers; returns the assigned client id. The timeout bounds only the wait for
+    /// connection readiness. Registration blocks without a timeout; completion depends on a reply or an
+    /// error/cancellation, neither with a guaranteed deadline. Connection attempts are serialized; calling Connect
+    /// from a message_passing callback can deadlock. After a disconnect, call Connect explicitly once the previous
+    /// connection has stopped; operations do not reconnect automatically.
     [[nodiscard]] std::optional<std::uint16_t> Connect(std::chrono::milliseconds timeout);
 
     [[nodiscard]] bool RequestService(std::uint16_t service,
@@ -72,6 +77,10 @@ class SdClient final
     [[nodiscard]] bool StopOfferService(std::uint16_t service, std::uint16_t instance);
 
   private:
+    [[nodiscard]] bool CreateConnection();
+    [[nodiscard]] bool StartConnection();
+    [[nodiscard]] bool WaitUntilReady(std::chrono::milliseconds timeout);
+    [[nodiscard]] std::optional<std::uint16_t> SendRegistrationRequest();
     [[nodiscard]] bool Send(const protocol::Message& message);
     void OnNotify(score::cpp::span<const std::uint8_t> data);
     void CloseConnection() noexcept;
@@ -82,10 +91,13 @@ class SdClient final
 
     score::cpp::pmr::unique_ptr<score::message_passing::IClientConnection> connection_;
 
-    std::mutex state_mutex_;
-    std::condition_variable state_condition_;
+    std::mutex connect_mutex_;
+    std::recursive_mutex state_mutex_;
+    std::condition_variable_any state_condition_;
     score::message_passing::IClientConnection::State state_{
         score::message_passing::IClientConnection::State::kStarting};
+    // At most one Connect is active: this pin keeps Stop callbacks non-blocking.
+    bool registration_in_progress_{false};
 };
 
 }  // namespace score::someip_sd

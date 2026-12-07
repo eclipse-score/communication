@@ -33,7 +33,7 @@
 #include "score/mw/com/impl/instance_specifier.h"
 #include "score/os/errno.h"
 #include "score/result/result.h"
-#include "score/someip/sd_client/sd_protocol.h"
+#include "score/someip/sd_protocol/sd_protocol.h"
 
 #include <score/expected.hpp>
 #include <score/memory.hpp>
@@ -75,6 +75,7 @@ using score::message_passing::IClientConnection;
 using score::someip_sd::protocol::Message;
 using score::someip_sd::protocol::Opcode;
 using ::testing::_;
+using ::testing::Eq;
 using ::testing::NiceMock;
 
 constexpr SomeIpServiceId kServiceId{0x1234U};
@@ -245,8 +246,8 @@ class FifoPeer final
         {
             return score::cpp::make_unexpected(score::os::Error::createFromErrno(EINVAL));
         }
-        EXPECT_EQ(message->service, kServiceId);
-        EXPECT_EQ(message->instance, kInstanceId);
+        EXPECT_THAT(message->service, Eq(kServiceId));
+        EXPECT_THAT(message->instance, Eq(kInstanceId));
         std::lock_guard<std::mutex> lock{mutex_};
         if (!ready_ || stopping_)
         {
@@ -575,10 +576,10 @@ class SomeIpServiceDiscoveryConcurrencyFixture : public ::testing::Test
             EXPECT_TRUE(item.valid);
             if (thread.has_value())
             {
-                EXPECT_EQ(item.thread, thread.value());
+                EXPECT_THAT(item.thread, Eq(thread.value()));
             }
         }
-        EXPECT_EQ(availability, std::vector<bool>(expected));
+        EXPECT_THAT(availability, Eq(std::vector<bool>(expected)));
     }
 
     void ReplaceFromHandler(const ServiceHandleContainer<HandleType>& handles, const FindServiceHandle handle)
@@ -767,7 +768,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWork
     });
     ASSERT_EQ(api_entering_.wait_for(kWaitTimeout), std::future_status::ready);
     // The worker may be descheduled before StopFindService; the timeout alone cannot prove lock entry.
-    EXPECT_EQ(stop_result_.wait_for(kObservationWindow), std::future_status::timeout);
+    EXPECT_THAT(stop_result_.wait_for(kObservationWindow), Eq(std::future_status::timeout));
     EXPECT_FALSE(handler_exit_seen_.load());
 
     handler_gate_.Open();
@@ -793,7 +794,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, StartCompletesWhileNotification
     peer_.GateNext(true);
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(notification_gate_.WaitForArrival());
-    EXPECT_EQ(peer_.Snapshot().processed, 0U);
+    EXPECT_THAT(peer_.Snapshot().processed, Eq(0U));
 
     api_worker_ = std::async(std::launch::async, [this]() {
         const auto result = Start(second_, RecordingHandler(Search::kSecond, second_));
@@ -836,7 +837,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStoppingOtherSearc
     ASSERT_EQ(observations_.size(), 1U);
     EXPECT_TRUE(observations_.front().available);
     EXPECT_TRUE(observations_.front().valid);
-    EXPECT_EQ(observations_.front().thread, peer_.WorkerId());
+    EXPECT_THAT(observations_.front().thread, Eq(peer_.WorkerId()));
     EXPECT_NE(observations_.front().thread, std::this_thread::get_id());
 }
 
@@ -922,9 +923,13 @@ class SomeIpServiceDiscoveryReplacementFixture : public SomeIpServiceDiscoveryCo
 
 // Verifies: REQ-SOMEIP-SD-TBD
 // ASIL: QM
-TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementDoesNotReceiveQueuedPreReofferWithdrawal)
+TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementReceivesQueuedWithdrawalWhileAnchorSearchRemainsActive)
 {
-    // The anchor keeps the single request and its cached availability alive across both search replacements.
+    ::testing::Test::RecordProperty("given", "an active anchor search and a queued withdrawal followed by a reoffer");
+    ::testing::Test::RecordProperty("when",
+                                    "a replacement search starts before the queued notifications are dispatched");
+    ::testing::Test::RecordProperty("then",
+                                    "the replacement receives available, unavailable, and available transitions");
     ASSERT_TRUE(Start(anchor_, RecordingHandler(Search::kAnchor, anchor_)).has_value());
     peer_.GateNext(false);
     if (GetParam())
@@ -973,8 +978,7 @@ TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementDoesNotReceiveQueued
     ASSERT_TRUE(peer_.WaitForProcessed(3U));
     EXPECT_FALSE(notification_gate_.TimedOut());
     ExpectObservations(Search::kAnchor, {true, false, true}, peer_.WorkerId());
-    // The existing search must receive the withdrawal, but the replacement must not receive the old one.
-    ExpectObservations(Search::kSecond, {true});
+    ExpectObservations(Search::kSecond, {true, false, true});
 }
 
 INSTANTIATE_TEST_SUITE_P(ExternalAndReentrant,

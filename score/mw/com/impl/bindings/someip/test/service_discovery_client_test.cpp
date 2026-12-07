@@ -33,7 +33,7 @@
 #include "score/message_passing/mock/client_connection_mock.h"
 #include "score/message_passing/mock/client_factory_mock.h"
 #include "score/os/errno.h"
-#include "score/someip/sd_client/sd_protocol.h"
+#include "score/someip/sd_protocol/sd_protocol.h"
 
 #include <score/expected.hpp>
 #include <score/memory.hpp>
@@ -64,6 +64,8 @@ using score::someip_sd::protocol::Message;
 using score::someip_sd::protocol::Opcode;
 using ::testing::_;
 using ::testing::DoDefault;
+using ::testing::Eq;
+using ::testing::IsEmpty;
 using ::testing::NiceMock;
 
 constexpr SomeIpServiceId kServiceId{0x1234U};
@@ -125,8 +127,9 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
         ON_CALL(connection_mock_, Start(_, _))
             .WillByDefault([this](IClientConnection::StateCallback state_callback,
                                   IClientConnection::NotifyCallback notify_callback) {
+                state_callback_ = std::move(state_callback);
                 notify_callback_ = std::move(notify_callback);
-                state_callback(start_state_);
+                state_callback_(start_state_);
             });
         ON_CALL(connection_mock_, SendWaitReply(_, _))
             .WillByDefault([](score::cpp::span<const std::uint8_t>, score::cpp::span<std::uint8_t> reply) {
@@ -140,6 +143,9 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
             });
         ON_CALL(connection_mock_, Stop()).WillByDefault([this]() noexcept {
             ++stop_calls_;
+            auto state_callback = std::move(state_callback_);
+            state_callback(IClientConnection::State::kStopping);
+            state_callback(IClientConnection::State::kStopped);
         });
         ON_CALL(connection_mock_, Send(_)).WillByDefault([this](score::cpp::span<const std::uint8_t> data) {
             const auto message = score::someip_sd::protocol::Decode(data.data(), data.size());
@@ -190,6 +196,7 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
     NiceMock<ClientConnectionMock> connection_mock_{};
     NiceMock<ClientFactoryMock> client_factory_mock_{};
     IClientConnection::State start_state_{IClientConnection::State::kReady};
+    IClientConnection::StateCallback state_callback_{};
     IClientConnection::NotifyCallback notify_callback_{};
     std::vector<Message> sent_messages_{};
     std::size_t stop_calls_{0U};
@@ -216,14 +223,14 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, OfferAndStopOfferAreForwardedToTheDa
 
     // Then OfferService and StopOfferService are sent with the configured ids and version
     ASSERT_EQ(sent_messages_.size(), 2U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kOfferService);
-    EXPECT_EQ(sent_messages_[0].service, kServiceId);
-    EXPECT_EQ(sent_messages_[0].instance, kInstanceId);
-    EXPECT_EQ(sent_messages_[0].major, kMajor);
-    EXPECT_EQ(sent_messages_[0].minor, kMinor);
-    EXPECT_EQ(sent_messages_[1].opcode, Opcode::kStopOfferService);
-    EXPECT_EQ(sent_messages_[1].service, kServiceId);
-    EXPECT_EQ(sent_messages_[1].instance, kInstanceId);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kOfferService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(kInstanceId));
+    EXPECT_THAT(sent_messages_[0].major, Eq(kMajor));
+    EXPECT_THAT(sent_messages_[0].minor, Eq(kMinor));
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kStopOfferService));
+    EXPECT_THAT(sent_messages_[1].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[1].instance, Eq(kInstanceId));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -232,7 +239,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, OfferServiceWithoutInstanceIdIsRejec
     const auto result = unit_.OfferService(any_instance_.GetInstanceIdentifier());
 
     ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(result.error(), Eq(ComErrc::kInvalidConfiguration));
     EXPECT_TRUE(sent_messages_.empty());
 }
 
@@ -248,11 +255,11 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, MajorVersionMustFitIntoEightBit)
         unit_.StartFindService(first_handle_, RecordingHandler(), too_large_major.GetEnrichedInstanceIdentifier());
 
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].major, 255U);
+    EXPECT_THAT(sent_messages_[0].major, Eq(255U));
     ASSERT_FALSE(offer_result.has_value());
-    EXPECT_EQ(offer_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(offer_result.error(), Eq(ComErrc::kInvalidConfiguration));
     ASSERT_FALSE(find_result.has_value());
-    EXPECT_EQ(find_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(find_result.error(), Eq(ComErrc::kInvalidConfiguration));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -272,13 +279,13 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, NonSomeIpDeploymentIsRejected)
         blank.GetInstanceIdentifier(), ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}}});
 
     ASSERT_FALSE(offer_result.has_value());
-    EXPECT_EQ(offer_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(offer_result.error(), Eq(ComErrc::kInvalidBindingInformation));
     ASSERT_FALSE(stop_offer_result.has_value());
-    EXPECT_EQ(stop_offer_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(stop_offer_result.error(), Eq(ComErrc::kInvalidBindingInformation));
     ASSERT_FALSE(find_result.has_value());
-    EXPECT_EQ(find_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(find_result.error(), Eq(ComErrc::kInvalidBindingInformation));
     ASSERT_FALSE(snapshot_result.has_value());
-    EXPECT_EQ(snapshot_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(snapshot_result.error(), Eq(ComErrc::kInvalidBindingInformation));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -299,10 +306,10 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, FailedConnectIsReportedAndRetriedOnN
 
     // Then the first call fails and the second one connects and offers
     ASSERT_FALSE(first_result.has_value());
-    EXPECT_EQ(first_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(first_result.error(), Eq(ComErrc::kBindingFailure));
     EXPECT_TRUE(second_result.has_value());
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kOfferService);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kOfferService));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -316,10 +323,10 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, StoppedConnectionIsClosedAndRetriedO
     const auto first_result =
         unit_.StartFindService(first_handle_, RecordingHandler(), specific_instance_.GetEnrichedInstanceIdentifier());
 
-    // Then a binding failure is reported and the half-open connection is stopped
+    // Then a binding failure is reported and the already-stopped connection is released
     ASSERT_FALSE(first_result.has_value());
-    EXPECT_EQ(first_result.error(), ComErrc::kBindingFailure);
-    EXPECT_EQ(stop_calls_, 1U);
+    EXPECT_THAT(first_result.error(), Eq(ComErrc::kBindingFailure));
+    EXPECT_THAT(stop_calls_, Eq(0U));
     EXPECT_TRUE(sent_messages_.empty());
 
     // When the daemon becomes ready, then the retry connects and further calls reuse the connection
@@ -329,8 +336,8 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, StoppedConnectionIsClosedAndRetriedO
             .has_value());
     EXPECT_TRUE(unit_.OfferService(specific_instance_.GetInstanceIdentifier()).has_value());
     ASSERT_EQ(sent_messages_.size(), 2U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kRequestService);
-    EXPECT_EQ(sent_messages_[1].opcode, Opcode::kOfferService);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kRequestService));
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kOfferService));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -355,21 +362,21 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, FailedRegistrationClosesTheConnectio
 
     // When offering repeatedly
     const auto first_result = unit_.OfferService(specific_instance_.GetInstanceIdentifier());
-    EXPECT_EQ(stop_calls_, 1U);
+    EXPECT_THAT(stop_calls_, Eq(1U));
     const auto second_result = unit_.OfferService(specific_instance_.GetInstanceIdentifier());
-    EXPECT_EQ(stop_calls_, 2U);
+    EXPECT_THAT(stop_calls_, Eq(2U));
     const auto third_result = unit_.OfferService(specific_instance_.GetInstanceIdentifier());
     const auto fourth_result = unit_.OfferService(specific_instance_.GetInstanceIdentifier());
 
     // Then both failed attempts are reported and closed, and the third attempt connects once for good
     ASSERT_FALSE(first_result.has_value());
-    EXPECT_EQ(first_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(first_result.error(), Eq(ComErrc::kBindingFailure));
     ASSERT_FALSE(second_result.has_value());
-    EXPECT_EQ(second_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(second_result.error(), Eq(ComErrc::kBindingFailure));
     EXPECT_TRUE(third_result.has_value());
     EXPECT_TRUE(fourth_result.has_value());
-    EXPECT_EQ(stop_calls_, 2U);
-    EXPECT_EQ(sent_messages_.size(), 2U);
+    EXPECT_THAT(stop_calls_, Eq(2U));
+    EXPECT_THAT(sent_messages_.size(), Eq(2U));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -388,13 +395,13 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, SendFailureIsReportedAsBindingFailur
     const auto stop_find_result = unit_.StopFindService(first_handle_);
 
     ASSERT_FALSE(offer_result.has_value());
-    EXPECT_EQ(offer_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(offer_result.error(), Eq(ComErrc::kBindingFailure));
     ASSERT_FALSE(stop_offer_result.has_value());
-    EXPECT_EQ(stop_offer_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(stop_offer_result.error(), Eq(ComErrc::kBindingFailure));
     ASSERT_FALSE(find_result.has_value());
-    EXPECT_EQ(find_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(find_result.error(), Eq(ComErrc::kBindingFailure));
     ASSERT_FALSE(stop_find_result.has_value());
-    EXPECT_EQ(stop_find_result.error(), ComErrc::kBindingFailure);
+    EXPECT_THAT(stop_find_result.error(), Eq(ComErrc::kBindingFailure));
 
     // And the failed search is not kept
     NotifyAvailability(kInstanceId, true);
@@ -410,11 +417,11 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, AnyInstanceSearchReportsAvailability
 
     // Then RequestService is sent with the any-instance wildcard and the version
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kRequestService);
-    EXPECT_EQ(sent_messages_[0].service, kServiceId);
-    EXPECT_EQ(sent_messages_[0].instance, kAnyInstance);
-    EXPECT_EQ(sent_messages_[0].major, kMajor);
-    EXPECT_EQ(sent_messages_[0].minor, kMinor);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kRequestService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(kAnyInstance));
+    EXPECT_THAT(sent_messages_[0].major, Eq(kMajor));
+    EXPECT_THAT(sent_messages_[0].minor, Eq(kMinor));
     EXPECT_TRUE(handler_calls_.empty());
 
     // When the daemon reports the instance available (twice) and then unavailable
@@ -425,7 +432,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, AnyInstanceSearchReportsAvailability
     // Then the handler is called once per change
     ASSERT_EQ(handler_calls_.size(), 2U);
     ASSERT_EQ(handler_calls_[0].size(), 1U);
-    EXPECT_EQ(handler_calls_[0][0].GetInstanceId(), ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}});
+    EXPECT_THAT(handler_calls_[0][0].GetInstanceId(), Eq(ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}}));
     EXPECT_TRUE(handler_calls_[1].empty());
 }
 
@@ -436,7 +443,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, SpecificSearchIgnoresOtherInstances)
         unit_.StartFindService(first_handle_, RecordingHandler(), specific_instance_.GetEnrichedInstanceIdentifier())
             .has_value());
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].instance, kInstanceId);
+    EXPECT_THAT(sent_messages_[0].instance, Eq(kInstanceId));
 
     NotifyAvailability(kOtherInstanceId, true);
 
@@ -494,13 +501,13 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, WildcardInstanceIdIsRejected)
     const auto snapshot_result = unit_.FindService(wildcard.GetEnrichedInstanceIdentifier());
 
     ASSERT_FALSE(offer_result.has_value());
-    EXPECT_EQ(offer_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(offer_result.error(), Eq(ComErrc::kInvalidConfiguration));
     ASSERT_FALSE(stop_offer_result.has_value());
-    EXPECT_EQ(stop_offer_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(stop_offer_result.error(), Eq(ComErrc::kInvalidConfiguration));
     ASSERT_FALSE(find_result.has_value());
-    EXPECT_EQ(find_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(find_result.error(), Eq(ComErrc::kInvalidConfiguration));
     ASSERT_FALSE(snapshot_result.has_value());
-    EXPECT_EQ(snapshot_result.error(), ComErrc::kInvalidConfiguration);
+    EXPECT_THAT(snapshot_result.error(), Eq(ComErrc::kInvalidConfiguration));
     EXPECT_TRUE(sent_messages_.empty());
 }
 
@@ -514,9 +521,9 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, NonSomeIpSearchedInstanceIdIsRejecte
     const auto snapshot_result = unit_.FindService(non_someip_instance);
 
     ASSERT_FALSE(find_result.has_value());
-    EXPECT_EQ(find_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(find_result.error(), Eq(ComErrc::kInvalidBindingInformation));
     ASSERT_FALSE(snapshot_result.has_value());
-    EXPECT_EQ(snapshot_result.error(), ComErrc::kInvalidBindingInformation);
+    EXPECT_THAT(snapshot_result.error(), Eq(ComErrc::kInvalidBindingInformation));
     EXPECT_TRUE(sent_messages_.empty());
 }
 
@@ -542,13 +549,13 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, AlreadyAvailableInstanceIsReportedIm
     // Then its handler is called immediately with the available instance
     ASSERT_EQ(handler_calls_.size(), 1U);
     ASSERT_EQ(handler_calls_[0].size(), 1U);
-    EXPECT_EQ(handler_calls_[0][0].GetInstanceId(), ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}});
+    EXPECT_THAT(handler_calls_[0][0].GetInstanceId(), Eq(ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}}));
 
     // And FindService returns the same snapshot
     const auto snapshot = unit_.FindService(specific_instance_.GetEnrichedInstanceIdentifier());
     ASSERT_TRUE(snapshot.has_value());
     ASSERT_EQ(snapshot.value().size(), 1U);
-    EXPECT_EQ(snapshot.value()[0].GetInstanceId(), ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}});
+    EXPECT_THAT(snapshot.value()[0].GetInstanceId(), Eq(ServiceInstanceId{SomeIpServiceInstanceId{kInstanceId}}));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -563,7 +570,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, ServiceIsReleasedWhenTheLastSearchFo
 
     // Then the service instance is requested only once
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kRequestService);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kRequestService));
     sent_messages_.clear();
 
     // When stopping the first search, then nothing is released
@@ -573,9 +580,9 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, ServiceIsReleasedWhenTheLastSearchFo
     // When stopping the second search, then the service instance is released
     ASSERT_TRUE(unit_.StopFindService(second_handle_).has_value());
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kReleaseService);
-    EXPECT_EQ(sent_messages_[0].service, kServiceId);
-    EXPECT_EQ(sent_messages_[0].instance, kInstanceId);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kReleaseService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(kInstanceId));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -595,19 +602,19 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, SpecificAndAnyInstanceSearchesAreRel
     // When stopping the specific search, then only the specific instance is released and still found by the other
     ASSERT_TRUE(unit_.StopFindService(first_handle_).has_value());
     ASSERT_EQ(sent_messages_.size(), 1U);
-    EXPECT_EQ(sent_messages_[0].opcode, Opcode::kReleaseService);
-    EXPECT_EQ(sent_messages_[0].service, kServiceId);
-    EXPECT_EQ(sent_messages_[0].instance, kInstanceId);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kReleaseService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(kInstanceId));
     const auto snapshot = unit_.FindService(any_instance_.GetEnrichedInstanceIdentifier());
     ASSERT_TRUE(snapshot.has_value());
-    EXPECT_EQ(snapshot.value().size(), 1U);
+    EXPECT_THAT(snapshot.value().size(), Eq(1U));
 
     // When stopping the any-instance search, then the wildcard is released
     ASSERT_TRUE(unit_.StopFindService(second_handle_).has_value());
     ASSERT_EQ(sent_messages_.size(), 2U);
-    EXPECT_EQ(sent_messages_[1].opcode, Opcode::kReleaseService);
-    EXPECT_EQ(sent_messages_[1].service, kServiceId);
-    EXPECT_EQ(sent_messages_[1].instance, kAnyInstance);
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kReleaseService));
+    EXPECT_THAT(sent_messages_[1].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[1].instance, Eq(kAnyInstance));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -622,6 +629,77 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, AvailabilityIsForgottenWhenTheLastSe
     const auto snapshot = unit_.FindService(any_instance_.GetEnrichedInstanceIdentifier());
     ASSERT_TRUE(snapshot.has_value());
     EXPECT_TRUE(snapshot.value().empty());
+}
+
+// Verifies: REQ-SOMEIP-SD-TBD
+TEST_F(SomeIpServiceDiscoveryClientFixture, AvailabilityStillInFlightAfterReleaseIsDropped)
+{
+    // Given a search that has been stopped, i.e. its service instance has been released
+    ASSERT_TRUE(unit_.StartFindService(first_handle_, RecordingHandler(), any_instance_.GetEnrichedInstanceIdentifier())
+                    .has_value());
+    ASSERT_TRUE(unit_.StopFindService(first_handle_).has_value());
+    ASSERT_THAT(sent_messages_.back().opcode, Eq(Opcode::kReleaseService));
+
+    // When an availability notification sent by the daemon before processing the release arrives afterwards
+    NotifyAvailability(kInstanceId, true);
+
+    // Then it is not cached, so a new search does not see the stale availability
+    const auto snapshot = unit_.FindService(any_instance_.GetEnrichedInstanceIdentifier());
+    ASSERT_TRUE(snapshot.has_value());
+    EXPECT_THAT(snapshot.value(), IsEmpty());
+    ASSERT_TRUE(
+        unit_.StartFindService(second_handle_, RecordingHandler(), any_instance_.GetEnrichedInstanceIdentifier())
+            .has_value());
+    EXPECT_THAT(handler_calls_, IsEmpty());
+}
+
+// Verifies: REQ-SOMEIP-SD-TBD
+TEST_F(SomeIpServiceDiscoveryClientFixture, SearchesForDifferentServicesWithTheSameInstanceAreRequestedSeparately)
+{
+    const Deployment other_service{SomeIpServiceTypeDeployment{kOtherServiceId},
+                                   SomeIpServiceInstanceDeployment{SomeIpServiceInstanceId{kInstanceId}}};
+    ASSERT_TRUE(
+        unit_.StartFindService(first_handle_, RecordingHandler(), specific_instance_.GetEnrichedInstanceIdentifier())
+            .has_value());
+    ASSERT_TRUE(
+        unit_.StartFindService(second_handle_, RecordingHandler(), other_service.GetEnrichedInstanceIdentifier())
+            .has_value());
+
+    ASSERT_EQ(sent_messages_.size(), 2U);
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kRequestService));
+    EXPECT_THAT(sent_messages_[1].service, Eq(kOtherServiceId));
+    sent_messages_.clear();
+
+    ASSERT_TRUE(unit_.StopFindService(first_handle_).has_value());
+    ASSERT_EQ(sent_messages_.size(), 1U);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kReleaseService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(kServiceId));
+}
+
+// Verifies: REQ-SOMEIP-SD-TBD
+TEST_F(SomeIpServiceDiscoveryClientFixture, SearchWithAnotherVersionSharesTheFirstRequest)
+{
+    // Given a search, when the same service instance is searched with another major version
+    const Deployment other_major{kInstanceId, kMajor + 1U};
+    ASSERT_TRUE(
+        unit_.StartFindService(first_handle_, RecordingHandler(), specific_instance_.GetEnrichedInstanceIdentifier())
+            .has_value());
+    ASSERT_TRUE(unit_.StartFindService(second_handle_, RecordingHandler(), other_major.GetEnrichedInstanceIdentifier())
+                    .has_value());
+
+    // Then only the first version is requested, as release and availability carry no version
+    ASSERT_EQ(sent_messages_.size(), 1U);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kRequestService));
+    EXPECT_THAT(sent_messages_[0].major, Eq(kMajor));
+    sent_messages_.clear();
+
+    // And the service instance is released only when both searches stopped
+    ASSERT_TRUE(unit_.StopFindService(first_handle_).has_value());
+    EXPECT_THAT(sent_messages_, IsEmpty());
+    ASSERT_TRUE(unit_.StopFindService(second_handle_).has_value());
+    ASSERT_EQ(sent_messages_.size(), 1U);
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kReleaseService));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -649,7 +727,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, SearchStoppedByAnotherHandlerIsNotCa
     NotifyAvailability(kInstanceId, true);
 
     // Then only the first called handler runs, as it stopped the other search
-    EXPECT_EQ(handler_call_count, 1U);
+    EXPECT_THAT(handler_call_count, Eq(1U));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -670,8 +748,8 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, DuplicateFindServiceHandleIsRejected
         unit_.StartFindService(first_handle_, RecordingHandler(), any_instance_.GetEnrichedInstanceIdentifier());
 
     ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error(), ComErrc::kBindingFailure);
-    EXPECT_EQ(sent_messages_.size(), 1U);
+    EXPECT_THAT(result.error(), Eq(ComErrc::kBindingFailure));
+    EXPECT_THAT(sent_messages_.size(), Eq(1U));
 }
 
 // Verifies: REQ-SOMEIP-SD-TBD
@@ -696,10 +774,10 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, StopFindServiceFromWithinTheHandler)
     NotifyAvailability(kInstanceId, false);
 
     // Then the handler is called once, stops the search without deadlock and the service is released
-    EXPECT_EQ(handler_call_count, 1U);
+    EXPECT_THAT(handler_call_count, Eq(1U));
     EXPECT_TRUE(stop_result.has_value());
     ASSERT_EQ(sent_messages_.size(), 2U);
-    EXPECT_EQ(sent_messages_[1].opcode, Opcode::kReleaseService);
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kReleaseService));
 }
 
 }  // namespace
