@@ -373,7 +373,7 @@ section "IClientConnection ReplyCallback" {
         failureeffect = "The user application will not be able to react on the incoming reply leading to degraded system functionality and data loss."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_ReplyCallback_operator_call]
      }
 
      ScoreReq.FailureMode ReplyCallbackInvokedForUnrelatedReply {
@@ -382,7 +382,7 @@ section "IClientConnection ReplyCallback" {
          failureeffect = "The application might react to a reply with a callback implementation that does not fit this reply, causing degraded system functionality."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_ReplyCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_ReplyCallback_operator_call]
      }
 
      ScoreReq.FailureMode ReplyCallbackReceivesWrongMessageContent {
@@ -391,7 +391,7 @@ section "IClientConnection ReplyCallback" {
         failureeffect = "Based on the wrongly received message content the callback implementation might react in an unintended way, causing degraded system functionality or an application crash."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_ReplyCallback_operator_call]
      }
 
      ScoreReq.FailureMode ErrorIsNotForwardedToReplyCallback {
@@ -400,7 +400,7 @@ section "IClientConnection ReplyCallback" {
         failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ReplyCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_ReplyCallback_operator_call]
      }
 
      ScoreReq.FailureMode ReplyCallbackIsInvokedOutOfSequence {
@@ -409,7 +409,7 @@ section "IClientConnection ReplyCallback" {
          failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_ReplyCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_ReplyCallback_operator_call]
      }
 
 }
@@ -429,7 +429,7 @@ section "Callback registration" {
         failureeffect = "The missing callback will lead to wrong application behavior and degraded functionality, because a connection state will not be considered, incoming messages will not be considered or the application behaves differently due to missing state information."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
     }
 
 }
@@ -448,7 +448,7 @@ section "IClientConnection StateCallback" {
         failureeffect = "The user application will not be able to react on a state change, and (re)establish communication to the server, which could lead to data loss."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_StateCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
      ScoreReq.FailureMode StateCallbackReceivesWrongStateOrStopReason {
@@ -457,7 +457,7 @@ section "IClientConnection StateCallback" {
         failureeffect = "Due to the wrong state the user application might trigger the wrong action and therefore closing or restarting a valid connection, causing data loss or degraded system performance."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_StateCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
      ScoreReq.FailureMode ConnectionStateUpdateIsNotTriggerToSetToReady {
@@ -466,7 +466,7 @@ section "IClientConnection StateCallback" {
          failureeffect = "The user application might indefinitely wait for the connection to be ready and therefore cause system delay."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_StateCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
      ScoreReq.FailureMode ConnectionErrorDoesNotTriggerStateUpdateToStopped {
@@ -475,7 +475,7 @@ section "IClientConnection StateCallback" {
          failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_StateCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
      ScoreReq.FailureMode SuccessfulRestartDoesNotTriggerStateUpdateToReady {
@@ -484,7 +484,7 @@ section "IClientConnection StateCallback" {
          failureeffect = "The user application might indefinitely wait for the connection to be ready and therefore cause system delay."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_StateCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
      ScoreReq.FailureMode ConnectionErrorDuringRestartDoesNotTriggerStateUpdateToStopped {
@@ -493,7 +493,7 @@ section "IClientConnection StateCallback" {
          failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
          version = 1
          safety = ScoreReq.Asil.B
-         // interface = [message_passing_api.score_message_passing_StateCallback]
+         interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
      }
 
     ScoreReq.FailureMode SuccessfulStopDoesNotTriggerStateUpdateToStopped {
@@ -502,7 +502,7 @@ section "IClientConnection StateCallback" {
         failureeffect = "The user application might assume that the connection is still valid and send data, causing data loss or unnecessary resend attempts."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_StateCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
     }
 
     ScoreReq.FailureMode StateCallbackIsInvokedOutOfSequence {
@@ -511,7 +511,7 @@ section "IClientConnection StateCallback" {
         failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_StateCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_StateCallback_operator_call]
     }
 
 }
@@ -529,7 +529,7 @@ section "IClientConnection NotifyCallback" {
         failureeffect = "The user application will not be able to react on an incoming notification leading to degraded system functionality and data loss."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_NotifyCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_NotifyCallback_operator_call]
      }
 
      ScoreReq.FailureMode NotifyCallbackReceivesWrongMessageContent {
@@ -538,7 +538,7 @@ section "IClientConnection NotifyCallback" {
         failureeffect = "The application might react to a notification with a callback implementation that does not fit this reply, causing degraded system functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_NotifyCallback]
+        interface = [message_passing_api.score_message_passing_IClientConnection_NotifyCallback_operator_call]
      }
 
       ScoreReq.FailureMode NotifyCallbackIsInvokedOutOfSequence {
@@ -547,7 +547,7 @@ section "IClientConnection NotifyCallback" {
           failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
           version = 1
           safety = ScoreReq.Asil.B
-          // interface = [message_passing_api.score_message_passing_NotifyCallback]
+          interface = [message_passing_api.score_message_passing_IClientConnection_NotifyCallback_operator_call]
       }
 }
 
@@ -725,8 +725,7 @@ section "User provided errors handled" {
         failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
         version = 1
         safety = ScoreReq.Asil.B
-        interface = [message_passing_api.score_message_passing_IConnectionHandler_OnMessageSent, message_passing_api.score_message_passing_IConnectionHandler_OnMessageSentWithReply]
-        // interface = [message_passing_api.score_message_passing_MessageCallback]
+        interface = [message_passing_api.score_message_passing_IConnectionHandler_OnMessageSent, message_passing_api.score_message_passing_IConnectionHandler_OnMessageSentWithReply, message_passing_api.score_message_passing_MessageCallback_operator_call]
     }
 }
 
@@ -760,7 +759,7 @@ section "ConnectCallback" {
         failureeffect = "The intended IConnectionHandler instance will not be considered for this connection and therefore not all functionalities will be available."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+        interface = [message_passing_api.score_message_passing_ConnectCallback_operator_call]
     }
 
     ScoreReq.FailureMode UserErrorIsNotHandled {
@@ -769,7 +768,7 @@ section "ConnectCallback" {
         failureeffect = "Instead of handling the error directly a potential error might not be detected and the systems runs in a potential invalid state."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+        interface = [message_passing_api.score_message_passing_ConnectCallback_operator_call]
     }
 
     ScoreReq.FailureMode ConnectCallbackIsNotInvoked {
@@ -778,7 +777,7 @@ section "ConnectCallback" {
         failureeffect = "The user application will not have the chance to react on the new connection, e.g. register an IConnectionHandler instance, which will lead to a loss of functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+        interface = [message_passing_api.score_message_passing_ConnectCallback_operator_call]
     }
 
     ScoreReq.FailureMode ConnectCallbackIsInvokedOutOfSequence {
@@ -787,7 +786,7 @@ section "ConnectCallback" {
         failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_ConnectCallback]
+        interface = [message_passing_api.score_message_passing_ConnectCallback_operator_call]
     }
 
 }
@@ -804,7 +803,7 @@ section "DisconnectCallback" {
         failureeffect = "The server application will not be able to react on the disconnect event, which leads to a loss of functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+        interface = [message_passing_api.score_message_passing_DisconnectCallback_operator_call]
     }
 
     ScoreReq.FailureMode DisconnectCallbackInvokedAlthoughConnectionHandlerRegistered {
@@ -813,7 +812,7 @@ section "DisconnectCallback" {
         failureeffect = "The user might not have registered a DisconnectCallback and therefore the default callback is invoked."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+        interface = [message_passing_api.score_message_passing_DisconnectCallback_operator_call]
     }
 
     ScoreReq.FailureMode DisconnectCallbackIsInvokedOutOfSequence {
@@ -822,7 +821,7 @@ section "DisconnectCallback" {
         failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_DisconnectCallback]
+        interface = [message_passing_api.score_message_passing_DisconnectCallback_operator_call]
     }
 
 }
@@ -839,7 +838,7 @@ section "MessageCallback" {
         failureeffect = "The server application will not be able to react on the incoming message, which leads to a loss of data and functionality."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_MessageCallback]
+        interface = [message_passing_api.score_message_passing_MessageCallback_operator_call]
     }
 
     ScoreReq.FailureMode MessageCallbackInvokedAlthoughConnectionHandlerRegistered {
@@ -848,7 +847,7 @@ section "MessageCallback" {
         failureeffect = "The user might not have registered a MessageCallback and therefore the default callback is invoked."
         version = 1
         safety = ScoreReq.Asil.B
-        // interface = [message_passing_api.score_message_passing_MessageCallback]
+        interface = [message_passing_api.score_message_passing_MessageCallback_operator_call]
     }
 
     ScoreReq.FailureMode MessageCallbackIsInvokedOutOfSequence {
@@ -857,6 +856,6 @@ section "MessageCallback" {
           failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
           version = 1
           safety = ScoreReq.Asil.B
-          // interface = [message_passing_api.score_message_passing_MessageCallback]
+          interface = [message_passing_api.score_message_passing_MessageCallback_operator_call]
     }
 }
