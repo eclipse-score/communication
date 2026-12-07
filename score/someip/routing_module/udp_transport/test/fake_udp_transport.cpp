@@ -135,8 +135,7 @@ FakeUdpTransport& FakeUdpTransport::Active() noexcept
 
 }  // namespace score::someip::routing_module::test
 
-extern "C" int someip_transport_open_udp_socket(const unsigned short port,
-                                                 someip_transport_socket** const socket)
+extern "C" int someip_transport_open_udp_socket(const unsigned short port, someip_transport_socket** const socket)
 {
     if (port == 0U)
     {

@@ -540,9 +540,9 @@ TEST_F(LinuxTransportTest, ReleasesContextWhenSendmsgFails)
                                            0U};
     send_error = ENOBUFS;
 
-    EXPECT_EQ(someip_transport_send_datagram(
-                  socket, kDestinationIp.data(), 30599U, kHeader.data(), nullptr, 0U, &context),
-              ENOBUFS);
+    EXPECT_EQ(
+        someip_transport_send_datagram(socket, kDestinationIp.data(), 30599U, kHeader.data(), nullptr, 0U, &context),
+        ENOBUFS);
     EXPECT_EQ(send_calls, 1U);
     EXPECT_EQ(release_count, 1U);
 }

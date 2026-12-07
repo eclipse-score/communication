@@ -106,7 +106,8 @@ class RxDropRecorder final : public score::mw::log::Recorder
     }
 
     score::cpp::optional<score::mw::log::SlotHandle> StartRecord(
-        const std::string_view context_id, const score::mw::log::LogLevel log_level) noexcept override
+        const std::string_view context_id,
+        const score::mw::log::LogLevel log_level) noexcept override
     {
         RecordState& record = CurrentRecord();
         record = RecordState{};
@@ -147,8 +148,7 @@ class RxDropRecorder final : public score::mw::log::Recorder
     void Log(const score::mw::log::SlotHandle& handle, const std::uint64_t value) noexcept override
     {
         const RecordState& record = CurrentRecord();
-        if (!record.active || !record.is_rx_drop || !capturing_.load(std::memory_order_acquire) ||
-            (handle != Handle()))
+        if (!record.active || !record.is_rx_drop || !capturing_.load(std::memory_order_acquire) || (handle != Handle()))
         {
             return;
         }

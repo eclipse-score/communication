@@ -27,7 +27,7 @@ class FakeUdpTransport final
     struct Datagram
     {
         unsigned short local_port;
-      const void* socket;
+        const void* socket;
         std::array<unsigned char, 4U> destination_ip;
         unsigned short destination_port;
         std::array<unsigned char, 16U> header;
@@ -53,7 +53,7 @@ class FakeUdpTransport final
     [[nodiscard]] static FakeUdpTransport& Active() noexcept;
 
     int Send(unsigned short local_port,
-         const void* socket,
+             const void* socket,
              const unsigned char* destination_ip,
              unsigned short destination_port,
              const unsigned char* header,
