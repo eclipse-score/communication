@@ -12,6 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
+:orphan:
+
 SOME/IP
 =======
 
@@ -29,8 +31,5 @@ It consists of:
 
 The element is in ``development`` maturity, integrity level QM.
 
-.. toctree::
-   :hidden:
-
-   self
-   docs/sphinx/someip_index/index
+See :doc:`score/someip/doc/index` for the full overview and
+:doc:`docs/sphinx/someip_index/index` for the dependable element documentation.

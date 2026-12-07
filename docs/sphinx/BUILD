@@ -85,6 +85,7 @@ sphinx_module(
         "//score/message_passing/dependability:dependable_element_message_passing_rst",
         "//score/memory/shared/dependability:dependable_element_memory_shared_rst",
         "//score/someip/dependability:someip_rst",
+        "//score/someip/doc:someip_doc_rst",
         "//:contributing_md",
         "//score/mw/com:readme_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
