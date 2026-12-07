@@ -35,11 +35,12 @@ the static and implemented structures must stay consistent, not merely render.
 
 ## Current Decomposition and Boundaries
 
-Formal unit views still describe the pre-multiserver behavior and ownership.
-The intentional drift is tracked by
+Client blocking and QNX channel/worker/queue unit views now describe the
+multiserver source. Their synchronization and check evidence is recorded in
 [client blocking design](issues/architecture-client-blocking-call-design.md),
 [dispatch/channel/queue design](issues/architecture-dispatch-channel-command-queue-design.md)
-and [callback requirements](issues/requirements-multiserver-callback-sequencing.md).
+while [callback requirements](issues/requirements-multiserver-callback-sequencing.md)
+and the safety argument remain separate work.
 The existing SEooC decomposition and documentation workflow are retained.
 
 `dependable_element_message_passing` contains `component_message_passing`, which
@@ -147,7 +148,8 @@ adds selected ownership and resource-manager adapter class views, separate
 caller-side runner lifecycle and background-dispatch activities, native
 connection callbacks, client registration/removal and pulse dispatch,
 transport behavior, command/timer processing, and owner cleanup.
-`DispatchThreadRunner` and `TimedCommandQueue` remain implementation classes,
+`DispatchChannel`, `DispatchThreadRunner`, `BlockingCallLimiter`,
+`TimedCommandQueueDriver` and `TimedCommandQueue` remain implementation classes,
 not new architectural units. The [engine behavior guide](qnx-dispatch-engine.md)
 routes buffer-ownership, endpoint/pulse, native adapter and callback questions
 to owning code. The operation/context inventory covers both paths descriptively;

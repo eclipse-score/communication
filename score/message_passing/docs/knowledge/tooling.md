@@ -75,6 +75,11 @@ cache paths or commit generated rendering output.
 
 ## C++ Type Representation
 
+The current class parser also has an
+[ordinary method ref-qualifier gap](issues/tooling-class-method-ref-qualifiers.md).
+Preserve source lvalue constraints in selected-view notes/prose; do not alter
+C++ declarations or use mock-method syntax to make ordinary methods parse.
+
 Preserve implementation constness rather than changing declarations to satisfy
 a checker. [The unit-design type record](issues/tooling-client-connection-unit-design-types.md#parameter-constness-and-pointer-qualifiers)
 explains lint-required parameter constness, known pointer-qualifier limitations,

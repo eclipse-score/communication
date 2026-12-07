@@ -61,7 +61,7 @@ memory resource through the supplied server reference to construct:
   outgoing FIFO.
 
 These are outgoing buffers, distinct from the native receive workspace in
-the engine's server dispatch context. The shared FIFO can contain the single
+each engine server runner's dispatch context. The shared FIFO can contain the single
 reply element and queued notification elements. The notification pool never
 contains the reply element; free and queued notification membership are
 disjoint and use the same intrusive hook.
@@ -154,6 +154,11 @@ The engine's current ``io_write`` discards this boolean before acknowledging
 the native write, so false is not an implemented connection-drop mechanism.
 An application request callback returning success is also distinct from
 calling ``Reply``.
+
+``ProcessInput`` adds no pending-request admission flag or callback-execution
+mutex. The ordinary client's single pending reply slot is a correlation
+discipline, not a general server-side sequencing or native-peer enforcement
+mechanism.
 
 The payload is not copied into a server-owned incoming queue. This class
 stores ``max_request_size_`` from ``max_send_size`` but does not use it to
@@ -249,9 +254,12 @@ event. The two names must not be interpreted as the same control path.
 Execution Context and Resource Bounds
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``IServer`` specifies unspecified callback threads with serialization for one
-session. The ordinary engine path shown here uses its server worker; that
-implementation path does not strengthen the public thread contract.
+``IServer`` specifies unspecified callback threads and serialization only for
+single-worker servers. A multiworker server provides no general sequencing
+guarantee, including callbacks for one session. The engine path uses a worker
+from its shared server pool and releases the server-wide attribute lock
+around message input callbacks; open admission still runs under that lock.
+This context is not a general concurrent reply/notification or lifetime proof.
 
 .. list-table:: Context and Storage Boundaries
    :header-rows: 1

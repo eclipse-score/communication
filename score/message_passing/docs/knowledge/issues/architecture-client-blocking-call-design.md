@@ -13,17 +13,18 @@
 
 # Synchronize the Client Blocking-Call Design
 
-Status: open
+Status: resolved
 Area: architecture
 Scope: ClientConnection blocking admission, engine context and permit lifetime; tooling 3.1.0
 Owner: unassigned; architecture review required
-Evidence checked: 2026-12-04; source inspection and common/native client tests
+Evidence checked: 2026-12-07; source/design comparison, unit/render and published-HTML checks
+Resolution: 2026-12-07; synchronized client blocking artifacts in this documentation commit
 
 ## Finding
 
 The [client unit design](../../../dependability/software_unit_design/client_connection.rst)
 and its [blocking-send activity](../../../dependability/software_unit_design/client_connection_send_wait_reply_activity.puml)
-still describe callback-context rejection with `EAGAIN`. The current
+described callback-context rejection with `EAGAIN` at code-first integration. The current
 [facade](../../../client_connection.cpp) first calls
 `ISharedResourceEngine::TryBeginBlockingCall`, propagates refusal, then delegates
 to the unchanged `ClientSendQueue::SendWaitReply`.
@@ -61,7 +62,22 @@ QNX policy or the Linux tests.
   The tooling 3.1.0 client-unit build completed with the 12 known field-type
   representation findings; it did not compare this activity's behavior to C++.
 
-## Next Check
+## Resolution
+
+The unit prose, blocking activity, selected class note and operation/context
+inventory now describe backend admission before helper validation, retained
+engine ownership and same-caller release after helper completion. Internal
+API declarations and platform success/refusal sequences cover the three
+new context/permission methods.
+
+The owning client unit and render targets build. Its existing 12 field-type
+representation findings remain tracked separately. The explicit client HTML
+test passed, validating the 21 published diagrams and their navigation.
+Engine and server HTML checks also passed; the architectural check retains
+only the seven inherited findings after adding real method coverage.
+Runtime code and the recorded 2026-12-04 behavior are unchanged.
+
+## Retained Check Procedure
 
 Synchronize the selected class/operation inventory, blocking-send activity,
 client prose and relevant internal API/context descriptions. Preserve admission

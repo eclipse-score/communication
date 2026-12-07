@@ -244,9 +244,23 @@ Sending and Waiting for a Reply
 .. uml:: client_connection_send_wait_reply_activity.puml
   :caption: Queue helper: :ref:`client-send-queue-send-wait-reply`.
 
-The facade rejects callback context with ``EAGAIN`` before delegating to the
-current queue-backed implementation. A future native transaction path remains
-separate from this dispatch.
+The facade first calls ``engine_->TryBeginBlockingCall`` and returns a refusal
+error before invoking the queue helper. On QNX, admission uses the calling
+worker's engine, even when the outgoing connection belongs to another engine.
+A client worker is refused with ``EDEADLK``. A server pool of N workers permits
+at most N-1 tracked blocking calls; exhaustion also returns ``EDEADLK``.
+A caller outside an engine worker is allowed without taking a server permit.
+The Unix Domain backend instead refuses its own shared worker and has no
+server-pool permit to release. Callback kind alone is not a universal thread
+classifier or a general deadlock-freedom argument.
+
+Only successful admission constructs the file-local ``BlockingCallScope``.
+It retains a shared engine reference, delegates to
+``ClientSendQueue::SendWaitReply``, and calls ``EndBlockingCall`` on the same
+caller when the scope ends. Release follows helper completion on success and
+on validation, transport, reply or cancellation errors; refusal has no release.
+This scope does not replace the lifetime helper's descriptor-retirement fence.
+A future native transaction path remains separate from this dispatch.
 
 .. _client-send-queue-send-wait-reply:
 
@@ -256,10 +270,9 @@ Queue Reply Wait
 .. uml:: client_send_queue_send_wait_reply_activity.puml
   :caption: Admission: :ref:`client-connection-queue-admission`; rearming: :ref:`client-connection-queue-arming`; operation lifetime: :ref:`client-connection-lifetime-operation`.
 
-``SendWaitReply`` first rejects engine callback context with ``EAGAIN``. It then
-delegates to ``ClientSendQueue::SendWaitReply``. Size and readiness checks
-follow, so that callback-context rejection takes
-precedence over ``EMSGSIZE`` or ``EINVAL``. The method creates a local result,
+The facade's blocking-admission decision precedes this helper's size and
+readiness checks, so a backend refusal takes precedence over ``EMSGSIZE`` or
+``EINVAL``. The queue helper creates a local result,
 ``NonAllocatingFuture``, and completion callback, then takes ``lifetime_.mutex_``.
 It rechecks readiness and the stop reason under that mutex and registers an
 active operation before attempting queued or direct admission.
@@ -736,9 +749,12 @@ and all direct send paths release it for transport. Descriptor closure and
 reply callbacks also run outside this mutex. Admission and stop-reason selection
 share the mutex; atomic state observations remain independent of that compound
 admission transaction. :ref:`client-connection-send-retirement` describes the
-counter, slot owner, and finalization boundary. ``SendWaitReply`` uses the same mutex and
-``reply_condition_`` with ``NonAllocatingFuture``; it rejects invocation from the
-engine callback thread with ``EAGAIN`` rather than blocking that thread.
+counter, slot owner, and finalization boundary.
+``ClientSendQueue::SendWaitReply`` uses that mutex and ``reply_condition_``
+with ``NonAllocatingFuture``. The facade's granted blocking scope remains live
+until this helper finishes and its operation lease is released. Backend
+admission and permit release are distinct from the send mutex and descriptor
+retirement; neither supplies arbitrary callback serialization.
 
 ``CallbackContext`` keeps the state needed during stopped-state callback
 invocation alive even if that callback destroys ``ClientConnection``.
@@ -819,7 +835,9 @@ coverage percentage.
    * - ``SendWithCallback``
      - :ref:`client-connection-send-with-callback`: request admission and callback storage.
    * - ``SendWaitReply``
-     - :ref:`client-connection-send-wait-reply`: callback-thread rejection, request admission, completion wait/copy.
+     - :ref:`client-connection-send-wait-reply`: backend permission, scoped release, helper request admission and completion.
+   * - File-local ``BlockingCallScope`` / ``~BlockingCallScope``
+     - Retain shared engine ownership only after successful permission; release through ``EndBlockingCall`` after delegation on the same caller.
    * - ``ClientSendQueue::TryQueue``
      - :ref:`client-connection-queue-admission`: free-pool reservation, FIFO admission, and guarded scheduling attempt.
    * - ``ClientSendQueue::ArmIfNeeded``
@@ -831,7 +849,7 @@ coverage percentage.
    * - ``ProcessInputEvent``
      - :ref:`client-connection-input-processing`: receive classification and reply/notification dispatch.
    * - ``IsInCallback``
-     - Delegate to ``engine_->IsOnCallbackThread()``; this helper does not create a thread or change connection state.
+     - Delegate to ``engine_->IsOnClientCallbackThread()`` for cleanup and registration dispatch; this is not blocking admission.
    * - ``GetState``
      - Return one atomic ``state_`` load; no engine work or explicit mutex acquisition.
    * - ``GetStopReason``
@@ -841,7 +859,7 @@ coverage percentage.
    * - ``ClientSendQueue`` / ``~ClientSendQueue``
      - Allocate and reserve combined storage during construction; clear free-list membership during destruction.
    * - ``ClientSendQueue::Send`` / ``SendWithCallback`` / ``SendWaitReply``
-     - Execute the three send views after facade validation of callback context for the blocking API.
+     - Execute the three send views after facade backend permission for the blocking API.
    * - ``ClientSendQueue::HandleReply`` / ``Drain`` / ``CancelPending``
      - Lock privately for reply transfer, scheduled draining, or cancellation; transport and user callback invocation release that lock.
    * - ``ClientConnectionLifetime`` / ``InstallDescriptor``
@@ -891,7 +909,7 @@ Execution Context and Lock Boundaries
 
 API methods execute in their calling thread. Engine-scheduled command and
 endpoint delivery are engine-owned boundaries; the common interface exposes
-``IsOnCallbackThread`` rather than establishing a universal thread guarantee.
+``IsOnClientCallbackThread`` rather than establishing a universal thread guarantee.
 The contexts below describe local invocation and locks acquired by this code,
 not every lock or frame inherited through a reentrant caller.
 
@@ -908,7 +926,7 @@ not every lock or frame inherited through a reentrant caller.
    * - State ``kStopping``
      - In the winning API stop or failure path before cleanup dispatch; non-stopped publication takes no local finalizer mutex.
    * - State ``kStopped``
-     - Shared finalization asserts callback context. With a callback, publication and invocation hold a locally retained context's recursive mutex; ``lifetime_.mutex_`` is released first.
+     - Shared finalization asserts the engine's client-callback context. With a callback, publication and invocation hold a locally retained context's recursive mutex; ``lifetime_.mutex_`` is released first.
    * - Successful reply callback
      - Input delivery after queue progress, outside ``lifetime_.mutex_``; a new request may already occupy the slot.
    * - Queued-request error callback

@@ -13,17 +13,18 @@
 
 # Synchronize Dispatch-Channel and Command-Queue Ownership
 
-Status: open
+Status: resolved
 Area: architecture
 Scope: engine configuration, channel/runner ownership, command cleanup and unit views; tooling 3.1.0
 Owner: unassigned; architecture review required
-Evidence checked: 2026-12-04; source inspection and native QNX execution
+Evidence checked: 2026-12-07; source/design comparison, parser/render and published-HTML checks
+Resolution: 2026-12-07; synchronized channel/worker/queue artifacts in this documentation commit
 
 ## Finding
 
 The [engine unit design](../../../dependability/software_unit_design/qnx_dispatch_engine.rst),
 its [ownership view](../../../dependability/software_unit_design/qnx_dispatch_engine_class_diagram.puml),
-and runner/lifecycle/cleanup activities still model two runners that each
+and runner/lifecycle/cleanup activities modeled two runners that each
 own a dispatch handle and side connection. The code-first integration instead
 separates [DispatchChannel ownership](../../../qnx_dispatch/dispatch_thread_runner.h)
 from individual worker contexts.
@@ -43,8 +44,8 @@ The [library split](../../../BUILD) retains client helpers in the client
 library, the driver in the timed-queue library, and the platform-independent
 blocking limiter in common headers. These helpers are not new SEooC units.
 
-Formal engine construction, selected class views, activities and relevant
-server-unit context descriptions have not yet been synchronized. Configuration
+At code-first integration, formal engine construction, selected class views,
+activities and server-unit context descriptions were not synchronized. Configuration
 views must distinguish QNX optional roles from the Unix Domain shared worker
 and must not invent guarantees for unsupported disabled-role calls.
 
@@ -63,7 +64,25 @@ and must not invent guarantees for unsupported disabled-role calls.
   the 74-case native aggregate and its limits. Listener stopping is still
   tracked independently by [quiescence review](functionality-qnx-server-stop-quiescence.md).
 
-## Next Check
+## Resolution
+
+The ownership view now separates channels, worker contexts, caller-owned
+blocking capacity, queue-driver synchronization and stored registered-event
+handles. Lifecycle, runner, dispatch, command, cleanup and endpoint views
+match those source boundaries. A new blocking-admission activity covers
+foreign callers, client-worker refusal, caller-engine N-1 admission and release.
+Construction/public API and server prose distinguish QNX optional resources,
+Unix Domain's shared worker and single-worker-only callback serialization.
+
+All owning unit/parser/render targets build. Explicit client, engine and
+server HTML checks passed, including the engine's 12 views and new anchors.
+The seven inherited architectural findings and 12 known client field-type
+findings remain visible; host QNX implementation comparison is still skipped.
+The [ordinary method ref-qualifier parser gap](tooling-class-method-ref-qualifiers.md)
+is separate: source constraints are retained in class notes/prose without
+changing C++. Requirements and safety analysis remain separate open debt.
+
+## Retained Check Procedure
 
 Update the owning prose, selected class inventories, public construction
 model and lifecycle/dispatch/command/cleanup activities. Represent separate

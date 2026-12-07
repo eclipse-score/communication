@@ -72,6 +72,9 @@ end note
 note right of SharedEngine
     Injected client-side engine abstraction.
     Connection retains shared engine ownership.
+    Blocking admission is backend-owned, not an IsInCallback decision.
+    A granted call's file-local scope retains another shared reference
+    until helper completion and EndBlockingCall on the caller.
 end note
 
 note bottom of SendCommand

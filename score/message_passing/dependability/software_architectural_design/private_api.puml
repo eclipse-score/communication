@@ -15,6 +15,9 @@
 namespace dependable_element_message_passing {
     namespace component_message_passing {
         interface "ISharedResourceEngine" as ISharedResourceEngine <<interface>> {
+            {abstract} IsOnClientCallbackThread(): bool
+            {abstract} TryBeginBlockingCall(): expected_blank<Error>
+            {abstract} EndBlockingCall(): void
             {abstract} TryOpenClientConnection(identifier): fd
             {abstract} CloseClientConnection(client_fd): void
             {abstract} SendProtocolMessage(fd, code, message): expected_blank<Error>

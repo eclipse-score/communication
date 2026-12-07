@@ -25,6 +25,12 @@ evidence and review limits; it is not a requirement-coverage lock or acceptance.
 
 ## Test Boundaries and Recorded Runs
 
+The 2026-12-07 blocking-design synchronization changed no runtime code.
+The owning unit/render targets and explicit client HTML test passed, retaining
+all 21 views and navigation. The [blocking-design record](issues/architecture-client-blocking-call-design.md)
+owns this resolution; the 12 class-field representation findings and the
+historical runtime/qualification limits below remain separate.
+
 [Facade tests](../../client_connection_test.cpp) exercise the connection through
 `SharedResourceEngineMock`, not a native transport. The pilot reported 58 facade
 cases and separate [lifetime](../../client_connection_lifetime_test.cpp) and

@@ -16,11 +16,12 @@ title QnxDispatchEngine - command scheduling and timer dispatch
 
 start
 if (Entry is EnqueueCommand?) then (yes)
-    :RegisterTimedEntry()\nassign entry deadline, owner and moved callback;
+    :Delegate to command_queue_.Enqueue();
+    :Raw queue RegisterTimedEntry()\nassign entry deadline, owner and moved callback;
     :Lock the queue mutex;
     :Insert before the first strictly later deadline\nor at the end if none exists;
     :Unlock the queue mutex;
-    :WakeUpTimerQueue()\nsend kTimerPulseCode to the client side channel\nMsgSendPulse result is unchecked;
+    :Driver invokes WakeUpCommandQueue()\nsend kTimerPulseCode to the client channel's side connection\nMsgSendPulse result is unchecked;
     :Return to the submitting caller;
     stop
 else (timer pulse)
@@ -28,13 +29,14 @@ else (timer pulse)
 endif
 
 :Snapshot now = Clock::now();
-:ProcessQueue(now)\nlock the queue mutex;
+:Driver invokes raw queue ProcessQueue(now)\nlock the queue mutex;
 while (Queue is non-empty?) is (yes)
     :Read the front entry deadline;
     if (Deadline is later than now?) then (yes)
-        :Unlock and return that deadline as then;
-        :Compute nanoseconds(then - Clock::now()) + 1;
-        :Set a one-shot timer using that value cast to uint64_t\nTimerSettime result is unchecked;
+        :Unlock and return that deadline as then to the driver;
+        :Driver returns optional wait = then - Clock::now();
+        :Engine converts nanoseconds(wait).count() to uint64_t,\nthen adds 1 using unsigned arithmetic;
+        :Set a one-shot timer using that value\nTimerSettime result is unchecked;
         stop
     else (due)
         :Unlink the entry and move its callback to a local;
@@ -44,12 +46,13 @@ while (Queue is non-empty?) is (yes)
     :Destroy the local callback and its captures;
     :Relock the queue mutex;
 endwhile (no)
-:Unlock and return TimePoint{};
+:Unlock and return TimePoint{} to the driver;
+:Driver returns an empty optional;
 :Return without rearming or disarming the timer;
 stop
 
 legend
-    TimedCommandQueue::ProcessQueue is expanded in the pulse path.
+    TimedCommandQueueDriver wraps the expanded raw-queue processing.
     Equal deadlines retain insertion order; TimePoint{} denotes immediate work.
     A callback can requeue its unlinked entry while the mutex is released.
     The view records the timer arithmetic, not a latency or deadline guarantee.

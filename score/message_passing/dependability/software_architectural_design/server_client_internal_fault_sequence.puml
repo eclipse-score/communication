@@ -36,6 +36,8 @@ title Server <-> Client Sequence Diagram: Library-Internal Fault Handling
 
 actor ExternalClient
 participant client_connection
+participant unix_domain_engine
+participant qnx_dispatch_engine
 participant unix_domain_server
 participant qnx_dispatch_server
 actor ExternalServer
@@ -86,8 +88,15 @@ note over client_connection : Invokes notify_callback(message)
 activate ExternalClient
 ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
 note left : Called from within notify_callback
-note over client_connection : Detected callback-context re-entrancy;\nreturns score::os::Error (safely fails; no deadlock)
+alt Unix Domain client worker
+  client_connection -> unix_domain_engine : TryBeginBlockingCall()
+  unix_domain_engine --> client_connection : EDEADLK
+else QNX client worker
+  client_connection -> qnx_dispatch_engine : TryBeginBlockingCall()
+  qnx_dispatch_engine --> client_connection : EDEADLK
+end
+note over client_connection : Backend refuses this worker context before transport.\nNo granted-call scope is created and EndBlockingCall is not called.
 deactivate ExternalClient
-note left : Per client-server.md: "it is not allowed to call any\nblocking operation of the Message Passing library\nduring the execution of a Client Connection callback\n... the library provides the guarantee that such a\ncall will safely fail." Non-blocking calls (Send,\nSendWithCallback, Stop) remain allowed from callbacks.
+note left : Rejection depends on the backend's calling-thread policy,\nnot callback kind alone. QNX also refuses exhausted caller-server\npools. This is not a guarantee against arbitrary dependency deadlocks.\nOther send/stop paths keep their own contracts.
 
 @enduml

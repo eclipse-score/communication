@@ -67,7 +67,7 @@ separately from whether the OS accepts an arm request.
 `TimedCommandQueueDriver` wraps the unchanged raw queue with wakeup,
 owner-resource removal and cleanup-future synchronization for both backends.
 An engine null-owner cleanup is still a no-op, unlike raw-queue null-key cleanup.
-Formal views remain tracked by
+The synchronized formal views and their check evidence are recorded in
 [channel/queue design debt](issues/architecture-dispatch-channel-command-queue-design.md)
 and [client blocking design debt](issues/architecture-client-blocking-call-design.md).
 

@@ -100,6 +100,20 @@ were not run in this code-integration stage.
 
 ### Existing Entry Points and Analysis Limits
 
+On 2026-12-07, all owning client/engine/server unit and render targets built.
+The three explicit HTML integrity tests executed and passed, checking the
+published 21 client, 12 engine and nine server views and caption navigation.
+The new engine blocking activity and construction anchor are covered.
+Architecture validation retains seven inherited findings; client class
+comparison retains the 12 known representation differences, and host QNX
+implementation validation is still skipped.
+
+The source-grounded [engine artifact update](issues/architecture-dispatch-channel-command-queue-design.md)
+and [client blocking update](issues/architecture-client-blocking-call-design.md)
+are resolved. The [ref-qualifier parser gap](issues/tooling-class-method-ref-qualifiers.md),
+callback requirements, safety analysis and independent runtime qualification
+remain separate. Runtime suites were not rerun for these documentation-only changes.
+
 ```sh
 bazel build //score/message_passing:qnx_dispatch_engine //score/message_passing/dependability/software_unit_design:qnx_dispatch_engine_render
 bazel test //score/message_passing/dependability/software_unit_design:qnx_dispatch_engine_html_test

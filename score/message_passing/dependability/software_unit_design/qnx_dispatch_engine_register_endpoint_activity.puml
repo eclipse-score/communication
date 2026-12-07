@@ -15,7 +15,7 @@
 title QnxDispatchEngine - client endpoint registration
 
 start
-:Enter RegisterPosixEndpoint(endpoint)\nAssert IsOnCallbackThread();
+:Enter RegisterPosixEndpoint(endpoint)\nAssert IsOnClientCallbackThread();
 :Grow the client receive buffer if needed\nto endpoint.max_receive_size + 1;
 :Append the borrowed endpoint to posix_endpoint_list_;
 :Find the first poll slot whose endpoint is nullptr;
@@ -42,6 +42,7 @@ while (Another event pair?) is (yes)
     else (registered)
         :Continue without an error log;
     endif
+    :Store the event as returned by registration\nand whether this attempt succeeded in the poll slot;
 endwhile (no)
 :MsgSend the request containing both events to endpoint.fd;
 if (MsgSend fails?) then (yes)
@@ -53,7 +54,7 @@ endif
 stop
 
 legend
-    The context assertion accepts either engine worker, not arbitrary callers.
+    The context assertion accepts this engine's client worker only.
     Registration does not reschedule itself or close the descriptor.
     The engine borrows endpoint storage and owns only list/slot membership.
     Event-registration failures are logged, but both events and MsgSend

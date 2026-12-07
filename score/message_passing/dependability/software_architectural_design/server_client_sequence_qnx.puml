@@ -67,6 +67,8 @@ note left of client_connection : State: **kStarting**
 loop until server is available
   client_connection -> qnx_dispatch_engine : TryOpenClientConnection(identifier)
 end
+client_connection -> qnx_dispatch_engine : IsOnClientCallbackThread()
+qnx_dispatch_engine --> client_connection : true for this asynchronous client-worker path
 client_connection -> qnx_dispatch_engine : RegisterPosixEndpoint(endpoint)
 note over qnx_dispatch_engine, qnx_dispatch_server : The resource manager connect handler runs on the engine thread:\nQnxDispatchServer creates its own ServerConnection, using the\nengine directly - not the abstract ISharedResourceEngine.
 qnx_dispatch_server -> qnx_dispatch_engine : AttachConnection(connection)
@@ -93,11 +95,16 @@ note over qnx_dispatch_server : Invokes MessageCallback(connection, message)\nor
 ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
 note left : **Blocking** — caller\nwaits until reply arrives
 activate client_connection
+client_connection -> qnx_dispatch_engine : TryBeginBlockingCall()
+qnx_dispatch_engine --> client_connection : permission for this external caller
+note over client_connection : Granted-call scope retains shared engine ownership.\nWorker callers use their source engine's role and N-1 limit;\nrefusal returns before queue/helper validation or transport.
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
 ExternalServer -> qnx_dispatch_server : Reply(reply)
 note over ExternalServer : Reply is triggered from\nthe reply_callback
 note over qnx_dispatch_server : Sends the reply through the resource manager
+note over client_connection : Client-worker input completes the helper's reply wait.
+client_connection -> qnx_dispatch_engine : EndBlockingCall()
 client_connection --> ExternalClient : (return reply span)
 deactivate client_connection
 
