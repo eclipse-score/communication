@@ -12,6 +12,8 @@
  ********************************************************************************/
 
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
+#include "score/someip/routing_module/lola_configuration/app_configuration_protocol.h"
+#include "score/someip/routing_module/lola_configuration/lola_configuration.h"
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
 
 #include "score/filesystem/path.h"
@@ -23,8 +25,12 @@
 #include <score/bit.hpp>
 
 #include <arpa/inet.h>
+#include <spawn.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+#include <csignal>
 
 #include <algorithm>
 #include <array>
@@ -40,9 +46,13 @@
 #include <utility>
 #include <vector>
 
+// NOLINTNEXTLINE(readability-redundant-declaration): not declared by every C library.
+extern char** environ;
+
 namespace
 {
 namespace protocol = score::someip::routing_control_protocol;
+namespace routing = score::someip::routing_module;
 namespace com = score::mw::com;
 using score::someip::routing_module::EventSample;
 using namespace std::chrono_literals;
@@ -69,6 +79,107 @@ void SendCommand(score::message_passing::IClientConnection& connection, const pr
     Require(size.has_value(), "encoding routing command failed");
     Require(connection.Send(score::cpp::span<const std::uint8_t>{buffer.data(), size.value()}).has_value(),
             "sending routing command failed");
+}
+
+constexpr std::uint16_t kAppId{1U};
+constexpr std::uint16_t kUnknownAppId{0xFFFFU};
+
+/// Runs the SD daemon stand-in that answers application configuration requests, as a separate process.
+class SdConfigStub
+{
+  public:
+    SdConfigStub()
+    {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): posix_spawn takes non-const argument strings.
+        std::array<char*, 3U> arguments{const_cast<char*>(kPath), const_cast<char*>(kDeployment), nullptr};
+        Require(::posix_spawn(&pid_, kPath, nullptr, nullptr, arguments.data(), environ) == 0,
+                "starting SD config stub failed");
+    }
+    SdConfigStub(const SdConfigStub&) = delete;
+    SdConfigStub& operator=(const SdConfigStub&) = delete;
+    SdConfigStub(SdConfigStub&&) = delete;
+    SdConfigStub& operator=(SdConfigStub&&) = delete;
+    ~SdConfigStub()
+    {
+        static_cast<void>(::kill(pid_, SIGTERM));
+        static_cast<void>(::waitpid(pid_, nullptr, 0));
+    }
+
+  private:
+    static constexpr const char* kPath{"/opt/someip_routing/bin/sd_config_stub"};
+    static constexpr const char* kDeployment{"/opt/someip_routing/etc/someip_deployment.json"};
+    pid_t pid_{0};
+};
+
+/// Requests the service deployments of application app_id from the SD daemon, in as many replies as needed.
+routing::AppConfigurationReply RequestAppConfiguration(score::message_passing::IClientConnection& connection,
+                                                       const std::uint16_t app_id)
+{
+    routing::AppConfigurationReply result{};
+    do
+    {
+        std::array<std::uint8_t, routing::kAppConfigurationRequestSize> request{};
+        const auto first_index = static_cast<std::uint8_t>(result.deployments.size());
+        Require(routing::EncodeAppConfigurationRequest(routing::AppConfigurationRequest{app_id, first_index}, request)
+                    .has_value(),
+                "encoding configuration request failed");
+        std::array<std::uint8_t, routing::kMaxAppConfigurationReplySize> buffer{};
+        const auto reply = connection.SendWaitReply(request, buffer);
+        Require(reply.has_value(), "configuration request failed");
+        auto decoded = routing::DecodeAppConfigurationReply(reply.value());
+        Require(decoded.has_value(), "decoding configuration reply failed");
+        result.status = decoded.value().status;
+        result.app_id = decoded.value().app_id;
+        result.total_count = decoded.value().total_count;
+        if ((result.status != routing::AppConfigurationStatus::kOk) || decoded.value().deployments.empty())
+        {
+            break;
+        }
+        result.deployments.insert(
+            result.deployments.end(), decoded.value().deployments.cbegin(), decoded.value().deployments.cend());
+    } while (result.deployments.size() < result.total_count);
+    return result;
+}
+
+/// Application initialization: get the own service deployments from the SD daemon by application ID and merge their
+/// LoLa add-ons, before any proxy or skeleton is created.
+void ConfigureApplication(const std::string_view scenario)
+{
+    const SdConfigStub sd_daemon{};
+    score::message_passing::ClientFactory factory{};
+    const score::message_passing::ServiceProtocolConfig config{routing::kAppConfigurationServiceIdentifier,
+                                                               routing::kAppConfigurationRequestSize,
+                                                               routing::kMaxAppConfigurationReplySize,
+                                                               0U};
+    auto connection =
+        factory.Create(config, score::message_passing::IClientFactory::ClientConfig{0U, 0U, false, false, false});
+    Require(connection != nullptr, "creating configuration client failed");
+    connection->Start({}, {});
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while ((connection->GetState() != score::message_passing::IClientConnection::State::kReady) &&
+           (std::chrono::steady_clock::now() < deadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    Require(connection->GetState() == score::message_passing::IClientConnection::State::kReady,
+            "configuration client not ready");
+    if (scenario == "app-config")
+    {
+        Require(RequestAppConfiguration(*connection, kUnknownAppId).status ==
+                    routing::AppConfigurationStatus::kUnknownApplication,
+                "unknown application was not rejected");
+    }
+    const auto configuration = RequestAppConfiguration(*connection, kAppId);
+    Require(configuration.status == routing::AppConfigurationStatus::kOk, "application configuration rejected");
+    Require(configuration.deployments.size() == 2U, "application configuration incomplete");
+    routing::LolaConfigurationGuard guard{[](score::json::Any add_on) noexcept {
+        return routing::MergeIntoRuntime(std::move(add_on));
+    }};
+    for (const auto& deployment : configuration.deployments)
+    {
+        Require(routing::AddServiceDeployment(guard, deployment), "merging LoLa add-ons into the application failed");
+    }
+    connection->Stop();
 }
 
 class Subscriber
@@ -538,7 +649,8 @@ void RunTransmit(score::message_passing::IClientConnection& connection, const st
 void Run(const std::string_view scenario)
 {
     com::runtime::InitializeRuntime(
-        com::runtime::RuntimeConfiguration{score::filesystem::Path{"/opt/someip_routing/etc/mw_com_config.json"}});
+        com::runtime::RuntimeConfiguration{score::filesystem::Path{"/opt/someip_routing/etc/app_base_config.json"}});
+    ConfigureApplication(scenario);
     score::message_passing::ClientFactory factory{};
     const score::message_passing::ServiceProtocolConfig config{
         protocol::kServiceIdentifier, protocol::kMaxMessageSize, 0U, 0U};
@@ -736,7 +848,8 @@ int main(const int argc, char* argv[])
                     (scenario == "malformed") || (scenario == "oversized") || (scenario == "concatenated") ||
                     (scenario == "remove-subscription") || (scenario == "remove-service") ||
                     (scenario == "disconnect") || (scenario == "tx-basic") || (scenario == "tx-field") ||
-                    (scenario == "tx-lifecycle") || (scenario == "tx-rx") || (scenario == "tx-page-crossing"),
+                    (scenario == "tx-lifecycle") || (scenario == "tx-rx") || (scenario == "tx-page-crossing") ||
+                    (scenario == "app-config"),
                 "unknown routing scenario");
         Run(scenario);
         return 0;

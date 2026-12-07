@@ -34,6 +34,9 @@ from score.someip.test.routing_scenarios import (
     test_controller_disconnect_removes_routing_state as test_controller_disconnect_removes_routing_state,
 )
 from score.someip.test.routing_scenarios import (
+    test_application_requests_its_configuration as test_application_requests_its_configuration,
+)
+from score.someip.test.routing_scenarios import (
     test_malformed_notification_is_not_forwarded as test_malformed_notification_is_not_forwarded,
 )
 from score.someip.test.routing_scenarios import (
