@@ -1,0 +1,62 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml tx_handler_lifecycle_sequence
+
+participant RoutingManager
+participant RoutingBridge
+participant TxHandler
+participant UdpTransport
+participant GenericProxy
+participant GenericProxyEvent
+
+== Local service added ==
+RoutingManager -> RoutingBridge : AddLocalService(command)
+RoutingBridge -> TxHandler : AddLocalService(command)
+activate TxHandler
+TxHandler -> UdpTransport : someip_transport_open_udp_socket(local_port, &socket_handle)
+UdpTransport --> TxHandler : socket_handle
+TxHandler -> GenericProxy : StartFindService(handler, instance specifier)
+TxHandler --> RoutingBridge : kApplied
+deactivate TxHandler
+
+note over GenericProxy, TxHandler : LoLa thread: the find service handler stores the provider handle
+TxHandler -> UdpTransport : someip_transport_wakeup()
+
+== Data-path thread ==
+RoutingBridge -> TxHandler : ProcessPendingSamples()
+activate TxHandler
+TxHandler -> GenericProxy : StopFindService(find handle)
+TxHandler -> GenericProxy : Create(handle)
+loop each TX event
+    TxHandler -> GenericProxyEvent : Subscribe(kTxMaxSampleCount)
+    TxHandler -> GenericProxyEvent : SetReceiveHandler(handler)
+end
+deactivate TxHandler
+
+== Local service removed ==
+RoutingManager -> RoutingBridge : RemoveLocalService(service_instance)
+RoutingBridge -> TxHandler : RemoveLocalService(service_instance)
+note right of TxHandler : stops new TX, removes remote subscriptions and cached fields, retires the proxy
+
+loop until the retired proxy is destroyed
+    RoutingBridge -> TxHandler : ProcessPendingSamples()
+    activate TxHandler
+    opt no send references a sample of the retired proxy
+        TxHandler -> GenericProxyEvent : Unsubscribe()
+        note right of TxHandler : destroys the retired proxy
+    end
+    deactivate TxHandler
+end
+
+@enduml

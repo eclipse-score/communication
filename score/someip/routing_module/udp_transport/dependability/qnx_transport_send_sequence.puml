@@ -1,0 +1,38 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml qnx_transport_send_sequence
+
+participant RoutingModule
+participant QnxTransport
+participant NetworkStack
+
+RoutingModule -> QnxTransport : someip_transport_send_datagram(socket_handle, destination, header, payload, size, context)
+activate QnxTransport
+QnxTransport -> NetworkStack : m_gethdr()
+note right of QnxTransport : copies the header into the packet header mbuf
+loop each memory page of the payload
+    QnxTransport -> NetworkStack : MEXTADD(payload fragment, M_RDONLY)
+end
+QnxTransport -> NetworkStack : sosend(MSG_DONTWAIT)
+NetworkStack --> QnxTransport : 0 or errno
+QnxTransport --> RoutingModule : 0 or errno
+deactivate QnxTransport
+
+note over QnxTransport, NetworkStack : network driver thread, after the datagram is transmitted or dropped
+NetworkStack -> QnxTransport : free callback of the payload mbufs
+opt last payload mbuf freed
+    QnxTransport -> RoutingModule : someip_routing_release_payload(context)
+end
+
+@enduml

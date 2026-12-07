@@ -102,18 +102,37 @@ void RoutingManager::Stop() noexcept
 
 void RoutingManager::ProcessPendingCommands() noexcept
 {
-    // TODO: Check in production whether processing needs a per-call command limit.
-    for (auto entry = PopEntry(); entry.has_value(); entry = PopEntry())
+    std::size_t queued_at_poll_start{0U};
     {
-        if (entry.value().kind == QueueEntry::Kind::kRemoveAll)
+        const std::lock_guard<std::mutex> lock{queue_mutex_};
+        queued_at_poll_start = queue_.size();
+    }
+    for (std::size_t processed{0U}; processed < queued_at_poll_start; ++processed)
+    {
+        const auto entry = PopEntry();
+        if (!entry.has_value())
+        {
+            break;
+        }
+        if (entry->kind == QueueEntry::Kind::kRemoveAll)
         {
             handler_.RemoveAll();
         }
         else
         {
-            Dispatch(entry.value().command);
+            Dispatch(entry->command);
         }
     }
+}
+
+std::optional<std::uint64_t> RoutingManager::ShouldLog(const LogReason reason) noexcept
+{
+    std::uint64_t suppressed{0U};
+    if (someip_log_limiter_check(&log_limiters_.at(static_cast<std::size_t>(reason)), &suppressed) != 0)
+    {
+        return suppressed;
+    }
+    return std::nullopt;
 }
 
 score::cpp::expected<score::message_passing::UserData, score::os::Error> RoutingManager::OnConnect(
@@ -163,15 +182,20 @@ score::cpp::expected_blank<score::os::Error> RoutingManager::OnCommand(
     const auto command = routing_control_protocol::Decode(data);
     if (!command.has_value())
     {
-        score::mw::log::LogWarn(kLogContext)
-            << "Invalid routing command discarded, error" << static_cast<std::uint32_t>(command.error());
+        const auto suppressed = ShouldLog(LogReason::kInvalidCommand);
+        if (suppressed.has_value())
+        {
+            score::mw::log::LogWarn(kLogContext)
+                << "Invalid routing command discarded, error" << static_cast<std::uint32_t>(command.error())
+                << "suppressed" << *suppressed;
+        }
         return {};
     }
-    if (command.value().opcode == Opcode::kShutdown)
+    if (command->opcode == Opcode::kShutdown)
     {
         shutdown_announced_ = true;
     }
-    Enqueue(command.value());
+    Enqueue(*command);
     return {};
 }
 
@@ -181,9 +205,14 @@ void RoutingManager::Enqueue(const Message& command) noexcept
         const std::lock_guard<std::mutex> lock{queue_mutex_};
         if (queue_.full())
         {
-            score::mw::log::LogError(kLogContext)
-                << "Routing command queue full, command discarded; opcode" << static_cast<std::uint32_t>(command.opcode)
-                << "service" << command.service << "instance" << command.instance;
+            const auto suppressed = ShouldLog(LogReason::kQueueFull);
+            if (suppressed.has_value())
+            {
+                score::mw::log::LogError(kLogContext)
+                    << "Routing command queue full, command discarded; opcode"
+                    << static_cast<std::uint32_t>(command.opcode) << "service" << command.service << "instance"
+                    << command.instance << "suppressed" << *suppressed;
+            }
             return;
         }
         queue_.push_back(QueueEntry{QueueEntry::Kind::kCommand, command});
@@ -248,9 +277,14 @@ void RoutingManager::Dispatch(const Message& command) noexcept
     }
     if (result == CommandResult::kRejected)
     {
-        score::mw::log::LogWarn(kLogContext)
-            << "Routing command rejected, opcode" << static_cast<std::uint32_t>(command.opcode) << "service"
-            << command.service << "instance" << command.instance << "event" << command.event;
+        const auto suppressed = ShouldLog(LogReason::kRejected);
+        if (suppressed.has_value())
+        {
+            score::mw::log::LogWarn(kLogContext)
+                << "Routing command rejected, opcode" << static_cast<std::uint32_t>(command.opcode) << "service"
+                << command.service << "instance" << command.instance << "event" << command.event << "suppressed"
+                << *suppressed;
+        }
     }
 }
 

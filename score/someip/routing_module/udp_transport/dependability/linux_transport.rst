@@ -15,21 +15,38 @@
 Linux UDP Transport
 ^^^^^^^^^^^^^^^^^^^
 
-The Linux UDP transport provides the same packet, socket-opening and wakeup C interface as the QNX transport.
-``someip_linux_transport_init()`` creates the wakeup descriptor. The data-path thread calls
-``someip_linux_transport_poll()`` to apply pending commands, wait for UDP sockets or a wakeup, and pass received
-datagrams to the routing bridge. ``linux_routing_module`` runs the bridge and transport in a standalone process and
-stops them on SIGINT or SIGTERM.
+The Linux transport runs the routing module in the standalone process ``linux_routing_module``, which is used for
+testing. It implements ``udp_transport.h`` with Linux sockets.
 
-The transport requires UDP support for ``SO_PEEK_OFF`` and fails initialization if it is unavailable. It peeks the
-datagram length and sender, then leaves the datagram in the socket receive queue while the packet reader uses
-``SO_PEEK_OFF`` and ``MSG_PEEK`` to copy headers and selected payloads directly into their destinations. The transport
-consumes the datagram after the routing callback returns.
+Data-path thread
+""""""""""""""""
 
-Short datagrams are dropped and logged at most once per second, with the number suppressed reported by the next log.
-Recoverable UDP socket errors are logged and the affected socket is retried after 100 ms; other sockets and wakeups
-remain active. Invalid descriptors and unrecoverable poll or socket errors stop the process.
+- The main thread prepares logging, handles SIGINT and SIGTERM, creates the wakeup descriptor with
+  ``someip_linux_transport_init()`` and starts the routing module. It is the data-path thread until a signal stops
+  the process.
+- It repeatedly calls ``someip_linux_transport_poll()``, which calls ``someip_routing_poll()``, waits for the UDP
+  sockets or a wakeup, at most 1 s, and passes received datagrams to the routing bridge.
+- ``someip_transport_wakeup()`` writes to an eventfd.
 
-.. uml:: linux_transport_sequence.puml
+Receiving
+"""""""""
+
+- The transport requires UDP support for ``SO_PEEK_OFF`` and fails initialization if it is unavailable.
+- It peeks the datagram length and sender and leaves the datagram in the socket receive queue while
+  ``someip_transport_copy_packet()`` uses ``SO_PEEK_OFF`` and ``MSG_PEEK`` to copy headers and selected payloads
+  directly into their destinations. It consumes the datagram after the routing callback returns.
+- Recoverable UDP socket errors are logged and the affected socket is retried after 100 ms; other sockets and wakeups
+  remain active. Invalid descriptors and unrecoverable poll or socket errors stop the process.
+
+Sending
+"""""""
+
+``someip_transport_send_datagram()`` sends header and payload from separate buffers with non-blocking ``sendmsg()``.
+The kernel copies both, so the payload is released before the call returns.
+
+Sequences
+"""""""""
+
+.. uml:: linux_transport_receive_sequence.puml
    :align: center
-   :alt: Linux UDP transport receive sequence
+   :alt: Receiving datagrams in the Linux transport

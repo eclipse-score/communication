@@ -19,9 +19,9 @@ namespace score::someip::routing_module
 {
 
 RoutingBridge::RoutingBridge(score::message_passing::IServerFactory& server_factory) noexcept
-    : notification_handler_{}, routing_manager_{server_factory, notification_handler_, []() noexcept {
-                                                    someip_transport_wakeup();
-                                                }}
+    : rx_handler_{}, tx_handler_{}, routing_manager_{server_factory, *this, []() noexcept {
+                                                         someip_transport_wakeup();
+                                                     }}
 {
 }
 
@@ -35,6 +35,7 @@ score::cpp::expected<score::cpp::blank, score::os::Error> RoutingBridge::Start()
 void RoutingBridge::Poll() noexcept
 {
     routing_manager_.ProcessPendingCommands();
+    tx_handler_.ProcessPendingSamples();
 }
 
 void RoutingBridge::OnUdpDatagram(const std::uint16_t udp_local_port,
@@ -42,7 +43,59 @@ void RoutingBridge::OnUdpDatagram(const std::uint16_t udp_local_port,
                                   const void* const packet,
                                   const std::uint32_t size) noexcept
 {
-    notification_handler_.OnUdpDatagram(udp_local_port, udp_sender, UdpPacketReader{packet, size});
+    rx_handler_.OnUdpDatagram(udp_local_port, udp_sender, UdpPacketReader{packet, size});
+}
+
+CommandResult RoutingBridge::AddRemoteService(const routing_control_protocol::Message& command) noexcept
+{
+    return rx_handler_.AddRemoteService(command);
+}
+
+CommandResult RoutingBridge::RemoveRemoteService(const ServiceInstance service_instance) noexcept
+{
+    return rx_handler_.RemoveRemoteService(service_instance);
+}
+
+CommandResult RoutingBridge::AddLocalSubscription(const ServiceInstance service_instance,
+                                                  const std::uint16_t event) noexcept
+{
+    return rx_handler_.AddLocalSubscription(service_instance, event);
+}
+
+CommandResult RoutingBridge::RemoveLocalSubscription(const ServiceInstance service_instance,
+                                                     const std::uint16_t event) noexcept
+{
+    return rx_handler_.RemoveLocalSubscription(service_instance, event);
+}
+
+CommandResult RoutingBridge::AddLocalService(const routing_control_protocol::Message& command) noexcept
+{
+    return tx_handler_.AddLocalService(command);
+}
+
+CommandResult RoutingBridge::RemoveLocalService(const ServiceInstance service_instance) noexcept
+{
+    return tx_handler_.RemoveLocalService(service_instance);
+}
+
+CommandResult RoutingBridge::AddRemoteSubscription(const ServiceInstance service_instance,
+                                                   const std::uint16_t event,
+                                                   const Endpoint subscriber) noexcept
+{
+    return tx_handler_.AddRemoteSubscription(service_instance, event, subscriber);
+}
+
+CommandResult RoutingBridge::RemoveRemoteSubscription(const ServiceInstance service_instance,
+                                                      const std::uint16_t event,
+                                                      const Endpoint subscriber) noexcept
+{
+    return tx_handler_.RemoveRemoteSubscription(service_instance, event, subscriber);
+}
+
+void RoutingBridge::RemoveAll() noexcept
+{
+    rx_handler_.RemoveAll();
+    tx_handler_.RemoveAll();
 }
 
 std::string ModuleConfigDirectory(const std::string_view module_path)

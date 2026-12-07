@@ -310,6 +310,29 @@ TEST_F(RoutingManagerTest, AppliesCommandsOnlyWhenProcessedInArrivalOrder)
     manager_.ProcessPendingCommands();
 }
 
+TEST_F(RoutingManagerTest, DefersCommandsEnqueuedDuringProcessingUntilTheNextCall)
+{
+    Trace("RoutingModule.CR_RoutingModule_ControlOrdering",
+          "a connected SD daemon with one queued routing command",
+          "the command handler enqueues another command while the first is being processed",
+          "the new command remains pending until the next processing call");
+    StartAndConnectDaemon();
+    Send(AddRemoteService(0x1001U));
+
+    EXPECT_CALL(handler_, AddRemoteService(Field(&Message::service, 0x1001U))).WillOnce([this](const Message&) {
+        Send(AddRemoteService(0x1002U));
+        return CommandResult::kApplied;
+    });
+    EXPECT_CALL(handler_, AddRemoteService(Field(&Message::service, 0x1002U))).Times(0);
+    manager_.ProcessPendingCommands();
+    EXPECT_EQ(wakeups_, 2U);
+    ::testing::Mock::VerifyAndClearExpectations(&handler_);
+
+    EXPECT_CALL(handler_, AddRemoteService(Field(&Message::service, 0x1002U)))
+        .WillOnce(Return(CommandResult::kApplied));
+    manager_.ProcessPendingCommands();
+}
+
 TEST_F(RoutingManagerTest, DiscardsInvalidCommandAndKeepsTheConnection)
 {
     Trace("RoutingModule.CR_RoutingModule_InvalidControl",
@@ -464,8 +487,9 @@ TEST_F(RoutingManagerTest, ReconnectDuringProcessingKeepsRemovalBeforeNewCommand
     Trace("RoutingModule.CR_RoutingModule_ControllerLoss,RoutingModule.CR_RoutingModule_ControlOrdering",
           "pending commands being processed, while the SD daemon disconnects, reconnects and sends a new command "
           "during the processing of the first command",
-          "processing continues",
-          "the remaining old command is discarded, and all routing state is removed before the new command is applied");
+          "the current batch completes, then another processing call is made",
+          "the remaining old command is discarded, routing state is removed, and the reconnected daemon's command is "
+          "applied on the next call");
     StartAndConnectDaemon();
     Send(AddRemoteService(0x1000U));
     Send(AddRemoteService(0x1001U));
@@ -478,6 +502,10 @@ TEST_F(RoutingManagerTest, ReconnectDuringProcessingKeepsRemovalBeforeNewCommand
         return CommandResult::kApplied;
     });
     EXPECT_CALL(handler_, RemoveAll());
+    EXPECT_CALL(handler_, AddRemoteService(Field(&Message::service, 0x2000U))).Times(0);
+    manager_.ProcessPendingCommands();
+    ::testing::Mock::VerifyAndClearExpectations(&handler_);
+
     EXPECT_CALL(handler_, AddRemoteService(Field(&Message::service, 0x2000U)))
         .WillOnce(Return(CommandResult::kApplied));
     manager_.ProcessPendingCommands();
@@ -523,3 +551,5 @@ TEST_F(RoutingManagerTest, RejectsCommandsThatRequestAReply)
 
 }  // namespace
 }  // namespace score::someip::routing_module
+
+extern "C" void someip_routing_log(someip_log_severity, const char*) {}

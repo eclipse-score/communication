@@ -16,7 +16,8 @@
 participant UdpTransport
 participant RoutingBridge
 participant RoutingManager
-participant NotificationHandler
+participant RxHandler
+participant TxHandler
 participant SdDaemon
 
 == Startup ==
@@ -37,11 +38,18 @@ RoutingManager -> UdpTransport : someip_transport_wakeup()
 UdpTransport -> RoutingBridge : someip_routing_poll()
 activate RoutingBridge
 RoutingBridge -> RoutingManager : ProcessPendingCommands()
-RoutingManager -> NotificationHandler : queued routing commands
+RoutingManager -> RoutingBridge : queued routing commands
+RoutingBridge -> RxHandler : RX routing commands
+RoutingBridge -> TxHandler : TX routing commands
+RoutingBridge -> TxHandler : ProcessPendingSamples()
 deactivate RoutingBridge
 UdpTransport -> RoutingBridge : someip_routing_datagram(local_port, sender_ip, sender_port, packet, size)
 activate RoutingBridge
-RoutingBridge -> NotificationHandler : OnUdpDatagram(udp_local_port, udp_sender, UdpPacketReader)
+RoutingBridge -> RxHandler : OnUdpDatagram(udp_local_port, udp_sender, UdpPacketReader)
 deactivate RoutingBridge
+
+== Payload release, any thread ==
+UdpTransport -> RoutingBridge : someip_routing_release_payload(context)
+RoutingBridge -> TxHandler : OnPayloadReleased(context)
 
 @enduml

@@ -63,6 +63,12 @@ cc_library(
 )
 
 cc_library(
+    name = "qnx_page_fragments",
+    hdrs = ["qnx/page_fragments.h"],
+    visibility = ["//score/someip/routing_module:__subpackages__"],
+)
+
+cc_library(
     name = "qnx_transport",
     srcs = ["qnx/transport.c"],
     hdrs = ["qnx/transport.h"],
@@ -72,6 +78,7 @@ cc_library(
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":log",
+        ":qnx_page_fragments",
         ":qnx_wakeup_signal",
         ":udp_transport_api",
     ],
@@ -155,6 +162,7 @@ cc_unit_test(
         "-Wl,--wrap=poll",
         "-Wl,--wrap=recv",
         "-Wl,--wrap=recvfrom",
+        "-Wl,--wrap=sendmsg",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
@@ -171,6 +179,30 @@ cc_unit_test(
     deps = [":udp_packet_reader"],
 )
 
+cc_library(
+    name = "fake_udp_transport",
+    testonly = True,
+    srcs = ["test/fake_udp_transport.cpp"],
+    hdrs = ["test/fake_udp_transport.h"],
+    visibility = ["//score/someip/routing_module:__subpackages__"],
+    deps = [":udp_transport_api"],
+)
+
+cc_unit_test(
+    name = "udp_transport_send_contract_test",
+    srcs = ["udp_transport_send_contract_test.cpp"],
+    deps = [
+        ":fake_udp_transport",
+        ":udp_transport_api",
+    ],
+)
+
+cc_unit_test(
+    name = "qnx_page_fragments_test",
+    srcs = ["qnx_page_fragments_test.cpp"],
+    deps = [":qnx_page_fragments"],
+)
+
 unit(
     name = "udp_transport",
     design_name = "UdpTransport",
@@ -180,9 +212,11 @@ unit(
     tests = select({
         "@platforms//os:linux": [
             ":linux_transport_test_linux",
+            ":qnx_page_fragments_test_linux",
             ":udp_packet_reader_test_linux",
+            ":udp_transport_send_contract_test_linux",
         ],
-        "//conditions:default": [],
+        "//conditions:default": [":qnx_page_fragments_test_linux"],
     }),
     unit_design = ["//score/someip/routing_module/udp_transport/dependability:udp_transport_unit_design"],
     visibility = [

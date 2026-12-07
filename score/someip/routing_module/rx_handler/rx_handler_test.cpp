@@ -10,7 +10,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include "score/someip/routing_module/notification_handler/notification_handler.h"
+#include "score/someip/routing_module/rx_handler/rx_handler.h"
 
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
@@ -19,13 +19,14 @@
 #include "score/mw/com/runtime.h"
 #include "score/mw/com/types.h"
 #include "score/mw/log/logging.h"
-#include "score/mw/log/recorder_mock.h"
+#include "score/mw/log/recorder.h"
 
 #include <gtest/gtest.h>
 
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -54,13 +55,186 @@ FakeUdpTransport& UdpTransport()
     return transport;
 }
 
+class RxDropRecorder final : public score::mw::log::Recorder
+{
+  public:
+    static RxDropRecorder& Instance() noexcept
+    {
+        static RxDropRecorder recorder{};
+        return recorder;
+    }
+
+    void BeginCapture() noexcept
+    {
+        capturing_.store(false, std::memory_order_release);
+        warnings_.store(0U, std::memory_order_relaxed);
+        errors_.store(0U, std::memory_order_relaxed);
+        zero_suppressed_.store(0U, std::memory_order_relaxed);
+        oversized_payloads_.store(0U, std::memory_order_relaxed);
+        unexpected_values_.store(0U, std::memory_order_relaxed);
+        capturing_.store(true, std::memory_order_release);
+    }
+
+    void EndCapture() noexcept
+    {
+        capturing_.store(false, std::memory_order_release);
+    }
+
+    std::size_t Warnings() const noexcept
+    {
+        return warnings_.load(std::memory_order_acquire);
+    }
+
+    std::size_t Errors() const noexcept
+    {
+        return errors_.load(std::memory_order_acquire);
+    }
+
+    std::size_t ZeroSuppressed() const noexcept
+    {
+        return zero_suppressed_.load(std::memory_order_acquire);
+    }
+
+    std::size_t OversizedPayloads() const noexcept
+    {
+        return oversized_payloads_.load(std::memory_order_acquire);
+    }
+
+    std::size_t UnexpectedValues() const noexcept
+    {
+        return unexpected_values_.load(std::memory_order_acquire);
+    }
+
+    score::cpp::optional<score::mw::log::SlotHandle> StartRecord(
+        const std::string_view context_id,
+        const score::mw::log::LogLevel log_level) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        record = RecordState{};
+        if (!capturing_.load(std::memory_order_acquire) || (context_id != "SRTM"))
+        {
+            return score::cpp::nullopt;
+        }
+        record.active = true;
+        record.log_level = log_level;
+        return Handle();
+    }
+
+    void StopRecord(const score::mw::log::SlotHandle&) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        if (record.active && record.is_rx_drop && capturing_.load(std::memory_order_acquire))
+        {
+            if (record.log_level == score::mw::log::LogLevel::kWarn)
+            {
+                warnings_.fetch_add(1U, std::memory_order_relaxed);
+            }
+            else if (record.log_level == score::mw::log::LogLevel::kError)
+            {
+                errors_.fetch_add(1U, std::memory_order_relaxed);
+            }
+        }
+        record = RecordState{};
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const bool) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint8_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int8_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint16_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int16_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::uint32_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const std::int32_t) noexcept override {}
+
+    void Log(const score::mw::log::SlotHandle& handle, const std::uint64_t value) noexcept override
+    {
+        const RecordState& record = CurrentRecord();
+        if (!record.active || !record.is_rx_drop || !capturing_.load(std::memory_order_acquire) || (handle != Handle()))
+        {
+            return;
+        }
+        if (value == 0U)
+        {
+            zero_suppressed_.fetch_add(1U, std::memory_order_relaxed);
+        }
+        else if (value == (static_cast<std::uint64_t>(score::someip::routing_module::kMaxPayloadSize) + 1U))
+        {
+            oversized_payloads_.fetch_add(1U, std::memory_order_relaxed);
+        }
+        else
+        {
+            unexpected_values_.fetch_add(1U, std::memory_order_relaxed);
+        }
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const std::int64_t) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const float) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const double) noexcept override {}
+
+    void Log(const score::mw::log::SlotHandle& handle, const std::string_view value) noexcept override
+    {
+        RecordState& record = CurrentRecord();
+        if (record.active && (handle == Handle()) &&
+            ((value == "Notification of service") || (value == "SOME/IP message of service")))
+        {
+            record.is_rx_drop = true;
+        }
+    }
+
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex8) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex16) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex32) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogHex64) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin8) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin16) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin32) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogBin64) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogRawBuffer) noexcept override {}
+    void Log(const score::mw::log::SlotHandle&, const score::mw::log::LogSlog2Message) noexcept override {}
+
+    bool IsLogEnabled(const score::mw::log::LogLevel&, const std::string_view) const noexcept override
+    {
+        return true;
+    }
+
+  private:
+    struct RecordState
+    {
+        bool active{false};
+        bool is_rx_drop{false};
+        score::mw::log::LogLevel log_level{score::mw::log::LogLevel::kInfo};
+    };
+
+    static RecordState& CurrentRecord() noexcept
+    {
+        static thread_local RecordState record{};
+        return record;
+    }
+
+    static const score::mw::log::SlotHandle& Handle() noexcept
+    {
+        static const score::mw::log::SlotHandle handle{42U};
+        return handle;
+    }
+
+    std::atomic<bool> capturing_{false};
+    std::atomic<std::size_t> warnings_{0U};
+    std::atomic<std::size_t> errors_{0U};
+    std::atomic<std::size_t> zero_suppressed_{0U};
+    std::atomic<std::size_t> oversized_payloads_{0U};
+    std::atomic<std::size_t> unexpected_values_{0U};
+};
+
 }  // namespace
 
 extern "C" void someip_routing_log(someip_log_severity, const char*) {}
 
 /// Test doubles of the platform transport; a received packet is a std::vector<std::uint8_t> here.
-extern "C" int someip_transport_open_udp_socket(const unsigned short port)
+extern "C" int someip_transport_open_udp_socket(const unsigned short port, someip_transport_socket** const socket)
 {
+    if (socket != nullptr)
+    {
+        *socket = nullptr;
+    }
     if (UdpTransport().open_error != 0)
     {
         return UdpTransport().open_error;
@@ -142,8 +316,7 @@ std::string WriteLolaConfig()
     const char* const test_tmpdir = std::getenv("TEST_TMPDIR");
     const std::filesystem::path directory =
         (test_tmpdir != nullptr) ? std::filesystem::path{test_tmpdir} : std::filesystem::temp_directory_path();
-    const std::filesystem::path path =
-        directory / ("notification_handler_test_" + std::to_string(::getpid()) + ".json");
+    const std::filesystem::path path = directory / ("rx_handler_test_" + std::to_string(::getpid()) + ".json");
     std::ofstream{path} << R"({"serviceTypes": [)" << LolaServiceTypeJson(Service(), kServiceTypeName) << ", "
                         << LolaServiceTypeJson(OtherService(), kOtherServiceTypeName) << R"(], "serviceInstances": [)"
                         << LolaServiceInstanceJson(Service(), kServiceTypeName, kConfiguredInstance) << ", "
@@ -309,12 +482,13 @@ void Trace(const char* const requirements, const char* const given, const char* 
     ::testing::Test::RecordProperty("then", then);
 }
 
-class NotificationHandlerTest : public ::testing::Test
+class RxHandlerTest : public ::testing::Test
 {
   protected:
     static void SetUpTestSuite()
     {
         static const bool initialized = []() {
+            score::mw::log::SetLogRecorder(&RxDropRecorder::Instance());
             score::mw::com::runtime::InitializeRuntime(
                 score::mw::com::runtime::RuntimeConfiguration{score::filesystem::Path{WriteLolaConfig()}});
             return true;
@@ -327,10 +501,10 @@ class NotificationHandlerTest : public ::testing::Test
         UdpTransport() = FakeUdpTransport{};
     }
 
-    NotificationHandler handler_{};
+    RxHandler handler_{};
 };
 
-TEST_F(NotificationHandlerTest, OffersARemoteServiceAsLolaServiceInstance)
+TEST_F(RxHandlerTest, OffersARemoteServiceAsLolaServiceInstance)
 {
     Trace("RoutingModule.CR_RoutingModule_AddRemoteService,RoutingModule.CR_RoutingModule_LolaMapping",
           "a remote service instance whose LoLa service instance is configured",
@@ -352,7 +526,7 @@ TEST_F(NotificationHandlerTest, OffersARemoteServiceAsLolaServiceInstance)
     EXPECT_NE(lola_proxy.value().GetEvents().find(LolaEventName(kOtherEvent)), lola_proxy.value().GetEvents().cend());
 }
 
-TEST_F(NotificationHandlerTest, RejectsRemoteServicesWhoseUdpRouteIsUsedByAnotherInstance)
+TEST_F(RxHandlerTest, RejectsRemoteServicesWhoseUdpRouteIsUsedByAnotherInstance)
 {
     Trace("RoutingModule.CR_RoutingModule_UniqueReceiveRoute",
           "an offered remote service instance received on a local UDP port from a remote endpoint",
@@ -370,7 +544,7 @@ TEST_F(NotificationHandlerTest, RejectsRemoteServicesWhoseUdpRouteIsUsedByAnothe
     EXPECT_EQ(handler_.AddRemoteService(RemoteService(kConfiguredInstance)), CommandResult::kApplied);
 }
 
-TEST_F(NotificationHandlerTest, StopsSearchingReceiveRoutesAtTheNextServiceId)
+TEST_F(RxHandlerTest, StopsSearchingReceiveRoutesAtTheNextServiceId)
 {
     Trace("RoutingModule.CR_RoutingModule_UniqueReceiveRoute",
           "two configured service IDs with a remote instance offered for the lower service ID",
@@ -386,7 +560,7 @@ TEST_F(NotificationHandlerTest, StopsSearchingReceiveRoutesAtTheNextServiceId)
         CommandResult::kApplied);
 }
 
-TEST_F(NotificationHandlerTest, StopsTheLolaOfferOfRemovedRemoteServices)
+TEST_F(RxHandlerTest, StopsTheLolaOfferOfRemovedRemoteServices)
 {
     Trace("RoutingModule.CR_RoutingModule_RemoveRemoteService,RoutingModule.CR_RoutingModule_ControllerLoss",
           "two remote service instances offered in LoLa",
@@ -409,7 +583,7 @@ TEST_F(NotificationHandlerTest, StopsTheLolaOfferOfRemovedRemoteServices)
     EXPECT_EQ(FindLolaOffers(kOtherConfiguredInstance), 0U);
 }
 
-TEST_F(NotificationHandlerTest, RejectsInvalidRemoteServices)
+TEST_F(RxHandlerTest, RejectsInvalidRemoteServices)
 {
     Trace("RoutingModule.CR_RoutingModule_InvalidControl",
           "remote services with UDP port 0, without a configured LoLa service instance, or whose local UDP port "
@@ -428,7 +602,7 @@ TEST_F(NotificationHandlerTest, RejectsInvalidRemoteServices)
     EXPECT_EQ(handler_.RemoveRemoteService(Instance(kConfiguredInstance)), CommandResult::kRejected);
 }
 
-TEST_F(NotificationHandlerTest, RejectsRemoteServiceWhenItsLolaInstanceIsAlreadyOffered)
+TEST_F(RxHandlerTest, RejectsRemoteServiceWhenItsLolaInstanceIsAlreadyOffered)
 {
     Trace("RoutingModule.CR_RoutingModule_InvalidControl",
           "the configured LoLa service instance is already offered by another skeleton",
@@ -455,7 +629,7 @@ TEST_F(NotificationHandlerTest, RejectsRemoteServiceWhenItsLolaInstanceIsAlready
     competing_skeleton->StopOfferService();
 }
 
-TEST_F(NotificationHandlerTest, AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices)
+TEST_F(RxHandlerTest, AcceptsLocalSubscriptionsOnlyForEventsOfLolaOfferedServices)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_LocalSubscriptions,RoutingModule.CR_RoutingModule_SubscriptionRenewal,"
@@ -477,26 +651,12 @@ TEST_F(NotificationHandlerTest, AcceptsLocalSubscriptionsOnlyForEventsOfLolaOffe
     EXPECT_EQ(handler_.AddLocalSubscription(Instance(kConfiguredInstance), kEvent), CommandResult::kRejected);
 }
 
-TEST_F(NotificationHandlerTest, RejectsUnsupportedTransmitCommands)
-{
-    Trace("RoutingModule.CR_RoutingModule_InvalidControl",
-          "a routing module whose transmit commands are not supported",
-          "the controller requests local service and remote subscription changes",
-          "each unsupported command is rejected");
-    EXPECT_EQ(handler_.AddLocalService(RemoteService(kConfiguredInstance)), CommandResult::kRejected);
-    EXPECT_EQ(handler_.RemoveLocalService(Instance(kConfiguredInstance)), CommandResult::kRejected);
-    EXPECT_EQ(handler_.AddRemoteSubscription(Instance(kConfiguredInstance), kEvent, kUdpSender),
-              CommandResult::kRejected);
-    EXPECT_EQ(handler_.RemoveRemoteSubscription(Instance(kConfiguredInstance), kEvent, kUdpSender),
-              CommandResult::kRejected);
-}
-
-class NotificationHandlerReceiveTest : public NotificationHandlerTest
+class RxHandlerReceiveTest : public RxHandlerTest
 {
   protected:
     void SetUp() override
     {
-        NotificationHandlerTest::SetUp();
+        RxHandlerTest::SetUp();
         ASSERT_EQ(handler_.AddRemoteService(RemoteService(kConfiguredInstance)), CommandResult::kApplied);
         ASSERT_EQ(handler_.AddLocalSubscription(Instance(kConfiguredInstance), kEvent), CommandResult::kApplied);
         subscriber_.emplace(kConfiguredInstance, kEvent);
@@ -510,7 +670,7 @@ class NotificationHandlerReceiveTest : public NotificationHandlerTest
     std::optional<LolaSubscriber> subscriber_{};
 };
 
-TEST_F(NotificationHandlerReceiveTest, ForwardsTheNotificationMetadataAndPayloadIntoLola)
+TEST_F(RxHandlerReceiveTest, ForwardsTheNotificationMetadataAndPayloadIntoLola)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_ReceiveMetadata,RoutingModule.CR_RoutingModule_PayloadPreservation,"
@@ -534,7 +694,7 @@ TEST_F(NotificationHandlerReceiveTest, ForwardsTheNotificationMetadataAndPayload
     EXPECT_EQ(UdpTransport().packet_copies, 2U);
 }
 
-TEST_F(NotificationHandlerReceiveTest, SelectsTheMatchingReceivePathAmongServiceInstances)
+TEST_F(RxHandlerReceiveTest, SelectsTheMatchingReceivePathAmongServiceInstances)
 {
     Trace("RoutingModule.CR_RoutingModule_ReceiveRouteMatch",
           "two LoLa-offered instances of one SOME/IP service with distinct UDP receive routes",
@@ -556,7 +716,7 @@ TEST_F(NotificationHandlerReceiveTest, SelectsTheMatchingReceivePathAmongService
     EXPECT_TRUE(subscriber_->Receive().empty());
 }
 
-TEST_F(NotificationHandlerReceiveTest, DropsFailedHeaderReadAndInvalidHeader)
+TEST_F(RxHandlerReceiveTest, DropsFailedHeaderReadAndInvalidHeader)
 {
     Trace("RoutingModule.CR_RoutingModule_InvalidFraming",
           "a locally subscribed event and a fake UDP packet",
@@ -572,7 +732,7 @@ TEST_F(NotificationHandlerReceiveTest, DropsFailedHeaderReadAndInvalidHeader)
     EXPECT_TRUE(subscriber_->Receive().empty());
 }
 
-TEST_F(NotificationHandlerReceiveTest, DropsNotificationWhenPayloadCopyFails)
+TEST_F(RxHandlerReceiveTest, DropsNotificationWhenPayloadCopyFails)
 {
     Trace("RoutingModule.CR_RoutingModule_DirectReceiveCopy",
           "a subscribed event and a fake UDP packet whose payload read fails",
@@ -590,7 +750,7 @@ TEST_F(NotificationHandlerReceiveTest, DropsNotificationWhenPayloadCopyFails)
     EXPECT_EQ(PayloadOf(samples.front()), Payload(3U));
 }
 
-TEST_F(NotificationHandlerReceiveTest, ForwardsConcatenatedEmptyAndMaximumSizeNotifications)
+TEST_F(RxHandlerReceiveTest, ForwardsConcatenatedEmptyAndMaximumSizeNotifications)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_ConcatenatedMessages,RoutingModule.CR_RoutingModule_EmptyPayload,"
@@ -614,7 +774,7 @@ TEST_F(NotificationHandlerReceiveTest, ForwardsConcatenatedEmptyAndMaximumSizeNo
     EXPECT_EQ(PayloadOf(samples.at(2U)), Payload(3U, 0xA0U));
 }
 
-TEST_F(NotificationHandlerReceiveTest, ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription)
+TEST_F(RxHandlerReceiveTest, ForwardsOnlyNotificationsMatchingAnActiveReceivePathAndLocalSubscription)
 {
     Trace(
         "RoutingModule.CR_RoutingModule_ReceiveRouteMatch,RoutingModule.CR_RoutingModule_LocalSubscriptions,"
@@ -651,24 +811,14 @@ TEST_F(NotificationHandlerReceiveTest, ForwardsOnlyNotificationsMatchingAnActive
     EXPECT_TRUE(subscriber_->Receive().empty());
 }
 
-// Disabled: flaky in CI because the global log recorder also receives records from unrelated LoLa threads.
-TEST_F(NotificationHandlerReceiveTest, DISABLED_LimitsEachDropReasonIndependently)
+TEST_F(RxHandlerReceiveTest, LimitsEachDropReasonIndependently)
 {
     Trace("RoutingModule.CR_RoutingModule_ErrorLogRate",
           "a subscribed event and fixed per-reason RX drop log limiters",
           "bursts of notifications with different drop reasons are received",
           "one warning or error is logged per reason and no sample is forwarded");
-    ::testing::NiceMock<score::mw::log::RecorderMock> recorder{};
-    const score::mw::log::SlotHandle handle{42};
-    EXPECT_CALL(recorder, StartRecord("SRTM", score::mw::log::LogLevel::kWarn))
-        .Times(4)
-        .WillRepeatedly(::testing::Return(handle));
-    EXPECT_CALL(recorder, StartRecord("SRTM", score::mw::log::LogLevel::kError))
-        .Times(1)
-        .WillRepeatedly(::testing::Return(handle));
-    EXPECT_CALL(recorder, LogUint64(handle, 0U)).Times(7);
-    EXPECT_CALL(recorder, LogUint64(handle, kMaxPayloadSize + 1U)).Times(1);
-    score::mw::log::SetLogRecorder(&recorder);
+    auto& recorder = RxDropRecorder::Instance();
+    recorder.BeginCapture();
 
     const auto unmatched = Datagram(Notification{static_cast<std::uint16_t>(Service() + 1U), kEvent, {}});
     const auto response = Datagram(Notification{Service(), kEvent, {}, 0x1234U, 0x03U, 0x80U});
@@ -683,11 +833,16 @@ TEST_F(NotificationHandlerReceiveTest, DISABLED_LimitsEachDropReasonIndependentl
         handler_.OnUdpDatagram(kUdpLocalPort, kUdpSender, Reader(unsubscribed));
         handler_.OnUdpDatagram(kUdpLocalPort, kUdpSender, Reader(oversized));
     }
-    score::mw::log::SetLogRecorder(nullptr);
+    recorder.EndCapture();
+    EXPECT_EQ(recorder.Warnings(), 4U);
+    EXPECT_EQ(recorder.Errors(), 1U);
+    EXPECT_EQ(recorder.ZeroSuppressed(), 7U);
+    EXPECT_EQ(recorder.OversizedPayloads(), 1U);
+    EXPECT_EQ(recorder.UnexpectedValues(), 0U);
     EXPECT_TRUE(subscriber_->Receive().empty());
 }
 
-TEST_F(NotificationHandlerReceiveTest, DropsOversizedPayloadsAndTheRestOfMalformedDatagrams)
+TEST_F(RxHandlerReceiveTest, DropsOversizedPayloadsAndTheRestOfMalformedDatagrams)
 {
     Trace("RoutingModule.CR_RoutingModule_OversizedPayload,RoutingModule.CR_RoutingModule_InvalidFraming",
           "a locally subscribed SOME/IP event of a remote service offered in LoLa",
@@ -709,7 +864,7 @@ TEST_F(NotificationHandlerReceiveTest, DropsOversizedPayloadsAndTheRestOfMalform
     EXPECT_EQ(samples.at(1U).size, 2U);
 }
 
-TEST_F(NotificationHandlerReceiveTest, DropsNotificationsWhileNoLolaSampleSlotIsFree)
+TEST_F(RxHandlerReceiveTest, DropsNotificationsWhileNoLolaSampleSlotIsFree)
 {
     Trace("RoutingModule.CR_RoutingModule_ReceiveSlotExhaustion",
           "a LoLa consumer that holds all sample slots of a locally subscribed event",

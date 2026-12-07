@@ -46,17 +46,26 @@ package someip <<SEooC>> {
   }
 
   component RoutingModule <<component>> {
-    component NotificationHandler <<unit>>
+    component RxHandler <<unit>>
+    component TxHandler <<unit>>
+    component SomeipHeader <<unit>>
     component RoutingManager <<unit>>
     component UdpTransport <<unit>>
     component RoutingBridge <<unit>>
     component LolaMapping <<unit>>
 
     interface RoutingCommands
+    interface UdpTransportApi
+    interface RoutingCallbacks
 
-    NotificationHandler -u- RoutingCommands
+    RoutingBridge -u- RoutingCommands
     RoutingManager --( RoutingCommands
     RoutingManager --( routing_control_protocol
+    UdpTransport -d- UdpTransportApi
+    RxHandler --( UdpTransportApi
+    TxHandler --( UdpTransportApi
+    RoutingBridge -d- RoutingCallbacks
+    UdpTransport --( RoutingCallbacks
   }
 }
 
