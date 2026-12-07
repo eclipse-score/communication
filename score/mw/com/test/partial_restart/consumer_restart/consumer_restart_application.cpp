@@ -188,6 +188,20 @@ int DoConsumerRestart(score::cpp::stop_token test_stop_token, int argc, const ch
     if (kill_consumer)
     {
         // ********************************************************************************
+        // Step (3.1) - Wait for provider to reach checkpoint (1) [Step (P.4)] - Provider got notified, that the
+        //              consumer registered a receive-handler.
+        // ********************************************************************************
+        std::cout << "Controller Step (3.1): Waiting for provider to reach checkpoint 1" << std::endl;
+        const auto provider_cp1_notification_happened = provider_checkpoint_control.WaitForCheckpointReachedOrError(
+            kMaxWaitTimeToReachCheckpoint, test_stop_token, timeout_supervisor);
+        if (!VerifyCheckpoint(
+                "Controller Step (3.1)", provider_cp1_notification_happened, provider_checkpoint_control, 1))
+        {
+            object_cleanup_guard.CleanUp();
+            return EXIT_FAILURE;
+        }
+
+        // ********************************************************************************
         // Step (4.1) - Trigger consumer process to "wait for kill".
         // ********************************************************************************
         std::cout << "Controller Step (4.1): Trigger consumer to wait for kill" << std::endl;
@@ -214,6 +228,22 @@ int DoConsumerRestart(score::cpp::stop_token test_stop_token, int argc, const ch
         {
             std::cout << "Controller Step (4.2): Consumer process terminated" << std::endl;
             consumer_checkpoint_control.SetChildWaitingForKill(false);
+        }
+
+        // ********************************************************************************
+        // Step (4.2.1) - Trigger provider to proceed and wait for it to reach checkpoint (2) [Step (P.4)] - Provider
+        //                got notified, that the receive-handler registration of the killed consumer has been removed
+        //                (provider side cleanup upon disconnect of the consumer).
+        // ********************************************************************************
+        std::cout << "Controller Step (4.2.1): Waiting for provider to reach checkpoint 2" << std::endl;
+        provider_checkpoint_control.ProceedToNextCheckpoint();
+        const auto provider_cp2_notification_happened = provider_checkpoint_control.WaitForCheckpointReachedOrError(
+            kMaxWaitTimeToReachCheckpoint, test_stop_token, timeout_supervisor);
+        if (!VerifyCheckpoint(
+                "Controller Step (4.2.1)", provider_cp2_notification_happened, provider_checkpoint_control, 2))
+        {
+            object_cleanup_guard.CleanUp();
+            return EXIT_FAILURE;
         }
     }
     else
@@ -268,6 +298,23 @@ int DoConsumerRestart(score::cpp::stop_token test_stop_token, int argc, const ch
     {
         object_cleanup_guard.CleanUp();
         return EXIT_FAILURE;
+    }
+
+    if (kill_consumer)
+    {
+        // ********************************************************************************
+        // Step (6.1) - Wait for provider to reach checkpoint (3) [Step (P.4)] - Provider got notified, that the
+        //              restarted consumer registered its receive-handler again.
+        // ********************************************************************************
+        std::cout << "Controller Step (6.1): Waiting for provider to reach checkpoint 3" << std::endl;
+        const auto provider_cp3_notification_happened = provider_checkpoint_control.WaitForCheckpointReachedOrError(
+            kMaxWaitTimeToReachCheckpoint, test_stop_token, timeout_supervisor);
+        if (!VerifyCheckpoint(
+                "Controller Step (6.1)", provider_cp3_notification_happened, provider_checkpoint_control, 3))
+        {
+            object_cleanup_guard.CleanUp();
+            return EXIT_FAILURE;
+        }
     }
 
     // ********************************************************************************

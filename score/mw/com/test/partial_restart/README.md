@@ -276,6 +276,14 @@ Description will be added in Ticket-146432.
 
 Description will be added in Ticket-146432.
 
+Note: In the provider of the `consumer_restart` test (used for ITF 5 and 6), a `GenericSkeleton` is used. This allows
+to monitor the receive-handler registration of the consumer via
+`GenericSkeletonEvent::SetReceiveHandlerRegistrationChangedHandler()`. In ITF 6 the `Controller` uses this to verify the
+provider side cleanup after the consumer got killed: the provider reaches `checkpoint` (1), when the consumer
+registered its receive-handler, `checkpoint` (2), when it got notified about the removal of this registration (the
+message passing disconnect-handling of the provider) after the consumer has been killed, and `checkpoint` (3), when
+the restarted consumer registered its receive-handler again.
+
 ### ITF 7 - partial_restart/check_number_of_allocations
 
 Requirement 31295746: After restarting a Skeleton, it shall be able to allocate the configured amount of
