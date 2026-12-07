@@ -525,6 +525,53 @@ TEST_F(QnxDispatchEngineTestFixture, PosixEndpointEventFailures)
     EXPECT_EQ(send_error_counter, 1);
 }
 
+TEST_F(QnxDispatchEngineTestFixture, ReusedPosixEndpointSlotUnregistersOnlySuccessfullyRegisteredEvents)
+{
+    WithEngineRunning();
+
+    constexpr std::array<unsigned, 3U> kEventHandles{0x11U, 0x22U, 0x33U};
+    std::size_t register_calls{0U};
+    std::vector<unsigned> unregistered_handles{};
+    EXPECT_CALL(*channel_, MsgRegisterEvent)
+        .Times(4)
+        .WillRepeatedly([&](sigevent* const ev, auto) -> score::cpp::expected_blank<score::os::Error> {
+            const auto call = register_calls++;
+            if (call == 2U)
+            {
+                return kFakeOsError;
+            }
+            ev->sigev_notify |= SIGEV_FLAG_HANDLE;
+            ev->sigev_handle = kEventHandles.at(call < 2U ? call : call - 1U);
+            return {};
+        });
+    EXPECT_CALL(*channel_, MsgSend).Times(2);
+    EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(3).WillRepeatedly([&](sigevent* const ev) {
+        EXPECT_NE(ev->sigev_notify & SIGEV_FLAG_HANDLE, 0);
+        unregistered_handles.push_back(ev->sigev_handle);
+        return score::cpp::expected_blank<score::os::Error>{};
+    });
+
+    ISharedResourceEngine::CommandQueueEntry command;
+    std::promise<void> done;
+    engine_->EnqueueCommand(
+        command,
+        ISharedResourceEngine::TimePoint{},
+        [this, &done](auto) noexcept {
+            for (std::size_t i = 0U; i < 2U; ++i)
+            {
+                ISharedResourceEngine::PosixEndpointEntry endpoint{};
+                endpoint.fd = kTestCoid;
+                engine_->RegisterPosixEndpoint(endpoint);
+                engine_->UnregisterPosixEndpoint(endpoint);
+            }
+            done.set_value();
+        },
+        this);
+    done.get_future().wait();
+
+    EXPECT_THAT(unregistered_handles, ElementsAreArray(kEventHandles));
+}
+
 TEST_F(QnxDispatchEngineTestFixture, PosixEndpointUnregisterEventFailures)
 {
     std::int32_t unregister_error_counter{0};
