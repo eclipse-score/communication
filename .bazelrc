@@ -75,6 +75,8 @@ build --per_file_copt=external/.*flatbuffers.*@-Wno-error=unused-macros
 build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=unused-macros
 build --per_file_copt=external/.*flatbuffers.*@-Wno-error=overloaded-virtual
 build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=overloaded-virtual
+build --per_file_copt=external/.*flatbuffers.*@-Wno-error=suggest-override
+build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=suggest-override
 build --per_file_copt=external/.*flatbuffers.*@-Wno-error=deprecated
 build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=deprecated
 

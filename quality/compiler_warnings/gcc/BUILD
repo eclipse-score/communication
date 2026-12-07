@@ -43,6 +43,7 @@ cc_args(
         "-Woverloaded-virtual",
         "-Wregister",
         "-Wstrict-null-sentinel",
+        "-Wsuggest-override",
     ],
 )
 

@@ -25,6 +25,7 @@ WARNING_FLAGS_BY_CASE = {
     "undef": ["-Wundef"],
     "delete_non_virtual_dtor": ["-Wdelete-non-virtual-dtor"],
     "overloaded_virtual": ["-Woverloaded-virtual"],
+    "suggest_override": ["-Wsuggest-override"],
 }
 
 # Case 1: warning code should compile when warnings are not treated as errors.

@@ -124,22 +124,22 @@ class Runtime final : public IRuntime
     // three specifiers: (1) virtual, (2) override, (3) final. Gcc compiler bug leads to a compiler warning if
     // override is not added, even if final keyword is there. (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78010)
     // coverity[autosar_cpp14_a10_3_1_violation]
-    std::vector<InstanceIdentifier> resolve(const InstanceSpecifier& specifier) const final;
+    std::vector<InstanceIdentifier> resolve(const InstanceSpecifier& specifier) const override final;
 
     /// \brief see IRuntime::GetBindingRuntime
     // coverity[autosar_cpp14_a10_3_1_violation]
-    IBindingRuntime* GetBindingRuntime(const BindingType binding) const noexcept final;
+    IBindingRuntime* GetBindingRuntime(const BindingType binding) const noexcept override final;
 
     // coverity[autosar_cpp14_a10_3_1_violation]
-    IServiceDiscovery& GetServiceDiscovery() & noexcept final;
+    IServiceDiscovery& GetServiceDiscovery() & noexcept override final;
 
     /// \brief see IRuntime::GetTracingFilterConfig
     // coverity[autosar_cpp14_a10_3_1_violation]
-    const tracing::ITracingFilterConfig* GetTracingFilterConfig() const final;
+    const tracing::ITracingFilterConfig* GetTracingFilterConfig() const override final;
 
     /// \brief see IRuntime::GetTracingRuntime
     // coverity[autosar_cpp14_a10_3_1_violation]
-    tracing::ITracingRuntime* GetTracingRuntime() const noexcept final;
+    tracing::ITracingRuntime* GetTracingRuntime() const noexcept override final;
 
   private:
     /// \return static Runtime (the real one - not a mock!) configured based on the configuration set by one of the

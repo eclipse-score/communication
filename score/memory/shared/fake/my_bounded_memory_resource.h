@@ -53,7 +53,7 @@ class MyBoundedMemoryResource final : public ManagedMemoryResource
         const bool register_resource_with_registry = true,
         const std::optional<MemoryResourceRegistry::MemoryResourceIdentifier> memory_resource_id = std::nullopt);
 
-    ~MyBoundedMemoryResource() final;
+    ~MyBoundedMemoryResource() override final;
 
     MyBoundedMemoryResource(const MyBoundedMemoryResource&) noexcept = default;
     MyBoundedMemoryResource(MyBoundedMemoryResource&&) noexcept = default;
