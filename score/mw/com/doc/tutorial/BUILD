@@ -86,6 +86,7 @@ py_test(
         "//score/mw/com/doc/tutorial/chapter_8:doc_files",
         "//score/mw/com/doc/tutorial/chapter_9:doc_files",
         "//score/mw/com/doc/tutorial/rust:doc_files",
+        "//score/mw/com/gateway/gateway_application:gateway_application_runner.cpp",
         "//score/mw/com/gateway/transport_layer:transport.h",
     ],
     main = "check_literalinclude_markers.py",

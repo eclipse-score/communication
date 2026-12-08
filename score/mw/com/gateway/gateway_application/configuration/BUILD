@@ -49,7 +49,6 @@ cc_library(
         "@score_baselibs//score/mw/log",
     ],
     visibility = [
-        "//score/mw/com/doc/tutorial/chapter_14:__pkg__",
         "//score/mw/com/gateway:__subpackages__",
     ],
     deps = [
