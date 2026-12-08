@@ -1,0 +1,57 @@
+{% include 'license_header.j2' %}
+
+#include "{{ entry.header_path }}"
+
+#include "score/mw/com/impl/bindings/someip/serialization/strategy/someip_max_size.h"
+#include "score/mw/com/impl/serialization/serializer_abi.h"
+#include "score/mw/com/impl/serialization/serializer_errc.h"
+#include "score/serialization/error/serialization_error.h"
+
+#include <type_traits>
+#include <utility>
+
+namespace score::mw::com::impl::someip::serialization {
+
+using ::score::mw::com::impl::serialization::SerializerErrc;
+using score::serialization::SerializationError;
+
+score::Result<std::size_t> {{ entry.class_name }}::Serialize(const void* sample, score::cpp::span<std::uint8_t> buffer) const noexcept {
+    if (sample == nullptr) {
+        return MakeUnexpected(SerializerErrc::kInvalidArgument);
+    }
+    const auto written = serializer_.Serialize(*static_cast<const {{ entry.type_info.cpp_type_name }}*>(sample), buffer);
+    if (!written.has_value()) {
+        if (written.error() == MakeError(SerializationError::kOutOfBoundsWrite)) {
+            return MakeUnexpected(SerializerErrc::kBufferTooSmall);
+        }
+        return MakeUnexpected(SerializerErrc::kInternalError, "serialization failed");
+    }
+    return written.value();
+}
+
+score::Result<void> {{ entry.class_name }}::Deserialize(score::cpp::span<const std::uint8_t> buffer, void* sample) const noexcept {
+    if (sample == nullptr) {
+        return MakeUnexpected(SerializerErrc::kInvalidArgument);
+    }
+    {{ entry.type_info.cpp_type_name }} decoded{};
+    const auto read = serializer_.DeSerialize(buffer, decoded);
+    if (!read.has_value()) {
+        return MakeUnexpected(SerializerErrc::kDeserializationFailed, "buffer truncated, malformed or capacity exceeded");
+    }
+    *static_cast<{{ entry.type_info.cpp_type_name }}*>(sample) = std::move(decoded);
+    return {};
+}
+
+score::Result<std::size_t> {{ entry.class_name }}::GetMaxSerializedSize() const noexcept {
+    return GetMaxSize<{{ entry.type_info.cpp_type_name }}>(::{{ entry.layout.namespace }}::{{ entry.layout.name }});
+}
+
+}  // namespace score::mw::com::impl::someip::serialization
+
+extern "C" ::score::mw::com::impl::serialization::ISerializer* CreateSerializer_{{ entry.suffix }}() noexcept {
+    return ::score::mw::com::impl::serialization::CreateSerializerOf<
+        ::score::mw::com::impl::someip::serialization::{{ entry.class_name }}>();
+}
+
+static_assert(std::is_same_v<decltype(&CreateSerializer_{{ entry.suffix }}),
+                           ::score::mw::com::impl::serialization::CreateSerializerFn>);{{ "\n" -}}

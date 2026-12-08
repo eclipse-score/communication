@@ -1,0 +1,13 @@
+{% include 'license_header.j2' %}
+
+#ifndef {{ guard }}
+#define {{ guard }}
+
+#include "score/mw/com/impl/bindings/someip/serialization/strategy/someip_layout.h"
+{% for include in includes %}
+#include "{{ include }}"
+{% endfor %}
+
+{% include 'runtime_layout_nodes.j2' %}
+
+#endif  // {{ guard }}{{ "\n" -}}

@@ -1,0 +1,33 @@
+{% include 'license_header.j2' %}
+
+#ifndef {{ guard }}
+#define {{ guard }}
+
+#include "score/mw/com/impl/serialization/i_serializer.h"
+#include "score/mw/com/impl/bindings/someip/serialization/strategy/someip_strategy.h"
+#include "score/serialization/serializer.h"
+{% for include in entry.includes %}
+{% if include.startswith('<') %}
+#include {{ include }}
+{% else %}
+#include "{{ include }}"
+{% endif %}
+{% endfor %}
+
+namespace score::mw::com::impl::someip::serialization {
+
+class {{ entry.class_name }} final : public ::score::mw::com::impl::serialization::ISerializer {
+ public:
+    score::Result<std::size_t> Serialize(const void* sample, score::cpp::span<std::uint8_t> buffer) const noexcept override;
+    score::Result<void> Deserialize(score::cpp::span<const std::uint8_t> buffer, void* sample) const noexcept override;
+    score::Result<std::size_t> GetMaxSerializedSize() const noexcept override;
+
+ private:
+    score::serialization::Serializer<SomeIpStrategy> serializer_{SomeIpStrategy{::{{ entry.layout.namespace }}::{{ entry.layout.name }}}};
+};
+
+}  // namespace score::mw::com::impl::someip::serialization
+
+extern "C" ::score::mw::com::impl::serialization::ISerializer* CreateSerializer_{{ entry.suffix }}() noexcept;
+
+#endif  // {{ guard }}{{ "\n" -}}
