@@ -1,0 +1,15 @@
+package test.generators
+
+typeCollection Types {
+    struct Payload {
+        UInt32 value
+    }
+    struct Unused {
+        UInt8 value
+    }
+}
+
+interface API {
+    version { major 1 minor 0 }
+    attribute Types.Payload sample
+}

@@ -1,0 +1,22 @@
+{% for node in nodes %}
+
+namespace {{ node.namespace }} {
+
+// datatype_id: {{ node.datatype_id }}
+// layout_id: {{ node.configuration.layout_id }}
+{% if node.fields %}
+constexpr ::score::mw::com::impl::someip::serialization::ElementLayout {{ node.name }}Fields[]{
+{% for member in node.fields %}
+    {::score::mw::com::impl::someip::serialization::ByteOrder::k{{ node.configuration.byte_order.value }}, {{ node.configuration.alignment_bits }}U, {{ member.length_field_bytes }}U, {% if member.nested %}&::{{ member.nested.namespace }}::{{ member.nested.name }}{% else %}nullptr{% endif %}},
+{% endfor %}
+};
+
+{% endif %}
+constexpr ::score::mw::com::impl::someip::serialization::SomeIpLayout {{ node.name }}{
+    {::score::mw::com::impl::someip::serialization::ByteOrder::k{{ node.configuration.byte_order.value }}, {{ node.configuration.alignment_bits }}U, {{ node.default_layout.length_field_bytes }}U, {% if node.default_layout.nested %}&::{{ node.default_layout.nested.namespace }}::{{ node.default_layout.nested.name }}{% else %}nullptr{% endif %}},
+    {% if node.fields %}{{ node.name }}Fields, {{ node.fields | length }}U{% else %}nullptr, 0U{% endif %}
+
+};
+
+}  // namespace {{ node.namespace }}
+{% endfor %}

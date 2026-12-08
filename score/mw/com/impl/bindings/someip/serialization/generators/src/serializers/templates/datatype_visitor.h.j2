@@ -1,0 +1,22 @@
+{% include 'license_header.j2' %}
+
+#ifndef {{ guard }}
+#define {{ guard }}
+
+#include "{{ header.path }}"
+#include "{{ visitor_include }}"
+{% for include in includes %}
+#include "{{ include }}"
+{% endfor %}
+
+{% for namespace in header.namespaces %}
+namespace {{ namespace }} {
+{% endfor %}
+
+{{ visitor_description }}
+
+{% for namespace in header.namespaces | reverse %}
+}  // namespace {{ namespace }}
+{% endfor %}
+
+#endif  // {{ guard }}{{ "\n" -}}

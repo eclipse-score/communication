@@ -1,0 +1,16 @@
+{% include 'license_header.j2' %}
+
+#include "score/mw/com/impl/serialization/serializer_abi.h"
+#include "score/mw/com/impl/serialization/serializer_abi_info.h"
+
+#include <type_traits>
+
+extern "C" constexpr ::score::mw::com::impl::serialization::SerializerAbiInfo mwcom_serializer_abi_info =
+    ::score::mw::com::impl::serialization::MakeSerializerAbiInfo();
+
+extern "C" void DestroySerializer(::score::mw::com::impl::serialization::ISerializer* serializer) noexcept {
+    delete serializer;
+}
+
+static_assert(std::is_same_v<decltype(&DestroySerializer),
+                           ::score::mw::com::impl::serialization::DestroySerializerFn>);{{ "\n" -}}
