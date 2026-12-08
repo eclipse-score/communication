@@ -44,10 +44,11 @@ ScoreReq.CompReq OSProvidedClientIdentityPerConnection {
 section "Behaviour Requirements" {
 
 ScoreReq.CompReq ServerCallbacksAreSequential {
-    description = "The server shall serialize all callbacks belonging to the same server instance, such that no two such callbacks execute concurrently."
+    description = "When configured to dispatch server callbacks with exactly one worker thread, the server shall serialize all callbacks belonging to the same server instance, such that no two such callbacks execute concurrently."
+    note = "This guarantee includes callbacks routed through IConnectionHandler. With multiple server worker threads, callbacks may overlap, including callbacks belonging to the same ServerConnection, and no general callback sequencing guarantee is provided. Callback execution is distinct from transport delivery ordering and from the number of requests awaiting replies."
     safety = ScoreReq.Asil.B
     derived_from = [MessagePassing.ServerInterface@2]
-    version = 1
+    version = 2
 }
 
 ScoreReq.CompReq ServerProcessesSinglePendingRequest {

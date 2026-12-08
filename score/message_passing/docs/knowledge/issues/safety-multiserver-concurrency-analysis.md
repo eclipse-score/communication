@@ -61,6 +61,32 @@ they do not establish equivalent server/OCB protection.
 
 ## Next Check
 
+### Deferred Callback Failure-Mode Alignment
+
+Requirements review on 2026-12-08 confirmed that callback non-overlap is a
+single-worker guarantee only. Local edits to the three callback failure modes
+were undone because upstream main already contains newer failure-mode work.
+Import and review that upstream baseline before changing the safety analysis.
+
+The synchronized upstream main at `3f9c7dab` also upgrades `score_tooling` to
+3.2.1 and supplies typed callback-interface mappings. Its callback contract
+comments allow concurrency across sessions but still assume non-overlap within
+one session. That assumption does not match the agreed multiworker contract.
+Preserve these upstream artifacts during the rebase and resolve the remaining
+multiserver-specific discrepancy in a separate reviewed safety change.
+
+Re-evaluate the successors of `ConnectCallbackIsInvokedOutOfSequence`,
+`DisconnectCallbackIsInvokedOutOfSequence` and
+`MessageCallbackIsInvokedOutOfSequence` against the revised contract. Scope any
+sequencing/non-overlap failure to an actual guaranteed configuration; do not
+treat permitted multiworker overlap as a violation of that guarantee or
+discard the separate risks of concurrent application-state access.
+Review the newer API mappings, versions, causes and measures together rather
+than replaying edits onto the old records by name. This work remains open;
+neither the requirement change nor the upstream import is safety acceptance.
+
+### Remaining Concurrency Review
+
 Review the affected callback failure effects, causes, internal measures,
 integrator obligations and versioned requirement links against the actual
 QNX paths. Distinguish the implemented N-1 permit bound from unqualified
