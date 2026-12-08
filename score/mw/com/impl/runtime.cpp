@@ -168,6 +168,16 @@ Result<void> Runtime::HandleAddonConfiguration(const Configuration& config)
     return {};
 }
 
+Configuration Runtime::GetConfiguration()
+{
+    if (!initialization_config_.has_value())
+    {
+        runtime::RuntimeConfiguration runtime_configuration{};
+        return configuration::Parse(runtime_configuration.GetConfigurationPath().Native());
+    }
+    return std::move(initialization_config_.value());
+}
+
 auto Runtime::getInstance() -> IRuntime&
 {
     if (mock_ != nullptr)
@@ -189,21 +199,9 @@ Runtime& Runtime::getInstanceInternal()
     return singleton::MeyerSingleton<Runtime>::GetInstanceInitializedWithCallable([]() -> Runtime {
         std::lock_guard<std::mutex> lock{mutex_};
         runtime_initialization_locked_ = true;
-        if (!initialization_config_.has_value())
-        {
-            runtime::RuntimeConfiguration runtime_configuration{};
-            auto configuration = configuration::Parse(runtime_configuration.GetConfigurationPath().Native());
-            auto tracing_config = ParseTraceConfig(configuration);
-            return Runtime{std::make_pair(std::move(configuration), std::move(tracing_config))};
-        }
-        else
-        {
-            auto tracing_config = ParseTraceConfig(initialization_config_.value());
-            auto configuration_pair =
-                std::make_pair(std::move(initialization_config_.value()), std::move(tracing_config));
-            initialization_config_.reset();
-            return Runtime{std::move(configuration_pair)};
-        }
+        auto configuration = Runtime::GetConfiguration();
+        auto tracing_config = ParseTraceConfig(configuration);
+        return Runtime{std::make_pair(std::move(configuration), std::move(tracing_config))};
     });
 }
 
