@@ -13,11 +13,11 @@
 
 # Design Direct Blocking Request-Reply Transactions
 
-Status: open
+Status: deferred
 Area: functionality
 Scope: direct SendWaitReply without ordinary client-queue serialization; QNX path
 Owner: unassigned; protocol and runtime review required
-Evidence checked: 2026-12-08; source inspection and explicit requirements-first decision
+Evidence checked: 2026-12-08; source inspection, design preferences and explicit PR-scope deferral
 
 ## Intended Direction and Current Behavior
 
@@ -25,6 +25,12 @@ Requirements review allowed direct blocking `SendWaitReply` calls without
 client-side queue serialization and explicitly deferred runtime work until
 after requirements alignment and the upstream rebase. This does not relax the
 asynchronous `SendWithCallback` queue or remove upstream lifetime/race fixes.
+
+The subsequent scope review deferred the direct transaction path and retained
+reply contexts to keep the current multiserver PR small enough for human review.
+No direct-call runtime path, new API, configuration setting or context pool is
+introduced in this PR. Focused fixes for concurrency bugs in the existing
+implementation remain a separate concern.
 
 The current [facade](../../../client_connection.cpp) still delegates blocking
 calls to [ClientSendQueue](../../../client_send_queue.cpp). Blocking and
@@ -35,6 +41,20 @@ codes but no transaction identifier; the
 and reads reply payloads later through that shared connection.
 Simply bypassing the queue would not establish correct reply matching for
 concurrent calls on the same connection.
+
+## Deferred Design Preferences
+
+- Preserve deferred/cross-thread replies after the server callback returns,
+  using a request-specific reply context rather than the shared connection
+  alone.
+- Make QNX direct-call activation opt-in, preserving existing client defaults,
+  older-server compatibility and `fully_ordered` behavior.
+- Retained-context allocation, capacity, recycling and disconnect/stop lifetime
+  still need an agreed design. A bounded preallocated pool was discussed, but
+  no pool or capacity-setting design was approved for this PR.
+
+These are preferences for a future review, not implemented behavior or new
+guarantees. The current blocking call still uses the ordinary client reply slot.
 
 ## Constraints
 
@@ -54,7 +74,8 @@ concurrent calls on the same connection.
 
 ## Next Check
 
-Choose the native transaction or protocol-correlation design before changing
+Schedule this as a separate implementation/review after the current multiserver
+PR. Choose the native transaction or protocol-correlation design before changing
 the engine/server API. Review
 [single-pending-request obligations](requirements-server-single-pending-request.md)
 and [safety debt](safety-multiserver-concurrency-analysis.md) independently.
