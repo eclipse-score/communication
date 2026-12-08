@@ -78,11 +78,11 @@ Rules for feature flags:
 
 - The `build_setting_default` of a feature flag must deactivate the experimental feature.
 - Every feature flag must be added to `activate_all_experimental_features` in [`.bazelrc`](./.bazelrc) with the value that activates the feature.
-- Every feature flag of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) must be added to the `no_experimental_features_enabled` `config_setting` there (with the value that deactivates the feature), which matches the defaults in `select()`s. It makes targets that are only valid without experimental features, e.g. the check of the public API, incompatible otherwise.
+- Every feature flag of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) and [`//score/someip/flags`](./score/someip/flags/BUILD) must be added to the `no_experimental_features_enabled` `config_setting` in its own package (with the value that deactivates the feature), which matches the defaults in `select()`s. It makes targets that are only valid without those features, e.g. the check of the public API, incompatible otherwise.
 - When removing a flag, remove it from `activate_all_experimental_features` and `no_experimental_features_enabled` as well.
 
-Note: The flags of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) are checked by the test
-`//score/mw/com/flags:experimental_flags_test`, which runs as part of the unit tests. It fails if an `experimental_enable_*` flag
+Note: The flags of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) and [`//score/someip/flags`](./score/someip/flags/BUILD) are checked by the respective tests
+`//score/mw/com/flags:experimental_flags_test` and `//score/someip/flags:experimental_flags_test`, which run as part of the unit tests. They fail if an `experimental_enable_*` flag
 defaults to a value that activates the feature, has no config in [`.bazelrc`](./.bazelrc), is missing in
 `activate_all_experimental_features` or `no_experimental_features_enabled` or is still set there after it was removed. Feature flags defined in other
 packages are only checked in code review.

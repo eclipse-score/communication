@@ -138,4 +138,5 @@ py_test(
         "FLAGS_BUILD_FILE": "$(rootpath :BUILD)",
     },
     target_compatible_with = ["@platforms//os:linux"],
+    deps = ["//score/flags:experimental_flags"],
 )

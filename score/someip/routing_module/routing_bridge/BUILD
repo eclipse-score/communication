@@ -14,6 +14,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "routing_log_adapter",
@@ -61,7 +62,7 @@ cc_library(
 cc_shared_library(
     name = "mods_someip_routing",
     shared_lib_name = "mods-someip-routing.so",
-    target_compatible_with = ["@platforms//os:qnx"],
+    target_compatible_with = ["@platforms//os:qnx"] + SOMEIP_DAEMON_ENABLED_ONLY,
     user_link_flags = ["-lfsnotify"],
     visibility = [
         "//score/someip/routing_module:__subpackages__",
