@@ -86,10 +86,6 @@ class ComErrorDomain final : public score::result::ErrorDomain
     // runtime, would need a complete refactoring of the public API or even the introduction of synchronization, which
     // is a no-go.
     // SCORE_CCM_NO_LINT
-    /* Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there. */
-    /// \todo Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there
-    /// (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78010). When bug is fixed, remove the override keyword from the
-    /// MessageFor function signature and the AUTOSAR.MEMB.VIRTUAL.SPEC klocwork suppression.
     /**
      * \api
      * \brief Translates an error code into a human readable message
@@ -99,10 +95,6 @@ class ComErrorDomain final : public score::result::ErrorDomain
      * \threadsafe
      */
     std::string_view MessageFor(const score::result::ErrorCode& code) const noexcept final
-    // Suppress "AUTOSAR C++14 A10-3-1" rule finding: Virtual function declaration shall contain exactly one of the
-    // three specifiers: (1) virtual, (2) override, (3) final.
-    // Rationale : See explanation above.
-    // coverity[autosar_cpp14_a10_3_1_violation]
     {
         switch (code)
         {
