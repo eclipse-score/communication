@@ -1,0 +1,77 @@
+# *******************************************************************************
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+# Fails a pull request if its branch contains merge commits.
+#
+# Resolving conflicts inside a merge commit makes it hard to see in the PR what
+# was actually changed. Rebase the branch onto the target branch instead.
+#
+# Only the commits that the PR adds on top of its base are inspected.
+#
+# The merge queue itself creates merge commits (merge_method: MERGE) and the
+# ruleset's required status checks also apply to merge_group runs. The workflow
+# therefore triggers on merge_group, but the job is skipped there; a skipped job
+# counts as passing for a required check, so the queue is not blocked.
+
+name: No merge commits
+
+on:
+  pull_request:
+    # "edited" re-checks when the PR's target branch changes.
+    types: [opened, reopened, synchronize, edited]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-merge-commits-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  no-merge-commits:
+    name: No merge commits
+    # Skip merge_group runs only. PR edits are deliberately not skipped: a
+    # skipped job counts as passing and, sharing the concurrency group, would
+    # replace the result of a real run (e.g. a failure) with a pass.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Check out the PR head itself (not the synthetic merge commit) and
+          # fetch the full commit graph (no file contents needed).
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Check for merge commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! git cat-file -e "${BASE_SHA}^{commit}"; then
+            echo "::error::Base commit ${BASE_SHA} is not available in the checkout."
+            exit 1
+          fi
+          merges="$(git log --merges --format='%h %s' "${BASE_SHA}..${HEAD_SHA}")"
+          if [ -n "${merges}" ]; then
+            echo "::error::This pull request contains merge commits. Please rebase onto the target branch instead of merging it."
+            echo "Merge commits found:"
+            echo "${merges}"
+            exit 1
+          fi
+          echo "No merge commits found."
