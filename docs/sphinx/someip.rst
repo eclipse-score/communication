@@ -29,7 +29,7 @@ It consists of:
   routing module.
 * **SD Daemon**: SOME/IP service discovery.
 
-The element is in ``development`` maturity, integrity level QM.
+The component is in ``development`` maturity, integrity level QM.
 
 See :doc:`score/someip/doc/index` for the full overview and
 :doc:`docs/sphinx/someip_index/index` for the dependable element documentation.
