@@ -33,7 +33,7 @@ cc_library(
     ],
     tags = ["FFI"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
-    visibility = ["//score/mw/com/impl:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/memory:endianness",

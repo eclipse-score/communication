@@ -27,6 +27,7 @@ cc_library(
     srcs = ["serializer_errc.cpp"],
     hdrs = ["serializer_errc.h"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//visibility:public"],
     deps = [
         "@score_baselibs//score/result",
     ],
@@ -37,6 +38,7 @@ cc_library(
     name = "i_serializer",
     hdrs = ["i_serializer.h"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//visibility:public"],
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -48,6 +50,7 @@ cc_library(
     name = "serializer_abi_info",
     hdrs = ["serializer_abi_info.h"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//visibility:public"],
     deps = [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -60,6 +63,7 @@ cc_library(
     name = "serializer_abi",
     hdrs = ["serializer_abi.h"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//visibility:public"],
     deps = [
         ":i_serializer",
         "@score_baselibs//score/language/safecpp/string_view:zstring_view",
@@ -95,6 +99,7 @@ cc_library(
     srcs = ["serializer_library.cpp"],
     hdrs = ["serializer_library.h"],
     target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = ["//visibility:public"],
     deps = [
         ":i_serializer",
         ":serializer_abi",
