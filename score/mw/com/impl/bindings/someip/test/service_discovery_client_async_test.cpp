@@ -487,16 +487,19 @@ class SomeIpServiceDiscoveryClientAsyncFixture : public ::testing::Test
 // Test-harness guard: an early registration must not receive a successful mock reply.
 TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RegistrationProbeRejectsRequestsBeforeReady)
 {
+    // GIVEN the harness connection has not reached Ready.
     EXPECT_CALL(connection_mock_, SendWaitReply(_, _)).Times(1);
     Message request{};
     request.opcode = Opcode::kRegister;
     const auto buffer = score::someip_sd::protocol::Encode(request);
     score::someip_sd::protocol::Buffer reply{};
 
+    // WHEN a synthetic registration round-trip bypasses the client.
     const auto result =
         connection_mock_.SendWaitReply(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()},
                                        score::cpp::span<std::uint8_t>{reply.data(), reply.size()});
 
+    // THEN the probe rejects it and records registration before readiness.
     EXPECT_FALSE(result.has_value());
     EXPECT_TRUE(registration_before_ready_.load());
 }
@@ -505,6 +508,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RegistrationProbeRejectsRequest
 // A real stop may send then, provided that it still waits for the handler before returning.
 TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ReleaseProbeDetectsSendBeforeHandlerExitAction)
 {
+    // GIVEN a registered search whose worker handler can be held at its exit-action gate.
     EXPECT_CALL(client_factory_mock_, Create(_, _)).Times(1);
     EXPECT_CALL(connection_mock_, SendWaitReply(_, _)).Times(1);
     StartFirstSearch();
@@ -519,17 +523,20 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ReleaseProbeDetectsSendBeforeHa
         notification_finished_promise_.set_value();
     }};
     ASSERT_EQ(handler_observed_future_.wait_for(kWaitTimeout), std::future_status::ready);
+    // WHEN a synthetic release is sent while that handler is still active.
     Message release_during_handler{};
     release_during_handler.opcode = Opcode::kReleaseService;
     release_during_handler.service = kServiceId;
     release_during_handler.instance = kInstanceId;
     const auto buffer = score::someip_sd::protocol::Encode(release_during_handler);
     ASSERT_TRUE(connection_mock_.Send(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()}).has_value());
+    // THEN the send probe records that the handler's exit action has not happened.
     const auto messages_during_handler = SentMessages();
     ASSERT_EQ(messages_during_handler.size(), 2U);
     ExpectReleaseMessage(messages_during_handler[1]);
     EXPECT_FALSE(messages_during_handler[1].handler_exit_action_seen);
 
+    // WHEN the handler is released and a real stop runs, THEN its release sees the exit action.
     ReleaseHandler();
     ASSERT_EQ(notification_finished_future_.wait_for(kWaitTimeout), std::future_status::ready);
     Join(notify_worker_);
@@ -550,6 +557,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ReleaseProbeDetectsSendBeforeHa
 // Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPreventsLaterNotifications)
 {
+    // GIVEN a search registered after asynchronous connection readiness.
     EXPECT_CALL(client_factory_mock_, Create(_, _)).Times(1);
     EXPECT_CALL(connection_mock_, SendWaitReply(_, _)).Times(1);
     StartFirstSearch();
@@ -560,7 +568,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPre
     ASSERT_FALSE(notify_callback_.empty());
     EXPECT_FALSE(registration_before_ready_.load());
 
-    // Given a notification running a handler on the connection worker, keep the handler active.
+    // GIVEN a notification running a handler on the connection worker, keep the handler active.
     notify_worker_ = std::thread{[this]() {
         NotifyAvailability(true);
         notification_finished_promise_.set_value();
@@ -573,7 +581,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPre
     EXPECT_TRUE(observation.handle_matches);
     EXPECT_TRUE(observation.instance_matches);
 
-    // When another worker attempts to stop, the pre-call signal alone cannot prove entry into StopFindService.
+    // WHEN another worker attempts to stop, the pre-call signal alone cannot prove entry into StopFindService.
     StartStopWorker();
     EXPECT_NE(stop_worker_.get_id(), notify_thread_id);
     ASSERT_EQ(stop_worker_ready_future_.wait_for(kWaitTimeout), std::future_status::ready);
@@ -582,6 +590,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPre
     EXPECT_THAT(stop_finished_future_.wait_for(kObservationWindow), Eq(std::future_status::timeout));
     EXPECT_FALSE(handler_exit_action_reached_.load(std::memory_order_acquire));
 
+    // WHEN the handler is released, THEN stop completes having observed its last explicit action.
     ReleaseHandler();
     ASSERT_EQ(stop_finished_future_.wait_for(kWaitTimeout), std::future_status::ready);
     const auto stop_observation = stop_finished_future_.get();
@@ -592,7 +601,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPre
     ASSERT_EQ(notification_finished_future_.wait_for(kWaitTimeout), std::future_status::ready);
     Join(notify_worker_);
 
-    // Then later availability changes are processed but cannot reach the stopped search.
+    // THEN later availability changes are processed but cannot reach the stopped search.
     notify_worker_ = std::thread{[this]() {
         NotifyAvailability(false);
         NotifyAvailability(true);
@@ -613,6 +622,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, StopWaitsForWorkerHandlerAndPre
 // Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ConcurrentCallerRetriesAfterFailedRegistration)
 {
+    // GIVEN a first registration held at a gate that will return a transport error.
     std::promise<void> registration_entered{};
     auto registration_entered_future = registration_entered.get_future();
     std::promise<void> release_registration{};
@@ -640,6 +650,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ConcurrentCallerRetriesAfterFai
         })
         .WillOnce(::testing::DoDefault());
 
+    // WHEN another offer caller attempts to connect while the first registration is pending.
     auto first = std::async(std::launch::async, [this]() {
         return unit_.OfferService(make_InstanceIdentifier(instance_deployment_, type_deployment_)).has_value();
     });
@@ -654,6 +665,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ConcurrentCallerRetriesAfterFai
     EXPECT_THAT(second.wait_for(kObservationWindow), Eq(std::future_status::timeout));
     release_registration.set_value();
 
+    // THEN releasing registration fails the first call but lets the second reconnect and send one offer.
     ASSERT_THAT(first.wait_for(kWaitTimeout), Eq(std::future_status::ready));
     ASSERT_THAT(second.wait_for(kWaitTimeout), Eq(std::future_status::ready));
     EXPECT_FALSE(first.get());
@@ -670,7 +682,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RetryWaitsForAsynchronousReadyA
     EXPECT_CALL(client_factory_mock_, Create(_, _)).Times(2);
     EXPECT_CALL(connection_mock_, SendWaitReply(_, _)).Times(1);
 
-    // Given a failed connection that reaches Stopped and is closed.
+    // GIVEN a failed connection that reaches Stopped and is closed.
     StartFirstSearch();
     ASSERT_EQ(first_start_future_.wait_for(kWaitTimeout), std::future_status::ready);
     Join(start_worker_);
@@ -683,7 +695,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RetryWaitsForAsynchronousReadyA
     ASSERT_TRUE(notify_callback_.empty());
     EXPECT_TRUE(SentMessages().empty());
 
-    // When retrying, Starting is synchronous but Ready is held on a separate connection worker.
+    // WHEN retrying, Starting is synchronous but Ready is held on a separate connection worker.
     // The test cannot observe whether Connect has entered its wait before Ready is released.
     start_worker_ = std::thread{[this]() {
         const auto result = unit_.StartFindService(find_handle_, BlockingHandler(), SearchedInstance());
@@ -709,7 +721,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RetryWaitsForAsynchronousReadyA
     EXPECT_FALSE(ready_wait_timed_out_.load());
     EXPECT_THAT(start_calls_, Eq(2U));
 
-    // Then the retried search is functional and receives an actual availability notification.
+    // THEN the retried search is functional and receives an actual availability notification.
     ASSERT_FALSE(notify_callback_.empty());
     ReleaseHandler();
     notify_worker_ = std::thread{[this]() {

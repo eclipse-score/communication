@@ -18,15 +18,21 @@
 #include "score/message_passing/i_client_connection.h"
 #include "score/message_passing/i_client_factory.h"
 
+#include <score/callback.hpp>
 #include <score/memory.hpp>
 #include <score/span.hpp>
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <mutex>
-#include <optional>
+#include <set>
+#include <thread>
+#include <utility>
+#include <vector>
 
 namespace score::someip_sd
 {
@@ -35,13 +41,15 @@ namespace score::someip_sd
 class SdClient final
 {
   public:
-    using AvailabilityHandler = std::function<void(std::uint16_t service, std::uint16_t instance, bool available)>;
     using SubscriptionStateHandler =
         std::function<void(std::uint16_t service, std::uint16_t instance, std::uint16_t eventgroup, bool acknowledged)>;
+    using SearchId = std::size_t;
+    using SearchHandler =
+        score::cpp::callback<void(const std::vector<std::uint16_t>& instances), 256U, alignof(std::max_align_t)>;
 
-    /// Handlers are called on a message_passing callback thread. The client factory must outlive this object.
+    /// Subscription handlers are called on a message_passing callback thread. The client factory must outlive this
+    /// object.
     SdClient(score::message_passing::IClientFactory& client_factory,
-             AvailabilityHandler availability_handler,
              SubscriptionStateHandler subscription_state_handler);
     /// Destruction waits for stop completion. The caller must not destroy this object concurrently with its public
     /// methods or from a message_passing callback thread.
@@ -52,18 +60,19 @@ class SdClient final
     SdClient(SdClient&&) = delete;
     SdClient& operator=(SdClient&&) = delete;
 
-    /// Connects to the daemon and registers; returns the assigned client id. The timeout bounds only the wait for
-    /// connection readiness. Registration blocks without a timeout; completion depends on a reply or an
-    /// error/cancellation, neither with a guaranteed deadline. Connection attempts are serialized; calling Connect
-    /// from a message_passing callback can deadlock. After a disconnect, call Connect explicitly once the previous
-    /// connection has stopped; operations do not reconnect automatically.
-    [[nodiscard]] std::optional<std::uint16_t> Connect(std::chrono::milliseconds timeout);
+    /// Starts a primitive service search. Requests are shared by service/instance target; only the first search sends
+    /// RequestService, and the first search's version is used for that target.
+    [[nodiscard]] bool StartSearch(SearchId search_id,
+                                   std::uint16_t service,
+                                   std::uint16_t instance,
+                                   std::uint8_t major,
+                                   std::uint32_t minor,
+                                   SearchHandler handler);
+    /// Stops a search without (re)connecting. The last search of a target sends ReleaseService only while connected;
+    /// a lost daemon session already dropped the request, so the search is removed locally and true is returned.
+    [[nodiscard]] bool StopSearch(SearchId search_id);
+    [[nodiscard]] std::vector<std::uint16_t> GetAvailableInstances(std::uint16_t service, std::uint16_t instance) const;
 
-    [[nodiscard]] bool RequestService(std::uint16_t service,
-                                      std::uint16_t instance,
-                                      std::uint8_t major,
-                                      std::uint32_t minor);
-    [[nodiscard]] bool ReleaseService(std::uint16_t service, std::uint16_t instance);
     [[nodiscard]] bool Subscribe(std::uint16_t service,
                                  std::uint16_t instance,
                                  std::uint16_t eventgroup,
@@ -77,16 +86,46 @@ class SdClient final
     [[nodiscard]] bool StopOfferService(std::uint16_t service, std::uint16_t instance);
 
   private:
+    using SearchTarget = std::pair<std::uint16_t, std::uint16_t>;
+
+    struct Search final
+    {
+        SearchTarget target;
+        SearchHandler handler;
+    };
+
+    static constexpr std::chrono::milliseconds kDefaultConnectTimeout{1000};
+
+    [[nodiscard]] bool EnsureConnected();
+    [[nodiscard]] bool Connect(std::chrono::milliseconds timeout = kDefaultConnectTimeout);
+    [[nodiscard]] bool SendIfConnected(const protocol::Message& message);
+    [[nodiscard]] bool RequestService(std::uint16_t service,
+                                      std::uint16_t instance,
+                                      std::uint8_t major,
+                                      std::uint32_t minor);
+    [[nodiscard]] bool ReleaseService(std::uint16_t service, std::uint16_t instance);
+    void OnAvailability(std::uint16_t service, std::uint16_t instance, bool available);
+    /// Caller must hold search_mutex_.
+    [[nodiscard]] std::vector<std::uint16_t> FindAvailableInstances(const SearchTarget& target) const;
+    [[nodiscard]] bool IsTargetSearched(const SearchTarget& target) const;
+    void CallHandler(SearchId search_id);
+    void RemoveUnsearchedAvailability();
+    [[nodiscard]] static bool IsMatchingSearch(const SearchTarget& target,
+                                               std::uint16_t service,
+                                               std::uint16_t instance) noexcept;
+
     [[nodiscard]] bool CreateConnection();
     [[nodiscard]] bool StartConnection();
     [[nodiscard]] bool WaitUntilReady(std::chrono::milliseconds timeout);
-    [[nodiscard]] std::optional<std::uint16_t> SendRegistrationRequest();
+    [[nodiscard]] bool SendRegistrationRequest();
+    /// Caller must hold state_mutex_. True only when the connection is ready and registered with the daemon.
+    [[nodiscard]] bool IsConnected() const;
     [[nodiscard]] bool Send(const protocol::Message& message);
     void OnNotify(score::cpp::span<const std::uint8_t> data);
     void CloseConnection() noexcept;
+    [[nodiscard]] bool IsDispatchingHandlerOnCurrentThread() const;
 
     score::message_passing::IClientFactory& client_factory_;
-    AvailabilityHandler availability_handler_;
     SubscriptionStateHandler subscription_state_handler_;
 
     score::cpp::pmr::unique_ptr<score::message_passing::IClientConnection> connection_;
@@ -98,6 +137,19 @@ class SdClient final
         score::message_passing::IClientConnection::State::kStarting};
     // At most one Connect is active: this pin keeps Stop callbacks non-blocking.
     bool registration_in_progress_{false};
+    bool registered_{false};
+
+    // Serializes search state, send/release operations, and handler dispatch. Recursive locking preserves callbacks'
+    // ability to start or stop searches.
+    mutable std::recursive_mutex search_mutex_;
+    std::map<SearchId, Search> searches_;
+    std::set<SearchTarget> available_;
+
+    // A handler may call back into this instance while disconnected. Track its executing thread per instance rather
+    // than using thread_local state; that callback must fail fast instead of blocking on its own registration. Other
+    // message_passing callback threads cannot be identified portably by this instance and may wait on connect_mutex_.
+    mutable std::mutex dispatch_mutex_;
+    std::thread::id dispatching_thread_{};
 };
 
 }  // namespace score::someip_sd

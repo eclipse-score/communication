@@ -632,6 +632,7 @@ class SomeIpServiceDiscoveryConcurrencyFixture : public ::testing::Test
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesReadyGateAndWaitsForStopped)
 {
+    // GIVEN the peer worker is gated inside its Ready callback and records shutdown ordering.
     peer_.Start(
         [this](const IClientConnection::State state) {
             if (state == IClientConnection::State::kReady)
@@ -653,10 +654,12 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesReadyGateAndWai
         },
         [](score::cpp::span<const std::uint8_t>) {});
     ASSERT_TRUE(handler_gate_.WaitForArrival());
+    // WHEN another worker stops the peer.
     api_worker_ = std::async(std::launch::async, [this]() {
         peer_.Stop();
         start_result_promise_.set_value(stopped_seen_.load());
     });
+    // THEN Stop releases Ready and joins after ordered Stopping and Stopped callbacks.
     ASSERT_EQ(start_result_.wait_for(kWaitTimeout), std::future_status::ready);
     EXPECT_TRUE(start_result_.get());
     Join(api_worker_);
@@ -667,14 +670,17 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesReadyGateAndWai
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesPreDispatchGateAndJoins)
 {
+    // GIVEN an offered search with availability gated before notification dispatch.
     ASSERT_TRUE(Start(first_, RecordingHandler(Search::kFirst, first_)).has_value());
     peer_.GateNext(true);
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(notification_gate_.WaitForArrival());
+    // WHEN another worker stops the peer.
     api_worker_ = std::async(std::launch::async, [this]() {
         peer_.Stop();
         start_result_promise_.set_value(true);
     });
+    // THEN the gate is released and the peer joins without dispatching the pending handler.
     ASSERT_EQ(start_result_.wait_for(kWaitTimeout), std::future_status::ready);
     EXPECT_TRUE(start_result_.get());
     Join(api_worker_);
@@ -686,6 +692,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesPreDispatchGate
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesHandlerGateAndJoins)
 {
+    // GIVEN an offered search gated inside its running notification handler.
     ASSERT_TRUE(
         Start(first_,
               [this](const ServiceHandleContainer<HandleType>& handles, const FindServiceHandle handle) noexcept {
@@ -696,10 +703,12 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesHandlerGateAndJ
             .has_value());
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(handler_gate_.WaitForArrival());
+    // WHEN another worker stops the peer.
     api_worker_ = std::async(std::launch::async, [this]() {
         peer_.Stop();
         start_result_promise_.set_value(handler_exit_seen_.load());
     });
+    // THEN Stop releases the handler and joins after its exit action, with one availability observation.
     ASSERT_EQ(start_result_.wait_for(kWaitTimeout), std::future_status::ready);
     EXPECT_TRUE(start_result_.get());
     Join(api_worker_);
@@ -711,6 +720,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, PeerStopReleasesHandlerGateAndJ
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, FatalAssertionTeardownReleasesAndJoinsWorkers)
 {
+    // GIVEN a captured fatal assertion with a gated handler and an API worker attempting to stop it.
     ::testing::TestPartResultArray failures{};
     {
         ::testing::ScopedFakeTestPartResultReporter reporter{
@@ -728,6 +738,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, FatalAssertionTeardownReleasesA
                 start_result_promise_.set_value(unit_.StopFindService(first_).has_value());
             });
             ASSERT_EQ(api_entering_.wait_for(kWaitTimeout), std::future_status::ready);
+            // WHEN the test body exits through an intentional fatal assertion.
             FAIL() << "intentional fatal assertion";
         }();
     }
@@ -736,6 +747,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, FatalAssertionTeardownReleasesA
     ASSERT_TRUE(failures.GetTestPartResult(0).fatally_failed());
     EXPECT_THAT(failures.GetTestPartResult(0).message(), ::testing::HasSubstr("intentional fatal assertion"));
     EXPECT_FALSE(handler_exit_seen_.load());
+    // THEN teardown releases the handler and joins both workers without a gate timeout.
     TearDown();
     EXPECT_TRUE(handler_exit_seen_.load());
     ASSERT_EQ(start_result_.wait_for(kWaitTimeout), std::future_status::ready);
@@ -747,6 +759,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, FatalAssertionTeardownReleasesA
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWorkerHandlerAndPreventsLaterCallbacks)
 {
+    // GIVEN an anchor search and another search gated inside its peer-worker handler.
     ASSERT_TRUE(Start(anchor_, RecordingHandler(Search::kAnchor, anchor_)).has_value());
     ASSERT_TRUE(
         Start(first_,
@@ -760,6 +773,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWork
     ASSERT_TRUE(handler_gate_.WaitForArrival());
     EXPECT_NE(peer_.WorkerId(), std::this_thread::get_id());
 
+    // WHEN an external worker attempts to stop the gated search.
     api_worker_ = std::async(std::launch::async, [this]() {
         // This signals the attempt, not entry into the unit's private lock.
         api_entering_promise_.set_value();
@@ -771,6 +785,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWork
     EXPECT_THAT(stop_result_.wait_for(kObservationWindow), Eq(std::future_status::timeout));
     EXPECT_FALSE(handler_exit_seen_.load());
 
+    // WHEN the handler is released, THEN stop completes after its exit action.
     handler_gate_.Open();
     ASSERT_EQ(stop_result_.wait_for(kWaitTimeout), std::future_status::ready);
     const auto stopped = stop_result_.get();
@@ -781,6 +796,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWork
     ASSERT_TRUE(Withdraw().has_value());
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(3U));
+    // THEN later peer-generated transitions still reach the anchor but never the stopped search.
     ExpectObservations(Search::kFirst, {true}, peer_.WorkerId());
     ExpectObservations(Search::kAnchor, {true, false, true}, peer_.WorkerId());
     EXPECT_FALSE(handler_gate_.TimedOut());
@@ -790,22 +806,26 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, ExternalStopWaitsForRunningWork
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, StartCompletesWhileNotificationIsGatedBeforeDispatch)
 {
+    // GIVEN a first search with its availability notification gated before entering the client.
     ASSERT_TRUE(Start(first_, RecordingHandler(Search::kFirst, first_)).has_value());
     peer_.GateNext(true);
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(notification_gate_.WaitForArrival());
     EXPECT_THAT(peer_.Snapshot().processed, Eq(0U));
 
+    // WHEN another worker starts a second search while dispatch remains gated.
     api_worker_ = std::async(std::launch::async, [this]() {
         const auto result = Start(second_, RecordingHandler(Search::kSecond, second_));
         start_result_promise_.set_value(result.has_value());
     });
+    // THEN start completes without a callback or waiting for dispatch.
     ASSERT_EQ(start_result_.wait_for(kWaitTimeout), std::future_status::ready);
     EXPECT_TRUE(start_result_.get());
     Join(api_worker_);
     ExpectObservations(Search::kFirst, {});
     ExpectObservations(Search::kSecond, {});
 
+    // WHEN dispatch resumes, THEN both handlers receive availability on the peer worker.
     notification_gate_.Open();
     ASSERT_TRUE(peer_.WaitForProcessed(1U));
     EXPECT_NE(peer_.WorkerId(), std::this_thread::get_id());
@@ -818,6 +838,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, StartCompletesWhileNotification
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStoppingOtherSearchPreventsSecondCallback)
 {
+    // GIVEN two search handlers that each stop the other search.
     const auto stop_other = [this](const Search search) {
         return
             [this, search](const ServiceHandleContainer<HandleType>& handles, const FindServiceHandle handle) noexcept {
@@ -829,9 +850,11 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStoppingOtherSearc
     };
     ASSERT_TRUE(Start(first_, stop_other(Search::kFirst)).has_value());
     ASSERT_TRUE(Start(second_, stop_other(Search::kSecond)).has_value());
+    // WHEN an offer queues availability for peer-worker dispatch.
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(1U));
 
+    // THEN only one valid handler runs on that worker and its reentrant stop succeeds.
     EXPECT_TRUE(reentrant_succeeded_.load());
     std::lock_guard<std::mutex> lock{observations_mutex_};
     ASSERT_EQ(observations_.size(), 1U);
@@ -845,6 +868,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStoppingOtherSearc
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStartsAnotherSearchAndNewHandlerRuns)
 {
+    // GIVEN a handler that starts a second search on its first availability callback.
     ASSERT_TRUE(
         Start(first_,
               [this](const ServiceHandleContainer<HandleType>& handles, const FindServiceHandle handle) noexcept {
@@ -856,12 +880,15 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStartsAnotherSearc
                   }
               })
             .has_value());
+    // WHEN the peer dispatches availability from an offer.
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(1U));
+    // THEN the reentrant start succeeds and both handlers observe availability on the peer worker.
     EXPECT_TRUE(reentrant_succeeded_.load());
     ExpectObservations(Search::kFirst, {true}, peer_.WorkerId());
     ExpectObservations(Search::kSecond, {true}, peer_.WorkerId());
 
+    // WHEN the offer is withdrawn, THEN the new handler also receives the queued withdrawal.
     ASSERT_TRUE(Withdraw().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(2U));
     ExpectObservations(Search::kSecond, {true, false}, peer_.WorkerId());
@@ -871,6 +898,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerStartsAnotherSearc
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerCanStopItselfAndReceiveNoLaterCallbacks)
 {
+    // GIVEN an anchor and a handler that stops its own search.
     ASSERT_TRUE(Start(anchor_, RecordingHandler(Search::kAnchor, anchor_)).has_value());
     ASSERT_TRUE(
         Start(first_,
@@ -879,12 +907,14 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerCanStopItselfAndRe
                   reentrant_succeeded_.store(unit_.StopFindService(handle).has_value());
               })
             .has_value());
+    // WHEN the peer dispatches availability, then withdrawal and reoffer transitions.
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(1U));
     EXPECT_TRUE(reentrant_succeeded_.load());
     ASSERT_TRUE(Withdraw().has_value());
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(3U));
+    // THEN self-stop succeeds, while only the anchor receives later transitions.
     ExpectObservations(Search::kFirst, {true}, peer_.WorkerId());
     ExpectObservations(Search::kAnchor, {true, false, true}, peer_.WorkerId());
 }
@@ -893,6 +923,7 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerCanStopItselfAndRe
 // ASIL: QM
 TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerCanStopAndRestartTheSameHandle)
 {
+    // GIVEN an anchor and a handler that replaces its own search using the same handle.
     ASSERT_TRUE(Start(anchor_, RecordingHandler(Search::kAnchor, anchor_)).has_value());
     ASSERT_TRUE(
         Start(first_,
@@ -903,12 +934,15 @@ TEST_F(SomeIpServiceDiscoveryConcurrencyFixture, WorkerHandlerCanStopAndRestartT
                   reentrant_succeeded_.store(stopped && restarted);
               })
             .has_value());
+    // WHEN availability invokes the handler on the peer worker.
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(1U));
+    // THEN stop and restart succeed, and the replacement immediately receives cached availability.
     EXPECT_TRUE(reentrant_succeeded_.load());
     ExpectObservations(Search::kFirst, {true}, peer_.WorkerId());
     ExpectObservations(Search::kSecond, {true}, peer_.WorkerId());
 
+    // WHEN withdrawal and reoffer are dispatched, THEN only the replacement receives later callbacks.
     ASSERT_TRUE(Withdraw().has_value());
     ASSERT_TRUE(Offer().has_value());
     ASSERT_TRUE(peer_.WaitForProcessed(3U));
@@ -925,6 +959,7 @@ class SomeIpServiceDiscoveryReplacementFixture : public SomeIpServiceDiscoveryCo
 // ASIL: QM
 TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementReceivesQueuedWithdrawalWhileAnchorSearchRemainsActive)
 {
+    // GIVEN an anchor that keeps the request and availability cache alive across replacement.
     ::testing::Test::RecordProperty("given", "an active anchor search and a queued withdrawal followed by a reoffer");
     ::testing::Test::RecordProperty("when",
                                     "a replacement search starts before the queued notifications are dispatched");
@@ -932,6 +967,7 @@ TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementReceivesQueuedWithdr
                                     "the replacement receives available, unavailable, and available transitions");
     ASSERT_TRUE(Start(anchor_, RecordingHandler(Search::kAnchor, anchor_)).has_value());
     peer_.GateNext(false);
+    // WHEN replacement, withdrawal, and reoffer run reentrantly or externally before queued withdrawal dispatch.
     if (GetParam())
     {
         ASSERT_TRUE(
@@ -957,6 +993,7 @@ TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementReceivesQueuedWithdr
         ASSERT_TRUE(Start(second_, RecordingHandler(Search::kSecond, second_)).has_value());
     }
 
+    // THEN the replacement has seen cached availability on its calling thread while FIFO transitions remain queued.
     // The modeled peer has already processed a real reoffer command. The new handler has actually seen availability
     // from the anchor's cache, while the earlier withdrawal is still gated ahead of the reoffer notification.
     const auto before_drain = peer_.Snapshot();
@@ -974,6 +1011,7 @@ TEST_P(SomeIpServiceDiscoveryReplacementFixture, ReplacementReceivesQueuedWithdr
     ASSERT_TRUE(replacement_before_drain.front().valid);
     ASSERT_EQ(replacement_before_drain.front().thread, GetParam() ? peer_.WorkerId() : std::this_thread::get_id());
 
+    // WHEN dispatch resumes, THEN the anchor and replacement receive the queued withdrawal and reoffer in order.
     notification_gate_.Open();
     ASSERT_TRUE(peer_.WaitForProcessed(3U));
     EXPECT_FALSE(notification_gate_.TimedOut());

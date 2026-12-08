@@ -12,7 +12,10 @@
  ********************************************************************************/
 #include "score/someip/sd_client/sd_client.h"
 
+#include <algorithm>
 #include <chrono>
+#include <limits>
+#include <optional>
 #include <utility>
 
 namespace score::someip_sd
@@ -28,20 +31,51 @@ const score::message_passing::ServiceProtocolConfig kProtocolConfig{protocol::kS
                                                                     protocol::kMessageSize,
                                                                     protocol::kMessageSize};
 const score::message_passing::IClientFactory::ClientConfig kClientConfig{1U, 16U, true, false, false};
+constexpr std::uint16_t kAnyInstance{0xFFFFU};
+
+class SearchHandlerScope final
+{
+  public:
+    SearchHandlerScope(std::mutex& mutex, std::thread::id& dispatching_thread)
+        : mutex_{mutex}, dispatching_thread_{dispatching_thread}
+    {
+        std::lock_guard<std::mutex> lock{mutex_};
+        previous_ = dispatching_thread_;
+        dispatching_thread_ = std::this_thread::get_id();
+    }
+
+    ~SearchHandlerScope() noexcept
+    {
+        std::lock_guard<std::mutex> lock{mutex_};
+        dispatching_thread_ = previous_;
+    }
+
+    SearchHandlerScope(const SearchHandlerScope&) = delete;
+    SearchHandlerScope& operator=(const SearchHandlerScope&) = delete;
+    SearchHandlerScope(SearchHandlerScope&&) = delete;
+    SearchHandlerScope& operator=(SearchHandlerScope&&) = delete;
+
+  private:
+    std::mutex& mutex_;
+    std::thread::id& dispatching_thread_;
+    std::thread::id previous_{};
+};
 
 }  // namespace
 
 SdClient::SdClient(score::message_passing::IClientFactory& client_factory,
-                   AvailabilityHandler availability_handler,
                    SubscriptionStateHandler subscription_state_handler)
-    : client_factory_{client_factory},
-      availability_handler_{std::move(availability_handler)},
-      subscription_state_handler_{std::move(subscription_state_handler)}
+    : client_factory_{client_factory}, subscription_state_handler_{std::move(subscription_state_handler)}
 {
 }
 
 SdClient::~SdClient()
 {
+    {
+        std::lock_guard<std::recursive_mutex> lock{search_mutex_};
+        searches_.clear();
+        available_.clear();
+    }
     CloseConnection();
     std::unique_lock<std::recursive_mutex> lock{state_mutex_};
     state_condition_.wait(lock, [this]() {
@@ -61,27 +95,59 @@ void SdClient::CloseConnection() noexcept
     }
 }
 
-std::optional<std::uint16_t> SdClient::Connect(std::chrono::milliseconds timeout)
+bool SdClient::IsConnected() const
 {
+    return connection_ && (state_ == IClientConnection::State::kReady) && registered_;
+}
+
+bool SdClient::EnsureConnected()
+{
+    {
+        std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+        if (IsConnected())
+        {
+            return true;
+        }
+    }
+    if (IsDispatchingHandlerOnCurrentThread())
+    {
+        return false;
+    }
     const std::lock_guard<std::mutex> connect_lock{connect_mutex_};
+    {
+        std::lock_guard<std::recursive_mutex> lock{state_mutex_};
+        if (IsConnected())
+        {
+            return true;
+        }
+    }
+    return Connect();
+}
+
+bool SdClient::SendIfConnected(const protocol::Message& message)
+{
+    return EnsureConnected() && Send(message);
+}
+
+bool SdClient::IsDispatchingHandlerOnCurrentThread() const
+{
+    std::lock_guard<std::mutex> lock{dispatch_mutex_};
+    return dispatching_thread_ == std::this_thread::get_id();
+}
+
+bool SdClient::Connect(std::chrono::milliseconds timeout)
+{
     if (!CreateConnection())
     {
-        return std::nullopt;
+        return false;
     }
 
-    if ((!StartConnection()) || (!WaitUntilReady(timeout)))
+    if ((!StartConnection()) || (!WaitUntilReady(timeout)) || (!SendRegistrationRequest()))
     {
         CloseConnection();
-        return std::nullopt;
+        return false;
     }
-
-    const auto client_id = SendRegistrationRequest();
-    if (!client_id.has_value())
-    {
-        CloseConnection();
-        return std::nullopt;
-    }
-    return client_id;
+    return true;
 }
 
 bool SdClient::CreateConnection()
@@ -112,6 +178,10 @@ bool SdClient::StartConnection()
             {
                 std::lock_guard<std::recursive_mutex> callback_lock{state_mutex_};
                 state_ = state;
+                if (state != IClientConnection::State::kReady)
+                {
+                    registered_ = false;
+                }
                 if ((state == IClientConnection::State::kStopped) && !registration_in_progress_)
                 {
                     // Stopped is destruction-safe; an in-flight registration defers destruction until it returns.
@@ -136,7 +206,7 @@ bool SdClient::WaitUntilReady(std::chrono::milliseconds timeout)
     return ready && (state_ == IClientConnection::State::kReady);
 }
 
-std::optional<std::uint16_t> SdClient::SendRegistrationRequest()
+bool SdClient::SendRegistrationRequest()
 {
     protocol::Message request{};
     request.opcode = protocol::Opcode::kRegister;
@@ -147,7 +217,7 @@ std::optional<std::uint16_t> SdClient::SendRegistrationRequest()
         std::lock_guard<std::recursive_mutex> lock{state_mutex_};
         if ((!connection_) || (state_ != IClientConnection::State::kReady))
         {
-            return std::nullopt;
+            return false;
         }
         // Pin before unlocking so even a stop before SendWaitReply starts cannot destroy the connection.
         // The blocking call must run unlocked so stop and reply cancellation can make progress.
@@ -169,9 +239,127 @@ std::optional<std::uint16_t> SdClient::SendRegistrationRequest()
     if ((state_ != IClientConnection::State::kReady) || (!message.has_value()) ||
         (message->opcode != protocol::Opcode::kRegister))
     {
-        return std::nullopt;
+        return false;
     }
-    return message->client_id;
+    registered_ = true;
+    return true;
+}
+
+bool SdClient::StartSearch(SearchId search_id,
+                           std::uint16_t service,
+                           std::uint16_t instance,
+                           std::uint8_t major,
+                           std::uint32_t minor,
+                           SearchHandler handler)
+{
+    if (!EnsureConnected())
+    {
+        return false;
+    }
+    std::lock_guard<std::recursive_mutex> lock{search_mutex_};
+    const SearchTarget target{service, instance};
+    // Check before inserting: emplace would consume the handler even if the id is a duplicate.
+    if (searches_.find(search_id) != searches_.end())
+    {
+        return false;
+    }
+    const bool already_requested = IsTargetSearched(target);
+    searches_.emplace(search_id, Search{target, std::move(handler)});
+    if ((!already_requested) && (!RequestService(service, instance, major, minor)))
+    {
+        searches_.erase(search_id);
+        return false;
+    }
+    if (!FindAvailableInstances(target).empty())
+    {
+        CallHandler(search_id);
+    }
+    return true;
+}
+
+bool SdClient::StopSearch(SearchId search_id)
+{
+    std::lock_guard<std::recursive_mutex> lock{search_mutex_};
+    const auto search = searches_.find(search_id);
+    if (search == searches_.end())
+    {
+        return true;
+    }
+    const auto target = search->second.target;
+    searches_.erase(search);
+    bool released{true};
+    if (!IsTargetSearched(target))
+    {
+        std::lock_guard<std::recursive_mutex> state_lock{state_mutex_};
+        if (IsConnected())
+        {
+            released = ReleaseService(target.first, target.second);
+        }
+    }
+    RemoveUnsearchedAvailability();
+    return released;
+}
+
+bool SdClient::IsTargetSearched(const SearchTarget& target) const
+{
+    return std::any_of(searches_.cbegin(), searches_.cend(), [&target](const auto& search) {
+        return search.second.target == target;
+    });
+}
+
+std::vector<std::uint16_t> SdClient::GetAvailableInstances(std::uint16_t service, std::uint16_t instance) const
+{
+    std::lock_guard<std::recursive_mutex> lock{search_mutex_};
+    return FindAvailableInstances(SearchTarget{service, instance});
+}
+
+bool SdClient::IsMatchingSearch(const SearchTarget& target, std::uint16_t service, std::uint16_t instance) noexcept
+{
+    return (target.first == service) && ((target.second == kAnyInstance) || (target.second == instance));
+}
+
+std::vector<std::uint16_t> SdClient::FindAvailableInstances(const SearchTarget& target) const
+{
+    std::vector<std::uint16_t> instances{};
+    for (const auto& entry : available_)
+    {
+        if (IsMatchingSearch(target, entry.first, entry.second))
+        {
+            instances.push_back(entry.second);
+        }
+    }
+    return instances;
+}
+
+void SdClient::CallHandler(SearchId search_id)
+{
+    auto search = searches_.find(search_id);
+    if ((search == searches_.end()) || search->second.handler.empty())
+    {
+        return;
+    }
+    SearchHandler handler{std::move(search->second.handler)};
+    {
+        const SearchHandlerScope scope{dispatch_mutex_, dispatching_thread_};
+        handler(FindAvailableInstances(search->second.target));
+    }
+    search = searches_.find(search_id);
+    if ((search != searches_.end()) && search->second.handler.empty())
+    {
+        search->second.handler = std::move(handler);
+    }
+}
+
+void SdClient::RemoveUnsearchedAvailability()
+{
+    auto entry = available_.begin();
+    while (entry != available_.end())
+    {
+        const bool searched = std::any_of(searches_.cbegin(), searches_.cend(), [&entry](const auto& search) {
+            return IsMatchingSearch(search.second.target, entry->first, entry->second);
+        });
+        entry = searched ? std::next(entry) : available_.erase(entry);
+    }
 }
 
 bool SdClient::RequestService(std::uint16_t service, std::uint16_t instance, std::uint8_t major, std::uint32_t minor)
@@ -202,7 +390,7 @@ bool SdClient::Subscribe(std::uint16_t service, std::uint16_t instance, std::uin
     message.instance = instance;
     message.eventgroup = eventgroup;
     message.major = major;
-    return Send(message);
+    return SendIfConnected(message);
 }
 
 bool SdClient::Unsubscribe(std::uint16_t service, std::uint16_t instance, std::uint16_t eventgroup)
@@ -212,7 +400,7 @@ bool SdClient::Unsubscribe(std::uint16_t service, std::uint16_t instance, std::u
     message.service = service;
     message.instance = instance;
     message.eventgroup = eventgroup;
-    return Send(message);
+    return SendIfConnected(message);
 }
 
 bool SdClient::OfferService(std::uint16_t service, std::uint16_t instance, std::uint8_t major, std::uint32_t minor)
@@ -223,7 +411,7 @@ bool SdClient::OfferService(std::uint16_t service, std::uint16_t instance, std::
     message.instance = instance;
     message.major = major;
     message.minor = minor;
-    return Send(message);
+    return SendIfConnected(message);
 }
 
 bool SdClient::StopOfferService(std::uint16_t service, std::uint16_t instance)
@@ -232,13 +420,13 @@ bool SdClient::StopOfferService(std::uint16_t service, std::uint16_t instance)
     message.opcode = protocol::Opcode::kStopOfferService;
     message.service = service;
     message.instance = instance;
-    return Send(message);
+    return SendIfConnected(message);
 }
 
 bool SdClient::Send(const protocol::Message& message)
 {
     std::lock_guard<std::recursive_mutex> lock{state_mutex_};
-    if ((!connection_) || (state_ != IClientConnection::State::kReady))
+    if (!IsConnected())
     {
         return false;
     }
@@ -256,10 +444,7 @@ void SdClient::OnNotify(score::cpp::span<const std::uint8_t> data)
     switch (message->opcode)
     {
         case protocol::Opcode::kAvailability:
-            if (availability_handler_)
-            {
-                availability_handler_(message->service, message->instance, message->flag != 0U);
-            }
+            OnAvailability(message->service, message->instance, message->flag != 0U);
             break;
         case protocol::Opcode::kSubscriptionState:
             if (subscription_state_handler_)
@@ -277,6 +462,45 @@ void SdClient::OnNotify(score::cpp::span<const std::uint8_t> data)
         case protocol::Opcode::kStopOfferService:
         default:
             break;
+    }
+}
+
+void SdClient::OnAvailability(std::uint16_t service, std::uint16_t instance, bool available)
+{
+    if (instance == kAnyInstance)
+    {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock{search_mutex_};
+    bool changed{false};
+    if (available)
+    {
+        const bool searched =
+            std::any_of(searches_.cbegin(), searches_.cend(), [service, instance](const auto& search) {
+                return IsMatchingSearch(search.second.target, service, instance);
+            });
+        changed = searched && available_.emplace(service, instance).second;
+    }
+    else
+    {
+        changed = available_.erase({service, instance}) != 0U;
+    }
+    if (!changed)
+    {
+        return;
+    }
+    // Snapshot IDs before dispatch because handlers may re-enter and mutate searches_.
+    std::vector<SearchId> matching_searches{};
+    for (const auto& search : searches_)
+    {
+        if (IsMatchingSearch(search.second.target, service, instance))
+        {
+            matching_searches.push_back(search.first);
+        }
+    }
+    for (const auto search_id : matching_searches)
+    {
+        CallHandler(search_id);
     }
 }
 
