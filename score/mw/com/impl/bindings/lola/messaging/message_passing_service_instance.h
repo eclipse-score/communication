@@ -102,8 +102,6 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
 
     void UnregisterMethodCallHandler(const ProxyMethodInstanceIdentifier proxy_method_instance_identifier) override;
 
-    void NotifyOutdatedNodeId(const pid_t outdated_node_id, const pid_t target_node_id) noexcept override;
-
     /// \brief Registers a callback for event notification existence changes.
     /// \details This callback is invoked when the existence of event notification registrations changes:
     ///          with 'true' when the first event notification is registered and with 'false' when the last event
@@ -141,8 +139,6 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
         kRegisterEventNotifier = 1,  //< event notifier registration message sent by proxy_events
         kUnregisterEventNotifier,    //< event notifier un-registration message sent by proxy_events
         kNotifyEvent,                //< event update notification message sent by skeleton_events
-        kOutdatedNodeId,  //< outdated node id message (sent from a LoLa process in the role as consumer to the
-                          // producer)
     };
 
     enum class MessageWithReplyType : std::uint8_t
@@ -205,8 +201,11 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
                                        const pid_t sender_node_id) noexcept;
     void HandleUnregisterNotificationMsg(const score::cpp::span<const std::uint8_t> payload,
                                          const pid_t sender_node_id) noexcept;
-    void HandleOutdatedNodeIdMsg(const score::cpp::span<const std::uint8_t> payload,
-                                 const pid_t sender_node_id) noexcept;
+    /// \brief Cleans up all artefacts related to a client node, which disconnected from our server.
+    /// \details Removes the node from the event update interested nodes, informs the registered handler status change
+    ///          callbacks, if the last remote handler of an event vanished and evicts the client connection to this
+    ///          node from the client cache.
+    void HandleClientDisconnect(const pid_t disconnected_node_id) noexcept;
     score::Result<void> HandleSubscribeServiceMethodMsg(const score::cpp::span<const std::uint8_t> payload,
                                                         const uid_t sender_uid,
                                                         const pid_t sender_node_id);

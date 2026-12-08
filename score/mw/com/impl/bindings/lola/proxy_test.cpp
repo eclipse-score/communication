@@ -679,56 +679,6 @@ TEST_F(ProxyGetEventDataStorageDeathTest,
     EXPECT_DEATH(score::cpp::ignore = proxy_->GetEventDataStorage(kDummyElementFqId), ".*");
 }
 
-class ProxyUidPidRegistrationFixture : public ProxyMockedMemoryFixture
-{
-  protected:
-    ProxyUidPidRegistrationFixture() noexcept {}
-
-    void AddApplicationIdPidMapping(std::uint32_t application_id, pid_t pid) noexcept
-    {
-        auto result = fake_data_->data_control->application_id_pid_mapping_.RegisterPid(application_id, pid);
-        ASSERT_TRUE(result.has_value());
-        ASSERT_EQ(result.value(), pid);
-    }
-
-    const InstanceIdentifier instance_identifier_{
-        make_InstanceIdentifier(kServiceInstanceDeployment, kServiceTypeDeployment)};
-};
-
-TEST_F(ProxyUidPidRegistrationFixture, NoOutdatedPidNotificationWillBeSent)
-{
-    // Given a fake Skeleton which sets up ServiceDataControl with an initial empty UidPidMapping
-
-    // we expect that IMessagePassingService::NotifyOutdatedNodeId() will NOT get called!
-    EXPECT_CALL(*mock_service_, NotifyOutdatedNodeId(_, _, _)).Times(0);
-
-    // When creating a proxy
-    InitialiseProxyWithCreate(instance_identifier_);
-    EXPECT_NE(proxy_, nullptr);
-}
-
-TEST_F(ProxyUidPidRegistrationFixture, OutdatedPidNotificationWillBeSent)
-{
-    std::uint32_t our_application_id{22};
-    pid_t old_pid{1};
-    pid_t new_pid{2};
-
-    // Given a fake Skeleton which sets up ServiceDataControl with an UidPidMapping, which contains an "old pid" for
-    // our uid
-    AddApplicationIdPidMapping(our_application_id, old_pid);
-
-    // and given that the LoLa runtime returns our application id (simulating fallback to uid) and new pid
-    ON_CALL(binding_runtime_, GetApplicationId()).WillByDefault(Return(our_application_id));
-    ON_CALL(binding_runtime_, GetPid()).WillByDefault(Return(new_pid));
-
-    // we expect that IMessagePassingService::NotifyOutdatedNodeId() will get called to notify about an outdated pid!
-    EXPECT_CALL(*mock_service_, NotifyOutdatedNodeId(_, old_pid, _)).Times(1);
-
-    // When creating a proxy
-    InitialiseProxyWithCreate(instance_identifier_);
-    EXPECT_NE(proxy_, nullptr);
-}
-
 class ProxyTransactionLogRollbackFixture : public ProxyMockedMemoryFixture
 {
   protected:

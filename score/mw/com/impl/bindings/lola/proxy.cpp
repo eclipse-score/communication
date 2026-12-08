@@ -201,24 +201,17 @@ ServiceDataControl& GetServiceDataControl(const memory::shared::ManagedMemoryRes
     return *service_data_control;
 }
 
-score::Result<void> ExecutePartialRestartLogic(const QualityType quality_type,
-                                               const SkeletonInstanceIdentifier skeleton_instance_identifier,
-                                               const memory::shared::ManagedMemoryResource& control,
-                                               const memory::shared::ManagedMemoryResource& data)
+score::Result<void> ExecutePartialRestartLogic(const SkeletonInstanceIdentifier skeleton_instance_identifier,
+                                               const memory::shared::ManagedMemoryResource& control)
 {
-    auto& service_data_storage = detail_proxy::GetServiceDataStorage(data);
-
     auto& lola_runtime = GetBindingRuntime<lola::IRuntime>(BindingType::kLoLa);
 
     // The transaction log is identified by the application's unique identifier, which is either the configured
     // 'applicationID' or the process UID as a fallback.
     const TransactionLogId transaction_log_id{lola_runtime.GetApplicationId()};
     auto& service_data_control = GetServiceDataControl(control);
-    TransactionLogRollbackExecutor transaction_log_rollback_executor{service_data_control,
-                                                                     skeleton_instance_identifier,
-                                                                     quality_type,
-                                                                     service_data_storage.GetSkeletonPid(),
-                                                                     transaction_log_id};
+    TransactionLogRollbackExecutor transaction_log_rollback_executor{
+        service_data_control, skeleton_instance_identifier, transaction_log_id};
     const auto rollback_result = transaction_log_rollback_executor.RollbackTransactionLogs();
     if (!rollback_result.has_value())
     {
@@ -370,12 +363,10 @@ std::unique_ptr<Proxy> Proxy::Create(const HandleType& handle)
         return nullptr;
     }
     const auto& control_ref = *shared_memory.first.get();
-    const auto& data_ref = *shared_memory.second.get();
 
     const SkeletonInstanceIdentifier skeleton_instance_identifier{lola_service_deployment.service_id_,
                                                                   lola_service_instance_id.GetId()};
-    const auto partial_restart_result =
-        ExecutePartialRestartLogic(quality_type, skeleton_instance_identifier, control_ref, data_ref);
+    const auto partial_restart_result = ExecutePartialRestartLogic(skeleton_instance_identifier, control_ref);
 
     if (!partial_restart_result.has_value())
     {

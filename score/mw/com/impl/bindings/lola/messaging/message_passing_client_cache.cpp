@@ -92,6 +92,9 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
         // Evict a cached client that is not in kReady state. This covers:
         // - kStopped/kStopping: connection was lost (e.g. peer was SIGKILL'd)
         // - kStarting: connection was cached after CreateNewClient's 500ms timeout but never became ready
+        // Note: We are not trying to Reconnect() a ClientConnection, which is in kStopped as the target_node_id is
+        // ethereal. I.e. it might be re-used by a different client, so this is actually not the same connection
+        // anymore.
         score::mw::log::LogWarn("lola") << "MessagePassingClientCache: Evicting non-ready client for node "
                                         << target_node_id
                                         << " (state=" << static_cast<std::uint32_t>(score::cpp::to_underlying(state))
@@ -171,23 +174,22 @@ void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_no
     std::lock_guard<std::mutex> lck(mutex_);
 
     auto search = clients_.find(target_node_id);
-    if (search != clients_.end())
+    if (search == clients_.end())
+    {
+        return;
+    }
+
+    if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
     {
         search->second->Stop();
-        std::uint32_t try_attempt{0U};
-        while (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
+        // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map. The
+        // next GetMessagePassingClient() call for this node id evicts it.
+        if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
         {
-            ++try_attempt;
-            if (try_attempt >= kStateTryAttempts)
-            {
-                score::mw::log::LogFatal("lola") << "MessagePassingClientCache: Cannot close connection to target "
-                                                 << target_node_id << " in reasonable time";
-                std::terminate();
-            }
-            std::this_thread::sleep_for(kStateRetryDelay);
+            return;
         }
-        score::cpp::ignore = clients_.erase(search);
     }
+    score::cpp::ignore = clients_.erase(search);
 }
 
 std::string MessagePassingClientCache::CreateMessagePassingName(const ClientQualityType asil_level,

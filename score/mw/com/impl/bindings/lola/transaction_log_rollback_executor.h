@@ -17,7 +17,6 @@
 #include "score/mw/com/impl/bindings/lola/service_data_control.h"
 #include "score/mw/com/impl/bindings/lola/skeleton_instance_identifier.h"
 #include "score/mw/com/impl/bindings/lola/transaction_log_id.h"
-#include "score/mw/com/impl/configuration/quality_type.h"
 
 namespace score::mw::com::impl::lola
 {
@@ -27,13 +26,9 @@ class TransactionLogRollbackExecutor
   public:
     /// \brief ctor of proxy instance specific TransactionLogRollbackExecutor
     /// \param service_data_control pointer to service instance specific control within shared-mem.
-    /// \param asil_level asil level of the proxy instance owning this executor.
-    /// \param provider_pid pid/node-id of the service instance provider
     /// \param transaction_log_id id of transaction logs to be rolled back.
     TransactionLogRollbackExecutor(ServiceDataControl& service_data_control,
                                    const SkeletonInstanceIdentifier skeleton_instance_identifier,
-                                   const QualityType asil_level,
-                                   const pid_t provider_pid,
                                    const TransactionLogId transaction_log_id) noexcept;
 
     /// \brief Does a rollback of all transaction logs (log per service element) related to service_data_control/
@@ -50,18 +45,11 @@ class TransactionLogRollbackExecutor
     ///          already been done. I.e. in the pathological case, that a process has multiple proxy instances
     ///          for the same service-instance, only the call to this func by the 1st proxy instance will do the
     ///          preparation, further calls will return early.
-    ///          The func does mainly two things:
-    ///          1. It registers current process uid/pid pair within service_data_control and if it detects an old/
-    ///             previous registration for its uid, it notifies the provider side about an outdated pid.
-    ///          2. It marks any transaction-log within service_data_control with its transaction_log_id as
-    ///             "to-be-rolled-back".
-    void PrepareRollback(lola::IRuntime& lola_runtime) noexcept;
+    ///          It marks any transaction-log within service_data_control with its transaction_log_id as
+    ///          "to-be-rolled-back".
+    void PrepareRollback() noexcept;
 
     ServiceDataControl& service_data_control_;
-    /// asil level of the service_data_control_
-    const QualityType asil_level_;
-    /// pid of the provider of the service instance represented by service_data_control_
-    const pid_t provider_pid_;
     TransactionLogId transaction_log_id_;
     SkeletonInstanceIdentifier skeleton_instance_identifier_;
 };

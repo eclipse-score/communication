@@ -18,10 +18,7 @@
 #include "score/mw/com/impl/bindings/lola/transaction_log_set.h"
 #include "score/mw/com/impl/runtime.h"
 
-#include "score/mw/log/logging.h"
-
 #include <score/assert.hpp>
-#include <exception>
 
 namespace score::mw::com::impl::lola
 {
@@ -50,39 +47,15 @@ void MarkTransactionLogsNeedRollback(ServiceDataControl& service_data_control,
 TransactionLogRollbackExecutor::TransactionLogRollbackExecutor(
     ServiceDataControl& service_data_control,
     const SkeletonInstanceIdentifier skeleton_instance_identifier,
-    const QualityType asil_level,
-    pid_t provider_pid,
     const TransactionLogId transaction_log_id) noexcept
     : service_data_control_{service_data_control},
-      asil_level_{asil_level},
-      provider_pid_{provider_pid},
       transaction_log_id_{transaction_log_id},
       skeleton_instance_identifier_{skeleton_instance_identifier}
 {
 }
 
-void TransactionLogRollbackExecutor::PrepareRollback(lola::IRuntime& lola_runtime) noexcept
+void TransactionLogRollbackExecutor::PrepareRollback() noexcept
 {
-    // Register the application's unique identifier (which is the transaction_log_id_ for this context) and
-    // current pid in the shared mapping.
-    const auto current_pid = lola_runtime.GetPid();
-    const auto previous_pid =
-        service_data_control_.application_id_pid_mapping_.RegisterPid(transaction_log_id_, current_pid);
-    if (!(previous_pid.has_value()))
-    {
-        score::mw::log::LogFatal("lola")
-            << "Couldn't Register current PID for UID within shared memory. This can occurr "
-               "if there is too high contention accessing the registry. Terminating.";
-        std::terminate();
-    }
-
-    if (previous_pid.value() != current_pid)
-    {
-        // we found an old/outdated PID for our UID in the shared-memory of the service-instance. Notify provider, that
-        // this pid is outdated.
-        lola_runtime.GetLolaMessaging().NotifyOutdatedNodeId(asil_level_, previous_pid.value(), provider_pid_);
-    }
-
     // Mark all TransactionLogs for each event that correspond to transaction_log_id as needing to be rolled back.
     MarkTransactionLogsNeedRollback(service_data_control_, transaction_log_id_);
 }
@@ -107,7 +80,7 @@ Result<void> TransactionLogRollbackExecutor::RollbackTransactionLogs() noexcept
     // no proxy can start rolling back before the preparation (marking the logs as needing rollback) has happened.
     if (!synchronization_entry.rollback_prepared)
     {
-        PrepareRollback(lola_runtime);
+        PrepareRollback();
         synchronization_entry.rollback_prepared = true;
     }
 

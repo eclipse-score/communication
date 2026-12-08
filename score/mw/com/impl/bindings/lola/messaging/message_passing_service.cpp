@@ -114,15 +114,6 @@ void MessagePassingService::UnregisterEventNotification(
     instance.UnregisterEventNotification(event_id, registration_no, target_node_id);
 }
 
-void MessagePassingService::NotifyOutdatedNodeId(const QualityType asil_level,
-                                                 const pid_t outdated_node_id,
-                                                 const pid_t target_node_id) noexcept
-{
-    auto& instance = GetMessagePassingServiceInstance(asil_level);
-
-    instance.NotifyOutdatedNodeId(outdated_node_id, target_node_id);
-}
-
 IMessagePassingServiceInstance& MessagePassingService::GetMessagePassingServiceInstance(
     const QualityType asil_level) const
 {

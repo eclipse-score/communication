@@ -13,7 +13,6 @@
 #ifndef SCORE_MW_COM_IMPL_BINDINGS_LOLA_SKELETON_DATA_CONTROL_H
 #define SCORE_MW_COM_IMPL_BINDINGS_LOLA_SKELETON_DATA_CONTROL_H
 
-#include "score/mw/com/impl/bindings/lola/application_id_pid_mapping.h"
 #include "score/mw/com/impl/bindings/lola/element_fq_id.h"
 #include "score/mw/com/impl/bindings/lola/event_control.h"
 #include "score/mw/com/impl/bindings/lola/linear_search_map.h"
@@ -31,11 +30,6 @@ namespace score::mw::com::impl::lola
 class ServiceDataControl
 {
   public:
-    /// \todo Instead of using a fixed value (50) for the number of application-id to pid mappings, we should come up
-    /// with some sane
-    ///       calculation based on config settings and then hand over this calculated number ...
-    static constexpr std::uint16_t kMaxApplicationIdPidMappings = 50U;
-
     /// \brief Ctor for the ServiceDataControl with a given memory resource to be used.
     /// \details ServiceDataControl is designed to be located in shared memory, therefore the explicit
     ///          ManagedMemoryResource argument!
@@ -46,8 +40,7 @@ class ServiceDataControl
 
     explicit ServiceDataControl(const std::size_t number_of_events_and_fields,
                                 score::memory::shared::ManagedMemoryResource& resource)
-        : event_controls_(number_of_events_and_fields, {}, decltype(event_controls_)::allocator_type{resource}),
-          application_id_pid_mapping_(kMaxApplicationIdPidMappings, resource)
+        : event_controls_(number_of_events_and_fields, {}, decltype(event_controls_)::allocator_type{resource})
     {
     }
 
@@ -67,21 +60,6 @@ class ServiceDataControl
                     std::equal_to<ElementFqId>,
                     score::memory::shared::PolymorphicOffsetPtrAllocator<std::pair<ElementFqId, EventControl>>>
         event_controls_;
-
-    /// \brief mapping of a proxy's application identifier to its process ID (pid).
-    /// \details Every proxy instance for this service shall register itself in this mapping. The identifier used is
-    ///          either the 'applicationID' from the global configuration or, if not provided, the process's user ID
-    ///          (uid) as a fallback. This mapping is used by proxy instances to detect if they have crashed. Upon
-    ///          restart, they would find their application identifier already registered with a different (old) PID.
-    ///          Note: In the special case where a consumer application has multiple proxy instances for the very same
-    ///          service, they would all use the same application identifier and overwrite the registration with the
-    ///          same pid, which is acceptable.
-    // Suppress "AUTOSAR C++14 M11-0-1" rule findings. This rule states: "Member data in non-POD class types shall
-    // be private.". There are no class invariants to maintain which could be violated by directly accessing member
-    // variables.
-    // coverity[autosar_cpp14_m11_0_1_violation]
-    ApplicationIdPidMapping<score::memory::shared::PolymorphicOffsetPtrAllocator<ApplicationIdPidMappingEntry>>
-        application_id_pid_mapping_;
 };
 
 /// \brief Per service-element (event/field) information required to analytically size a ServiceDataControl.

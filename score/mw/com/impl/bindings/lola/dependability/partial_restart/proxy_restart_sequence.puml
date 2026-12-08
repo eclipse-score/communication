@@ -21,8 +21,6 @@ participant "LockFile:class_" as LockFile
 participant "LockFile:service_instance_usage_marker" as Marker
 participant "FlockMutexAndLock<SharedFlockMutex>:Instance" as FlockMutex
 participant "lola::TransactionLogRollbackExecutor" as RollbackExecutor
-participant "<<shared memory>>\n<u>vApplicationIdPidMapping:ServiceDataControl.application_id_pid_mapping</u>" as ApplicationIdPidMapping
-participant "<u>MessagePassingFacade:Instance</u>" as MessageFacade
 participant "<<shared memory>>\nEventControl:ServiceDataControl.event_controls" as EventControl
 participant "<<shared memory>>\nTransactionLogSet:instance" as TransactionLogSet
 
@@ -82,17 +80,6 @@ group Restart Detection && Recovery
         deactivate RollbackExecutor
     end
 
-    Proxy -> ApplicationIdPidMapping: RegisterPid(application_id, current pid)
-    activate ApplicationIdPidMapping
-    Proxy <-- ApplicationIdPidMapping: return optional<previous pid>
-    deactivate ApplicationIdPidMapping
-
-    opt if previous pid exists
-        Proxy -> MessageFacade: NotifyOutdatedNodeId(QualityType, previous pid, target_node_id)
-        activate MessageFacade
-        Proxy <-- MessageFacade: return
-        deactivate MessageFacade
-    end opt
 end
 
 create ProxyInstance

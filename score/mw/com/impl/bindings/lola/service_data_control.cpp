@@ -12,7 +12,6 @@
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/service_data_control.h"
 
-#include "score/mw/com/impl/bindings/lola/application_id_pid_mapping_entry.h"
 #include "score/mw/com/impl/bindings/lola/event_data_control.h"
 #include "score/mw/com/impl/bindings/lola/transaction_log.h"
 #include "score/mw/com/impl/bindings/lola/transaction_log_set.h"
@@ -42,8 +41,8 @@ std::size_t CalculateServiceDataControlShmSize(
     // into account the exact alignment-padding between consecutive allocations.
     std::vector<score::memory::DataTypeSizeInfo> allocation_sequence{};
 
-    // (1) The ServiceDataControl object itself (including the inline bookkeeping of its event_controls_ LinearSearchMap
-    // and of its application_id_pid_mapping_).
+    // (1) The ServiceDataControl object itself (including the inline bookkeeping of its event_controls_
+    // LinearSearchMap).
     std::ignore = allocation_sequence.emplace_back(sizeof(ServiceDataControl), alignof(ServiceDataControl));
 
     // (2) The allocated array of the event_controls_ LinearSearchMap (allocated once, with capacity ==
@@ -52,15 +51,7 @@ std::size_t CalculateServiceDataControlShmSize(
         number_of_events_and_fields * sizeof(decltype(ServiceDataControl::event_controls_)::value_type),
         alignof(decltype(ServiceDataControl::event_controls_)::value_type));
 
-    // (3) The backing array of the application_id_pid_mapping_ (a fixed-capacity DynamicArray with a capacity of
-    // kMaxApplicationIdPidMappings). It is allocated once during ServiceDataControl construction, independent of the
-    // number of events + fields.
-    std::ignore =
-        allocation_sequence.emplace_back(static_cast<std::size_t>(ServiceDataControl::kMaxApplicationIdPidMappings) *
-                                             sizeof(ApplicationIdPidMappingEntry),
-                                         alignof(ApplicationIdPidMappingEntry));
-
-    // (4) For each event/field: the (deeply) nested fixed-capacity DynamicArrays contained within its EventControl.
+    // (3) For each event/field: the (deeply) nested fixed-capacity DynamicArrays contained within its EventControl.
     // The EventControl object itself is stored inline within the event_controls_ backing array (accounted for in (2));
     // only the allocated arrays of its nested DynamicArrays allocate separately and are accounted for here.
     for (const auto& service_element : events_and_fields_size_info)
@@ -68,13 +59,13 @@ std::size_t CalculateServiceDataControlShmSize(
         const std::size_t number_of_slots = service_element.number_of_slots;
         const std::size_t max_subscribers = service_element.max_subscribers;
 
-        // (4a) EventControl::data_control (EventDataControl): its state_slots_ is a DynamicArray<ControlSlotType>
+        // (3a) EventControl::data_control (EventDataControl): its state_slots_ is a DynamicArray<ControlSlotType>
         // with a capacity of number_of_slots.
         std::ignore =
             allocation_sequence.emplace_back(number_of_slots * sizeof(EventDataControl::EventControlSlots::value_type),
                                              alignof(EventDataControl::EventControlSlots::value_type));
 
-        // (4b) EventControl::transaction_log_set_ (TransactionLogSet):
+        // (3b) EventControl::transaction_log_set_ (TransactionLogSet):
         //   proxy_transaction_logs_(max_subscribers, TransactionLogNode{number_of_slots, resource}, resource) is
         //   constructed via the DynamicArray fill-constructor. The exact allocation order is:
         //     * one reference_count_slots_ array for the temporary prototype TransactionLogNode, which is

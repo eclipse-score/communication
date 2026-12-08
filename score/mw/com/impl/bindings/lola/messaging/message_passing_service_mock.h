@@ -39,7 +39,6 @@ class MessagePassingServiceMock : public IMessagePassingService
                 UnregisterEventNotification,
                 (QualityType, ElementFqId, HandlerRegistrationNoType, pid_t),
                 (noexcept, override));
-    MOCK_METHOD(void, NotifyOutdatedNodeId, (QualityType, pid_t, pid_t), (noexcept, override));
     MOCK_METHOD(void,
                 RegisterEventNotificationExistenceChangedCallback,
                 (QualityType, ElementFqId, HandlerStatusChangeCallback),

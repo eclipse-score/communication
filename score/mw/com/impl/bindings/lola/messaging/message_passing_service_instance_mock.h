@@ -54,8 +54,6 @@ class MessagePassingServiceInstanceMock : public IMessagePassingServiceInstance
                 (ProxyMethodInstanceIdentifier, IMessagePassingService::MethodCallHandler, uid_t),
                 (override));
 
-    MOCK_METHOD(void, NotifyOutdatedNodeId, (const pid_t, const pid_t), (noexcept, override));
-
     MOCK_METHOD(void,
                 RegisterEventNotificationExistenceChangedCallback,
                 (const ElementFqId, IMessagePassingService::HandlerStatusChangeCallback),

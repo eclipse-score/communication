@@ -168,29 +168,68 @@ TEST_P(MessagePassingClientCacheTest, RemoveMessagePassingClientRemovingNonExist
     client_cache_.RemoveMessagePassingClient(pid_);
 }
 
-TEST(MessagePassingClientCacheDeathTest, RemoveMessagePassingClientTerminatesWhenCalledOnNonStoppedClientConnection)
+TEST_P(MessagePassingClientCacheTest, RemoveMessagePassingClientDoesNotStopAlreadyStoppedClient)
 {
-    constexpr pid_t target_node_id{12};
+    // Given a cached client connection, which is already in kStopped state when removing
+    EXPECT_CALL(*client_connection_mock_, GetState())
+        .WillOnce(::testing::Return(IClientConnection::State::kReady))  // during creation
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStopped));
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
+    auto client = client_cache_.GetMessagePassingClient(pid_);
 
-    // Given client connection mock in ready state
-    score::cpp::pmr::unique_ptr<::testing::NiceMock<ClientConnectionMock>> client_connection_mock{
-        score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMock>>(
-            score::cpp::pmr::new_delete_resource())};
-    EXPECT_CALL(*client_connection_mock, GetState())
-        .WillRepeatedly(::testing::Return(IClientConnection::State::kReady));
+    // Expect that Stop() is not called
+    auto& mock = static_cast<ClientConnectionMock&>(*client);
+    EXPECT_CALL(mock, Stop()).Times(0);
 
-    // and factory that returns the ClientConnectionMock
-    ClientFactoryMock client_factory_mock{};
-    EXPECT_CALL(client_factory_mock, Create(::testing::_, ::testing::_))
-        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock))));
+    // When RemoveMessagePassingClient is called
+    client_cache_.RemoveMessagePassingClient(pid_);
 
-    // and an empty MessagePassingClientCache
-    MessagePassingClientCache client_cache{ClientQualityType::kASIL_B, client_factory_mock};
-    client_cache.GetMessagePassingClient(target_node_id);
+    // Then the client is not cached anymore
+    EXPECT_EQ(client_cache_.GetCachedMessagePassingClient(pid_), nullptr);
+}
 
-    // When RemoveMessagePassingClient is called with the same target_node_id
-    // Expect it to terminate
-    EXPECT_DEATH(client_cache.RemoveMessagePassingClient(target_node_id), ".*");
+TEST_P(MessagePassingClientCacheTest, RemoveMessagePassingClientStopsClientAndRemovesItWhenStoppedImmediately)
+{
+    // Given a cached client connection, which is in kReady state and is stopped right after Stop() is called
+    EXPECT_CALL(*client_connection_mock_, GetState())
+        .WillOnce(::testing::Return(IClientConnection::State::kReady))           // during creation
+        .WillOnce(::testing::Return(IClientConnection::State::kReady))           // check before stopping
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStopped));  // check after Stop()
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
+    auto client = client_cache_.GetMessagePassingClient(pid_);
+
+    // Expect that Stop() is called once
+    auto& mock = static_cast<ClientConnectionMock&>(*client);
+    EXPECT_CALL(mock, Stop()).Times(1);
+
+    // When RemoveMessagePassingClient is called
+    client_cache_.RemoveMessagePassingClient(pid_);
+
+    // Then the client is not cached anymore
+    EXPECT_EQ(client_cache_.GetCachedMessagePassingClient(pid_), nullptr);
+}
+
+TEST_P(MessagePassingClientCacheTest, RemoveMessagePassingClientKeepsClientInStoppingState)
+{
+    // Given a cached client connection, which stays in kStopping state after Stop() is called
+    EXPECT_CALL(*client_connection_mock_, GetState())
+        .WillOnce(::testing::Return(IClientConnection::State::kReady))  // during creation
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStopping));
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
+    auto client = client_cache_.GetMessagePassingClient(pid_);
+
+    // Expect that Stop() is called once and no termination happens
+    auto& mock = static_cast<ClientConnectionMock&>(*client);
+    EXPECT_CALL(mock, Stop()).Times(1);
+
+    // When RemoveMessagePassingClient is called
+    client_cache_.RemoveMessagePassingClient(pid_);
+
+    // Then the client is still cached (and will be evicted by the next GetMessagePassingClient call)
+    EXPECT_EQ(client_cache_.GetCachedMessagePassingClient(pid_), client);
 }
 
 TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStoppedClient)
