@@ -13,15 +13,17 @@
 
 # Parse Ordinary Class Method Ref-Qualifiers
 
-Status: open
+Status: needs-revalidation
 Area: tooling
-Scope: PlantUML class method declarations; score_tooling 3.1.0
+Scope: PlantUML class method declarations; 3.1.0 reproducer, adopted pin 3.2.1
 Owner: unassigned
 Evidence checked: 2026-12-07; unit-parser failure and pinned grammar inspection
+Dependency update: 2026-12-08; upstream rebase adopts 3.2.1, exact ref-qualifier
+reproducer not rerun
 
 ## Finding
 
-The class parser rejects an ordinary declaration such as:
+The 3.1.0 class parser rejected an ordinary declaration such as:
 
 ```plantuml
 class DispatchChannel {
@@ -50,7 +52,11 @@ That mock spelling is not an appropriate substitute for a real declaration.
 
 ## Next Check
 
-In a separately reviewed tooling change, add ordinary `&`, `&&` and their
+First rerun the exact ordinary-method reproducer on 3.2.1. The current engine
+build passes with the supported selected-view notation; that does not prove
+the original ref-qualified declaration is now supported.
+
+If the gap remains, in a separately reviewed tooling change add ordinary `&`, `&&` and their
 const/noexcept combinations to parsing, extraction and comparison tests
 without dropping their C++ meaning. Recheck against the adopted tooling pin,
 restore exact ref-qualified declaration notation where supported, and resolve

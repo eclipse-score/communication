@@ -21,6 +21,15 @@ below, on 2026-11-19.
 
 ## Existing Runtime Evidence
 
+The synchronized-main rebase was verified on 2026-12-08 with tooling 3.2.1.
+Fresh public QNX logs identify OS 8.0 x86_64 and show all 74 dispatch aggregate
+cases passing. The owning server unit/render build and explicit HTML/SVG test
+also pass; host QNX implementation validation remains skipped. The new upstream
+failure modes are preserved unchanged, with their multiserver-specific
+[sequencing assumptions tracked separately](issues/safety-multiserver-concurrency-analysis.md).
+This does not qualify listener quiescence, reply storage or the other limits
+below. The 54-case run described next is retained historical evidence.
+
 The public `qnx_dispatch_test` aggregate passed all 54 cases in a fresh,
 non-cached run. Its guest log identifies QNX OS 8.0 on x86_64.
 Those are aggregate cases, including engine/runner and common-client integration,

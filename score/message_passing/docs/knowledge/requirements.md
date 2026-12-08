@@ -14,7 +14,7 @@
 # Requirements and Allocation
 
 Read when editing TRLC requirements, their level, version pins, or allocation.
-Scope: message-passing SEooC; tooling 3.0.2, inspected on 2026-11-04.
+Scope: message-passing SEooC; tooling 3.2.1, inspected on 2026-12-08.
 
 ## Author Intent Before Wiring
 
@@ -37,10 +37,19 @@ not itself establish allocation or test coverage.
 
 ## Component-Specific Authoring Lessons
 
-The code-first multiserver integration changes callback sequencing to a
-single-worker guarantee; the formal requirement is still unsynchronized.
-See [callback requirement debt](issues/requirements-multiserver-callback-sequencing.md)
-before treating the current requirement file as implementation conformance.
+`ServerCallbacksAreSequential@2` makes callback non-overlap conditional on
+exactly one server worker. Multiple workers provide no general sequencing
+guarantee, including within one connection. Transport delivery ordering remains
+a separate, unchanged requirement. See
+[callback requirements](issues/requirements-multiserver-callback-sequencing.md)
+for the reviewed scope and verification boundary.
+
+Do not infer server-side request admission from the client's single reply slot.
+[Single-pending-request enforcement](issues/requirements-server-single-pending-request.md)
+remains unresolved independently of callback non-overlap.
+The approved direction for [direct blocking calls](issues/functionality-qnx-direct-send-wait-reply.md)
+permits bypassing client-queue serialization, but its runtime/protocol work is
+deferred. The asynchronous client queue is unchanged.
 
 Assumed-system records express externally useful capabilities: can an integrator
 selecting an IPC library determine whether the system offers the needed model,
@@ -97,6 +106,10 @@ external candidate, requirement sufficiency, complete implementation, or full
 test tracing. Inspect [build and test](build-and-test.md) for explicit manual
 SEooC checks and generated-report freshness. The optional AI-quality check is
 not a deterministic conformance proof.
+
+The standalone component check also retains
+[unresolved parent trace targets](issues/tooling-component-parent-trace-targets.md).
+Passing TRLC verification does not clear that separate report-context failure.
 
 Related findings cover
 [safety-analysis completeness](issues/safety-analysis-completeness.md),

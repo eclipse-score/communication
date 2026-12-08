@@ -225,6 +225,13 @@ complete SEooC check. The current safety/traceability baseline is unfinished.
 Record an observed failure separately from the behavior being changed; do not
 silently weaken validation to accommodate it.
 
+On the 2026-12-08 synchronized-main baseline with tooling 3.2.1, the standalone
+component test still fails with
+[51 unresolved feature-parent trace targets](issues/tooling-component-parent-trace-targets.md).
+The three TRLC tests, explicit server check and fresh failure-mode parser test
+pass. The same standalone failure was present before the requirement edit on
+tooling 3.1.0; neither rendering nor the other passing checks clear it.
+
 To regenerate published SEooC documentation and traceability reports:
 
 ```sh

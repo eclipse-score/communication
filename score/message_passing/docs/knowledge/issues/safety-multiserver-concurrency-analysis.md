@@ -15,18 +15,18 @@
 
 Status: open
 Area: safety
-Scope: QNX callback concurrency, recursive calls, capacity measures and traceability; tooling 3.1.0
+Scope: QNX callback concurrency, recursive calls, capacity measures and traceability; tooling 3.2.1
 Owner: unassigned; safety review required
-Evidence checked: 2026-12-04; source inspection and native tests, not safety acceptance
+Evidence checked: 2026-12-08; synchronized upstream artifacts and native tests, not safety acceptance
 
 ## Finding
 
 The [failure-mode analysis](../../../dependability/safety_analysis/failure_modes.trlc)
-contains assumptions that server callbacks do not overlap. The current
+contains assumptions that callbacks within one session do not overlap. The current
 [server contract](../../../i_server.h) retains serialization only for
 single-worker servers; multiworker callbacks may overlap within one session.
-The formal safety analysis, measures, assumptions and traceability have not
-yet been revised for this code-first integration.
+The upstream safety artifacts have been imported unchanged; their
+multiserver-specific assumptions, measures and traceability remain unqualified.
 
 The [blocking limiter](../../../blocking_call_limiter.h) and
 [QNX admission path](../../../qnx_dispatch/qnx_dispatch_engine.cpp) reserve
@@ -95,12 +95,13 @@ Review test allocation and traceability without assigning invented
 requirements or promoting untraced implementation tests into coverage claims.
 
 Use the [existing explicit safety/SEooC checks](../build-and-test.md)
-and inspect generated reports and skipped inputs. Main already has seven
-architecture findings, and unit analysis encountered an Ubuntu snapshot
-download failure before artifact validation; neither is a safety acceptance.
-The later client-unit attempt completed with 12 known representation findings,
-while host QNX unit validation remained skipped. These outcomes do not resolve
-the concurrency argument.
+and inspect generated reports and skipped inputs. The rebased 3.2.1 failure-mode
+parser test passes, while architecture validation retains seven inherited
+findings and client class comparison has three remaining representation
+findings. Host QNX implementation validation is still skipped, and the
+[standalone component trace check](tooling-component-parent-trace-targets.md)
+retains 51 baseline parent-target findings. None resolves the concurrency
+argument or establishes safety acceptance.
 Resolve this documentation-debt record in the reviewed analysis-fix commit
 with its evidence. Independently unresolved runtime and tooling findings
 must remain visible.

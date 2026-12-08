@@ -2,17 +2,19 @@
 
 Status: open
 Area: tooling
-Scope: common-client class comparison; current pin 3.1.0, with historical 3.0.2 observations
+Scope: common-client class comparison; current pin 3.2.1, with historical 3.1.0/3.0.2 observations
 Evidence checked: 2026-11-13; focused unit build and generated validation report
 Additional evidence: 2026-11-17; engine parser reproduction and project
 clarification of parameter constness and upstream fix status
 Additional evidence: 2026-12-04; tooling 3.1.0 client unit build reproduces
 the 12 documented field-type representation findings
+Additional evidence: 2026-12-08; tooling 3.2.1 owning-unit build reports three
+remaining helper-type qualification findings
 
 ## Finding
 
 The [class view](../../../dependability/software_unit_design/client_connection_class_diagram.puml)
-uses declaration-level C++ type names. The unit's class validator reports 12
+uses declaration-level C++ type names. The current 3.2.1 class validator reports three
 type-representation differences, while its build succeeds with explicit
 development maturity. Before this pilot the same wrapper built successfully
 but reported `SKIPPED` because there were no design-class inputs.
@@ -21,7 +23,7 @@ added one callback-alias expansion difference. The owner is now
 `const ReplySlotToken*`, independent of callback moves; its remaining difference
 is qualification of the nested token type during C++ extraction. Its pointee
 const remains meaningful; this is not permission to remove it.
-The two-helper extraction retains 12 representation findings. Queue fields and
+Tooling 3.1.0 retained 12 findings after the two-helper extraction. Queue fields and
 the owner pointer are now declared on `ClientSendQueue`; descriptor retirement
 is declared on `ClientConnectionLifetime`. The unit remains in development maturity.
 
@@ -57,7 +59,7 @@ bazel build //score/message_passing:client_connection
 cat bazel-bin/score/message_passing/client_connection/validation.log
 ```
 
-The checked report begins `FAILED (12 error(s))`; development maturity makes
+The current 3.2.1 report begins `FAILED (3 error(s))`; development maturity makes
 these findings non-blocking without hiding the report. `unit()` defaults to
 release maturity, independently of the enclosing DE's development setting.
 Do not assume that a successful `unit_design` target build alone runs the
@@ -67,7 +69,8 @@ implementation comparison; the owning unit does that.
 
 | Count | Surface | Observed difference |
 | --- | --- | --- |
-| 12 | Field types | Unqualified nested types, including the reply-slot token, become qualified; callback aliases expand to `move_only_function`; PMR vector spellings become `vector`. |
+| 3 on 3.2.1 | Helper field types | The design qualifies `ClientConnection::lifetime_`, `ClientConnection::sends_` and `ClientSendQueue::lifetime_`; C++ extraction retains the local helper type spellings. |
+| 12 on 3.1.0 | Historical field types | Nested/shared type qualification, callback lowering, PMR vector spellings and the reply-slot token pointer. The current owning-unit report no longer lists the other nine differences. |
 
 The declaration anchors are [ClientConnection](../../../client_connection.h),
 [ClientSendQueue](../../../client_send_queue.h), and
@@ -107,8 +110,8 @@ to the class design and must not be normalized away.
 
 Per project clarification on 2026-11-17, fixes for this handling are already on
 tooling main and were expected in the next tooling version. The 3.0.2 pilot
-had not adopted them. This checkout now pins 3.1.0, but the individual
-pointer-qualifier reproducers were not rerun by the multiserver integration.
+had not adopted them. This checkout now pins 3.2.1, but the individual
+pointer-qualifier reproducers were not rerun by the upstream rebase.
 The remaining field-type findings do not establish their fix status; recheck
 the owning parsing/comparison cases before resolving that part of the record.
 

@@ -13,34 +13,32 @@
 
 # Synchronize Multiserver Callback Sequencing Requirements
 
-Status: open
+Status: resolved
 Area: requirements
-Scope: server callback contracts and their dependability allocation; tooling 3.1.0
+Scope: single-worker server callback contract and its allocation; tooling 3.2.1
 Owner: unassigned; requirements review required
-Evidence checked: 2026-12-04; source inspection and native QNX execution
+Evidence checked: 2026-12-08; reviewed intent, source inspection and rebased validation
 
 ## Finding
 
-The code-first integration preserves main's dependability workflow, but does
-not yet update its formal concurrency requirements.
-`ServerCallbacksAreSequential@1` in
+`ServerCallbacksAreSequential@2` in
 [component requirements](../../../dependability/requirements/component_requirements.trlc)
-requires serialization across a server instance. The current
-[server interface](../../../i_server.h) guarantees serialization only for a
-single-worker server. Multiple workers permit nested calls between servers
-and provide no general callback sequencing or non-overlap guarantee, including
-within the same session.
+makes callback non-overlap conditional on exactly one server worker, matching
+the reviewed [server interface](../../../i_server.h) contract. Multiple workers
+permit nested calls between servers and provide no general callback sequencing
+or non-overlap guarantee, including within the same session. ASIL B and the
+`ServerInterface@2` parent are unchanged.
 
-This is intentional integration debt, not evidence that the unchanged
-requirement is satisfied. The API comments and
-[developer narrative](../../client-server.md) describe the current contract;
-formal requirements and the affected server-unit descriptions remain pending.
+The requirement note explicitly separates callback execution, transport
+delivery ordering and requests awaiting replies. No authored downstream pin
+or existing test annotation references this requirement; its existing component
+allocation is retained. The synchronized API/developer and unit-design views
+are unchanged by this requirement pass.
 
-Review `ServerProcessesSinglePendingRequest@1` separately. The ordinary
-[client send queue](../../../client_send_queue.cpp) retains one pending reply
-and queues later requests. That client correlation mechanism is not a
-general server-side callback serialization or native-peer enforcement argument.
-Message delivery ordering must remain distinct from callback execution order.
+[Server single-pending-request enforcement](requirements-server-single-pending-request.md)
+and [direct blocking-call work](functionality-qnx-direct-send-wait-reply.md)
+are independent open records. The ordinary client queue remains unchanged;
+its correlation mechanism is not a server/native-peer enforcement argument.
 
 ## Evidence
 
@@ -53,18 +51,23 @@ Message delivery ordering must remain distinct from callback execution order.
   progress and simultaneous requests in both directions. These cases do not
   qualify every same-session or nested callback combination.
 - [Safety-analysis debt](safety-multiserver-concurrency-analysis.md) is a
-  separate review; changing a requirement does not complete that argument.
+  separate review. Upstream failure modes are imported unchanged, including
+  their still-unqualified per-session sequencing assumption.
+- With tooling 3.2.1, the three owning TRLC tests and explicit server check pass.
+  The combined runtime/requirements/failure-mode run has 14 passing targets;
+  the standalone component check retains its separately recorded
+  [51 unresolved parent trace targets](tooling-component-parent-trace-targets.md).
+- Fresh QNX logs identify OS 8.0 x86_64 and show 59 client cases and 74 dispatch
+  cases passing. All three explicit HTML/SVG integrity tests execute and pass.
+  These are scoped evidence, not complete implementation or safety acceptance.
 
-## Next Check
+## Resolution
 
-Review the conditional single-worker guarantee and the responsibility for
-request/reply correlation. Update the affected requirement descriptions and
-semantic versions, review downstream pins and allocation, and synchronize
-the relevant unit prose, activities and test traces without introducing
-callback locks that prevent nested calls.
+Resolution: 2026-12-08; the conditional requirement is persisted in `49c24bf4`
+on synchronized main `3f9c7dab`, with this documentation commit recording the
+review boundary and independent remaining debt. No callback lock, transport
+ordering change or failure-mode rewrite was introduced.
 
-Run the owning TRLC and explicit server/component checks from the repository
-root using the [existing workflow](../build-and-test.md). Inspect their findings
-and generated traceability, not only exit status. Resolve this record in the
-documentation-fix commit after the reviewed artifacts match the contract;
-independent tooling and runtime qualification issues remain separate.
+Continue the independent pending-request, direct-call and safety reviews.
+Keep the [existing workflow](../build-and-test.md) enabled and distinguish
+artifact alignment from runtime qualification and safety acceptance.

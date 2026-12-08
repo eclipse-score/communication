@@ -67,6 +67,23 @@ guest log and XML, not just the number of Bazel test targets.
 
 ## Documentation and Implementation Checks Are Separate
 
+### Synchronized Upstream Main
+
+The 2026-12-08 rebase imports main `3f9c7dab` and tooling 3.2.1, preserving the
+new upstream failure modes exactly. Fresh public QNX test logs identify OS 8.0
+x86_64 and show 59 client cases and 74 dispatch aggregate cases passing,
+including the two/three-worker N-1 capacity controls. The public QNX library
+also builds. Direct blocking-call concurrency remains deferred.
+
+All seven owning client/engine/server unit, render and architecture targets
+build; all three explicit HTML/SVG integrity tests execute and pass. The
+published views remain 21 client, 12 engine and nine server diagrams.
+Client class comparison now reports three helper-type qualification findings;
+architecture retains seven inherited findings. Both host QNX implementation
+validation logs still report `SKIPPED` because required inputs are absent.
+The [standalone component trace failure](issues/tooling-component-parent-trace-targets.md)
+is separate baseline debt, not safety acceptance.
+
 ### Multiserver Integration Baseline
 
 Fresh runs on 2026-12-04 used Bazel 8.8.2 and the repository's tooling 3.1.0 pin:
@@ -123,7 +140,7 @@ The wrapper consumes diagram-parser outputs; the render target uses real
 PlantUML. The HTML contract checks published views and caption navigation.
 None proves C++ implementation fidelity or complete behavioral coverage.
 
-With the current 3.1.0 tooling pin, the Linux-only wrapper selects no implementation on
+With the current 3.2.1 tooling pin, the Linux-only wrapper selects no implementation on
 Linux and is incompatible with QNX. The observed `validation.log` reports
 `SKIPPED` because required inputs are absent. Its test list also remains empty;
 this inventory adds no requirement-coverage claim or QNX-test attachment to

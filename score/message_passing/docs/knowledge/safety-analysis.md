@@ -14,7 +14,7 @@
 # Safety Analysis and Open Judgments
 
 Read when reviewing failure modes, FTA causes, measures, assessments, or AoUs.
-Scope: QNX ASIL-B transport argument; tooling 3.0.2, inspected 2026-11-04.
+Scope: QNX ASIL-B transport argument; tooling 3.2.1, inspected 2026-12-08.
 This guidance does not establish a completed or certified safety argument.
 
 ## Reason Before Recording
@@ -68,10 +68,13 @@ are distinct authored inputs.
 
 ## Baseline and Review Boundary
 
-The multiworker code no longer provides general per-session callback sequencing.
-Its unchanged formal analysis is explicit
-[concurrency safety debt](issues/safety-multiserver-concurrency-analysis.md),
-not an accepted argument based on single-worker assumptions or passing tests.
+The multiworker code provides no general per-session callback sequencing.
+Upstream failure modes are imported unchanged from synchronized main `3f9c7dab`,
+including newer typed callback mappings and still-unqualified per-session
+sequencing assumptions. Reconcile those artifacts with the reviewed
+single-worker-only requirement through the independent
+[concurrency safety backlog](issues/safety-multiserver-concurrency-analysis.md).
+Passing the failure-mode parser or importing upstream is not safety acceptance.
 
 Treat completeness as an explicit review outcome, not a development-mode build
 result. Consult [safety-analysis completeness](issues/safety-analysis-completeness.md)

@@ -25,6 +25,14 @@ evidence and review limits; it is not a requirement-coverage lock or acceptance.
 
 ## Test Boundaries and Recorded Runs
 
+On 2026-12-08, the synchronized-main rebase adopted tooling 3.2.1 and preserved
+the upstream failure modes unchanged. The Linux aggregate passed all nine
+targets; fresh public QNX test logs identify OS 8.0 x86_64 and show all 59 facade
+cases passing. The owning unit/render build and explicit client HTML test pass,
+with three remaining helper-type qualification findings rather than the 12
+reported on 3.1.0. These results retain the callback/lifetime review limits below
+and do not qualify the deferred direct blocking-call path.
+
 The 2026-12-07 blocking-design synchronization changed no runtime code.
 The owning unit/render targets and explicit client HTML test passed, retaining
 all 21 views and navigation. The [blocking-design record](issues/architecture-client-blocking-call-design.md)

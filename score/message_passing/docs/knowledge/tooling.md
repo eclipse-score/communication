@@ -20,15 +20,18 @@ Other schema, activity and unit-analysis observations retain their dated scope.
 
 ## Resolve the Actual Dependency
 
-[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.1.0.
+[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.2.1.
 Its schema source is
 `bazel/rules/rules_score/trlc/config/score_requirements_model.rsl` inside the
 resolved `@score_tooling` repository. The rule implementations and validator
 specifications in that same dependency determine current behavior.
 
-The 3.0.2 observations below retain their dated scope, not blanket revalidation
-against 3.1.0. The [client type-comparison record](issues/tooling-client-connection-unit-design-types.md)
-owns the 2026-12-04 recheck and its 12 remaining representation findings.
+The older observations below retain their dated scope, not blanket revalidation
+against 3.2.1. The [client type-comparison record](issues/tooling-client-connection-unit-design-types.md)
+owns the 2026-12-08 recheck: three helper-type qualification findings remain,
+compared with 12 findings on 3.1.0. The
+[standalone component report](issues/tooling-component-parent-trace-targets.md)
+still has 51 unresolved feature-parent trace targets.
 
 Use `bazel info output_base` to locate the active output base, then inspect its
 resolved external tooling checkout. Canonical external-directory names and
@@ -75,8 +78,9 @@ cache paths or commit generated rendering output.
 
 ## C++ Type Representation
 
-The current class parser also has an
-[ordinary method ref-qualifier gap](issues/tooling-class-method-ref-qualifiers.md).
+Tooling 3.1.0 reproduced an
+[ordinary method ref-qualifier gap](issues/tooling-class-method-ref-qualifiers.md);
+that exact notation still needs revalidation on 3.2.1.
 Preserve source lvalue constraints in selected-view notes/prose; do not alter
 C++ declarations or use mock-method syntax to make ordinary methods parse.
 
