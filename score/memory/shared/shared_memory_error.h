@@ -31,16 +31,7 @@ enum class SharedMemoryErrorCode : score::result::ErrorCode
 class SharedMemoryErrorDomain final : public score::result::ErrorDomain
 {
   public:
-    /* Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there. */
-    /// \todo Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there
-    /// (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78010). When bug is fixed, remove the override keyword from the
-    /// MessageFor function signature and the autosar_cpp14_a10_3_1_violation coverity suppression.
-    // Suppress "AUTOSAR C++14 A10-3-1" rule finding: Virtual function declaration shall contain exactly one of the
-    // three specifiers: (1) virtual, (2) override, (3) final.
-    // Rationale : See explanation above.
-    // coverity[autosar_cpp14_a10_3_1_violation]
     std::string_view MessageFor(const score::result::ErrorCode& code) const noexcept final
-    // coverity[autosar_cpp14_a10_3_1_violation]
     {
         // Suppress "AUTOSAR C++14 M6-4-5" and "AUTOSAR C++14 M6-4-3", The rule states: An unconditional throw or break
         // statement shall terminate every nonempty switch-clause." and "A switch statement shall be a well-formed
