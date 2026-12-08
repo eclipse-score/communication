@@ -32,7 +32,7 @@ in the data path.
 provides the shared-memory-safe pointer and allocator abstractions
 (``OffsetPtr``, ``ManagedMemoryResource``) that back LoLa's event/field data.
 
-**SOME/IP** connects LoLa to SOME/IP networks. A service discovery daemon
+**SOME/IP** connects mw:com enabled applications to SOME/IP networks. A service discovery daemon
 handles SOME/IP-SD and a routing module maps SOME/IP event notifications
 onto LoLa services.
 
