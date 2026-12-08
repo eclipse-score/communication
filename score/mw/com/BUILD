@@ -15,7 +15,7 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
 load("@score_tooling//api_surface:api_surface.bzl", "api_surface_test")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
-load("//score/mw/com/flags:flags.bzl", "NO_EXPERIMENTAL_FEATURES_ONLY", "if_e2e_enabled")
+load("//score/flags:flags.bzl", "NO_EXPERIMENTAL_FEATURES_ONLY", "if_e2e_enabled")
 
 # Capture README.md for Sphinx documentation.
 sphinx_docs_library(
@@ -45,7 +45,7 @@ cc_library(
         "//score/mw/com:__subpackages__",
     ],
     deps = [
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl",
         "//score/mw/com/impl:event_receive_handler",
     ] + if_e2e_enabled(["//score/mw/com/impl/e2e:e2e_result"]),
@@ -163,7 +163,7 @@ cc_unit_test(
 
 # --- API Surface Stability Check ---
 
-# The public API depends on the feature flags (see //score/mw/com/flags), e.g. E2E protection adds
+# The public API depends on the feature flags (see //score/flags), e.g. E2E protection adds
 # SamplePtr::GetE2EResult(). Its stability is only guaranteed without experimental features, so the API surface is only
 # checked in the default configuration and the tests are skipped if any feature flag is set. The macro of
 # api_surface_test has no target_compatible_with parameter, but targets depending on an incompatible target are

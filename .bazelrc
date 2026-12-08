@@ -130,13 +130,13 @@ build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
 build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
 
 # Enable the experimental FlatBuffers configuration path.
-build:flatbuffers --//score/mw/com/flags:experimental_enable_flatbuffers_configuration=True
+build:flatbuffers --//score/flags:experimental_enable_flatbuffers_configuration=True
 
 # Enable the (experimental) SOME/IP binding.
-build:someip --//score/mw/com/flags:experimental_enable_someip_binding=True
+build:someip --//score/flags:experimental_enable_someip_binding=True
 
 # Enable the (experimental) E2E protection.
-build:e2e --//score/mw/com/flags:experimental_enable_e2e_protection=True
+build:e2e --//score/flags:experimental_enable_e2e_protection=True
 
 # Activates all experimental feature flags at once, see CI.md#feature-flags.
 # Every experimental feature flag must be added here.

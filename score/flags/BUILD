@@ -56,7 +56,7 @@ cc_library(
 bool_flag(
     name = "experimental_enable_someip_binding",
     build_setting_default = False,
-    visibility = ["//score/mw/com:__subpackages__"],
+    visibility = ["//score:__subpackages__"],
 )
 
 config_setting(
@@ -64,7 +64,7 @@ config_setting(
     flag_values = {
         ":experimental_enable_someip_binding": "True",
     },
-    visibility = ["//score/mw/com:__subpackages__"],
+    visibility = ["//visibility:public"],
 )
 
 # Propagates SCORE_MW_COM_SOMEIP_BINDING_ENABLED to every target which (transitively) depends on it. Targets that

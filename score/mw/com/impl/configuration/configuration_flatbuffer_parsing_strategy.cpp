@@ -544,7 +544,7 @@ auto ParseServiceInstanceDeployments(const fbs::ServiceInstance& service_instanc
 #else
                 score::mw::log::LogFatal("lola")
                     << "SOME/IP binding configured, but SOME/IP support is disabled. Enable it with "
-                       "--config=someip (//score/mw/com/flags:experimental_enable_someip_binding).";
+                       "--config=someip (//score/flags:experimental_enable_someip_binding).";
                 SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
 #endif
                 break;
@@ -632,10 +632,9 @@ void ParseEventTypeDeployments(const fbs::ServiceTypeBinding& binding, BindingSe
 #else
         if (event->e2e() != nullptr)
         {
-            score::mw::log::LogFatal("lola")
-                << "E2E configuration of event" << event_name
-                << "found, but E2E support is disabled. Enable it with "
-                   "--config=e2e (//score/mw/com/flags:experimental_enable_e2e_protection).";
+            score::mw::log::LogFatal("lola") << "E2E configuration of event" << event_name
+                                             << "found, but E2E support is disabled. Enable it with "
+                                                "--config=e2e (//score/flags:experimental_enable_e2e_protection).";
             SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
         }
 #endif
@@ -719,7 +718,7 @@ auto ParseServiceTypeDeployment(const fbs::ServiceType& service_type) -> Service
 #else
                 score::mw::log::LogFatal("lola")
                     << "SOME/IP binding configured, but SOME/IP support is disabled. Enable it with "
-                       "--config=someip (//score/mw/com/flags:experimental_enable_someip_binding).";
+                       "--config=someip (//score/flags:experimental_enable_someip_binding).";
                 SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
                 break;
 #endif

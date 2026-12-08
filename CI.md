@@ -67,7 +67,7 @@ Note: Not all configs exist right now, that will be fixed in https://github.com/
 
 ## Feature flags
 
-Some experimental features are guarded by Bazel build setting flags (feature flags), e.g. `//score/mw/com/flags:experimental_enable_flatbuffers_configuration`.
+Some experimental features are guarded by Bazel build setting flags (feature flags), e.g. `//score/flags:experimental_enable_flatbuffers_configuration`.
 Code behind such a flag must be tested in the CI, otherwise it would be merged untested.
 Testing every combination of flags would lead to a combinatorial explosion, so the CI only tests two configurations:
 
@@ -78,13 +78,13 @@ Rules for feature flags:
 
 - The `build_setting_default` of a feature flag must deactivate the experimental feature.
 - Every feature flag must be added to `activate_all_experimental_features` in [`.bazelrc`](./.bazelrc) with the value that activates the feature.
-- Every feature flag of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) must be added to the `no_experimental_features_enabled` `config_setting` there (with the value that deactivates the feature), which matches the defaults in `select()`s. It makes targets that are only valid without experimental features, e.g. the check of the public API, incompatible otherwise.
+- Every feature flag of [`//score/flags`](./score/flags/BUILD) must be added to its `no_experimental_features_enabled` `config_setting` (with the value that deactivates the feature), which matches the defaults in `select()`s. It makes targets that are only valid without experimental features, e.g. the check of the public API, incompatible otherwise.
 - When removing a flag, remove it from `activate_all_experimental_features` and `no_experimental_features_enabled` as well.
 
-Note: The flags of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) are checked by the test
-`//score/mw/com/flags:experimental_flags_test`, which runs as part of the unit tests. It fails if an `experimental_enable_*` flag
-defaults to a value that activates the feature, has no config in [`.bazelrc`](./.bazelrc), is missing in
-`activate_all_experimental_features` or `no_experimental_features_enabled` or is still set there after it was removed. Feature flags defined in other
+Note: The flags of [`//score/flags`](./score/flags/BUILD) are checked by
+`//score/flags:experimental_flags_test`, which runs as part of the unit tests and fails if a flag defaults to a value
+that activates its feature, has no config in [`.bazelrc`](./.bazelrc), is missing in `activate_all_experimental_features`
+or `no_experimental_features_enabled`, or is still set there after it was removed. Feature flags defined in other
 packages are only checked in code review.
 
 The jobs [Build everything and run unit tests (x86-64 linux)](#build-everything-and-run-unit-tests-x86-64-linux) and

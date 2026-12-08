@@ -26,9 +26,9 @@ namespace score::mw::com::impl::configuration
 /// \brief Parses FlatBuffer-encoded (see mw_com_config.fbs) mw::com configuration files into a Configuration object.
 ///
 /// This class is only built when the (experimental) FlatBuffers configuration flag is enabled (--config=flatbuffers,
-/// see //score/mw/com/flags:experimental_enable_flatbuffers_configuration). Without the flag, the
+/// see //score/flags:experimental_enable_flatbuffers_configuration). Without the flag, the
 /// :configuration_flatbuffer_parsing_strategy target is incompatible, so dependents must only reference it under
-/// if_flatbuffers_enabled() (see //score/mw/com/flags:flags.bzl) and guard their use of it with
+/// if_flatbuffers_enabled() (see //score/flags:flags.bzl) and guard their use of it with
 /// SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED.
 class ConfigurationFlatbufferParsingStrategy final : public IConfigurationParsingStrategy
 {

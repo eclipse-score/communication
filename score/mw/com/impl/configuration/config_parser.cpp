@@ -50,7 +50,7 @@ auto Parse(const std::string_view path) -> Configuration
         score::mw::log::LogFatal("lola")
             << "Configuration file" << path
             << "is a FlatBuffer, but FlatBuffers configuration support is disabled. Enable it with "
-               "--config=flatbuffers (//score/mw/com/flags:experimental_enable_flatbuffers_configuration).";
+               "--config=flatbuffers (//score/flags:experimental_enable_flatbuffers_configuration).";
         SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
 #endif
     }

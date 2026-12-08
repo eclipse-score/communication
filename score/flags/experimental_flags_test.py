@@ -13,7 +13,7 @@
 
 """Checks the rules for experimental feature flags documented in CI.md#feature-flags.
 
-Every `bool_flag` named `experimental_enable_*` in //score/mw/com/flags must
+Every `bool_flag` named `experimental_enable_*` in //score/flags must
   * default to False,
   * be switched to True by a `build:<name>` config in .bazelrc, and
   * be reachable from `build:activate_all_experimental_features`, which is the configuration the CI tests, and
@@ -27,7 +27,7 @@ import re
 import unittest
 
 _FLAG_PREFIX = "experimental_enable_"
-_FLAGS_PACKAGE = "//score/mw/com/flags"
+_FLAGS_PACKAGE = "//score/flags"
 _ALL_FEATURES_CONFIG = "activate_all_experimental_features"
 _NO_FEATURES_SETTING = "no_experimental_features_enabled"
 

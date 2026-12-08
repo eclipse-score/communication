@@ -13,7 +13,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
-load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
+load("//score/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
 
 package(
     default_visibility = ["//score/mw/com:__subpackages__"],

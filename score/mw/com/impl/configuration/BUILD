@@ -20,7 +20,7 @@ load("//bazel/rules:expand_template.bzl", "expand_template")
 load("//bazel/tools:json_schema_validator.bzl", "validate_json_schema_test")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 load(
-    "//score/mw/com/flags:flags.bzl",
+    "//score/flags:flags.bzl",
     "E2E_ENABLED_ONLY",
     "FLATBUFFERS_ENABLED_ONLY",
     "SOMEIP_ENABLED_ONLY",
@@ -197,7 +197,7 @@ cc_library(
     deps = [
         ":configuration_local",
         ":i_configuration_parsing_strategy",
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "@score_baselibs//score/json",
         "@score_baselibs//score/language/futurecpp",
     ],
@@ -236,8 +236,8 @@ cc_library(
     deps = [
         ":configuration_local",
         ":i_configuration_parsing_strategy",
-        "//score/mw/com/flags:e2e_feature",
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:e2e_feature",
+        "//score/flags:someip_feature",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -274,7 +274,7 @@ cc_library(
     ],
     deps = [
         ":configuration_local",
-        "//score/mw/com/flags:flatbuffers_feature",
+        "//score/flags:flatbuffers_feature",
         "@score_baselibs//score/json",
         "@score_baselibs//score/language/futurecpp",
     ],
@@ -615,7 +615,7 @@ cc_library(
         ":lola_service_instance_deployment",
         ":quality_type",
         ":service_identifier_type",
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "//score/mw/com/impl:binding_type",
         "//score/mw/com/impl:error",
         "//score/mw/com/impl:instance_specifier",
@@ -632,7 +632,7 @@ cc_library(
     deps = [
         ":configuration_common_resources",
         ":lola_service_instance_id",
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "@score_baselibs//score/json",
         "@score_baselibs//score/language/futurecpp",
     ] + if_someip_enabled([":someip_service_instance_id"]),
@@ -649,7 +649,7 @@ cc_library(
     deps = [
         ":configuration_common_resources",
         ":lola_service_type_deployment",
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "@score_baselibs//score/json",
     ] + if_someip_enabled([":someip_service_type_deployment"]),
 )
@@ -678,7 +678,7 @@ cc_library(
     tags = ["FFI"],
     deps = [
         ":configuration_common_resources",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl:binding_type",
         "//score/mw/com/impl:service_element_type",
         "@score_baselibs//score/json",
@@ -762,7 +762,7 @@ cc_unit_test(
     deps = [
         ":config_parser",
         ":configuration_json_parsing_strategy",
-        "//score/mw/com/flags:flatbuffers_feature",
+        "//score/flags:flatbuffers_feature",
         "@score_baselibs//score/json:json_literals",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ] + if_flatbuffers_enabled([":configuration_flatbuffer_parsing_strategy"]),
@@ -786,7 +786,7 @@ cc_unit_test(
     ],
     deps = [
         ":configuration_json_parsing_strategy",
-        "//score/mw/com/flags:flatbuffers_feature",
+        "//score/flags:flatbuffers_feature",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ] + if_flatbuffers_enabled([":configuration_flatbuffer_parsing_strategy"]),
 )

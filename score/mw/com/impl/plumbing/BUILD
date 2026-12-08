@@ -14,7 +14,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
-load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY", "if_e2e_enabled", "if_someip_enabled")
+load("//score/flags:flags.bzl", "SOMEIP_ENABLED_ONLY", "if_e2e_enabled", "if_someip_enabled")
 
 unit(
     name = "mw_com_binding_factories",
@@ -453,7 +453,7 @@ cc_library(
     hdrs = ["skeleton_service_element_binding_factory_impl.h"],
     tags = ["FFI"],
     deps = [
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "//score/mw/com/impl:field_tags_store",
         "//score/mw/com/impl:skeleton_base",
         "//score/mw/com/impl/bindings/lola",
@@ -773,7 +773,7 @@ cc_library(
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
-        "//score/mw/com/flags:someip_feature",
+        "//score/flags:someip_feature",
         "//score/mw/com/impl:sample_allocatee_tracker",
         "//score/mw/com/impl/bindings/lola:event",
         "//score/mw/com/impl/bindings/mock_binding:sample_allocatee_ptr",
@@ -792,7 +792,7 @@ cc_library(
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":sample_allocatee_ptr",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl:sample_reference_tracker",
         "//score/mw/com/impl/bindings/lola:event",
         "//score/mw/com/impl/bindings/mock_binding:sample_allocatee_ptr",

@@ -17,6 +17,8 @@ cc_binary(
     srcs = ["main.cpp"],
     deps = [
         "@score_communication//score/mw/com",
-        "@score_communication//score/someip/routing_module:platform_routing_module",
-    ],
+    ] + select({
+        "@score_communication//score/flags:someip_enabled": ["@score_communication//score/someip/routing_module:platform_routing_module"],
+        "//conditions:default": [],
+    }),
 )

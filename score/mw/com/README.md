@@ -19,7 +19,7 @@
 
 ## General introduction
 
-`mw::com` and `LoLa` are have slightly different meanings. The former refers to the binding independent public API which is used by applications. It is 
+`mw::com` and `LoLa` are have slightly different meanings. The former refers to the binding independent public API which is used by applications. It is
 also the namespace (`mw::com` = middleware communication). The latter refers to the specific shared memory binding (`LoLa` = Low Latency).
 
 Low latency in our `mw::com` implementation is realized by basing our underlying `technical binding` on zero-copy
@@ -30,21 +30,21 @@ Thus, `mw::com` can support several different `technical binding`s (e.g. one for
 
 ## Feature flags
 
-Optional features are hidden behind Bazel feature flags defined in [flags/BUILD](flags/BUILD). Each flag is a
+Optional features are hidden behind Bazel feature flags defined in [score/flags/BUILD](../../flags/BUILD). Each flag is a
 `bool_flag` that defaults to `False` and has a corresponding `--config=<name>` in the repository's `.bazelrc`.
 `--config=activate_all_experimental_features` enables all of them at once. The CI tests the defaults and this config,
 see [CI.md](../../../CI.md#feature-flags).
 
 | Feature                   | Flag                                                                 | Config                 | Preprocessor define                              |
 |---------------------------|----------------------------------------------------------------------|------------------------|--------------------------------------------------|
-| FlatBuffers configuration | `//score/mw/com/flags:experimental_enable_flatbuffers_configuration` | `--config=flatbuffers` | `SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED` |
-| SOME/IP binding           | `//score/mw/com/flags:experimental_enable_someip_binding`            | `--config=someip`      | `SCORE_MW_COM_SOMEIP_BINDING_ENABLED`            |
-| E2E protection            | `//score/mw/com/flags:experimental_enable_e2e_protection`            | `--config=e2e`         | `SCORE_MW_COM_E2E_PROTECTION_ENABLED`            |
+| FlatBuffers configuration | `//score/flags:experimental_enable_flatbuffers_configuration` | `--config=flatbuffers` | `SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED` |
+| SOME/IP binding           | `//score/flags:experimental_enable_someip_binding`                   | `--config=someip`      | `SCORE_MW_COM_SOMEIP_BINDING_ENABLED`            |
+| E2E protection            | `//score/flags:experimental_enable_e2e_protection`            | `--config=e2e`         | `SCORE_MW_COM_E2E_PROTECTION_ENABLED`            |
 
-The preprocessor define is set by the `cc_library` `//score/mw/com/flags:<name>_feature`. Every target containing
+The preprocessor define is set by the `cc_library` `//score/flags:<name>_feature`. Every target containing
 `#if defined(<define>)` must depend on it, so that all translation units agree on the define. Targets which are only
 meaningful with a feature use `target_compatible_with = <NAME>_ENABLED_ONLY`, and dependencies on such targets are added
-with `if_<name>_enabled([...])`, both from [flags/flags.bzl](flags/flags.bzl).
+with `if_<name>_enabled([...])`, both from [score/flags/flags.bzl](../../flags/flags.bzl).
 
 What a flag gates, and what happens if it is disabled:
 
@@ -77,4 +77,3 @@ interprocess communication, you will find the user documentation here: LINK TODO
 Documentation of `mw::com`s public API with usage examples can be found in [doc/user_facing_API_examples.md](doc/user_facing_API_examples.md).
 If you want to see an example app, which uses LoLa to establish shared-memory communication between a service and a
 client you can take a look at our macro benchmark app which resides in [performance_benchmarks/macro_benchmark](performance_benchmarks/macro_benchmark).
-

@@ -845,7 +845,7 @@ auto ParseServiceInstanceDeployments(const score::json::Object& json_map,
 #else
                 score::mw::log::LogFatal("lola")
                     << "SOME/IP binding configured, but SOME/IP support is disabled. Enable it with "
-                       "--config=someip (//score/mw/com/flags:experimental_enable_someip_binding).";
+                       "--config=someip (//score/flags:experimental_enable_someip_binding).";
                 SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
 #endif
             }
@@ -996,10 +996,9 @@ void ParseEventTypeDeployments(const score::json::Object& json_map, BindingServi
 #else
         if (event_object.find(kE2EKey) != event_object.cend())
         {
-            score::mw::log::LogFatal("lola")
-                << "E2E configuration of event" << event_name_casted.value().get()
-                << "found, but E2E support is disabled. Enable it with "
-                   "--config=e2e (//score/mw/com/flags:experimental_enable_e2e_protection).";
+            score::mw::log::LogFatal("lola") << "E2E configuration of event" << event_name_casted.value().get()
+                                             << "found, but E2E support is disabled. Enable it with "
+                                                "--config=e2e (//score/flags:experimental_enable_e2e_protection).";
             SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
         }
 #endif
@@ -1167,7 +1166,7 @@ auto ParseServiceTypeDeployment(const score::json::Object& json_map) -> ServiceT
 #else
             score::mw::log::LogFatal("lola")
                 << "SOME/IP binding configured, but SOME/IP support is disabled. Enable it with "
-                   "--config=someip (//score/mw/com/flags:experimental_enable_someip_binding).";
+                   "--config=someip (//score/flags:experimental_enable_someip_binding).";
             SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
 #endif
         }

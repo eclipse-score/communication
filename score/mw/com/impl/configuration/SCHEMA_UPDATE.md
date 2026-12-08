@@ -121,7 +121,7 @@ before any configuration that converts to a FlatBuffer can use it.
 ## Build flag
 
 The FlatBuffer configuration path is experimental and gated by
-`//score/mw/com/flags:experimental_enable_flatbuffers_configuration` (default `False`). Enable it with
+`//score/flags:experimental_enable_flatbuffers_configuration` (default `False`). Enable it with
 `--config=flatbuffers` (see `.bazelrc`).
 
 | Without the flag (default)                                                       | With `--config=flatbuffers`                                       |

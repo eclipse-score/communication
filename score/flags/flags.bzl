@@ -10,14 +10,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Helpers to hide targets behind the feature flags defined in //score/mw/com/flags."""
+"""Helpers to hide targets behind the feature flags defined in //score/flags."""
 
 visibility(["//..."])
 
 # Use as `target_compatible_with` of targets that must only be built when the FlatBuffers configuration is enabled
 # (--config=flatbuffers). Targets depending on such a target have to select() it away themselves.
 FLATBUFFERS_ENABLED_ONLY = select({
-    "//score/mw/com/flags:flatbuffers_enabled": [],
+    "//score/flags:flatbuffers_enabled": [],
     "//conditions:default": ["@platforms//:incompatible"],
 })
 
@@ -28,14 +28,14 @@ def if_flatbuffers_enabled(labels):
     built regardless of the flag, e.g. `deps = [":json"] + if_flatbuffers_enabled([":flatbuffers"])`.
     """
     return select({
-        "//score/mw/com/flags:flatbuffers_enabled": labels,
+        "//score/flags:flatbuffers_enabled": labels,
         "//conditions:default": [],
     })
 
 # Use as `target_compatible_with` of targets that must only be built when SOME/IP support is enabled
 # (--config=someip). Targets depending on such a target have to select() it away themselves.
 SOMEIP_ENABLED_ONLY = select({
-    "//score/mw/com/flags:someip_enabled": [],
+    "//score/flags:someip_enabled": [],
     "//conditions:default": ["@platforms//:incompatible"],
 })
 
@@ -46,14 +46,14 @@ def if_someip_enabled(labels):
     built regardless of the flag, e.g. `deps = [":lola"] + if_someip_enabled([":someip"])`.
     """
     return select({
-        "//score/mw/com/flags:someip_enabled": labels,
+        "//score/flags:someip_enabled": labels,
         "//conditions:default": [],
     })
 
 # Use as `target_compatible_with` of targets that must only be built when E2E support is enabled (--config=e2e).
 # Targets depending on such a target have to select() it away themselves.
 E2E_ENABLED_ONLY = select({
-    "//score/mw/com/flags:e2e_enabled": [],
+    "//score/flags:e2e_enabled": [],
     "//conditions:default": ["@platforms//:incompatible"],
 })
 
@@ -64,7 +64,7 @@ def if_e2e_enabled(labels):
     built regardless of the flag, e.g. `deps = [":sample_ptr"] + if_e2e_enabled([":e2e_result"])`.
     """
     return select({
-        "//score/mw/com/flags:e2e_enabled": labels,
+        "//score/flags:e2e_enabled": labels,
         "//conditions:default": [],
     })
 
@@ -72,6 +72,6 @@ def if_e2e_enabled(labels):
 # the default configuration, e.g. the check of the public API, which is only stable without experimental features.
 # Targets depending on such a target are incompatible as well.
 NO_EXPERIMENTAL_FEATURES_ONLY = select({
-    "//score/mw/com/flags:no_experimental_features_enabled": [],
+    "//score/flags:no_experimental_features_enabled": [],
     "//conditions:default": ["@platforms//:incompatible"],
 })

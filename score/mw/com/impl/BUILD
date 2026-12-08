@@ -14,7 +14,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
-load("//score/mw/com/flags:flags.bzl", "E2E_ENABLED_ONLY", "if_e2e_enabled")
+load("//score/flags:flags.bzl", "E2E_ENABLED_ONLY", "if_e2e_enabled")
 
 package(default_visibility = [
     "//score/mw/com/impl:__subpackages__",
@@ -194,7 +194,7 @@ cc_library(
         ":generic_proxy_event_binding",
         ":proxy_base",
         ":proxy_event_base",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl/tracing:proxy_event_tracing",
         "@score_baselibs//score/mw/log",
     ],
@@ -215,7 +215,7 @@ cc_library(
         ":proxy_event_base",
         ":proxy_event_binding",
         ":runtime",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl/mocking:i_proxy_event",
         "//score/mw/com/impl/plumbing:event",
         "//score/mw/com/impl/tracing:proxy_event_tracing",
@@ -548,7 +548,7 @@ cc_library(
         ":proxy_binding",
         ":proxy_event_binding",
         ":sample_reference_tracker",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl/mocking:i_proxy_event",
         "//score/mw/com/impl/plumbing:sample_ptr",
         "//score/mw/com/impl/tracing:proxy_event_tracing_data",
@@ -685,7 +685,7 @@ cc_library(
         ":scoped_event_receive_handler",
         ":subscription_state",
         ":subscription_state_change_handler",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl/configuration",
         "//score/mw/com/impl/plumbing:sample_ptr",
         "//score/mw/com/impl/tracing:i_tracing_runtime",
@@ -1613,7 +1613,7 @@ cc_unit_test(
     deps = [
         ":proxy_event_binding",
         ":sample_reference_tracker",
-        "//score/mw/com/flags:e2e_feature",
+        "//score/flags:e2e_feature",
         "//score/mw/com/impl/plumbing:sample_ptr",
     ] + if_e2e_enabled(["//score/mw/com/impl/e2e:e2e_result"]),
 )

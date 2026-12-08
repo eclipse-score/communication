@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component")
+load("//score/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
 
 component(
     name = "routing_module",
@@ -48,5 +49,6 @@ alias(
         "@platforms//os:linux": "//score/someip/routing_module/udp_transport:linux_routing_module",
         "@platforms//os:qnx": "//score/someip/routing_module/routing_bridge:mods_someip_routing",
     }),
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
     visibility = ["//visibility:public"],
 )
