@@ -20,10 +20,10 @@ SOME/IP
 Overview
 --------
 
-The SOME/IP dependable element connects LoLa (mw::com) to SOME/IP networks.
+The SOME/IP dependable element connects mw::com to SOME/IP networks.
 It consists of:
 
-* **Routing Module**: receives SOME/IP datagrams over UDP and maps them onto
+* **Transport Module**: sends and receives SOME/IP datagrams over UDP and maps them onto
   LoLa services (Linux process or QNX io-sock module).
 * **Routing Control Protocol**: message protocol between the SD daemon and the
   routing module.
