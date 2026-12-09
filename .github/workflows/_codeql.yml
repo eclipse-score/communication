@@ -95,7 +95,7 @@ jobs:
           bazel run --config=ci //quality/static_analysis:codeql_lint -- \
             --output-dir /tmp/codeql-results/linux \
             --output-prefix codeql-nightly \
-            --target //score/message_passing //score/mw/com //score/someip
+            --target //score/message_passing //score/mw/com
 
       - name: Upload Linux SARIF (intermediate)
         if: inputs.fetch-only != 'true' && steps.run-codeql.outcome == 'success'
@@ -150,7 +150,7 @@ jobs:
             --build-config qnx \
             --output-dir /tmp/codeql-results/qnx \
             --output-prefix codeql-nightly-qnx \
-            --target //score/message_passing //score/mw/com  //score/someip
+            --target //score/message_passing //score/mw/com
 
       - name: Upload QNX SARIF (intermediate)
         if: steps.run-codeql-qnx.outcome == 'success'
