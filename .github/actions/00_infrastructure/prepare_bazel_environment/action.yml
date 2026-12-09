@@ -80,9 +80,23 @@ runs:
       uses: ./.github/actions/00_infrastructure/setup_bazel_cache
       with:
         cache-mode: ${{ env.CACHE_MODE }}
-        disk-cache-name: ${{ inputs.disk-cache }}
+        # Validation-only: retain dependency downloads, not build or test results.
+        disk-cache-name: ""
         # Cache cleanup needs actions: write; never hand it to fork-triggered runs.
         github-token: ${{ github.event_name != 'pull_request_target' && github.token || '' }}
+
+    - name: Disable build and test result caches for validation
+      shell: bash
+      run: |
+        cat >> "$HOME/.bazelrc" <<'EOF'
+        startup --batch
+        build --nouse_action_cache
+        build --disk_cache=
+        build --remote_cache=
+        build --noremote_accept_cached
+        build --noremote_upload_local_results
+        test --nocache_test_results
+        EOF
 
     # The Bazel downloader rewrites snapshot.ubuntu.com, archive.ubuntu.com and
     # ports.ubuntu.com URLs to this mirror first and keeps the original URL as fallback.
