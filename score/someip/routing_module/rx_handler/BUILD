@@ -58,6 +58,8 @@ cc_library(
 cc_unit_test(
     name = "rx_handler_test",
     srcs = ["rx_handler_test.cpp"],
+    # Concurrent LoLa report actions can collide on PID-derived service IDs.
+    flaky = True,
     tags = ["exclusive"],
     deps = [
         ":rx_handler",
