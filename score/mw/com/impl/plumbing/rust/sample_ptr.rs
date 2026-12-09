@@ -146,6 +146,57 @@ mod tests {
     }
 
     #[test]
+    fn test_sample_reference_guard_size() {
+        let cpp_size = SamplePtrLola::get_sample_reference_guard_size();
+        verify_size_and_align!(SampleReferenceGuard, cpp_size, "SampleReferenceGuard");
+    }
+
+    #[test]
+    fn test_event_time_stamp_size() {
+        let cpp_size = SamplePtrLola::get_event_time_stamp_size();
+        verify_size_and_align!(u32, cpp_size, "EventTimeStamp");
+    }
+
+    #[test]
+    fn test_lola_binding_field_offsets() {
+        // C++ lola::SamplePtr: managed_object_, slot_decrementer_, timestamp_ (declaration order).
+        assert_eq!(std::mem::offset_of!(LolaBinding<i32>, _managed_object), 0);
+        assert!(std::mem::offset_of!(LolaBinding<i32>, _slot_decrementer) >= std::mem::size_of::<*const i32>());
+        assert!(
+            std::mem::offset_of!(LolaBinding<i32>, _timestamp)
+                >= std::mem::offset_of!(LolaBinding<i32>, _slot_decrementer)
+                    + std::mem::size_of::<CxxOptional<SlotDecrementer>>()
+        );
+    }
+
+    #[test]
+    fn test_sample_ptr_field_offsets() {
+        // C++ SamplePtr: binding_sample_ptr_, reference_guard_ (declaration order).
+        assert_eq!(std::mem::offset_of!(SamplePtr<i32>, _binding_sample_ptr), 0);
+        assert!(
+            std::mem::offset_of!(SamplePtr<i32>, _sample_reference_guard) >= std::mem::size_of::<BindingVariant<i32>>()
+        );
+    }
+
+    #[cfg(feature = "e2e_protection")]
+    #[test]
+    fn test_e2e_result_size() {
+        let cpp_size = SamplePtrLola::get_e2e_result_size();
+        verify_size_and_align!(E2EResult, cpp_size, "E2EResult");
+    }
+
+    #[cfg(feature = "e2e_protection")]
+    #[test]
+    fn test_e2e_result_is_last_field_of_sample_ptr() {
+        // C++ SamplePtr declares e2e_result_ after reference_guard_.
+        assert!(
+            std::mem::offset_of!(SamplePtr<i32>, _e2e_result)
+                >= std::mem::offset_of!(SamplePtr<i32>, _sample_reference_guard)
+                    + std::mem::size_of::<SampleReferenceGuard>()
+        );
+    }
+
+    #[test]
     #[should_panic(expected = "size mismatch")]
     fn test_negative_sample_ptr_size_mismatch() {
         let cpp_size = SamplePtrLola::get_variant_int32();
