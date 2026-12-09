@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -20,15 +18,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("shm-object created in wrong owner UID", "MemoryShared.CreateWithWrongCreatorUid")
+$FailureMode("shm-object created with a wrong creator UID", "MemoryShared.CreateWithWrongCreatorUid")
 
 $OrGate("Gate1", "MemoryShared.CreateWithWrongCreatorUid")
-'We can't think of another reason, why the shm-object would be created with a wrong owner UID, than the creator process having a wrong UID. So we don't need to add another OR-Gate here.
-$RootCause("shm-object creation API did mess up creator UID", "MemoryShared.ShmObjectCreateAPIBroken", "Gate1")
-
-@enduml
-
-
-
+$RootCause("Platform records an owner UID for the new shm-object that differs from the UID of the creating process", "ShmObjectCreatePlatformOwnerNotCreator", "Gate1")
 
 @enduml

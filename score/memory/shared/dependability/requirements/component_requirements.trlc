@@ -45,11 +45,42 @@ ScoreReq.CompReq OpenFailsIfAccessIsDenied {
     version = 1
 }
 
+ScoreReq.CompReq OpenObjectOfRequestedName {
+    description = """When Open is called for a name that is not contained in the process-local registry, the shared memory library shall open
+    the shared memory object of exactly that name."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq GetPathReturnsPathOfObject {
+    description = "For a shared memory object created or opened by name, the shared memory library shall return exactly that name as its path."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1, MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq CreateObjectOfRequestedName {
+    description = """When Create is called for a name that is not contained in the process-local registry, the shared memory library shall create
+    the shared memory object of exactly that name."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
 ScoreReq.CompReq OpenMapsObjectWithItsActualSize {
     description = """When opening an existing shared memory object, the shared memory library shall map it with the size
     reported by the operating system for that object."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq UsePosixSharedMemoryOnHostOperatingSystem {
+    description = """On an operating system other than QNX, the shared memory library shall create, open and remove shared memory objects
+    via the POSIX shared memory interface."""
+    safety = ScoreReq.Asil.QM
+    derived_from = [MemoryShared.FEAT_HostOperatingSystemSupport@1]
     version = 1
 }
 
@@ -63,11 +94,17 @@ ScoreReq.CompReq RemoveMakesNameUnavailable {
     version = 1
 }
 
-ScoreReq.CompReq RemoveKeepsMapping {
-    description = """When Remove is called for a shared memory object that is contained in the process-local registry, the shared memory library
-    shall not unmap the object from the calling process."""
+ScoreReq.CompReq RemoveUnregistersObject {
+    description = "When Remove is called for a shared memory object that is contained in the process-local registry, the shared memory library shall remove it from the process-local registry."
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_RemoveSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq TerminateIfRegistryEntryNotRemovedExactlyOnce {
+    description = "When Remove removes a shared memory object from the process-local registry, the shared memory library shall terminate the process if the number of removed entries is not exactly one."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_RemoveSharedMemoryObject@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
     version = 1
 }
 
@@ -255,6 +292,20 @@ ScoreReq.CompReq OpenReadWrite {
     version = 1
 }
 
+ScoreReq.CompReq OpenReturnsResourceOnSuccess {
+    description = """When the requested shared memory object has been successfully opened and mapped and all requested checks have succeeded, SharedMemoryFactory::Open shall return the corresponding SharedMemoryResource."""
+    safety = ScoreReq.Asil.QM
+    derived_from = [MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq CreateReturnsResourceOnSuccess {
+    description = """When the requested shared memory object has been successfully created, mapped and initialized, SharedMemoryFactory::Create shall return the corresponding SharedMemoryResource."""
+    safety = ScoreReq.Asil.QM
+    derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1]
+    version = 1
+}
+
 ScoreReq.CompReq CreatorMapsReadWrite {
     description = """When Create or CreateOrOpen opens and maps a shared memory object that is not contained in the process-local registry,
     the shared memory library shall do so with read and write access."""
@@ -276,6 +327,20 @@ ScoreReq.CompReq DetermineCreatorFromObjectOwner {
     as the user ID of its creator."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_CreatorVerification@1]
+    version = 1
+}
+
+ScoreReq.CompReq GetOwnerUidReturnsCreatorUid {
+    description = "The shared memory library shall return the determined creator UID of a shared memory object as its owner UID."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_CreatorVerification@1]
+    version = 1
+}
+
+ScoreReq.CompReq ReportMemoryTypeOfObject {
+    description = "The shared memory library shall report whether a shared memory object is located in typed memory."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_TypedMemoryOnCreation@1]
     version = 1
 }
 
@@ -397,6 +462,21 @@ ScoreReq.CompReq TerminateIfObjectBoundsCannotBeRegistered {
     version = 1
 }
 
+ScoreReq.CompReq UnregisterObjectBoundsOnDestruction {
+    description = "When a SharedMemoryResource is destroyed, the shared memory library shall remove the bounds of its shared memory object from the registry before unmapping the object."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_PointerBoundsChecking@1]
+    version = 1
+}
+
+ScoreReq.CompReq MemoryResourceRegistryReturnsBoundsOfRegisteredObject {
+    description = """For an address within the bounds of a registered shared memory object, the memory resource registry shall return the bounds of that object,
+    and for an address outside the bounds of all registered shared memory objects, it shall return no bounds."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_PointerBoundsChecking@1]
+    version = 1
+}
+
 ScoreReq.CompReq TerminateIfAllocationDoesNotFit {
     description = """The shared memory library shall terminate the process if a requested allocation does not fit into the remaining usable region
     of the shared memory object, as long as the allocation position stored in the object has only been modified by the shared memory library."""
@@ -408,6 +488,13 @@ ScoreReq.CompReq TerminateIfAllocationDoesNotFit {
 ScoreReq.CompReq InitializeBeforeCreateReturns {
     description = """When creating a shared memory object, the shared memory library shall initialize its own management data in the object
     and then call the initialization callback given by the caller, before the creating call returns."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_InitializationOnCreation@1]
+    version = 1
+}
+
+ScoreReq.CompReq InitializerReceivesCreatedObject {
+    description = "The shared memory library shall pass the SharedMemoryResource of the newly created shared memory object to the initialization callback."
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_InitializationOnCreation@1]
     version = 1
@@ -453,6 +540,14 @@ ScoreReq.CompReq AllocationCoordinatedByAtomicUpdate {
     version = 1
 }
 
+ScoreReq.CompReq AllocationIsMonotonic {
+    description = """The shared memory library shall allocate memory from a shared memory object only by advancing the allocation position stored in the object,
+    and a deallocation request shall not release any memory."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
+    version = 1
+}
+
 ScoreReq.CompReq SizeSetOnlyOnCreation {
     description = "The shared memory library shall set the size of a shared memory object only while creating it."
     safety = ScoreReq.Asil.B
@@ -465,5 +560,13 @@ ScoreReq.CompReq UsableRegionOfRequestedSize {
     in addition to the space it needs for its own management data."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq AllocationsDoNotOverlap {
+    description = """The shared memory library shall return memory allocated from a shared memory object that comprises at least the requested
+    number of bytes and does not overlap with any other allocation from that object or with the library's management data in it."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
     version = 1
 }
