@@ -71,7 +71,7 @@ TEST(UnixDomainServerTest, RunningServerWithEngineConfig)
 {
     EngineConfig config{};
     config.max_message_size = 6000U;
-    auto engine = std::make_shared<UnixDomainEngine>(std::move(config));
+    auto engine = score::cpp::pmr::make_shared<UnixDomainEngine>(config.memory_resource, std::move(config));
     UnixDomainServerFactory factory{engine};
     std::string identifier{"engine_config_" + std::to_string(::getpid())};
     ServiceProtocolConfig protocol_config{identifier, 6000U, 0U, 0U};

@@ -133,9 +133,13 @@ of every server sharing the engine, before constructing the engine:
 ```cpp
 EngineConfig config{};
 config.max_message_size = 6000U;
-auto engine = std::make_shared<Engine>(std::move(config));
+auto engine = score::cpp::pmr::make_shared<Engine>(config.memory_resource, std::move(config));
 ServerFactory server_factory{engine};
 ```
+
+The allocation helper uses the configured memory resource for the engine and
+its shared-ownership control block. `EngineConfig` supplies the same resource
+for the engine's PMR-managed internal storage.
 
 QNX sizes its full dispatch receive workspace to
 `max(2088, max_message_size + sizeof(io_write_t) + 1)` before context allocation.

@@ -695,15 +695,16 @@ class ResourceManagerFixtureBase : public ::testing::Test
     void WithEngineRunning(LoggingCallback logger = {})
     {
         ExpectEngineConstructed();
+        auto* const memory_resource = score::cpp::pmr::get_default_resource();
         if (!logger.empty())
         {
-            engine_ = std::make_shared<QnxDispatchEngine>(
-                score::cpp::pmr::get_default_resource(), MoveMockOsResources(), std::move(logger));
+            engine_ = score::cpp::pmr::make_shared<QnxDispatchEngine>(
+                memory_resource, memory_resource, MoveMockOsResources(), std::move(logger));
         }
         else
         {
-            engine_ =
-                std::make_shared<QnxDispatchEngine>(score::cpp::pmr::get_default_resource(), MoveMockOsResources());
+            engine_ = score::cpp::pmr::make_shared<QnxDispatchEngine>(
+                memory_resource, memory_resource, MoveMockOsResources());
         }
     }
 

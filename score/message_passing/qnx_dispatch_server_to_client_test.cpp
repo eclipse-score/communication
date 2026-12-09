@@ -581,7 +581,7 @@ TEST_P(ServerToClientQnxFixture, EchoServerReceivesConfiguredLargePayload)
     constexpr std::uint32_t kPayloadSize = 6000U;
     EngineConfig config{};
     config.max_message_size = kPayloadSize;
-    auto engine = std::make_shared<QnxDispatchEngine>(std::move(config));
+    auto engine = score::cpp::pmr::make_shared<QnxDispatchEngine>(config.memory_resource, std::move(config));
     server_factory_.emplace(engine);
     if (GetParam())
     {
