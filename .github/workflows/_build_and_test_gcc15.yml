@@ -30,9 +30,6 @@ on:
           CI.md#feature-flags).
         type: string
         default: "false"
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL:
-        required: false
 
 jobs:
   build-and-test:
@@ -50,7 +47,6 @@ jobs:
         with:
           disk-cache: ${{ inputs.fetch-only != 'true' && format('build_and_test_host{0}', inputs.experimental-features == 'true' && '_experimental' || '') || '' }}
           cache-mode: ${{ inputs.cache-mode }}
-          ubuntu-snapshot-mirror-url: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
       - name: Build all targets
         if: inputs.fetch-only != 'true'

@@ -39,8 +39,6 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   run-build-and-test-qnx:
     uses: ./.github/workflows/build_and_test_qnx.yml
@@ -54,7 +52,6 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   run-nightly-quality:
     uses: ./.github/workflows/nightly_quality.yml
@@ -63,7 +60,6 @@ jobs:
       actions: write
       security-events: write
     secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
@@ -82,7 +78,6 @@ jobs:
         with:
           disk-cache: build_docs
           cache-mode: read-only
-          ubuntu-snapshot-mirror-url: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
       - name: Build and package Sphinx documentation
         uses: ./.github/actions/10_docs/build_sphinx_package

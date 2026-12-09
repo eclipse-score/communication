@@ -51,7 +51,6 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
     permissions:
       contents: read
       actions: write
@@ -66,8 +65,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   fetch-tsan:
     needs: fetch-host-build
@@ -78,8 +75,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   fetch-asan:
     needs: fetch-tsan
@@ -90,8 +85,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   fetch-linters:
     needs: fetch-asan
@@ -103,8 +96,6 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   fetch-coverage:
     needs: fetch-linters
@@ -115,8 +106,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   fetch-codeql:
     needs: fetch-coverage
@@ -128,8 +117,6 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   # ======================================================================
   # Phase 2: Build (parallel)
@@ -147,8 +134,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-tsan:
     needs: fetch-codeql
@@ -158,8 +143,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-asan:
     needs: fetch-codeql
@@ -173,8 +156,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-linters:
     needs: fetch-codeql
@@ -185,8 +166,6 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-coverage:
     needs: fetch-codeql
@@ -196,8 +175,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-codeql:
     needs: fetch-codeql
@@ -208,8 +185,6 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build-qnx:
     needs: fetch-codeql
@@ -220,7 +195,6 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
     permissions:
       contents: read
       actions: write

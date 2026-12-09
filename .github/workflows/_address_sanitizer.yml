@@ -31,9 +31,6 @@ on:
           exhaust the disk space of the runner.
         type: string
         default: "false"
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL:
-        required: false
 
 jobs:
   asan:
@@ -51,7 +48,6 @@ jobs:
         with:
           disk-cache: ${{ inputs.fetch-only != 'true' && format('build_and_test_asan_ubsan_lsan{0}', inputs.experimental-features == 'true' && '_experimental' || '') || '' }}
           cache-mode: ${{ inputs.cache-mode }}
-          ubuntu-snapshot-mirror-url: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
       - name: Run tests with address/UB/leak sanitizers
         if: inputs.fetch-only != 'true'
