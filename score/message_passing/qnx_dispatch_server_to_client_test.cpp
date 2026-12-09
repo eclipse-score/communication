@@ -13,11 +13,14 @@
 #include <gtest/gtest.h>
 
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_client_factory.h"
+#include "score/message_passing/qnx_dispatch/qnx_dispatch_engine.h"
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_server_factory.h"
 
 #include "score/message_passing/i_server_connection.h"
 
+#include <algorithm>
 #include <future>
+#include <vector>
 
 namespace score::message_passing
 {
@@ -568,6 +571,52 @@ TEST_P(ServerToClientQnxFixture, EchoServerSetup)
     WhenClientSendsMessageItReceivesEchoReply();
 
     WhenClientSendsEmptyMessageItReceivesEmptyNotify();
+
+    client_->Stop();
+    WaitClientStoppedExpectStatusStopped();
+}
+
+TEST_P(ServerToClientQnxFixture, EchoServerReceivesConfiguredLargePayload)
+{
+    constexpr std::uint32_t kPayloadSize = 6000U;
+    EngineConfig config{};
+    config.max_message_size = kPayloadSize;
+    auto engine = std::make_shared<QnxDispatchEngine>(std::move(config));
+    server_factory_.emplace(engine);
+    if (GetParam())
+    {
+        client_factory_.emplace(engine);
+    }
+    else
+    {
+        client_factory_.emplace();
+    }
+    protocol_config_.max_send_size = kPayloadSize;
+    protocol_config_.max_reply_size = kPayloadSize;
+    WhenServerCreated();
+    WhenEchoServerStartsListening();
+    WhenClientStarted();
+    WaitClientConnected();
+
+    std::vector<std::uint8_t> message(kPayloadSize);
+    for (std::size_t i = 0U; i < message.size(); ++i)
+    {
+        message[i] = static_cast<std::uint8_t>(i % 256U);
+    }
+    std::promise<bool> promise;
+    const auto reply_callback = [&promise, &message](auto result) {
+        if (!result.has_value())
+        {
+            promise.set_value(false);
+            return;
+        }
+        const auto reply = result.value();
+        promise.set_value(std::equal(message.begin(), message.end(), reply.begin(), reply.end()));
+    };
+    ASSERT_TRUE(client_->SendWithCallback(message, reply_callback).has_value());
+    auto future = promise.get_future();
+    ASSERT_EQ(future.wait_for(kFutureWaitTimeout), std::future_status::ready);
+    EXPECT_TRUE(future.get());
 
     client_->Stop();
     WaitClientStoppedExpectStatusStopped();

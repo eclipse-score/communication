@@ -474,7 +474,7 @@ class ResourceManagerFixtureBase : public ::testing::Test
                 unistd_.MoveOwnership()};
     }
 
-    void ExpectRunnerStarted(bool is_client, testing::Sequence& s)
+    void ExpectRunnerStarted(bool is_client, testing::Sequence& s, std::uint32_t expected_message_size = 2088U)
     {
         using namespace testing;
 
@@ -508,13 +508,25 @@ class ResourceManagerFixtureBase : public ::testing::Test
         }
         else
         {
-            EXPECT_CALL(*dispatch_, resmgr_attach(dispatch_ptr, _, IsNull(), _, _, _, _, _))
+            EXPECT_CALL(*dispatch_,
+                        resmgr_attach(dispatch_ptr,
+                                      Pointee(Field(&resmgr_attr_t::msg_max_size, expected_message_size)),
+                                      IsNull(),
+                                      _,
+                                      _,
+                                      _,
+                                      _,
+                                      _))
                 .Times(1)
+                .InSequence(s)
                 .WillOnce(Return(kFakeResmgrEmptyId));
         }
 
         // StartPostInit
-        EXPECT_CALL(*dispatch_, dispatch_context_alloc(dispatch_ptr)).Times(1).WillOnce(Return(context_ptr));
+        EXPECT_CALL(*dispatch_, dispatch_context_alloc(dispatch_ptr))
+            .Times(1)
+            .InSequence(s)
+            .WillOnce(Return(context_ptr));
         EXPECT_CALL(*signal_, SigEmptySet).Times(1).InSequence(s);
         EXPECT_CALL(*signal_, AddTerminationSignal).Times(1).InSequence(s);
         EXPECT_CALL(*signal_, PthreadSigMask(SIG_BLOCK, _, _)).Times(1).InSequence(s);
@@ -537,17 +549,17 @@ class ResourceManagerFixtureBase : public ::testing::Test
         ExpectRunnerStarted(true, s);
     }
 
-    void ExpectServerRunnerStarted(testing::Sequence& s)
+    void ExpectServerRunnerStarted(testing::Sequence& s, std::uint32_t expected_message_size = 2088U)
     {
-        ExpectRunnerStarted(false, s);
+        ExpectRunnerStarted(false, s, expected_message_size);
     }
 
-    void ExpectEngineConstructed()
+    void ExpectEngineConstructed(std::uint32_t expected_message_size = 2088U)
     {
         EXPECT_CALL(*iofunc_, iofunc_func_init).Times(1);
         testing::Sequence dispatch_allocation_sequence;
         ExpectClientRunnerStarted(dispatch_allocation_sequence);
-        ExpectServerRunnerStarted(dispatch_allocation_sequence);
+        ExpectServerRunnerStarted(dispatch_allocation_sequence, expected_message_size);
     }
 
     void ExpectEngineInConstructionForDeathTests()

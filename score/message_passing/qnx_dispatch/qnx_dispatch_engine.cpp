@@ -16,7 +16,9 @@
 #include "score/message_passing/non_allocating_future/non_allocating_future.h"
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
 
+#include <algorithm>
 #include <iostream>
+#include <limits>
 #include <tuple>
 
 #include <sys/siginfo.h>
@@ -87,25 +89,33 @@ inline SelectPulseValue UnpackSelectPulseValue(const std::uintptr_t pulse_value)
 
 }  // namespace
 
-QnxDispatchEngine::QnxDispatchEngine(score::cpp::pmr::memory_resource* memory_resource,
-                                     OsResources os_resources,
-                                     LoggingCallback logger) noexcept
+QnxDispatchEngine::QnxDispatchEngine(EngineConfig config, OsResources os_resources) noexcept
     : ISharedResourceEngine{},
-      memory_resource_{memory_resource},
+      memory_resource_{config.memory_resource},
       os_resources_{std::move(os_resources)},
-      logger_{std::move(logger)},
+      logger_{std::move(config.logger)},
+      max_message_size_{config.max_message_size},
       server_runner_{*os_resources_.channel, *os_resources_.dispatch, *os_resources_.signal},
       client_runner_{*os_resources_.channel, *os_resources_.dispatch, *os_resources_.signal},
       cleanup_ready_condition_{},
-      poll_endpoints_{memory_resource},
+      poll_endpoints_{config.memory_resource},
       timer_queue_{},
       posix_endpoint_list_{},
-      posix_receive_buffer_{memory_resource},
+      posix_receive_buffer_{config.memory_resource},
       timer_id_{},
       // attach_mutex_{},
       connect_funcs_{},
       io_funcs_{}
 {
+    // QNX reports the full received extent in the signed msglen field.
+    constexpr auto kMaxPayloadSize = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) -
+                                     sizeof(io_write_t) - sizeof(std::uint8_t);
+    if (max_message_size_ > kMaxPayloadSize)
+    {
+        LogFatal(logger_, "QnxDispatchEngine: max_message_size exceeds the QNX receive size limit");
+        std::terminate();
+    }
+
     SetupResourceManagerCallbacks();
 
     client_runner_.Start([this]() noexcept {
@@ -120,11 +130,11 @@ void QnxDispatchEngine::InitServerThread() noexcept
 {
     dispatch_t* dispatch_pointer = server_runner_.GetDispatchPointer();
 
-    // it's actually the default settings for resmgr buffers; we are just making them explicit here
-    // Ourselves, we are not limited by these values, as we use resmgr_msgget() and we don't use ctp.iov
+    // Preserve the native default minimum while accommodating the header, code byte and user payload.
     resmgr_attr_t resmgr_attr{};
     resmgr_attr.nparts_max = 1U;
-    resmgr_attr.msg_max_size = 2088U;
+    resmgr_attr.msg_max_size =
+        std::max(2088U, max_message_size_ + static_cast<std::uint32_t>(sizeof(io_write_t) + sizeof(std::uint8_t)));
     IfUnexpectedTerminate(os_resources_.dispatch->resmgr_attach(
                               dispatch_pointer, &resmgr_attr, nullptr, _FTYPE_ANY, 0U, nullptr, nullptr, nullptr),
                           "Unable to set up resource manager operations");

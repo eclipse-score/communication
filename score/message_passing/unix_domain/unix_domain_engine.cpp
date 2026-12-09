@@ -20,14 +20,14 @@
 namespace score::message_passing
 {
 
-UnixDomainEngine::UnixDomainEngine(score::cpp::pmr::memory_resource* memory_resource, LoggingCallback logger) noexcept
-    : memory_resource_{memory_resource},
-      os_resources_{GetDefaultOsResources(memory_resource)},
-      logger_{std::move(logger)},
+UnixDomainEngine::UnixDomainEngine(EngineConfig config) noexcept
+    : memory_resource_{config.memory_resource},
+      os_resources_{GetDefaultOsResources(config.memory_resource)},
+      logger_{std::move(config.logger)},
       quit_flag_{false},
-      poll_fds_{memory_resource},
-      poll_endpoints_{memory_resource},
-      posix_receive_buffer_{memory_resource}
+      poll_fds_{config.memory_resource},
+      poll_endpoints_{config.memory_resource},
+      posix_receive_buffer_{config.memory_resource}
 {
     std::ignore = os_resources_.unistd->pipe(pipe_fds_.data());
 

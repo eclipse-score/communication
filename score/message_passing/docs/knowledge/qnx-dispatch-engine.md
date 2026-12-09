@@ -58,6 +58,16 @@ separately from whether the OS accepts an arm request.
 
 ## Distinguish Three Kinds of Buffer Storage
 
+`EngineConfig::max_message_size` is the maximum configured user-provided
+client-to-server payload (default 2048 bytes), not a native message extent.
+Configure it before engine construction to cover all sharing servers'
+`ServiceProtocolConfig::max_send_size`. QNX adds `sizeof(io_write_t)` and the
+protocol code byte, preserves a 2088-byte minimum, and rejects configurations
+whose full extent exceeds `INT32_MAX` by logging and terminating before setup.
+It sizes receive storage rather than introducing a per-service admission check;
+Unix Domain ignores this field. Existing memory-resource/logger constructors
+retain their default behavior.
+
 - **Client protocol receive storage:** engine-owned `posix_receive_buffer_`.
   Endpoint registration grows it by the endpoint receive bound plus one code
   byte. `ReceiveProtocolMessage` reads into it and returns a borrowed payload

@@ -15,6 +15,8 @@
 #include "score/message_passing/resource_manager_fixture_base.h"
 
 #include <array>
+#include <limits>
+#include <utility>
 #include <vector>
 
 namespace score::message_passing
@@ -157,6 +159,51 @@ TEST_F(QnxDispatchEngineTestFixture, EngineCreationAndDestruction)
     server_helper_.HelperInsertDispatchBlockError(ENOMEM);
 
     ExpectEngineDestructed();
+}
+
+class QnxDispatchEngineMessageSizeTest : public QnxDispatchEngineTestFixture,
+                                         public WithParamInterface<std::pair<std::uint32_t, std::uint32_t>>
+{
+};
+
+TEST_P(QnxDispatchEngineMessageSizeTest, ConfiguresFullReceiveExtentBeforeContextAllocation)
+{
+    const auto [payload_size, receive_size] = GetParam();
+    ExpectEngineConstructed(receive_size);
+    EngineConfig config{};
+    config.max_message_size = payload_size;
+    QnxDispatchEngine engine(std::move(config), MoveMockOsResources());
+    ExpectEngineDestructed();
+}
+
+constexpr auto kWriteOverhead = static_cast<std::uint32_t>(sizeof(io_write_t) + sizeof(std::uint8_t));
+constexpr auto kMaxReceiveSize = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
+
+INSTANTIATE_TEST_SUITE_P(PayloadSizes,
+                         QnxDispatchEngineMessageSizeTest,
+                         Values(std::make_pair(0U, 2088U),
+                                std::make_pair(2048U, 2088U),
+                                std::make_pair(2088U - kWriteOverhead, 2088U),
+                                std::make_pair(2089U - kWriteOverhead, 2089U),
+                                std::make_pair(6000U, 6000U + kWriteOverhead),
+                                std::make_pair(kMaxReceiveSize - kWriteOverhead, kMaxReceiveSize)));
+
+TEST_F(QnxDispatchEngineDeathTest, EngineCreation_ReceiveSizeOverflow)
+{
+    EngineConfig config{};
+    config.max_message_size = kMaxReceiveSize - kWriteOverhead + 1U;
+    std::optional<QnxDispatchEngine> engine;
+    EXPECT_DEATH(engine.emplace(std::move(config), MoveMockOsResources()),
+                 "max_message_size exceeds the QNX receive size limit");
+}
+
+TEST_F(QnxDispatchEngineDeathTest, EngineCreation_MaximumUnsignedPayload)
+{
+    EngineConfig config{};
+    config.max_message_size = std::numeric_limits<std::uint32_t>::max();
+    std::optional<QnxDispatchEngine> engine;
+    EXPECT_DEATH(engine.emplace(std::move(config), MoveMockOsResources()),
+                 "max_message_size exceeds the QNX receive size limit");
 }
 
 TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_RegisterNotOnCallbackThread)

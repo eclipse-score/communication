@@ -26,6 +26,17 @@
 namespace score::message_passing
 {
 
+/// \brief OS-independent engine construction parameters.
+struct EngineConfig
+{
+    score::cpp::pmr::memory_resource* memory_resource = score::cpp::pmr::get_default_resource();
+    LoggingCallback logger = GetCerrLogger();
+    /// Maximum user-provided client-to-server payload size in bytes, excluding transport headers and protocol code.
+    /// QNX uses this to size its dispatch receive workspace; configure it to cover all servers sharing the engine.
+    /// Unix Domain does not use this setting. ServiceProtocolConfig limits remain separate.
+    std::uint32_t max_message_size = 2048U;
+};
+
 class ISharedResourceEngine
 {
   public:

@@ -67,6 +67,23 @@ TEST(UnixDomainServerTest, NonRunningServers)
     }
 }
 
+TEST(UnixDomainServerTest, RunningServerWithEngineConfig)
+{
+    EngineConfig config{};
+    config.max_message_size = 6000U;
+    auto engine = std::make_shared<UnixDomainEngine>(std::move(config));
+    UnixDomainServerFactory factory{engine};
+    std::string identifier{"engine_config_" + std::to_string(::getpid())};
+    ServiceProtocolConfig protocol_config{identifier, 6000U, 0U, 0U};
+    auto server = factory.Create(protocol_config, {});
+    ASSERT_TRUE(server);
+    const auto connect_callback = [](IServerConnection&) {
+        return score::cpp::make_unexpected(score::os::Error::createUnspecifiedError());
+    };
+    EXPECT_TRUE(server->StartListening(connect_callback).has_value());
+    server->StopListening();
+}
+
 TEST(UnixDomainServerTest, RunningServersWithNoConnections)
 {
     UnixDomainServerFactory factory{};
