@@ -94,6 +94,20 @@ ScoreReq.CompReq RemoveMakesNameUnavailable {
     version = 1
 }
 
+ScoreReq.CompReq RemoveUnregistersObject {
+    description = "When Remove is called for a shared memory object that is contained in the process-local registry, the shared memory library shall remove it from the process-local registry."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_RemoveSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq TerminateIfRegistryEntryNotRemovedExactlyOnce {
+    description = "When Remove removes a shared memory object from the process-local registry, the shared memory library shall terminate the process if the number of removed entries is not exactly one."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_RemoveSharedMemoryObject@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
+    version = 1
+}
+
 ScoreReq.CompReq RemoveIgnoresUnregisteredObject {
     description = """When Remove is called for a name that is not contained in the process-local registry, the shared memory library shall not request
     the removal of that name."""
@@ -521,6 +535,14 @@ ScoreReq.CompReq TerminateAfterBoundedAllocationRetries {
 ScoreReq.CompReq AllocationCoordinatedByAtomicUpdate {
     description = """The shared memory library shall coordinate concurrent allocations from a shared memory object only through an atomic update
     of the allocation position stored in the object."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq AllocationIsMonotonic {
+    description = """The shared memory library shall allocate memory from a shared memory object only by advancing the allocation position stored in the object,
+    and a deallocation request shall not release any memory."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
     version = 1

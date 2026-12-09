@@ -21,8 +21,9 @@
 $FailureMode("shm-object of a not-allowed provider is opened", "MemoryShared.OpenShmObjectOfNotAllowedProvider")
 
 $OrGate("Gate1", "MemoryShared.OpenShmObjectOfNotAllowedProvider")
-$RootCause("Provider identity used by the allowed-provider check is incorrect", "ShmObjectOpenAllowedProviderCheckWrongInput", "Gate1")
-$RootCause("A not-allowed provider runs under the UID of an allowed provider, so the correct owner UID identifies it as allowed", "ShmObjectOpenUnexpectedProviderUnderUid", "Gate1")
-$RootCause("Allowed-provider check fails to detect a not-allowed provider", "ShmObjectOpenAllowedProviderCheckFails", "Gate1")
+$RootCause("memory_shared does not compare the creator of the shm-object with the allowed providers", "ShmObjectOpenAllowedProviderCheckFails", "Gate1")
+$RootCause("memory_shared determines or compares a wrong user ID as the creator of the shm-object", "ShmObjectOpenAllowedProviderCheckWrongInput", "Gate1")
+$RootCause("Platform reports an incorrect owner UID for the shm-object", "ShmObjectPlatformReportsIncorrectOwner", "Gate1")
+$RootCause("A software element that is not an allowed provider runs under the user ID of an allowed provider", "ShmObjectOpenUnexpectedProviderUnderUid", "Gate1")
 
 @enduml

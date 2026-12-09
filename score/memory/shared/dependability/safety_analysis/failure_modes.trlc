@@ -71,6 +71,16 @@ section "factory_resources" {
                 safety = ScoreReq.Asil.B
             }
 
+            ScoreReq.FailureMode CreateWithWrongCreatorUid {
+                guidewords = [ ScoreReq.Guideword.Wrong ]
+                description = "The shared memory library creates the shared memory object with a creator user ID other than the user ID of the creating process."
+                failureeffect = """Processes that verify the creator of the shared memory object accept an object created by an unexpected process,
+                or reject an object created by an expected one, so that unexpected or corrupted data is processed as valid or the object cannot be used."""
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Create, memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_CreateOrOpen]
+                safety = ScoreReq.Asil.B
+            }
+
             ScoreReq.FailureMode CreateDoesNotExecuteInitializer {
                 guidewords = [ ScoreReq.Guideword.Corrupted, ScoreReq.Guideword.LossOfFunction ]
                 description = "The shared memory library does not execute the initializer for a newly created shared memory object."
@@ -158,6 +168,15 @@ section "factory_resources" {
                 interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Remove]
                 safety = ScoreReq.Asil.B
             }
+
+            ScoreReq.FailureMode RemoveDoesNotUnregisterObject {
+                guidewords = [ ScoreReq.Guideword.LossOfFunction ]
+                description = "The shared memory library unlinks the name of a shared memory object without removing the object from the process-local registry."
+                failureeffect = "The removed shared memory object remains available in this process and can be opened again by its name, causing stale data or an obsolete shared memory object to be used, and a later Remove of that name can unlink the name of a newer object."
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryFactory_Remove]
+                safety = ScoreReq.Asil.B
+            }
         }
     }
 
@@ -207,7 +226,15 @@ section "factory_resources" {
         }
 
         section "deallocate" {
-            // No failure modes: deallocate does not release memory (monotonic allocation), so it cannot corrupt data.
+
+            ScoreReq.FailureMode SharedMemoryResourceDeallocatesMemory {
+                guidewords = [ ScoreReq.Guideword.UnintendedFunction ]
+                description = "The shared memory library releases memory of a shared memory object for reuse when it is deallocated."
+                failureeffect = "Memory that is still referenced by other users can be allocated again, causing several users to write to the same memory and unexpected or corrupted data to be read or written."
+                version = 1
+                interface = [memory_shared_api.score_memory_shared_factory_resources_SharedMemoryResource_deallocate]
+                safety = ScoreReq.Asil.B
+            }
         }
 
         section "getPath" {
