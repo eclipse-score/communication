@@ -190,7 +190,9 @@ common:qnx_arm64 --test_env=QEMU_CPU=Cascadelake-Server-v5
 common:qnx --config=qnx_x86_64
 
 # unshare /dev/shm and /tmp
+build --sandbox_tmpfs_path=/dev/shm
 test --sandbox_tmpfs_path=/dev/shm
+build --sandbox_tmpfs_path=/tmp
 test --sandbox_tmpfs_path=/tmp
 
 # Tests require to be run in a sandbox. Otherwise some will be flaky.
@@ -199,8 +201,6 @@ test --nosandbox_default_allow_network
 # As explained in the CI design (https://github.com/eclipse-score/communication/blob/main/CI.md#check-and-merge-queue), we do not want to fail
 # because of a flaky test
 common:ci --flaky_test_attempts=5
-build:ci --sandbox_tmpfs_path=/tmp
-build:ci --sandbox_tmpfs_path=/dev/shm
 # We do not want in the CI a high frequency showing progress messages otherwise the log file will blow up
 # Still we do not want to disable it to be able to see if a job is directly hanging or even just know the current progress
 common:ci --show_progress_rate_limit=10
