@@ -58,8 +58,6 @@ cc_library(
 cc_unit_test(
     name = "rx_handler_test",
     srcs = ["rx_handler_test.cpp"],
-    # Concurrent LoLa report actions can collide on PID-derived service IDs.
-    flaky = True,
     tags = ["exclusive"],
     deps = [
         ":rx_handler",
@@ -77,7 +75,6 @@ unit(
     design_name = "RxHandler",
     maturity = "development",
     scope = ["//score/someip/routing_module/rx_handler:__subpackages__"],
-    tags = ["local"],  # LoLa report actions need host-unique PIDs.
     test_specs = [],
     tests = [
         ":rx_handler_test_linux",

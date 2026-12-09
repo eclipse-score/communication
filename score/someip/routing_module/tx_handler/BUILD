@@ -51,7 +51,6 @@ unit(
     design_name = "TxHandler",
     maturity = "development",
     scope = ["//score/someip/routing_module/tx_handler:__subpackages__"],
-    tags = ["local"],
     test_specs = [],
     tests = select({
         "@platforms//os:linux": [":tx_handler_test_linux"],
