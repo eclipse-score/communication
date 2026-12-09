@@ -15,7 +15,7 @@ use core::fmt::Debug;
 use std::mem::ManuallyDrop;
 
 use common_rs::{
-    BlankBinding, CustomDeleter, CxxOptional, EventDataControl, SlotIndexType, TransactionLogIndex, UniquePtr,
+    BlankBinding, ConsumerEventDataControlLocalView, CustomDeleter, CxxOptional, SlotIndexType, UniquePtr,
 };
 
 type MockBinding<T> = UniquePtr<T, CustomDeleter>;
@@ -27,9 +27,8 @@ union MockVariant<T> {
 
 #[repr(C)]
 struct SlotDecrementer {
-    _event_data_control: *mut EventDataControl,
+    _event_data_control_local: *mut ConsumerEventDataControlLocalView,
     _event_slot_index: SlotIndexType,
-    _transaction_log_idx: TransactionLogIndex,
 }
 
 #[repr(C)]
@@ -67,10 +66,25 @@ struct SampleReferenceGuard {
     _tracker: *mut SampleReferenceTracker,
 }
 
+/// Mirror of `e2e::E2EResult`. All members are `std::uint8_t` based enums.
+///
+/// Only part of `SamplePtr` if the E2E protection is enabled (`SCORE_MW_COM_E2E_PROTECTION_ENABLED` on the C++ side,
+/// `--config=e2e`), which is mapped to the crate feature `e2e_protection`.
+#[cfg(feature = "e2e_protection")]
+#[repr(C)]
+struct E2EResult {
+    _data_integrity: u8,
+    _sequence: u8,
+    _historical_health: u8,
+    _summary: u8,
+}
+
 #[repr(C)]
 pub struct SamplePtr<T> {
     _binding_sample_ptr: BindingVariant<T>,
     _sample_reference_guard: SampleReferenceGuard,
+    #[cfg(feature = "e2e_protection")]
+    _e2e_result: E2EResult,
 }
 
 // SAFETY: There is no connection of any data to a particular thread, also not on C++ side.

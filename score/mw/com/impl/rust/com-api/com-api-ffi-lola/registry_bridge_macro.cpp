@@ -567,5 +567,12 @@ std::uint32_t mw_com_impl_sample_ptr_get_size() noexcept
     return sizeof(::score::mw::com::impl::SamplePtr<std::uint32_t>);
 }
 
+/// \brief Get the alignment of a SamplePtr
+/// \return Alignment of the SamplePtr type in bytes
+std::uint32_t mw_com_impl_sample_ptr_get_align() noexcept
+{
+    return alignof(::score::mw::com::impl::SamplePtr<std::uint32_t>);
+}
+
 }  // extern "C"
 }  // namespace score::mw::com::impl::rust

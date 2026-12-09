@@ -61,7 +61,6 @@ pub struct UniquePtr<T, D = ()> {
 }
 
 pub type SlotIndexType = u16;
-pub type TransactionLogIndex = u8;
 
 #[repr(C)]
 pub struct ControlSlotType {
@@ -72,11 +71,6 @@ pub struct ControlSlotType {
 pub struct CxxOptional<T> {
     _data: T,
     _engaged: bool,
-}
-
-#[repr(C)]
-pub struct EventDataControl {
-    _dummy: [u8; 0],
 }
 
 #[repr(C)]

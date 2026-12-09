@@ -400,6 +400,9 @@ unsafe extern "C" {
 
     ///This function just for validating the size of SamplePtr<T> in C++ and Rust are same.
     fn mw_com_impl_sample_ptr_get_size() -> u32;
+
+    ///This function just for validating the alignment of SamplePtr<T> in C++ and Rust are same.
+    fn mw_com_impl_sample_ptr_get_align() -> u32;
 }
 
 impl FFIBridge for LolaFFIBridge {
@@ -900,12 +903,18 @@ impl FFIBridge for LolaFFIBridge {
     /// # Arguments
     /// * `manifest_location` - Optional path to the service instance manifest file
     fn initialize(&self, manifest_location: Option<&Path>) {
-        // Sanity-check that the Rust and C++ SamplePtr sizes agree.
+        // Sanity-check that the Rust and C++ SamplePtr sizes and alignments agree.
         let c_size = unsafe { mw_com_impl_sample_ptr_get_size() } as usize;
         assert_eq!(
             c_size,
             std::mem::size_of::<sample_ptr_rs::SamplePtr<u32>>(),
             "SamplePtr size mismatch between Rust and C++"
+        );
+        let c_align = unsafe { mw_com_impl_sample_ptr_get_align() } as usize;
+        assert_eq!(
+            c_align,
+            std::mem::align_of::<sample_ptr_rs::SamplePtr<u32>>(),
+            "SamplePtr alignment mismatch between Rust and C++"
         );
 
         let mut options = vec![CString::new("executable").unwrap()];
