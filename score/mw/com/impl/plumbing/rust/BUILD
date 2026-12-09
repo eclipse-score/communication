@@ -13,6 +13,7 @@
 
 load("@rules_rust//rust:defs.bzl", "rust_library")
 load("//quality/unit_testing:unit_testing.bzl", "rust_unit_test")
+load("//score/mw/com/flags:flags.bzl", "if_e2e_enabled")
 
 rust_library(
     name = "common_rs",
@@ -37,6 +38,7 @@ rust_library(
 rust_library(
     name = "sample_ptr_rs",
     srcs = ["sample_ptr.rs"],
+    crate_features = if_e2e_enabled(["e2e_protection"]),
     visibility = [
         "//score/mw/com:__subpackages__",
     ],
@@ -62,6 +64,7 @@ rust_unit_test(
 rust_unit_test(
     name = "sample_ptr_test_rs",
     srcs = ["sample_ptr.rs"],
+    crate_features = if_e2e_enabled(["e2e_protection"]),
     features = ["link_std_cpp_lib"],
     # Disabled for thread sanitizer because of detected race (Ticket-246891)
     target_compatible_with = ["@score_cpp_policies//sanitizers/constraints:no_tsan"],

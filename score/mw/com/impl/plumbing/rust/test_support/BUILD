@@ -13,6 +13,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_rust//rust:defs.bzl", "rust_library")
+load("//score/mw/com/flags:flags.bzl", "if_e2e_enabled")
 
 cc_library(
     name = "test_helper_size_provider",
@@ -35,6 +36,7 @@ rust_library(
 rust_library(
     name = "test_helper_size_ffi_rs",
     srcs = ["test_helper_size_ffi.rs"],
+    crate_features = if_e2e_enabled(["e2e_protection"]),
     features = ["link_std_cpp_lib"],
     visibility = [
         "//score/mw/com/impl/plumbing/rust:__pkg__",

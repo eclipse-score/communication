@@ -78,6 +78,17 @@ class TestSizeProvider
 
     /// mock_binding::SamplePtr size info
     static SizeInfo GetMockBindingSamplePtrSize() noexcept;
+
+    /// SampleReferenceGuard size info
+    static SizeInfo GetSampleReferenceGuardSize() noexcept;
+
+    /// lola::EventSlotStatus::EventTimeStamp size info
+    static SizeInfo GetEventTimeStampSize() noexcept;
+
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+    /// e2e::E2EResult size info. Only available if E2E protection is enabled.
+    static SizeInfo GetE2EResultSize() noexcept;
+#endif
 };
 
 }  // namespace score::mw::com::impl

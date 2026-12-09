@@ -101,6 +101,24 @@ SizeInfo TestSizeProvider::GetMockBindingSamplePtrSize() noexcept
             alignof(score::mw::com::impl::mock_binding::SamplePtr)};
 }
 
+SizeInfo TestSizeProvider::GetSampleReferenceGuardSize() noexcept
+{
+    return {sizeof(score::mw::com::impl::SampleReferenceGuard), alignof(score::mw::com::impl::SampleReferenceGuard)};
+}
+
+SizeInfo TestSizeProvider::GetEventTimeStampSize() noexcept
+{
+    using TimeStamp = score::mw::com::impl::lola::EventSlotStatus::EventTimeStamp;
+    return {sizeof(TimeStamp), alignof(TimeStamp)};
+}
+
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+SizeInfo TestSizeProvider::GetE2EResultSize() noexcept
+{
+    return {sizeof(score::mw::com::impl::e2e::E2EResult), alignof(score::mw::com::impl::e2e::E2EResult)};
+}
+#endif
+
 }  // namespace score::mw::com::impl
 
 // C wrapper functions for FFI
@@ -175,5 +193,22 @@ score::mw::com::impl::SizeInfo ffi_get_mock_binding_sample_ptr_size() noexcept
 {
     return score::mw::com::impl::TestSizeProvider::GetMockBindingSamplePtrSize();
 }
+
+score::mw::com::impl::SizeInfo ffi_get_sample_reference_guard_size() noexcept
+{
+    return score::mw::com::impl::TestSizeProvider::GetSampleReferenceGuardSize();
+}
+
+score::mw::com::impl::SizeInfo ffi_get_event_time_stamp_size() noexcept
+{
+    return score::mw::com::impl::TestSizeProvider::GetEventTimeStampSize();
+}
+
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+score::mw::com::impl::SizeInfo ffi_get_e2e_result_size() noexcept
+{
+    return score::mw::com::impl::TestSizeProvider::GetE2EResultSize();
+}
+#endif
 
 }  // extern "C"
