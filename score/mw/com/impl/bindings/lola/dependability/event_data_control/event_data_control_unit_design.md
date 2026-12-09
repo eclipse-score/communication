@@ -79,6 +79,10 @@ Essentially we have the following concurrent r/w accesses here:
 The `state_slots` uses `std::atomic<EventSlotStatus::value_type>`. So `EventSlotStatus::value_type` is designed to be lock-free
 on 64-Bit platforms!
 I.e.`std::atomic<EventSlotStatus::value_type>::is_always_lock_free` has to return `true`. Otherwise, our concept would not work well!
+The lock-free `last_offer_timestamp_` is the exclusive lower bound for proxy sample collection. The skeleton sets it
+to the latest timestamp when an offer starts and advances it to the last sent timestamp when an offer stops. A proxy
+applies this boundary even if it subscribed before the offer changed. Previously acquired `SamplePtr`s remain valid.
+Separate QM and ASIL-B control structures each carry this boundary.
 The member `timestamp` in `EventSlotStatus` is overloaded, since there are specific values, which are not
 interpreted as real timestamps, but as markers, whether this slot has not yet any valid sample data (data invalid) or
 whether it is currently blocked in a write-state as the slot has been currently handed out to skeleton application layer

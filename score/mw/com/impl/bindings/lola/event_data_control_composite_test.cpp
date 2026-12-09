@@ -234,6 +234,27 @@ TEST_F(EventDataControlCompositeFixture, GetLatestTimeStampReturnCorrectValue)
     EXPECT_EQ(time_stamp_obtained, time_stamp);
 }
 
+TEST_F(EventDataControlCompositeFixture, OfferBoundaryIsPublishedForBothQualitiesAndPreservesTimestamp)
+{
+    WithQmAndAsilBEventDataControlCompositeUsingRealAtomics();
+
+    unit_->SetLastOfferTimestamp(42U);
+
+    EXPECT_EQ(qm_->last_offer_timestamp_.load(), 42U);
+    EXPECT_EQ(asil_->last_offer_timestamp_.load(), 42U);
+    EXPECT_EQ(unit_->GetLatestTimestamp(), 42U);
+}
+
+TEST_F(EventDataControlCompositeFixture, OfferBoundaryIsPublishedForQmOnly)
+{
+    WithQmEventDataControlCompositeUsingRealAtomics();
+
+    unit_->SetLastOfferTimestamp(7U);
+
+    EXPECT_EQ(qm_->last_offer_timestamp_.load(), 7U);
+    EXPECT_EQ(unit_->GetLatestTimestamp(), 7U);
+}
+
 TEST_F(EventDataControlCompositeFixture, CanAllocateMultipleSlots)
 {
     // Given an EventDataControlComposite with zero used slots

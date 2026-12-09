@@ -44,7 +44,7 @@ union MockBindingVariant<T> {
 /// by value inside `lola::EventDataControlComposite` (instead of being referenced through a pointer).
 #[repr(C, align(8))]
 struct ProviderEventDataControlLocalViewStorage {
-    _bytes: [u8; 16],
+    _bytes: [u8; 24],
 }
 
 #[repr(C)]

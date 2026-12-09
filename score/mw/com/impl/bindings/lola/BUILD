@@ -1149,6 +1149,8 @@ cc_unit_test(
     srcs = ["proxy_event_get_new_samples_test.cpp"],
     deps = [
         ":proxy",
+        "//score/mw/com/impl:field_tags",
+        "//score/mw/com/impl:proxy_field",
         "//score/mw/com/impl:sample_reference_tracker",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_fixture",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",

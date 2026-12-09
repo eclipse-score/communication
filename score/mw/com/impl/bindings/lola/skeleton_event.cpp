@@ -214,6 +214,7 @@ Result<void> SkeletonEvent::PrepareOffer(const std::optional<InitializeSampleCal
     }
 
     UpdateCurrentTimestamp();
+    event_data_control_composite_->SetLastOfferTimestamp(current_timestamp_);
 
     // Register callbacks to be notified when event notification existence changes.
     // This allows us to optimise the Send() path by skipping NotifyEvent() when no handlers are registered.
@@ -252,6 +253,11 @@ Result<void> SkeletonEvent::PrepareOffer(const std::optional<InitializeSampleCal
 
 void SkeletonEvent::PrepareStopOffer()
 {
+    if (event_data_control_composite_.has_value())
+    {
+        event_data_control_composite_->SetLastOfferTimestamp(current_timestamp_);
+    }
+
     // Unregister event notification existence changed callbacks
     GetBindingRuntime<lola::IRuntime>(BindingType::kLoLa)
         .GetLolaMessaging()
