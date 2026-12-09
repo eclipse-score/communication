@@ -29,7 +29,7 @@ This document contains examples of each mw::com user facing API.
 | [`RuntimeConfiguration(argc, argv)`](#example-3-using-runtimeconfiguration-for-configuration-management) |
 | [`RuntimeConfiguration(Path)`](#example-3-using-runtimeconfiguration-for-configuration-management) |
 | [`RuntimeConfiguration::GetConfigurationPath()`](#example-3-using-runtimeconfiguration-for-configuration-management) |
-| [`RuntimeConfiguration::AddConfiguration()`](#example-4-using-AddConfiguration-to-load-additional-mwcom-configurations) |
+| [`RuntimeConfiguration::AddConfiguration()`](#example-4-using-addconfiguration-to-load-additional-mwcom-configurations) |
 | **Data Types** |
 | [`InstanceIdentifier::Create()`](#example-1-using-instanceidentifier-for-service-instance-management) |
 | [`InstanceIdentifier::ToString()`](#example-1-using-instanceidentifier-for-service-instance-management) |
@@ -300,6 +300,14 @@ and service instance definitions will lead to an application termination. Add-on
 but only contains additional service types and service instances.
 In all cases of application termination, the error message will indicate the reason for the termination.
 
+> [!NOTE]
+> Unlike `InitializeRuntime()`, which should only be called once and may have no effect anymore once the runtime
+> singleton has already been created/used, `AddConfiguration()` has **no such timing restriction**. As long as a
+> complete configuration has been loaded beforehand, it may be called at **any** point during the application's
+> lifetime - including long after the runtime singleton has already been created and is actively being used (e.g.
+> service instances already resolved, proxies/skeletons already created, events already being published or consumed).
+> It is also safe to call it concurrently from multiple threads.
+
 <details>
 
 ```cpp
@@ -309,10 +317,12 @@ int main(int argc, char* argv[]) {
     // Initialize mw::com runtime with command line arguments
     score::mw::com::runtime::InitializeRuntime(argc, argv);
 
-    // Load additional add-on configuration
+    // ... application may already resolve/use mw::com services at this point ...
+
+    // Load additional add-on configuration. 
     score::mw::com::runtime::RuntimeConfiguration addon_config{"/path/to/addon/mw_com_addon_config.json"};
-    score::mw::com::runtime::InitializeAddOnConfiguration(addon_config); 
-    
+    score::mw::com::runtime::AddConfiguration(addon_config);
+
     // If no error occurred the application will reach this point and the configuration will be updated
 
     return 0;
@@ -320,6 +330,9 @@ int main(int argc, char* argv[]) {
 ```
 
 #### Key Points
+- Can be called at any point in time after a complete configuration has been loaded via `InitializeRuntime()` - there
+  is no restriction requiring it to be called early or before the runtime singleton is first used, unlike
+  `InitializeRuntime()` itself.
 - Configurations will be merged into the existing configuration
 - If no (complete) configuration has been loaded so far, calling this function will cause an application termination.
 - In case of merge conflicts, between the existing configuration and the add-on configuration, the application will terminate.
