@@ -1,0 +1,12 @@
+{
+    "serviceTypes": [],
+    "serviceInstances": [],
+    "global": {
+        "interVmSharedMemory": {
+            "regionPath": "/dev/shmem/QVMSHM-lola-intervm",
+            "regionSize": 134217728,
+            "vmIndex": 1,
+            "regionOffset": 4096
+        }
+    }
+}

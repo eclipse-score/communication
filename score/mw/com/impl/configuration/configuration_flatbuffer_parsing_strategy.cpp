@@ -751,6 +751,25 @@ auto ParseServiceTypes(const fbs::Configuration& configuration) -> Configuration
     return service_type_deployments;
 }
 
+auto ParseInterVmSharedMemory(const fbs::InterVmSharedMemory& inter_vm_shared_memory)
+    -> InterVmSharedMemoryConfiguration
+{
+    auto region_path = CopyString(inter_vm_shared_memory.regionPath(), "interVmSharedMemory.regionPath");
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(!region_path.empty(),
+                                                      "Configuration corrupted, check with json schema");
+
+    const auto region_size = RequireValue(inter_vm_shared_memory.regionSize(), "interVmSharedMemory.regionSize");
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(region_size > 0U,
+                                                      "Configuration corrupted, check with json schema");
+
+    const auto vm_index = inter_vm_shared_memory.vmIndex();
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(vm_index < InterVmSharedMemoryConfiguration::kMaxNumberOfVms,
+                                                      "Configuration corrupted, check with json schema");
+
+    return InterVmSharedMemoryConfiguration{
+        std::move(region_path), inter_vm_shared_memory.regionOffset(), region_size, vm_index};
+}
+
 auto ParseGlobalProperties(const fbs::Configuration& configuration) -> GlobalConfiguration
 {
     GlobalConfiguration global_configuration{};
@@ -783,6 +802,12 @@ auto ParseGlobalProperties(const fbs::Configuration& configuration) -> GlobalCon
             application_id.value() != std::numeric_limits<GlobalConfiguration::ApplicationId>::max(),
             "Configuration corrupted, check with json schema");
         global_configuration.SetApplicationId(application_id.value());
+    }
+
+    const auto* inter_vm_shared_memory = global->interVmSharedMemory();
+    if (inter_vm_shared_memory != nullptr)
+    {
+        global_configuration.SetInterVmSharedMemory(ParseInterVmSharedMemory(*inter_vm_shared_memory));
     }
 
     return global_configuration;

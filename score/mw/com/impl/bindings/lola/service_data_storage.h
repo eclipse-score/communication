@@ -31,6 +31,7 @@
 
 #include <score/span.hpp>
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <functional>
@@ -72,21 +73,31 @@ class ServiceDataStorage
     ServiceDataStorage(const std::size_t number_of_events_and_fields, memory::shared::ManagedMemoryResource& resource)
         : events_(number_of_events_and_fields, {}, EventDataStorageMap::allocator_type{resource}),
           events_metainfo_(number_of_events_and_fields, {}, EventMetaInfoMap::allocator_type{resource}),
-          skeleton_pid_{impl::GetBindingRuntime<lola::IRuntime>(BindingType::kLoLa).GetPid()},
-          skeleton_uid_{os::Unistd::instance().getuid()},
+          skeleton_pids_{},
+          skeleton_uids_{},
           allocator_{resource},
           resource_proxy_{*resource.getMemoryResourceProxy()}
     {
+        const auto& lola_runtime = impl::GetBindingRuntime<lola::IRuntime>(BindingType::kLoLa);
+        UpdateSkeletonPid(lola_runtime.GetVmIndex(), lola_runtime.GetPid());
+        UpdateSkeletonUid(lola_runtime.GetVmIndex(), os::Unistd::instance().getuid());
     }
 
     ServiceDataStorage(ServiceDataStorage&& other) noexcept
         : events_{std::move(other.events_)},
           events_metainfo_{std::move(other.events_metainfo_)},
-          skeleton_pid_{other.skeleton_pid_.load(std::memory_order_relaxed)},
-          skeleton_uid_{other.skeleton_uid_.load(std::memory_order_relaxed)},
+          skeleton_pids_{},
+          skeleton_uids_{},
           allocator_{std::move(other.allocator_)},
           resource_proxy_{other.resource_proxy_}
     {
+        for (std::size_t vm_index = 0U; vm_index < skeleton_pids_.size(); ++vm_index)
+        {
+            skeleton_pids_[vm_index].store(other.skeleton_pids_[vm_index].load(std::memory_order_relaxed),
+                                           std::memory_order_relaxed);
+            skeleton_uids_[vm_index].store(other.skeleton_uids_[vm_index].load(std::memory_order_relaxed),
+                                           std::memory_order_relaxed);
+        }
     }
 
     ServiceDataStorage(const ServiceDataStorage&) = delete;
@@ -123,20 +134,25 @@ class ServiceDataStorage
     /// \return A reference to the registered EventMetaInfo.
     const EventMetaInfo& GetEventMetaInfo(const ElementFqId element_fq_id) const;
 
-    /// \brief Returns the pid of the skeleton-process that owns this ServiceDataStorage.
-    pid_t GetSkeletonPid() const;
+    /// \brief Returns the pid of the skeleton-process on the given VM, that owns this ServiceDataStorage.
+    /// \details The ServiceDataStorage of a service instance with interVmSupport is shared between VMs, on each of
+    ///          which a skeleton (the actual provider or the forwarding skeleton of a gateway) owns it. pids and uids
+    ///          are only meaningful within a VM, so they are stored per VM (see
+    ///          InterVmSharedMemoryConfiguration::vm_index).
+    pid_t GetSkeletonPid(const InterVmSharedMemoryConfiguration::VmIndex vm_index) const;
 
-    /// \brief Updates the pid of the skeleton-process that owns this ServiceDataStorage.
+    /// \brief Updates the pid of the skeleton-process on the given VM, that owns this ServiceDataStorage.
     /// \details Used after a (partial-)restart, where the skeleton-process got a new pid, which has to be updated
     ///          in the re-opened/shared ServiceDataStorage (see
-    ///          SkeletonMemoryManager::GetServiceDataStorageSkeletonSide()).
-    void UpdateSkeletonPid(const pid_t pid);
+    ///          SkeletonMemoryManager::GetServiceDataStorageSkeletonSide()), or when a gateway's forwarding skeleton
+    ///          opens the ServiceDataStorage created on another VM.
+    void UpdateSkeletonPid(const InterVmSharedMemoryConfiguration::VmIndex vm_index, const pid_t pid);
 
-    /// \brief Returns the uid of the skeleton-process that owns this ServiceDataStorage.
-    uid_t GetSkeletonUid() const;
+    /// \brief Returns the uid of the skeleton-process on the given VM, that owns this ServiceDataStorage.
+    uid_t GetSkeletonUid(const InterVmSharedMemoryConfiguration::VmIndex vm_index) const;
 
-    /// \brief Updates the uid of the skeleton-process that owns this ServiceDataStorage.
-    void UpdateSkeletonUid(const uid_t uid);
+    /// \brief Updates the uid of the skeleton-process on the given VM, that owns this ServiceDataStorage.
+    void UpdateSkeletonUid(const InterVmSharedMemoryConfiguration::VmIndex vm_index, const uid_t uid);
 
   private:
     static_assert(std::atomic<pid_t>::is_always_lock_free, "std::atomic<pid_t> must be lock-free for shared memory");
@@ -144,8 +160,8 @@ class ServiceDataStorage
 
     EventDataStorageMap events_;
     EventMetaInfoMap events_metainfo_;
-    std::atomic<pid_t> skeleton_pid_;
-    std::atomic<uid_t> skeleton_uid_;
+    std::array<std::atomic<pid_t>, InterVmSharedMemoryConfiguration::kMaxNumberOfVms> skeleton_pids_;
+    std::array<std::atomic<uid_t>, InterVmSharedMemoryConfiguration::kMaxNumberOfVms> skeleton_uids_;
 
     memory::shared::PolymorphicOffsetPtrAllocator<EventDataStorage> allocator_;
     const memory::shared::MemoryResourceProxy& resource_proxy_;

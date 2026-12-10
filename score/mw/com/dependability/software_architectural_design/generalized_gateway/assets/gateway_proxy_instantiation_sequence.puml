@@ -41,7 +41,7 @@ opt if service instance becomes available
 
     end
 
-    alt transport layer does NOT support memory sharing
+    alt service instance is copied (no interVmSupport)
         loop all events and fields to build ServiceElementConfigurations
             GATEWAY -> PROXY_INSTANCE ++: GetEvents().find("EventName")
             return GenericProxEvent&
@@ -55,9 +55,15 @@ opt if service instance becomes available
         end
         GATEWAY -> TRANSPORT_LAYER ++: ProvideService(LolaServiceId, LolaServiceInstanceId, ServiceElementConfigurations, Permissions)
         return Result<void>
-    else transport layer does support memory sharing
-        GATEWAY -> GATEWAY : create ShmObjectIdentifiers from LolaServiceId, LolaServiceInstanceId
-        GATEWAY -> TRANSPORT_LAYER ++: ProvideService(LolaServiceId, LolaServiceInstanceId, ShmObjectIdentifier, ShmObjectIdentifier, Permissions)
+    else service instance is shared via the inter-VM shared memory region (interVmSupport)
+        GATEWAY -> PROXY_INSTANCE ++: GetEvents()
+        return names, sizes and alignments of all events and fields
+        note right of GATEWAY
+            no shm-object identifiers needed: the shm-objects
+            have the same names in both domains and are found
+            in the directory of the inter-VM shared memory region
+        end note
+        GATEWAY -> TRANSPORT_LAYER ++: ProvideService(InstanceSpecifier, std::vector<EventInfo>)
         return Result<void>
     end
 
