@@ -543,6 +543,3 @@ on the OEM library. To enable OEM policy, the executable or composition
 target links that library and the composition root explicitly selects and
 injects its implementation during initialization. If it is not linked or
 selected, the allow-all default remains active.
-
-
-----
