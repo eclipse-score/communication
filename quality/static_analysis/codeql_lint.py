@@ -172,7 +172,7 @@ def create_database(code_ql_path, config_path, target, source_root, database_pat
     unchanged Linux analysis.
     """
     subprocess.run(
-        f"{code_ql_path} database init --overwrite --begin-tracing --language=cpp "
+        f"{code_ql_path} database init --overwrite --begin-tracing --build-mode=manual --language=cpp "
         f"--codescanning-config={config_path} --source-root={source_root} -- {database_path}",
         shell=True,
         check=True,
