@@ -190,10 +190,13 @@ common:qnx_arm64 --test_env=QEMU_CPU=Cascadelake-Server-v5
 common:qnx --config=qnx_x86_64
 
 # unshare /dev/shm and /tmp
+build --sandbox_tmpfs_path=/dev/shm
 test --sandbox_tmpfs_path=/dev/shm
+build --sandbox_tmpfs_path=/tmp
 test --sandbox_tmpfs_path=/tmp
 
 # Tests require to be run in a sandbox. Otherwise some will be flaky.
+build --nosandbox_default_allow_network
 test --nosandbox_default_allow_network
 
 # As explained in the CI design (https://github.com/eclipse-score/communication/blob/main/CI.md#check-and-merge-queue), we do not want to fail

@@ -75,7 +75,6 @@ unit(
     design_name = "RxHandler",
     maturity = "development",
     scope = ["//score/someip/routing_module/rx_handler:__subpackages__"],
-    tags = ["local"],  # LoLa report actions need host-unique PIDs.
     test_specs = [],
     tests = [
         ":rx_handler_test_linux",
