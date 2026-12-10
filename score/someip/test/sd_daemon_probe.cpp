@@ -37,6 +37,7 @@
 #include <deque>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -141,7 +142,7 @@ class UdpSocket
         std::array<std::uint8_t, 1500U> buffer{};
         const auto size = ::recv(socket_, buffer.data(), buffer.size(), 0);
         Require(size >= 0, "receiving UDP datagram failed");
-        return std::vector<std::uint8_t>(buffer.begin(), buffer.begin() + size);
+        return std::vector<std::uint8_t>(buffer.begin(), std::next(buffer.begin(), size));
     }
 
   private:
