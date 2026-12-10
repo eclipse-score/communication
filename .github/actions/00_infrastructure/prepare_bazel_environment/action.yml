@@ -142,4 +142,13 @@ runs:
 
     - name: Download all Debian packages for validation
       shell: bash
-      run: bazel fetch @ubuntu24_04_sysroot//... @ubuntu24_04_integration_testing//...
+      run: |-
+        # Umbrella targets contain host-dependent selects; per-architecture aliases do not.
+        TARGETS_FILE="${RUNNER_TEMP}/deb-package-targets"
+        bazel query --output=label 'filter("/[^/]+/[^/]+:data$", @ubuntu24_04_sysroot//... + @ubuntu24_04_integration_testing//...)' > "$TARGETS_FILE"
+        mapfile -t DEB_TARGETS < "$TARGETS_FILE"
+        if (( ${#DEB_TARGETS[@]} == 0 )); then
+          echo "::error::No Debian package targets found."
+          exit 1
+        fi
+        bazel fetch "${DEB_TARGETS[@]}"
