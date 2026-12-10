@@ -419,10 +419,7 @@ void SdFacade::HandleClientDisconnect(const std::uint16_t client_id) noexcept
         }
         static_cast<void>(clients_.erase(found));
     }
-    if (!service_manager_.OnDisconnectedApplication(client_id))
-    {
-        score::mw::log::LogError(kLogContext) << "Removing the SD state of client" << client_id << "failed";
-    }
+    service_manager_.OnDisconnectedApplication(client_id);
 }
 
 void SdFacade::SendFindService(const std::uint16_t client_id,

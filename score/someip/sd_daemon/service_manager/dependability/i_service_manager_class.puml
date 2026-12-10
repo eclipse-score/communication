@@ -15,7 +15,7 @@
 
 abstract class IServiceManager {
     + {abstract} OnInternalMessage(message : const std::shared_ptr<lgsomeip::MessageSD>&) noexcept : bool
-    + {abstract} OnDisconnectedApplication(client_id : uint16_t) noexcept : bool
+    + {abstract} OnDisconnectedApplication(client_id : uint16_t) noexcept : void
 }
 
 @enduml

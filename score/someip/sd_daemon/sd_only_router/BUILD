@@ -77,7 +77,12 @@ cc_library(
 cc_unit_test(
     name = "sd_only_router_test",
     srcs = ["sd_only_router_test.cpp"],
-    data = ["//score/someip/sd_daemon/testing:sd_daemon_test_config.json"],
+    data = [
+        "//score/someip/sd_daemon/testing:sd_daemon_test_config.json",
+        "//score/someip/sd_daemon/testing:sd_daemon_test_config_ipv6.json",
+        "//score/someip/sd_daemon/testing:sd_daemon_test_config_many_events.json",
+        "//score/someip/sd_daemon/testing:sd_daemon_test_config_unknown_address.json",
+    ],
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         ":routing_command_sender_mock",

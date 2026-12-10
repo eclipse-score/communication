@@ -14,18 +14,8 @@
 
 #include "socket/IP4Address.h"
 
-#include <stdexcept>
-
 namespace score::someip::sd_daemon::testing
 {
-
-void FakeServiceRouter::init()
-{
-    if (throw_on_init)
-    {
-        throw std::runtime_error("FakeServiceRouter: init failed");
-    }
-}
 
 std::shared_ptr<lgsomeip::osabstraction::Address> FakeServiceRouter::make_address()
 {

@@ -1,0 +1,146 @@
+{
+    "unicast": "127.0.0.1",
+    "iptype": "IPv4",
+    "logging": {
+        "level": "warning"
+    },
+    "applications": [],
+    "services": [
+        {
+            "service": "0x1234",
+            "instance": "0x5678",
+            "is-provider": "false",
+            "unreliable": "30600",
+            "events": [
+                {
+                    "event": "0x8778",
+                    "is_field": "true"
+                },
+                {"event": "0x8001", "is_field": "false"}
+            ],
+            "eventgroups": [
+                {
+                    "eventgroup": "0x4465",
+                    "events": ["0x8778", "0x8001"]
+                }
+            ]
+        },
+        {
+            "service": "0x2345",
+            "instance": "0x0001",
+            "is-provider": "true",
+            "major_version": "2",
+            "unreliable": "30620",
+            "events": [
+                {"event": "0x8002", "is_field": "false"},
+                {
+                    "event": "0x8001",
+                    "is_field": "true"
+                }
+            ],
+            "eventgroups": [
+                {
+                    "eventgroup": "0x0010",
+                    "events": ["0x8001", "0x8002"]
+                }
+            ]
+        },
+        {
+            "service": "0x3456",
+            "instance": "0x0001",
+            "is-provider": "false",
+            "unreliable": "30630",
+            "events": [
+                {"event": "0x8001", "is_field": "false"},
+                {"event": "0x8002", "is_field": "false"},
+                {"event": "0x8003", "is_field": "false"},
+                {"event": "0x8004", "is_field": "false"},
+                {"event": "0x8005", "is_field": "false"},
+                {"event": "0x8006", "is_field": "false"},
+                {"event": "0x8007", "is_field": "false"},
+                {"event": "0x8008", "is_field": "false"},
+                {"event": "0x8009", "is_field": "false"},
+                {"event": "0x800a", "is_field": "false"},
+                {"event": "0x800b", "is_field": "false"},
+                {"event": "0x800c", "is_field": "false"},
+                {"event": "0x800d", "is_field": "false"},
+                {"event": "0x800e", "is_field": "false"},
+                {"event": "0x800f", "is_field": "false"},
+                {"event": "0x8010", "is_field": "false"},
+                {"event": "0x8011", "is_field": "false"},
+                {"event": "0x8012", "is_field": "false"},
+                {"event": "0x8013", "is_field": "false"},
+                {"event": "0x8014", "is_field": "false"},
+                {"event": "0x8015", "is_field": "false"},
+                {"event": "0x8016", "is_field": "false"},
+                {"event": "0x8017", "is_field": "false"},
+                {"event": "0x8018", "is_field": "false"},
+                {"event": "0x8019", "is_field": "false"},
+                {"event": "0x801a", "is_field": "false"},
+                {"event": "0x801b", "is_field": "false"},
+                {"event": "0x801c", "is_field": "false"},
+                {"event": "0x801d", "is_field": "false"},
+                {"event": "0x801e", "is_field": "false"},
+                {"event": "0x801f", "is_field": "false"},
+                {"event": "0x8020", "is_field": "false"},
+                {"event": "0x8021", "is_field": "false"},
+                {"event": "0x8022", "is_field": "false"},
+                {"event": "0x8023", "is_field": "false"},
+                {"event": "0x8024", "is_field": "false"},
+                {"event": "0x8025", "is_field": "false"},
+                {"event": "0x8026", "is_field": "false"},
+                {"event": "0x8027", "is_field": "false"},
+                {"event": "0x8028", "is_field": "false"},
+                {"event": "0x8029", "is_field": "false"},
+                {"event": "0x802a", "is_field": "false"},
+                {"event": "0x802b", "is_field": "false"},
+                {"event": "0x802c", "is_field": "false"},
+                {"event": "0x802d", "is_field": "false"},
+                {"event": "0x802e", "is_field": "false"},
+                {"event": "0x802f", "is_field": "false"},
+                {"event": "0x8030", "is_field": "false"},
+                {"event": "0x8031", "is_field": "false"},
+                {"event": "0x8032", "is_field": "false"},
+                {"event": "0x8033", "is_field": "false"},
+                {"event": "0x8034", "is_field": "false"},
+                {"event": "0x8035", "is_field": "false"},
+                {"event": "0x8036", "is_field": "false"},
+                {"event": "0x8037", "is_field": "false"},
+                {"event": "0x8038", "is_field": "false"},
+                {"event": "0x8039", "is_field": "false"},
+                {"event": "0x803a", "is_field": "false"},
+                {"event": "0x803b", "is_field": "false"},
+                {"event": "0x803c", "is_field": "false"},
+                {"event": "0x803d", "is_field": "false"},
+                {"event": "0x803e", "is_field": "false"},
+                {"event": "0x803f", "is_field": "false"},
+                {"event": "0x8040", "is_field": "false"},
+                {"event": "0x8041", "is_field": "false"},
+                {"event": "0x8042", "is_field": "false"},
+                {"event": "0x8043", "is_field": "false"},
+                {"event": "0x8044", "is_field": "false"},
+                {"event": "0x8045", "is_field": "false"},
+                {"event": "0x8046", "is_field": "false"}
+            ],
+            "eventgroups": [
+                {
+                    "eventgroup": "0x0001",
+                    "events": ["0x8001", "0x8002", "0x8003", "0x8004", "0x8005", "0x8006", "0x8007", "0x8008", "0x8009", "0x800a", "0x800b", "0x800c", "0x800d", "0x800e", "0x800f", "0x8010", "0x8011", "0x8012", "0x8013", "0x8014", "0x8015", "0x8016", "0x8017", "0x8018", "0x8019", "0x801a", "0x801b", "0x801c", "0x801d", "0x801e", "0x801f", "0x8020", "0x8021", "0x8022", "0x8023", "0x8024", "0x8025", "0x8026", "0x8027", "0x8028", "0x8029", "0x802a", "0x802b", "0x802c", "0x802d", "0x802e", "0x802f", "0x8030", "0x8031", "0x8032", "0x8033", "0x8034", "0x8035", "0x8036", "0x8037", "0x8038", "0x8039", "0x803a", "0x803b", "0x803c", "0x803d", "0x803e", "0x803f", "0x8040", "0x8041", "0x8042", "0x8043", "0x8044", "0x8045", "0x8046"]
+                }
+            ]
+        }
+    ],
+    "service-discovery": {
+        "enable": "true",
+        "multicast": "224.244.224.245",
+        "port": "30491",
+        "protocol": "udp",
+        "initial_delay_min": "10",
+        "initial_delay_max": "100",
+        "repetitions_base_delay": "200",
+        "repetitions_max": "3",
+        "ttl": "3",
+        "cyclic_offer_delay": "2000",
+        "request_response_delay": "1500"
+    }
+}

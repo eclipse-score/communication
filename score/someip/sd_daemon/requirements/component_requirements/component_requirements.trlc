@@ -178,10 +178,10 @@ ScoreReq.CompReq CR_SdDaemon_Serialization {
     version = 1
 }
 
-ScoreReq.CompReq CR_SdDaemon_ExceptionContainment {
-    description = "The SD daemon shall catch and log every exception thrown by the SOME/IP-SD state machine, continue operation after startup and terminate with an error during startup."
+ScoreReq.CompReq CR_SdDaemon_ErrorHandling {
+    description = "The SD daemon shall report failures by return values instead of exceptions, drop the affected message and continue operation after startup, and terminate with an error if its startup fails."
     safety = ScoreReq.Asil.QM
     derived_from = [ SomeipSdDaemon.FEAT_SdDaemonService@1 ]
-    note = "lg-someip reports errors with exceptions; S-CORE code does not use exceptions for error handling (Communication.ASR_ErrorHandling)."
+    note = "S-CORE code does not use exceptions for error handling (Communication.ASR_ErrorHandling); an exception thrown by lg-someip terminates the process."
     version = 1
 }

@@ -28,6 +28,7 @@ cc_library(
     visibility = ["//score/someip:__subpackages__"],
     deps = [
         ":wire_format",
+        "//score/someip/little_endian",
         "@score_baselibs//score/language/futurecpp",
     ],
 )

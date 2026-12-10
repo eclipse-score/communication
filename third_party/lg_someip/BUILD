@@ -11,8 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-# Build file and patch for the external lg-someip repository (@lg_someip), see MODULE.bazel.
+# Build file for the external lg-someip repository (@lg_someip), see MODULE.bazel.
 exports_files([
-    "0001-fix-subscribe-ack-multicast-reset.patch",
     "lg_someip.BUILD",
 ])

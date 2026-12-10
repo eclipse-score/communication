@@ -36,11 +36,11 @@ class IServiceManager
     IServiceManager& operator=(IServiceManager&&) = delete;
 
     /// Processes a SOME/IP-SD message of a local client. The client id is the client part of the request id.
-    /// Returns false if the state machine rejected the message.
+    /// Returns false if the message was rejected.
     virtual bool OnInternalMessage(const std::shared_ptr<lgsomeip::MessageSD>& message) noexcept = 0;
 
-    /// Removes the SOME/IP-SD state of a disconnected local client. Returns false if the cleanup failed.
-    virtual bool OnDisconnectedApplication(std::uint16_t client_id) noexcept = 0;
+    /// Removes the SOME/IP-SD state of a disconnected local client.
+    virtual void OnDisconnectedApplication(std::uint16_t client_id) noexcept = 0;
 };
 
 }  // namespace score::someip::sd_daemon

@@ -16,11 +16,15 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 # Test doubles and test data shared by the unit tests of the SD daemon.
 
 exports_files(
-    ["sd_daemon_test_config.json"],
+    [
+        "sd_daemon_test_config.json",
+        "sd_daemon_test_config_ipv6.json",
+        "sd_daemon_test_config_many_events.json",
+        "sd_daemon_test_config_unknown_address.json",
+    ],
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
 )
 
-# Compiled without the aborts_upon_exception feature, so that it can throw like lg-someip code does.
 cc_library(
     name = "fake_service_router",
     testonly = True,

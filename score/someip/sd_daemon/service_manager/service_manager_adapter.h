@@ -24,8 +24,8 @@
 namespace score::someip::sd_daemon
 {
 
-/// Wraps lg-someip's ServiceManager, the SOME/IP-SD state machine, so that no exception thrown by it leaves the
-/// adapter. Every exception is logged and reported as failure.
+/// Wraps lg-someip's ServiceManager, the SOME/IP-SD state machine, towards the other units of the SD daemon.
+/// lg-someip reports errors with exceptions; they are not caught, so they terminate the process.
 class ServiceManagerAdapter final : public IServiceManager
 {
   public:
@@ -36,14 +36,14 @@ class ServiceManagerAdapter final : public IServiceManager
     ServiceManagerAdapter& operator=(const ServiceManagerAdapter&) = delete;
     ServiceManagerAdapter& operator=(ServiceManagerAdapter&&) = delete;
 
-    /// Initializes the state machine and its ServiceRouter (sockets, multiplexer). Returns false on failure.
-    bool Init() noexcept;
-    /// Starts the multiplexer thread and the SD timer. Returns false on failure.
-    bool Start() noexcept;
+    /// Initializes the state machine and its ServiceRouter (sockets, multiplexer).
+    void Init() noexcept;
+    /// Starts the multiplexer thread and the SD timer.
+    void Start() noexcept;
     void Stop() noexcept;
 
     bool OnInternalMessage(const std::shared_ptr<lgsomeip::MessageSD>& message) noexcept override;
-    bool OnDisconnectedApplication(std::uint16_t client_id) noexcept override;
+    void OnDisconnectedApplication(std::uint16_t client_id) noexcept override;
 
   private:
     lgsomeip::ServiceManager& service_manager_;

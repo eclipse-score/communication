@@ -24,7 +24,7 @@ class ServiceManagerMock : public IServiceManager
 {
   public:
     MOCK_METHOD(bool, OnInternalMessage, (const std::shared_ptr<lgsomeip::MessageSD>&), (noexcept, override));
-    MOCK_METHOD(bool, OnDisconnectedApplication, (std::uint16_t), (noexcept, override));
+    MOCK_METHOD(void, OnDisconnectedApplication, (std::uint16_t), (noexcept, override));
 };
 
 }  // namespace score::someip::sd_daemon

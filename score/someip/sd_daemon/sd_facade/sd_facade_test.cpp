@@ -194,7 +194,6 @@ class SdFacadeTest : public ::testing::Test
                 }
                 return true;
             });
-        ON_CALL(service_manager_, OnDisconnectedApplication(_)).WillByDefault(Return(true));
         for (auto* const client : {&client_, &other_client_})
         {
             ON_CALL(*client, GetClientIdentity()).WillByDefault(::testing::ReturnRef(identity_));
@@ -604,7 +603,7 @@ TEST_F(SdFacadeTest, ProcessesClientAndStateMachineMessagesOnTheMessageLoop)
 
 TEST_F(SdFacadeTest, ContinuesWhenTheStateMachineRejectsAMessage)
 {
-    Trace("SomeipSdDaemon.CR_SdDaemon_ExceptionContainment",
+    Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
           "a state machine that rejects every client message",
           "a client requests a service instance and then offers one",
           "both requests are passed on and processing continues");
@@ -614,6 +613,278 @@ TEST_F(SdFacadeTest, ContinuesWhenTheStateMachineRejectsAMessage)
 
     Send(Request(Opcode::kRequestService));
     Send(Request(Opcode::kOfferService));
+}
+
+TEST_F(SdFacadeTest, ContinuesWhenTheStateMachineRejectsSubscribeAndAcknowledgement)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
+          "a client that subscribed to an available service instance and offers another one",
+          "the state machine rejects the subscribe of the client and the acknowledgement of a remote subscription",
+          "both requests are passed on and processing continues");
+
+    StartAndConnect();
+    MakeAvailable();
+    Send(Request(Opcode::kOfferService));
+    EXPECT_CALL(service_manager_, OnInternalMessage(_)).Times(2).WillRepeatedly(Return(false));
+
+    Send(Request(Opcode::kSubscribe));
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON);
+}
+
+TEST_F(SdFacadeTest, ContinuesWhenANotificationCannotBeSent)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
+          "a client that requested a service instance and a connection that cannot notify",
+          "the state machine reports the instance as offered",
+          "the failed notification is contained and the facade keeps processing");
+
+    StartAndConnect();
+    Send(Request(Opcode::kRequestService));
+    EXPECT_CALL(client_, Notify(_))
+        .WillOnce(Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EPIPE))));
+
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON);
+
+    EXPECT_TRUE(notifications_.empty());
+}
+
+TEST_F(SdFacadeTest, StartFailsWhenTheServerCannotBeCreated)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ClientInterface",
+          "a server factory that cannot create a server",
+          "the SD facade is started",
+          "starting reports the error");
+
+    EXPECT_CALL(server_factory_, Create(_, _))
+        .WillOnce(Return(::testing::ByMove(score::cpp::pmr::unique_ptr<score::message_passing::IServer>{})));
+
+    EXPECT_FALSE(facade_.Start().has_value());
+}
+
+TEST_F(SdFacadeTest, IgnoresConnectionsWithoutClientId)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_InvalidClientMessage",
+          "a connection that did not get a client id assigned",
+          "it sends a message and a register request and then disconnects",
+          "the message is dropped, the request is rejected and the disconnect is not processed");
+
+    StartAndConnect();
+    EXPECT_CALL(other_client_, Reply(_)).Times(0);
+    const auto message = EncodeToVector(Request(Opcode::kRequestService));
+    const auto request = EncodeToVector(Message{});
+
+    EXPECT_TRUE(
+        message_(other_client_, score::cpp::span<const std::uint8_t>{message.data(), message.size()}).has_value());
+    EXPECT_FALSE(
+        request_(other_client_, score::cpp::span<const std::uint8_t>{request.data(), request.size()}).has_value());
+    disconnect_(other_client_);
+
+    EXPECT_EQ(loop_.PendingTasks(), 0U);
+    EXPECT_TRUE(entries_.empty());
+}
+
+TEST_F(SdFacadeTest, DropsMalformedStateMachineMessages)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
+          "a client that requested a service instance",
+          "the state machine sends a message that is not a SOME/IP-SD message",
+          "the message is dropped and the client is not notified");
+
+    StartAndConnect();
+    Send(Request(Opcode::kRequestService));
+    ASSERT_TRUE(static_cast<bool>(loop_.handler_));
+
+    loop_.handler_(kFirstClientId, std::vector<std::uint8_t>{1U, 2U, 3U});
+    loop_.RunAll();
+
+    EXPECT_TRUE(notifications_.empty());
+}
+
+TEST_F(SdFacadeTest, OfferOfAnotherInstanceDoesNotSubscribe)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_Subscribe",
+          "a client that subscribed to an eventgroup of a service instance which is not available",
+          "another instance of the service becomes available",
+          "the subscription is not passed to the state machine");
+
+    StartAndConnect();
+    Send(Request(Opcode::kSubscribe));
+    entries_.clear();
+
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON, 0x0001U);
+
+    EXPECT_TRUE(entries_.empty());
+}
+
+TEST_F(SdFacadeTest, RepeatedOffersLeaveUnchangedSubscriptionsAlone)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_Subscribe,SomeipSdDaemon.CR_SdDaemon_SubscriptionState",
+          "a client subscribed to an eventgroup of an available service instance",
+          "the instance is offered again, then stopped twice",
+          "the subscription is neither passed on again nor reported as lost more than once");
+
+    StartAndConnect();
+    MakeAvailable();
+    Send(Request(Opcode::kSubscribe));
+    entries_.clear();
+    notifications_.clear();
+
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON);
+    EXPECT_TRUE(entries_.empty());
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+
+    EXPECT_TRUE(entries_.empty());
+    std::size_t lost_notifications{0U};
+    for (const auto& notification : notifications_)
+    {
+        if (notification.opcode == Opcode::kSubscriptionState)
+        {
+            ++lost_notifications;
+        }
+    }
+    EXPECT_EQ(lost_notifications, 1U);
+}
+
+TEST_F(SdFacadeTest, NotAcknowledgedSubscriptionIsNotified)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_SubscriptionState",
+          "a client subscribed to an eventgroup of an available service instance",
+          "the state machine reports that the subscription is not acknowledged",
+          "the client is notified with flag 0");
+
+    StartAndConnect();
+    MakeAvailable();
+    Send(Request(Opcode::kSubscribe));
+    notifications_.clear();
+
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBEACK::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+
+    ASSERT_EQ(notifications_.size(), 1U);
+    EXPECT_EQ(notifications_[0].opcode, Opcode::kSubscriptionState);
+    EXPECT_EQ(notifications_[0].flag, 0U);
+}
+
+TEST_F(SdFacadeTest, StoppedRemoteSubscriptionsAndOtherEntriesAreNotAcknowledged)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_RemoteSubscriptionAcceptance",
+          "a client offering a service instance",
+          "the state machine forwards a stopped remote subscription and an entry of another type",
+          "nothing is acknowledged and the client is not notified");
+
+    StartAndConnect();
+    Send(Request(Opcode::kOfferService));
+    entries_.clear();
+
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::FINDSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON);
+
+    EXPECT_TRUE(entries_.empty());
+    EXPECT_TRUE(notifications_.empty());
+}
+
+TEST_F(SdFacadeTest, ReleaseAndUnsubscribeOnlyAffectTheAddressedInstanceAndEventgroup)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ReleaseService,SomeipSdDaemon.CR_SdDaemon_Unsubscribe",
+          "a client with subscriptions to two eventgroups of an available instance and to other instances",
+          "it unsubscribes one eventgroup and releases the instance",
+          "only the addressed subscriptions are ended and the subscriptions to other instances are kept");
+
+    StartAndConnect();
+    MakeAvailable();
+    Send(Request(Opcode::kSubscribe));
+    Message other_eventgroup = Request(Opcode::kSubscribe);
+    other_eventgroup.eventgroup = static_cast<std::uint16_t>(kEventgroup + 1U);
+    Send(other_eventgroup);
+    Message other_service = Request(Opcode::kSubscribe);
+    other_service.service = static_cast<std::uint16_t>(kService + 1U);
+    Send(other_service);
+    Message other_instance = Request(Opcode::kSubscribe);
+    other_instance.instance = 0x0001U;
+    Send(other_instance);
+    entries_.clear();
+
+    Send(Request(Opcode::kUnsubscribe));
+    Send(Request(Opcode::kReleaseService));
+
+    ASSERT_EQ(entries_.size(), 3U);
+    EXPECT_EQ(entries_[0].type, lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBE::TYPEID);
+    EXPECT_EQ(entries_[0].eventgroup, kEventgroup);
+    EXPECT_EQ(entries_[0].ttl, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+    EXPECT_EQ(entries_[1].type, lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBE::TYPEID);
+    EXPECT_EQ(entries_[1].eventgroup, kEventgroup + 1U);
+    EXPECT_EQ(entries_[1].ttl, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+    EXPECT_EQ(entries_[2].type, lgsomeip::SOMEIP_SD_ENTRY::FINDSERVICE::TYPEID);
+    EXPECT_EQ(entries_[2].ttl, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+
+    entries_.clear();
+    FromStateMachine(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON, 0x0001U);
+
+    ASSERT_EQ(entries_.size(), 1U);
+    EXPECT_EQ(entries_[0].type, lgsomeip::SOMEIP_SD_ENTRY::SUBSCRIBE::TYPEID);
+    EXPECT_EQ(entries_[0].instance, 0x0001U);
+    EXPECT_EQ(entries_[0].ttl, lgsomeip::SOMEIP_DEFAULT_TTL_ON);
+}
+
+TEST_F(SdFacadeTest, SubscriptionsOfUnavailableInstancesAreOnlyRecorded)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_Subscribe,SomeipSdDaemon.CR_SdDaemon_Unsubscribe,"
+          "SomeipSdDaemon.CR_SdDaemon_ReleaseService",
+          "a client that subscribes twice to an eventgroup of a service instance which is not available",
+          "it unsubscribes, subscribes again and releases the instance",
+          "nothing is passed to the state machine except the end of the find service");
+
+    StartAndConnect();
+
+    Send(Request(Opcode::kSubscribe));
+    Send(Request(Opcode::kSubscribe));
+    Send(Request(Opcode::kUnsubscribe));
+    Send(Request(Opcode::kSubscribe));
+    EXPECT_TRUE(entries_.empty());
+    Send(Request(Opcode::kReleaseService));
+
+    ASSERT_EQ(entries_.size(), 1U);
+    EXPECT_EQ(entries_[0].type, lgsomeip::SOMEIP_SD_ENTRY::FINDSERVICE::TYPEID);
+    EXPECT_EQ(entries_[0].ttl, lgsomeip::SOMEIP_DEFAULT_TTL_OFF);
+}
+
+TEST_F(SdFacadeTest, SubscribingTwiceToAnAvailableInstancePassesTheSubscriptionOnce)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_Subscribe",
+          "a client subscribed to an eventgroup of an available service instance",
+          "it subscribes to the same eventgroup again",
+          "the subscription is not passed to the state machine again");
+
+    StartAndConnect();
+    MakeAvailable();
+    Send(Request(Opcode::kSubscribe));
+    entries_.clear();
+
+    Send(Request(Opcode::kSubscribe));
+
+    EXPECT_TRUE(entries_.empty());
+}
+
+TEST_F(SdFacadeTest, DropsNotificationsOfClientsThatDisconnectedMeanwhile)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_ClientDisconnect",
+          "a client that requested a service instance, whose offer is queued on the message loop",
+          "the client disconnects before the message loop processes the offer",
+          "the client is not notified");
+
+    StartAndConnect();
+    Send(Request(Opcode::kRequestService));
+    notifications_.clear();
+    ASSERT_TRUE(static_cast<bool>(loop_.handler_));
+
+    loop_.handler_(
+        kFirstClientId,
+        StateMachineMessage(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, lgsomeip::SOMEIP_DEFAULT_TTL_ON));
+    disconnect_(client_);
+    EXPECT_CALL(client_, Notify(_)).Times(0);
+    loop_.RunAll();
+
+    EXPECT_TRUE(notifications_.empty());
 }
 
 }  // namespace

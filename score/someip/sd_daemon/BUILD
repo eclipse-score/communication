@@ -51,6 +51,10 @@ component(
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
     test_case_coverage_lock = "test_case_coverage.lock.yaml",
-    tests = [],
+    tests = [
+        "//score/someip/test:linux_sd_daemon_remote_offer_test",
+        "//score/someip/test:linux_sd_daemon_subscription_test",
+        "//score/someip/test:linux_sd_daemon_two_subscribers_test",
+    ],
     visibility = ["//score/someip/dependability:__pkg__"],
 )

@@ -37,6 +37,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -147,8 +148,10 @@ class SdOnlyRouter final : public lgsomeip::ServiceRouter, public IMessageLoop
 
     using TimerId = std::int32_t;
     using ServiceInstance = std::pair<std::uint16_t, std::uint16_t>;
+    /// Service, instance and event of a subscription route.
+    using SubscriptionKey = std::tuple<std::uint16_t, std::uint16_t, std::uint16_t>;
 
-    /// May throw (lg-someip socket setup); init() contains the exceptions.
+    /// Creates the multiplexer and the SD endpoints. Returns false if the network setup fails.
     bool SetUpEndpoints();
     void StopTimer(std::unique_ptr<Timer> timer) noexcept;
     std::shared_ptr<lgsomeip::osabstraction::Address> MakeUdpAddress(const std::string& ip_address,
@@ -177,6 +180,9 @@ class SdOnlyRouter final : public lgsomeip::ServiceRouter, public IMessageLoop
     std::mutex routes_mutex_;
     std::set<ServiceInstance> remote_services_;
     std::set<ServiceInstance> local_services_;
+    // The routing module knows one local subscription per event, no matter how many local applications subscribed to
+    // it, so the route is only removed when the last of them unsubscribed.
+    std::map<SubscriptionKey, std::set<std::uint16_t>> local_subscribers_;
 
     std::mutex handler_mutex_;
     InternalMessageHandler internal_message_handler_;
