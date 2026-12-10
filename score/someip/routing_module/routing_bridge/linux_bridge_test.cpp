@@ -92,9 +92,10 @@ using ::testing::ReturnRef;
 constexpr std::uint16_t kInstance{1U};
 constexpr std::uint16_t kEvent{0x8001U};
 
+/// LoLa paths are host-global; 0x7800-0x7FFF is disjoint from other LoLa tests.
 std::uint16_t Service()
 {
-    static const auto service = static_cast<std::uint16_t>(0x4000U | (static_cast<unsigned int>(::getpid()) & 0x3FFFU));
+    static const auto service = static_cast<std::uint16_t>(0x7800U | (static_cast<unsigned int>(::getpid()) & 0x07FFU));
     return service;
 }
 
