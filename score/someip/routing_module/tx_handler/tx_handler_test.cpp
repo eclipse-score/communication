@@ -56,9 +56,10 @@ const score::someip::routing_module::Endpoint kRemoteSubscriber{
     kRemotePort};
 std::atomic<std::size_t> wakeup_count{0U};
 
+/// LoLa paths are host-global; 0x6000-0x6FFF is disjoint from other LoLa tests.
 std::uint16_t Service()
 {
-    static const auto service = static_cast<std::uint16_t>(0x5000U | (static_cast<unsigned int>(::getpid()) & 0x0FFFU));
+    static const auto service = static_cast<std::uint16_t>(0x6000U | (static_cast<unsigned int>(::getpid()) & 0x0FFFU));
     return service;
 }
 

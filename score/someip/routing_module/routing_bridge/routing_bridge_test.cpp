@@ -140,10 +140,10 @@ constexpr std::uint16_t kEvent{0x8001U};
 constexpr std::uint16_t kUdpLocalPort{30501U};
 const Endpoint kUdpSender{routing_control_protocol::Ipv4Address{10U, 0U, 3U, 2U}, 30502U};
 
-/// LoLa's shared memory and discovery paths are global, so concurrent runs of LoLa tests use distinct services.
+/// LoLa paths are host-global; 0x7000-0x77FF is disjoint from other LoLa tests.
 std::uint16_t Service()
 {
-    static const auto service = static_cast<std::uint16_t>(0x4000U | (static_cast<unsigned int>(::getpid()) & 0x3FFFU));
+    static const auto service = static_cast<std::uint16_t>(0x7000U | (static_cast<unsigned int>(::getpid()) & 0x07FFU));
     return service;
 }
 

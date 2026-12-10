@@ -276,10 +276,11 @@ constexpr std::string_view kServiceTypeName{"/someip/service"};
 constexpr std::string_view kOtherServiceTypeName{"/someip/other_service"};
 const Endpoint kUdpSender{routing_control_protocol::Ipv4Address{10U, 0U, 3U, 2U}, kUdpRemotePort};
 
-/// LoLa's shared memory and discovery paths are global, so concurrent runs of this test use distinct services.
+/// LoLa paths are host-global; each run uses an aligned pair in 0x4000-0x5FFF, disjoint from other LoLa tests.
 std::uint16_t Service()
 {
-    static const auto service = static_cast<std::uint16_t>(0x4000U | (static_cast<unsigned int>(::getpid()) & 0x3FFFU));
+    static const auto service =
+        static_cast<std::uint16_t>(0x4000U | ((static_cast<unsigned int>(::getpid()) & 0x0FFFU) << 1U));
     return service;
 }
 

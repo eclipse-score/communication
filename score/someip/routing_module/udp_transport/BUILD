@@ -14,6 +14,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 load(":qnx/module.bzl", "qnx_copts", "qnx_sdp_inputs")
 
 _QNX_ONLY = select({
@@ -146,7 +147,7 @@ alias(
 
 cc_binary(
     name = "linux_routing_module",
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip:__subpackages__"],
     deps = [
         ":platform_transport",
