@@ -16,6 +16,7 @@ load("@rules_cc//cc/toolchains:feature.bzl", "cc_feature")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//quality/coverage:coverage_scope.bzl", "coverage_scope")
+load("//score/someip/flags:flags.bzl", "if_someip_daemon_enabled")
 
 sh_binary(
     name = "generate_coverage_html",
@@ -73,11 +74,12 @@ coverage_scope(
     deps = [
         "//score/message_passing",
         "//score/mw/com",
-        "//score/someip/dependability:someip_index",
         # Public Rust API crate. Not reachable through the dependable_element
         # indices above (those traverse C++ components only). The scope aspect
         # walks its transitive deps, which cover all Rust production crates
         # (score_com_concept, runtime-lola, ffi-lola, plumbing).
         "//score/mw/com/rust:score_com",
-    ],
+    ] + if_someip_daemon_enabled([
+        "//score/someip/dependability:someip_index",
+    ]),
 )
