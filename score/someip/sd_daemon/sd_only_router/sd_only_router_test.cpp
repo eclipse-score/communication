@@ -57,8 +57,7 @@ using ::testing::StrictMock;
 constexpr auto kConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config.json"};
 constexpr auto kIpv6ConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_ipv6.json"};
 constexpr auto kManyEventsConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_many_events.json"};
-constexpr auto kUnknownAddressConfigPath{
-    "score/someip/sd_daemon/testing/sd_daemon_test_config_unknown_address.json"};
+constexpr auto kUnknownAddressConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_unknown_address.json"};
 constexpr std::uint16_t kSdPort{30491U};
 constexpr std::uint16_t kClientId{0x0101U};
 
