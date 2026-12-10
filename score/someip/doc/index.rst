@@ -69,9 +69,7 @@ Dependable Element
 ------------------
 
 The requirements, architectural design, component and unit documentation are generated from the ``someip`` dependable element.
-See :doc:`/docs/sphinx/someip_index/index`.
 
-.. toctree::
-   :hidden:
+.. include:: dependable_element_link.inc
 
-   /docs/sphinx/someip_index/index
+.. include:: dependable_element_toctree.inc

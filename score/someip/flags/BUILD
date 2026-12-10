@@ -13,6 +13,7 @@ config_setting(
         ":experimental_enable_someip_daemon": "True",
     },
     visibility = [
+        "//docs/sphinx:__pkg__",
         "//quality/coverage:__pkg__",
         "//score/someip:__subpackages__",
     ],

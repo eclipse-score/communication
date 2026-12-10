@@ -31,5 +31,6 @@ It consists of:
 
 The component is in ``development`` maturity, integrity level QM.
 
-See :doc:`score/someip/doc/index` for the full overview and
-:doc:`docs/sphinx/someip_index/index` for the dependable element documentation.
+See :doc:`score/someip/doc/index` for the full overview.
+
+.. include:: /score/someip/doc/dependable_element_link.inc
