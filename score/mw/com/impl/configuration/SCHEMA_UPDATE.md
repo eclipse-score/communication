@@ -1,3 +1,16 @@
+<!-- ----------------------------------------------------------------------------
+  Copyright (c) 2026 Contributors to the Eclipse Foundation
+
+  See the NOTICE file(s) distributed with this work for additional
+  information regarding copyright ownership.
+
+  This program and the accompanying materials are made available under the
+  terms of the Apache License Version 2.0 which is available at
+  https://www.apache.org/licenses/LICENSE-2.0
+
+  SPDX-License-Identifier: Apache-2.0
+----------------------------------------------------------------------------- -->
+
 # Extending the mw::com configuration schema
 
 This document explains how to add or change a configuration property. For what the properties *mean*, see
@@ -113,7 +126,7 @@ The FlatBuffer configuration path is experimental and gated by
 
 | Without the flag (default)                                                       | With `--config=flatbuffers`                                       |
 |----------------------------------------------------------------------------------|-------------------------------------------------------------------|
-| No FlatBuffers dependency is linked; `ConfigurationFlatbufferParsingStrategy::Parse()` logs a fatal error and terminates | `SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED` is defined and the strategy is implemented |
+| `configuration_flatbuffer_parsing_strategy` is incompatible and skipped; no FlatBuffers dependency is linked and `ConfigParser::Parse()` aborts on a `.bfbs`/`.bin` file | `SCORE_MW_COM_FLATBUFFERS_CONFIGURATION_ENABLED` is defined and the strategy is built |
 | `configuration_parsing_strategy_test` runs the JSON strategy only                | It runs every parametrised test for JSON **and** FlatBuffer       |
 | FlatBuffer-only targets (`mw_com_config_fbs`, `configuration_flatbuffer_parsing_strategy_test`, ...) are incompatible and skipped | They are built and run |
 

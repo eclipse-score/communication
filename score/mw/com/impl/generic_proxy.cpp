@@ -31,14 +31,6 @@ namespace score::mw::com::impl
 namespace
 {
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 std::vector<std::string_view> GetEventNameList(const InstanceIdentifier& identifier)
 {
     using ReturnType = std::vector<std::string_view>;
@@ -53,6 +45,7 @@ std::vector<std::string_view> GetEventNameList(const InstanceIdentifier& identif
             }
             return event_names;
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [](const SomeIpServiceTypeDeployment& deployment) -> ReturnType {
             ReturnType event_names;
             for (const auto& event : deployment.events_)
@@ -61,6 +54,7 @@ std::vector<std::string_view> GetEventNameList(const InstanceIdentifier& identif
             }
             return event_names;
         },
+#endif
         [](const score::cpp::blank&) noexcept -> ReturnType {
             return {};
         });
@@ -133,7 +127,7 @@ GenericProxy::GenericProxy(GenericProxy&& other) noexcept
 }
 
 // Deviation of MISRA RULE-18-5-1: codeql::misra_deviation_next_line(move-assignment-contract-violation-terminate)
-GenericProxy& GenericProxy::operator=(GenericProxy&& other) noexcept
+GenericProxy& GenericProxy::operator=(GenericProxy&& other) & noexcept
 {
     if (&other != this)
     {

@@ -38,12 +38,6 @@ constexpr auto kServiceTypeDeploymentKey = "serviceTypeDeployment";
 
 Configuration* InstanceIdentifier::configuration_{nullptr};
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'std::move(json_result).value()'
-// in case the json_result doesn't have a value but as we check before with 'has_value()' so no way for throwing
-// std::bad_optional_access which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 score::Result<InstanceIdentifier> InstanceIdentifier::Create(std::string&& serialized_format)
 {
     if (configuration_ == nullptr)
@@ -153,14 +147,6 @@ auto operator<(const InstanceIdentifier& lhs, const InstanceIdentifier& rhs) -> 
 
 InstanceIdentifierView::InstanceIdentifierView(const InstanceIdentifier& identifier) : identifier_{identifier} {}
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto InstanceIdentifierView::GetServiceInstanceId() const -> std::optional<ServiceInstanceId>
 {
     auto visitor = score::cpp::overload(
@@ -171,6 +157,7 @@ auto InstanceIdentifierView::GetServiceInstanceId() const -> std::optional<Servi
             }
             return ServiceInstanceId{*deployment.instance_id_};
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [](const SomeIpServiceInstanceDeployment& deployment) -> std::optional<ServiceInstanceId> {
             if (!deployment.instance_id_.has_value())
             {
@@ -178,6 +165,7 @@ auto InstanceIdentifierView::GetServiceInstanceId() const -> std::optional<Servi
             }
             return ServiceInstanceId{*deployment.instance_id_};
         },
+#endif
         [](const score::cpp::blank&) noexcept -> std::optional<ServiceInstanceId> {
             return std::optional<ServiceInstanceId>{};
         });

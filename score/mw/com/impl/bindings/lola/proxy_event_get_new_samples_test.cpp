@@ -14,6 +14,8 @@
 #include "score/mw/com/impl/bindings/lola/proxy_event.h"
 #include "score/mw/com/impl/bindings/lola/test/proxy_event_fixture.h"
 #include "score/mw/com/impl/bindings/lola/test/proxy_event_test_resources.h"
+#include "score/mw/com/impl/field_tags.h"
+#include "score/mw/com/impl/proxy_field.h"
 #include "score/mw/com/impl/sample_reference_tracker.h"
 
 #include <score/utility.hpp>
@@ -63,6 +65,149 @@ TEST_F(LolaProxyEventGetNewSamplesFixture, CallsReceiverForEachAccessibleSample)
     ASSERT_TRUE(num_callbacks_result.has_value());
     ASSERT_EQ(num_callbacks_result.value(), 2U);
     ASSERT_EQ(num_callbacks_called, 2U);
+}
+
+TEST_F(LolaProxyEventGetNewSamplesFixture, ReceivesOnlySamplesAfterTheLastOfferBoundary)
+{
+    this->GivenAProxyEvent(this->element_fq_id_, this->event_name_)
+        .WithSkeletonEventData({{10U, 1U}, {20U, 2U}, {30U, 3U}, {40U, 4U}});
+    event_control_->data_control.last_offer_timestamp_.store(2U);
+    this->ThatIsSubscribedWithMaxSamples(5U);
+
+    const auto available = test_proxy_event_->GetNumNewSamplesAvailable();
+    ASSERT_TRUE(available.has_value());
+    EXPECT_EQ(available.value(), 2U);
+
+    std::vector<TestSampleType> received{};
+    const auto result = GetNewSamples(
+        [&received](impl::SamplePtr<void> sample, auto) {
+            received.push_back(GetSamplePtrValue(sample.get()));
+        },
+        5U);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result.value(), 2U);
+    EXPECT_THAT(received, ::testing::ElementsAre(30U, 40U));
+}
+
+TEST_F(LolaProxyEventGetNewSamplesFixture, StoppedOfferHasNoSamplesForNewOrExistingSubscriptions)
+{
+    this->GivenAProxyEvent(this->element_fq_id_, this->event_name_)
+        .ThatIsSubscribedWithMaxSamples(5U)
+        .WithSkeletonEventData({{10U, 1U}, {20U, 2U}});
+    event_control_->data_control.last_offer_timestamp_.store(2U);
+    test_proxy_event_->NotifyServiceInstanceChangedAvailability(false, kDummyPid);
+    EXPECT_EQ(test_proxy_event_->GetSubscriptionState(), SubscriptionState::kSubscriptionPending);
+
+    auto check_no_samples = [this]() {
+        const auto available = test_proxy_event_->GetNumNewSamplesAvailable();
+        ASSERT_TRUE(available.has_value());
+        EXPECT_EQ(available.value(), 0U);
+        const auto result = GetNewSamples(
+            [](auto, auto) {
+                ADD_FAILURE() << "Unexpected sample";
+            },
+            5U);
+        ASSERT_TRUE(result.has_value());
+        EXPECT_EQ(result.value(), 0U);
+    };
+    check_no_samples();
+    test_proxy_event_->Unsubscribe();
+    ThatIsSubscribedWithMaxSamples(5U);
+    EXPECT_EQ(test_proxy_event_->GetSubscriptionState(), SubscriptionState::kSubscriptionPending);
+    check_no_samples();
+
+    test_proxy_event_->NotifyServiceInstanceChangedAvailability(true, kDummyPid);
+    PutData(30U, 3U);
+    const auto result = GetNewSamples(
+        [](impl::SamplePtr<void> sample, auto) {
+            EXPECT_EQ(GetSamplePtrValue(sample.get()), 30U);
+        },
+        5U);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result.value(), 1U);
+}
+
+TEST_F(LolaProxyEventGetNewSamplesFixture, HeldSampleRemainsValidAfterOfferStops)
+{
+    this->GivenAProxyEvent(this->element_fq_id_, this->event_name_)
+        .ThatIsSubscribedWithMaxSamples(2U)
+        .WithSkeletonEventData({{10U, 1U}});
+
+    impl::SamplePtr<void> held{};
+    const auto result = GetNewSamples(
+        [&held](auto sample, auto) {
+            held = std::move(sample);
+        },
+        1U);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result.value(), 1U);
+    event_control_->data_control.last_offer_timestamp_.store(1U);
+    test_proxy_event_->NotifyServiceInstanceChangedAvailability(false, kDummyPid);
+
+    ASSERT_TRUE(held);
+    EXPECT_EQ(GetSamplePtrValue(held.get()), 10U);
+    held = nullptr;
+}
+
+TEST_F(LolaProxyEventGetNewSamplesFixture, RechecksOfferBoundaryBetweenCallbacksAndReleasesSkippedSamples)
+{
+    this->GivenAProxyEvent(this->element_fq_id_, this->event_name_)
+        .ThatIsSubscribedWithMaxSamples(5U)
+        .WithSkeletonEventData({{10U, 1U}, {20U, 2U}, {30U, 3U}});
+
+    std::size_t callbacks{0U};
+    const auto result = GetNewSamples(
+        [this, &callbacks](impl::SamplePtr<void> sample, auto) {
+            EXPECT_EQ(GetSamplePtrValue(sample.get()), 10U);
+            ++callbacks;
+            event_control_->data_control.last_offer_timestamp_.store(3U);
+        },
+        5U);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result.value(), 1U);
+    EXPECT_EQ(callbacks, 1U);
+    for (SlotIndexType index{0U}; index < 3U; ++index)
+    {
+        EXPECT_EQ((*consumer_event_data_control_local_)[index].GetReferenceCount(), 0U);
+    }
+}
+
+TEST_F(LolaProxyEventGetNewSamplesFixture, ProxyFieldNotifierFiltersPreviousOfferSamples)
+{
+    const ElementFqId field_id{lola_service_id_, 6U, lola_service_instance_id_.GetId(), ServiceElementType::FIELD};
+    InitialiseDummySkeletonEvent(field_id,
+                                 SkeletonEventProperties{max_num_slots_, 0U, 0U, false, max_subscribers_, true});
+    PutData(10U, 1U);
+    PutData(20U, 2U);
+    event_control_->data_control.last_offer_timestamp_.store(1U);
+
+    auto binding = std::make_unique<lola::ProxyEvent>(
+        *proxy_, field_id, "dummy_field", CreateDataTypeSizeInfoFromTypes<TestSampleType>());
+    impl::ProxyFieldImpl<TestSampleType, impl::WithNotifier> field{"dummy_field", std::move(binding)};
+    ASSERT_TRUE(field.Subscribe(5U).has_value());
+    const auto available = field.GetNumNewSamplesAvailable();
+    ASSERT_TRUE(available.has_value());
+    EXPECT_EQ(available.value(), 1U);
+
+    std::vector<TestSampleType> received{};
+    const auto result = field.GetNewSamples(
+        [&received](auto sample) {
+            received.push_back(*sample);
+        },
+        5U);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result.value(), 1U);
+    EXPECT_THAT(received, ::testing::ElementsAre(20U));
+
+    event_control_->data_control.last_offer_timestamp_.store(2U);
+    const auto stopped = field.GetNewSamples(
+        [](auto) {
+            ADD_FAILURE() << "Unexpected field sample";
+        },
+        5U);
+    ASSERT_TRUE(stopped.has_value());
+    EXPECT_EQ(stopped.value(), 0U);
+    field.Unsubscribe();
 }
 
 TEST_F(LolaProxyEventGetNewSamplesFixture, CallsReceiverForEachAccessibleSampleLimitedBySubscription)
@@ -270,6 +415,13 @@ TEST_F(LolaProxyEventGetNewSamplesFixture, TransmitEventInShmArea)
 
 TEST_F(LolaProxyEventGetNewSamplesFixture, ReturnsErrorWhenNotSubscribed)
 {
+    RecordProperty("lobster-tracing", "Communication.GetNewSamplesReturnsErrorInsteadOfSampleCount");
+    RecordProperty("Description",
+                   "Checks that GetNewSamples returns an error and does not call the receiver when not subscribed.");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("Priority", "1");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+
     // Given a ProxyEvent that has not subscribed to a SkeletonEvent
     this->GivenAProxyEvent(this->element_fq_id_, this->event_name_)
         .WithSkeletonEventData({{kDummySampleValue, kDummyInputTimestamp}});

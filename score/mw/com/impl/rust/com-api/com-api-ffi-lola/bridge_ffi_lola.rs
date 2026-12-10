@@ -1,4 +1,4 @@
-/********************************************************************************
+/*******************************************************************************
  * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
@@ -6,10 +6,10 @@
  *
  * This program and the accompanying materials are made available under the
  * terms of the Apache License Version 2.0 which is available at
- * https://www.apache.org/licenses/LICENSE-2.0
+ * <https://www.apache.org/licenses/LICENSE-2.0>
  *
  * SPDX-License-Identifier: Apache-2.0
- ********************************************************************************/
+ *******************************************************************************/
 
 use bridge_ffi_rs::*;
 use score_log as log;
@@ -400,6 +400,9 @@ unsafe extern "C" {
 
     ///This function just for validating the size of SamplePtr<T> in C++ and Rust are same.
     fn mw_com_impl_sample_ptr_get_size() -> u32;
+
+    ///This function just for validating the alignment of SamplePtr<T> in C++ and Rust are same.
+    fn mw_com_impl_sample_ptr_get_align() -> u32;
 }
 
 impl FFIBridge for LolaFFIBridge {
@@ -885,11 +888,11 @@ impl FFIBridge for LolaFFIBridge {
     ///
     /// # Returns
     /// Result containing a HandleContainer if the service was found, or an error if not found
-    fn find_service(&self, instance_specifier: InstanceSpecifier) -> Result<HandleContainer, ()> {
+    fn find_service(&self, instance_specifier: InstanceSpecifier) -> Result<HandleContainer, Error> {
         // SAFETY: instance_specifier.inner is a valid pointer.
         let container = unsafe { mw_com_impl_find_service(instance_specifier.as_native_mut()) };
         if container.is_null() {
-            Err(())
+            Err(Error::ServiceNotFound)
         } else {
             Ok(HandleContainer::new(container))
         }
@@ -900,12 +903,18 @@ impl FFIBridge for LolaFFIBridge {
     /// # Arguments
     /// * `manifest_location` - Optional path to the service instance manifest file
     fn initialize(&self, manifest_location: Option<&Path>) {
-        // Sanity-check that the Rust and C++ SamplePtr sizes agree.
+        // Sanity-check that the Rust and C++ SamplePtr sizes and alignments agree.
         let c_size = unsafe { mw_com_impl_sample_ptr_get_size() } as usize;
         assert_eq!(
             c_size,
             std::mem::size_of::<sample_ptr_rs::SamplePtr<u32>>(),
             "SamplePtr size mismatch between Rust and C++"
+        );
+        let c_align = unsafe { mw_com_impl_sample_ptr_get_align() } as usize;
+        assert_eq!(
+            c_align,
+            std::mem::align_of::<sample_ptr_rs::SamplePtr<u32>>(),
+            "SamplePtr alignment mismatch between Rust and C++"
         );
 
         let mut options = vec![CString::new("executable").unwrap()];

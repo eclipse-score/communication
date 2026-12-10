@@ -13,6 +13,7 @@
 #ifndef SCORE_MW_COM_IMPL_COMERROR_H
 #define SCORE_MW_COM_IMPL_COMERROR_H
 
+#include "score/quality/compiler_warnings/warnings.h"
 #include "score/result/result.h"
 
 #include <score/assert.hpp>
@@ -64,6 +65,7 @@ enum class ComErrc : score::result::ErrorCode
     kCallQueueFull,
     kServiceElementAlreadyExists,
     kMethodBindingDisabled,
+    kRegisterHandlerNotAllowedWhileOffered,
     kNumEnumElements
 };
 
@@ -84,10 +86,6 @@ class ComErrorDomain final : public score::result::ErrorDomain
     // runtime, would need a complete refactoring of the public API or even the introduction of synchronization, which
     // is a no-go.
     // SCORE_CCM_NO_LINT
-    /* Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there. */
-    /// \todo Gcc compiler bug leads to a compiler warning if override is not added, even if final keyword is there
-    /// (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78010). When bug is fixed, remove the override keyword from the
-    /// MessageFor function signature and the AUTOSAR.MEMB.VIRTUAL.SPEC klocwork suppression.
     /**
      * \api
      * \brief Translates an error code into a human readable message
@@ -97,10 +95,6 @@ class ComErrorDomain final : public score::result::ErrorDomain
      * \threadsafe
      */
     std::string_view MessageFor(const score::result::ErrorCode& code) const noexcept final
-    // Suppress "AUTOSAR C++14 A10-3-1" rule finding: Virtual function declaration shall contain exactly one of the
-    // three specifiers: (1) virtual, (2) override, (3) final.
-    // Rationale : See explanation above.
-    // coverity[autosar_cpp14_a10_3_1_violation]
     {
         switch (code)
         {
@@ -154,14 +148,12 @@ class ComErrorDomain final : public score::result::ErrorDomain
                 return "Invalid configuration.";
             case static_cast<score::result::ErrorCode>(ComErrc::kInvalidMetaModelShortname):
                 return "Meta model short name does not adhere to naming requirements.";
-// The use of a deprecated API is intended because we need to keep supporting the string conversion
-// score_baselibs does not provide yet a mechanism to suppress deprecated warnings
-// see: https://github.com/eclipse-score/baselibs/issues/627
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+                // The use of a deprecated API is intended because we need to keep supporting the string conversion
+                DISABLE_WARNING_PUSH
+                DISABLE_WARNING_DEPRECATED
             case static_cast<score::result::ErrorCode>(ComErrc::kServiceInstanceAlreadyOffered):
                 return "Service instance is already offered";
-#pragma GCC diagnostic pop
+                DISABLE_WARNING_POP
             case static_cast<score::result::ErrorCode>(ComErrc::kCouldNotRestartProxy):
                 return "Could not recreate proxy after previous crash.";
             case static_cast<score::result::ErrorCode>(ComErrc::kNotOffered):
@@ -178,6 +170,9 @@ class ComErrorDomain final : public score::result::ErrorDomain
                 return "A service element (event, field, method) with the same name already exists.";
             case static_cast<score::result::ErrorCode>(ComErrc::kMethodBindingDisabled):
                 return "Method binding is not initialized (disabled).";
+            case static_cast<score::result::ErrorCode>(ComErrc::kRegisterHandlerNotAllowedWhileOffered):
+                return "RegisterHandler() must not be called while the enclosing service instance is currently "
+                       "offered. Call StopOfferService() before (re-)registering a handler.";
             case static_cast<score::result::ErrorCode>(ComErrc::kInvalid):
             case static_cast<score::result::ErrorCode>(ComErrc::kNumEnumElements):
                 SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE(

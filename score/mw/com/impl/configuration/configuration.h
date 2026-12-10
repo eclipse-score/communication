@@ -90,10 +90,12 @@ class Configuration final
     {
         return global_configuration_;
     }
+    const GlobalConfiguration&& GetGlobalConfiguration() const&& noexcept = delete;
     const TracingConfiguration& GetTracingConfiguration() const& noexcept
     {
         return tracing_configuration_;
     }
+    const TracingConfiguration&& GetTracingConfiguration() const&& noexcept = delete;
 
     std::optional<std::reference_wrapper<const ServiceTypeDeployment>> GetServiceTypeDeployment(
         const ServiceIdentifierType& service_identifier_type) const noexcept;
@@ -127,8 +129,10 @@ class Configuration final
     /// \brief Determine if any service with a LoLa binding is defined in this configuration
     score::Result<bool> HasLolaServiceDeployment() const;
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
     /// \brief Returns whether the configuration contains at least one service type with a SOME/IP binding.
     score::Result<bool> HasSomeIpServiceDeployment() const noexcept;
+#endif
 
     /// \brief Returns the list of names (ToString()) of all configured ServiceIdentifierTypes
     std::set<std::string_view> GetServiceTypeNames() const noexcept;

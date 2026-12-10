@@ -24,6 +24,7 @@
 #include "score/mw/com/impl/handle_type.h"
 #include "score/mw/com/impl/instance_identifier.h"
 #include "score/mw/com/impl/subscription_state.h"
+#include "score/mw/com/impl/util/type_erased_storage.h"
 
 #include "score/result/result.h"
 
@@ -434,7 +435,7 @@ TEST_F(ProxyAutoReconnectFixture, ProxyEventCreationWhenProviderNotExistsLeadsTo
     EXPECT_NE(proxy_, nullptr);
 
     // and a ProxyEvent registers itself with the Proxy
-    ProxyEvent proxy_event{*proxy_, kDummyElementFqId, kDummyEventName};
+    ProxyEvent proxy_event{*proxy_, kDummyElementFqId, kDummyEventName, CreateDataTypeSizeInfoFromTypes<SampleType>()};
     score::cpp::ignore = proxy_event.Subscribe(kMaxNumSlots);
 
     // Then the Proxy notified the event during registration that the provider service instance is not available,
@@ -465,7 +466,7 @@ TEST_F(ProxyAutoReconnectFixture, ProxyEventCreationWhenProviderExistsLeadsToSub
     EXPECT_NE(proxy_, nullptr);
 
     // and a ProxyEvent registers itself with the Proxy
-    ProxyEvent proxy_event{*proxy_, kDummyElementFqId, kDummyEventName};
+    ProxyEvent proxy_event{*proxy_, kDummyElementFqId, kDummyEventName, CreateDataTypeSizeInfoFromTypes<SampleType>()};
     score::cpp::ignore = proxy_event.Subscribe(kMaxNumSlots);
 
     // Then the Proxy notified the event during registration that the provider service instance is available, so the
@@ -503,7 +504,8 @@ TEST_F(ProxyAutoReconnectFixture, ProxyEventSubscriptionStateReflectsLatestState
     EXPECT_NE(proxy_, nullptr);
 
     // and the first ProxyEvent registers itself with the Proxy while the provider service instance is available
-    ProxyEvent proxy_event_0{*proxy_, kDummyElementFqId, kDummyEventName};
+    ProxyEvent proxy_event_0{
+        *proxy_, kDummyElementFqId, kDummyEventName, CreateDataTypeSizeInfoFromTypes<SampleType>()};
     score::cpp::ignore = proxy_event_0.Subscribe(kMaxNumSlots);
     ASSERT_EQ(proxy_event_0.GetSubscriptionState(), SubscriptionState::kSubscribed);
 
@@ -515,7 +517,7 @@ TEST_F(ProxyAutoReconnectFixture, ProxyEventSubscriptionStateReflectsLatestState
     EXPECT_EQ(proxy_event_0.GetSubscriptionState(), SubscriptionState::kSubscriptionPending);
 
     // and the second ProxyEvent registers itself with the Proxy while the provider service instance is unavailable
-    ProxyEvent proxy_event_1{*proxy_, element_fq_id_1, event_name_1};
+    ProxyEvent proxy_event_1{*proxy_, element_fq_id_1, event_name_1, CreateDataTypeSizeInfoFromTypes<SampleType>()};
     score::cpp::ignore = proxy_event_1.Subscribe(kMaxNumSlots);
 
     // Then the second ProxyEvent is notified during registration that the provider service instance is not available
@@ -675,56 +677,6 @@ TEST_F(ProxyGetEventDataStorageDeathTest,
     // When getting the EventDataStorage for a random element fq id
     // Then the program terminates
     EXPECT_DEATH(score::cpp::ignore = proxy_->GetEventDataStorage(kDummyElementFqId), ".*");
-}
-
-class ProxyUidPidRegistrationFixture : public ProxyMockedMemoryFixture
-{
-  protected:
-    ProxyUidPidRegistrationFixture() noexcept {}
-
-    void AddApplicationIdPidMapping(std::uint32_t application_id, pid_t pid) noexcept
-    {
-        auto result = fake_data_->data_control->application_id_pid_mapping_.RegisterPid(application_id, pid);
-        ASSERT_TRUE(result.has_value());
-        ASSERT_EQ(result.value(), pid);
-    }
-
-    const InstanceIdentifier instance_identifier_{
-        make_InstanceIdentifier(kServiceInstanceDeployment, kServiceTypeDeployment)};
-};
-
-TEST_F(ProxyUidPidRegistrationFixture, NoOutdatedPidNotificationWillBeSent)
-{
-    // Given a fake Skeleton which sets up ServiceDataControl with an initial empty UidPidMapping
-
-    // we expect that IMessagePassingService::NotifyOutdatedNodeId() will NOT get called!
-    EXPECT_CALL(*mock_service_, NotifyOutdatedNodeId(_, _, _)).Times(0);
-
-    // When creating a proxy
-    InitialiseProxyWithCreate(instance_identifier_);
-    EXPECT_NE(proxy_, nullptr);
-}
-
-TEST_F(ProxyUidPidRegistrationFixture, OutdatedPidNotificationWillBeSent)
-{
-    std::uint32_t our_application_id{22};
-    pid_t old_pid{1};
-    pid_t new_pid{2};
-
-    // Given a fake Skeleton which sets up ServiceDataControl with an UidPidMapping, which contains an "old pid" for
-    // our uid
-    AddApplicationIdPidMapping(our_application_id, old_pid);
-
-    // and given that the LoLa runtime returns our application id (simulating fallback to uid) and new pid
-    ON_CALL(binding_runtime_, GetApplicationId()).WillByDefault(Return(our_application_id));
-    ON_CALL(binding_runtime_, GetPid()).WillByDefault(Return(new_pid));
-
-    // we expect that IMessagePassingService::NotifyOutdatedNodeId() will get called to notify about an outdated pid!
-    EXPECT_CALL(*mock_service_, NotifyOutdatedNodeId(_, old_pid, _)).Times(1);
-
-    // When creating a proxy
-    InitialiseProxyWithCreate(instance_identifier_);
-    EXPECT_NE(proxy_, nullptr);
 }
 
 class ProxyTransactionLogRollbackFixture : public ProxyMockedMemoryFixture

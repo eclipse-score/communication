@@ -11,7 +11,6 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/skeleton_memory_manager.h"
-#include "score/mw/com/impl/bindings/lola/application_id_pid_mapping_entry.h"
 #include "score/mw/com/impl/bindings/lola/event_control.h"
 #include "score/mw/com/impl/bindings/lola/event_data_control.h"
 #include "score/mw/com/impl/bindings/lola/i_shm_path_builder.h"
@@ -559,7 +558,7 @@ std::size_t SkeletonMemoryManager::GetNumberOfSampleSlotsFromConfig(const std::s
         SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
             deployment.lola_event_instance_deployment_.GetNumberOfSampleSlots().has_value(),
             "Number of sample slots need to be specified for field on provider side!");
-        return deployment.lola_event_instance_deployment_.GetNumberOfSampleSlots().value();
+        return static_cast<std::size_t>(deployment.lola_event_instance_deployment_.GetNumberOfSampleSlots().value());
     }
 
     const auto deployment =
@@ -567,7 +566,7 @@ std::size_t SkeletonMemoryManager::GetNumberOfSampleSlotsFromConfig(const std::s
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
         deployment.GetNumberOfSampleSlots().has_value(),
         "Number of sample slots need to be specified for event on provider side!");
-    return deployment.GetNumberOfSampleSlots().value();
+    return static_cast<std::size_t>(deployment.GetNumberOfSampleSlots().value());
 }
 
 std::size_t SkeletonMemoryManager::GetMaxSubscribersFromConfig(const std::string_view service_element_name,
@@ -581,21 +580,15 @@ std::size_t SkeletonMemoryManager::GetMaxSubscribersFromConfig(const std::string
         SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
             deployment.lola_event_instance_deployment_.max_subscribers_.has_value(),
             "Max subscribers need to be specified for field on provider side!");
-        return deployment.lola_event_instance_deployment_.max_subscribers_.value();
+        return static_cast<std::size_t>(deployment.lola_event_instance_deployment_.max_subscribers_.value());
     }
     const auto deployment =
         GetServiceElementInstanceDeployment<ServiceElementType::EVENT>(lola_service_instance_deployment_, name);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(deployment.max_subscribers_.has_value(),
                                                 "Max subscribers need to be specified for event on provider side!");
-    return deployment.max_subscribers_.value();
+    return static_cast<std::size_t>(deployment.max_subscribers_.value());
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3":
-// This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 bool SkeletonMemoryManager::CreateSharedMemoryForData(
     const LolaServiceInstanceDeployment& lola_service_instance_deployment,
     const std::size_t shm_size,
@@ -698,12 +691,6 @@ bool SkeletonMemoryManager::CreateSharedMemoryForControl(
     return true;
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 bool SkeletonMemoryManager::OpenSharedMemoryForData(
     const std::optional<SkeletonBinding::RegisterShmObjectTraceCallback> register_shm_object_trace_callback)
 {

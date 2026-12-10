@@ -10,19 +10,36 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "dependable_element")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "dependable_element")
+
+component(
+    name = "mw_com_component",
+    components = [
+        "//score/mw/com/impl/bindings/lola:lola_binding",
+        "//score/mw/com/impl:binding_independent",
+        "//score/mw/com/impl/configuration:mw_com_configuration",
+        "//score/mw/com/impl/plumbing:mw_com_binding_factories",
+        "//score/mw/com/impl/tracing:mw_com_tracing",
+        "//score/mw/com/impl:errors",
+        "//score/mw/com/impl:service_instance_identifiers",
+        "//score/mw/com/impl/bindings/mock_binding:mock_binding_component",
+    ],
+    requirements = [],
+    target_compatible_with = ["@platforms//os:linux"],
+    tests = [],
+    visibility = ["//score/mw/com/dependability:__pkg__"],
+)
 
 dependable_element(
     name = "mw_com",
     architectural_design = ["//score/mw/com/dependability/architectural_design:software_architectural_design"],
-    components = [
-    ],
+    components = [":mw_com_component"],
     dependability_analysis = ["//score/mw/com/dependability/safety_analysis:mw_com_dependability_analysis"],
     integrity_level = "B",
     maturity = "development",
     requirements = [
         "//score/mw/com/dependability/requirements/feature_requirements:feature_requirements_ipc",
-        "//score/mw/com/dependability/assumed_system:assumed_system_requirements",
+        "//score/dependability/assumed_system:assumed_system_requirements",
     ],
     target_compatible_with = ["@platforms//os:linux"],
     tests = [],

@@ -1,5 +1,5 @@
 {
-  "target": ":com",
+  "target": ":com_for_api_surface",
   "symbols": [
     {
       "name": "ComErrc",
@@ -29,7 +29,7 @@
       "name": "InitializeRuntime",
       "qualified_name": "score::mw::com::runtime::InitializeRuntime",
       "kind": "function",
-      "signature": "InitializeRuntime : void (const cpp::span<safecpp::zstring_view>)"
+      "signature": "InitializeRuntime : void (const cpp::span<const safecpp::zstring_view>)"
     },
     {
       "name": "InitializeRuntime",
@@ -59,7 +59,7 @@
       "name": "RuntimeConfiguration",
       "qualified_name": "score::mw::com::runtime::RuntimeConfiguration::RuntimeConfiguration",
       "kind": "constructor",
-      "signature": "RuntimeConfiguration : void (cpp::span<safecpp::zstring_view>)"
+      "signature": "RuntimeConfiguration : void (cpp::span<const safecpp::zstring_view>)"
     },
     {
       "name": "RuntimeConfiguration",
@@ -116,6 +116,18 @@
       "signature": "operator= : InstanceIdentifier &(InstanceIdentifier &&) noexcept"
     },
     {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "friend",
+      "signature": "operator< : bool (const InstanceIdentifier &, const InstanceIdentifier &)"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "friend",
+      "signature": "operator== : bool (const InstanceIdentifier &, const InstanceIdentifier &)"
+    },
+    {
       "name": "InstanceSpecifier",
       "qualified_name": "score::mw::com::InstanceSpecifier",
       "kind": "type_alias",
@@ -168,6 +180,30 @@
       "qualified_name": "score::mw::com::FindServiceHandle::operator=",
       "kind": "method",
       "signature": "constexpr operator= : FindServiceHandle &(FindServiceHandle &&) noexcept"
+    },
+    {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "friend",
+      "signature": "operator< : bool (const FindServiceHandle &, const FindServiceHandle &) noexcept"
+    },
+    {
+      "name": "operator<<",
+      "qualified_name": "score::mw::com::operator<<",
+      "kind": "friend",
+      "signature": "operator<< : mw::log::LogStream &(mw::log::LogStream &, const FindServiceHandle &)"
+    },
+    {
+      "name": "operator<<",
+      "qualified_name": "score::mw::com::operator<<",
+      "kind": "friend",
+      "signature": "operator<< : std::ostream &(std::ostream &, const FindServiceHandle &)"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "friend",
+      "signature": "operator== : bool (const FindServiceHandle &, const FindServiceHandle &) noexcept"
     },
     {
       "name": "HandleType",
@@ -412,6 +448,222 @@
   ],
   "undocumented_symbols": [
     {
+      "name": "kBindingFailure",
+      "qualified_name": "score::mw::com::ComErrc::kBindingFailure",
+      "kind": "enum_value",
+      "signature": "kBindingFailure"
+    },
+    {
+      "name": "kCallQueueFull",
+      "qualified_name": "score::mw::com::ComErrc::kCallQueueFull",
+      "kind": "enum_value",
+      "signature": "kCallQueueFull"
+    },
+    {
+      "name": "kCommunicationLinkError",
+      "qualified_name": "score::mw::com::ComErrc::kCommunicationLinkError",
+      "kind": "enum_value",
+      "signature": "kCommunicationLinkError"
+    },
+    {
+      "name": "kCommunicationStackError",
+      "qualified_name": "score::mw::com::ComErrc::kCommunicationStackError",
+      "kind": "enum_value",
+      "signature": "kCommunicationStackError"
+    },
+    {
+      "name": "kCouldNotExecute",
+      "qualified_name": "score::mw::com::ComErrc::kCouldNotExecute",
+      "kind": "enum_value",
+      "signature": "kCouldNotExecute"
+    },
+    {
+      "name": "kCouldNotRestartProxy",
+      "qualified_name": "score::mw::com::ComErrc::kCouldNotRestartProxy",
+      "kind": "enum_value",
+      "signature": "kCouldNotRestartProxy"
+    },
+    {
+      "name": "kErroneousFileHandle",
+      "qualified_name": "score::mw::com::ComErrc::kErroneousFileHandle",
+      "kind": "enum_value",
+      "signature": "kErroneousFileHandle"
+    },
+    {
+      "name": "kEventNotExisting",
+      "qualified_name": "score::mw::com::ComErrc::kEventNotExisting",
+      "kind": "enum_value",
+      "signature": "kEventNotExisting"
+    },
+    {
+      "name": "kFieldValueIsNotValid",
+      "qualified_name": "score::mw::com::ComErrc::kFieldValueIsNotValid",
+      "kind": "enum_value",
+      "signature": "kFieldValueIsNotValid"
+    },
+    {
+      "name": "kFindServiceHandlerFailure",
+      "qualified_name": "score::mw::com::ComErrc::kFindServiceHandlerFailure",
+      "kind": "enum_value",
+      "signature": "kFindServiceHandlerFailure"
+    },
+    {
+      "name": "kGrantEnforcementError",
+      "qualified_name": "score::mw::com::ComErrc::kGrantEnforcementError",
+      "kind": "enum_value",
+      "signature": "kGrantEnforcementError"
+    },
+    {
+      "name": "kIllegalUseOfAllocate",
+      "qualified_name": "score::mw::com::ComErrc::kIllegalUseOfAllocate",
+      "kind": "enum_value",
+      "signature": "kIllegalUseOfAllocate"
+    },
+    {
+      "name": "kInstanceIDCouldNotBeResolved",
+      "qualified_name": "score::mw::com::ComErrc::kInstanceIDCouldNotBeResolved",
+      "kind": "enum_value",
+      "signature": "kInstanceIDCouldNotBeResolved"
+    },
+    {
+      "name": "kInvalid",
+      "qualified_name": "score::mw::com::ComErrc::kInvalid",
+      "kind": "enum_value",
+      "signature": "kInvalid"
+    },
+    {
+      "name": "kInvalidBindingInformation",
+      "qualified_name": "score::mw::com::ComErrc::kInvalidBindingInformation",
+      "kind": "enum_value",
+      "signature": "kInvalidBindingInformation"
+    },
+    {
+      "name": "kInvalidConfiguration",
+      "qualified_name": "score::mw::com::ComErrc::kInvalidConfiguration",
+      "kind": "enum_value",
+      "signature": "kInvalidConfiguration"
+    },
+    {
+      "name": "kInvalidHandle",
+      "qualified_name": "score::mw::com::ComErrc::kInvalidHandle",
+      "kind": "enum_value",
+      "signature": "kInvalidHandle"
+    },
+    {
+      "name": "kInvalidInstanceIdentifierString",
+      "qualified_name": "score::mw::com::ComErrc::kInvalidInstanceIdentifierString",
+      "kind": "enum_value",
+      "signature": "kInvalidInstanceIdentifierString"
+    },
+    {
+      "name": "kInvalidMetaModelShortname",
+      "qualified_name": "score::mw::com::ComErrc::kInvalidMetaModelShortname",
+      "kind": "enum_value",
+      "signature": "kInvalidMetaModelShortname"
+    },
+    {
+      "name": "kMaxSampleCountNotRealizable",
+      "qualified_name": "score::mw::com::ComErrc::kMaxSampleCountNotRealizable",
+      "kind": "enum_value",
+      "signature": "kMaxSampleCountNotRealizable"
+    },
+    {
+      "name": "kMaxSamplesReached",
+      "qualified_name": "score::mw::com::ComErrc::kMaxSamplesReached",
+      "kind": "enum_value",
+      "signature": "kMaxSamplesReached"
+    },
+    {
+      "name": "kMaxSubscribersExceeded",
+      "qualified_name": "score::mw::com::ComErrc::kMaxSubscribersExceeded",
+      "kind": "enum_value",
+      "signature": "kMaxSubscribersExceeded"
+    },
+    {
+      "name": "kMethodBindingDisabled",
+      "qualified_name": "score::mw::com::ComErrc::kMethodBindingDisabled",
+      "kind": "enum_value",
+      "signature": "kMethodBindingDisabled"
+    },
+    {
+      "name": "kNoClients",
+      "qualified_name": "score::mw::com::ComErrc::kNoClients",
+      "kind": "enum_value",
+      "signature": "kNoClients"
+    },
+    {
+      "name": "kNotOffered",
+      "qualified_name": "score::mw::com::ComErrc::kNotOffered",
+      "kind": "enum_value",
+      "signature": "kNotOffered"
+    },
+    {
+      "name": "kNotSubscribed",
+      "qualified_name": "score::mw::com::ComErrc::kNotSubscribed",
+      "kind": "enum_value",
+      "signature": "kNotSubscribed"
+    },
+    {
+      "name": "kNumEnumElements",
+      "qualified_name": "score::mw::com::ComErrc::kNumEnumElements",
+      "kind": "enum_value",
+      "signature": "kNumEnumElements"
+    },
+    {
+      "name": "kPeerIsUnreachable",
+      "qualified_name": "score::mw::com::ComErrc::kPeerIsUnreachable",
+      "kind": "enum_value",
+      "signature": "kPeerIsUnreachable"
+    },
+    {
+      "name": "kRegisterHandlerNotAllowedWhileOffered",
+      "qualified_name": "score::mw::com::ComErrc::kRegisterHandlerNotAllowedWhileOffered",
+      "kind": "enum_value",
+      "signature": "kRegisterHandlerNotAllowedWhileOffered"
+    },
+    {
+      "name": "kSampleAllocationFailure",
+      "qualified_name": "score::mw::com::ComErrc::kSampleAllocationFailure",
+      "kind": "enum_value",
+      "signature": "kSampleAllocationFailure"
+    },
+    {
+      "name": "kServiceElementAlreadyExists",
+      "qualified_name": "score::mw::com::ComErrc::kServiceElementAlreadyExists",
+      "kind": "enum_value",
+      "signature": "kServiceElementAlreadyExists"
+    },
+    {
+      "name": "kServiceInstanceAlreadyOffered",
+      "qualified_name": "score::mw::com::ComErrc::kServiceInstanceAlreadyOffered",
+      "kind": "enum_value",
+      "signature": "kServiceInstanceAlreadyOffered"
+    },
+    {
+      "name": "kServiceNotAvailable",
+      "qualified_name": "score::mw::com::ComErrc::kServiceNotAvailable",
+      "kind": "enum_value",
+      "signature": "kServiceNotAvailable"
+    },
+    {
+      "name": "kServiceNotOffered",
+      "qualified_name": "score::mw::com::ComErrc::kServiceNotOffered",
+      "kind": "enum_value",
+      "signature": "kServiceNotOffered"
+    },
+    {
+      "name": "kSetHandlerNotSet",
+      "qualified_name": "score::mw::com::ComErrc::kSetHandlerNotSet",
+      "kind": "enum_value",
+      "signature": "kSetHandlerNotSet"
+    },
+    {
+      "name": "kUnsetFailure",
+      "qualified_name": "score::mw::com::ComErrc::kUnsetFailure",
+      "kind": "enum_value",
+      "signature": "kUnsetFailure"
+    },
+    {
       "name": "ErrorDomain",
       "qualified_name": "score::mw::com::ComErrorDomain::ErrorDomain",
       "kind": "constructor",
@@ -457,7 +709,7 @@
       "name": "InitializeRuntime",
       "qualified_name": "score::mw::com::runtime::IRuntime::InitializeRuntime",
       "kind": "method",
-      "signature": "InitializeRuntime : void (const cpp::span<safecpp::zstring_view>)"
+      "signature": "InitializeRuntime : void (const cpp::span<const safecpp::zstring_view>)"
     },
     {
       "name": "InitializeRuntime",
@@ -490,22 +742,10 @@
       "signature": "operator= : IRuntime &(const IRuntime &) &"
     },
     {
-      "name": "InitializeRuntime",
-      "qualified_name": "score::mw::com::runtime::InitializeRuntime",
-      "kind": "function",
-      "signature": "InitializeRuntime : void (const std::int32_t, const char **) [[deprecated]]"
-    },
-    {
       "name": "RuntimeConfiguration",
       "qualified_name": "score::mw::com::runtime::RuntimeConfiguration::RuntimeConfiguration",
       "kind": "constructor",
       "signature": "RuntimeConfiguration : void ()"
-    },
-    {
-      "name": "RuntimeConfiguration",
-      "qualified_name": "score::mw::com::runtime::RuntimeConfiguration::RuntimeConfiguration",
-      "kind": "constructor",
-      "signature": "RuntimeConfiguration : void (const std::int32_t, const char **) [[deprecated]]"
     },
     {
       "name": "~InstanceIdentifier",
@@ -514,10 +754,52 @@
       "signature": "~InstanceIdentifier : void () noexcept"
     },
     {
-      "name": "Create",
-      "qualified_name": "score::mw::com::InstanceSpecifier::Create",
-      "kind": "template_function",
-      "signature": "static Create : score::Result<InstanceSpecifier> (T &&) noexcept [[deprecated]]"
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "free_operator",
+      "signature": "operator!= : bool (const InstanceSpecifier &, const InstanceSpecifier &) noexcept"
+    },
+    {
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "free_operator",
+      "signature": "operator!= : bool (const InstanceSpecifier &, const std::string_view &) noexcept"
+    },
+    {
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "free_operator",
+      "signature": "operator!= : bool (const std::string_view &, const InstanceSpecifier &) noexcept"
+    },
+    {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "free_operator",
+      "signature": "operator< : bool (const InstanceSpecifier &, const InstanceSpecifier &) noexcept"
+    },
+    {
+      "name": "operator<<",
+      "qualified_name": "score::mw::com::operator<<",
+      "kind": "free_operator",
+      "signature": "operator<< : ::score::mw::log::LogStream &(::score::mw::log::LogStream &, const InstanceSpecifier &)"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "free_operator",
+      "signature": "operator== : bool (const InstanceSpecifier &, const InstanceSpecifier &) noexcept"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "free_operator",
+      "signature": "operator== : bool (const InstanceSpecifier &, const std::string_view &) noexcept"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "free_operator",
+      "signature": "operator== : bool (const std::string_view &, const InstanceSpecifier &) noexcept"
     },
     {
       "name": "~FindServiceHandle",
@@ -578,6 +860,36 @@
       "qualified_name": "score::mw::com::HandleType::~HandleType",
       "kind": "destructor",
       "signature": "~HandleType : void () noexcept"
+    },
+    {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "friend",
+      "signature": "operator< : bool (const HandleType &, const HandleType &)"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "friend",
+      "signature": "operator== : bool (const HandleType &, const HandleType &)"
+    },
+    {
+      "name": "kNotSubscribed",
+      "qualified_name": "score::mw::com::SubscriptionState::kNotSubscribed",
+      "kind": "enum_value",
+      "signature": "kNotSubscribed"
+    },
+    {
+      "name": "kSubscribed",
+      "qualified_name": "score::mw::com::SubscriptionState::kSubscribed",
+      "kind": "enum_value",
+      "signature": "kSubscribed"
+    },
+    {
+      "name": "kSubscriptionPending",
+      "qualified_name": "score::mw::com::SubscriptionState::kSubscriptionPending",
+      "kind": "enum_value",
+      "signature": "kSubscriptionPending"
     },
     {
       "name": "SamplePtr",
@@ -658,12 +970,6 @@
       "signature": "operator-> : pointer () const noexcept"
     },
     {
-      "name": "operator<",
-      "qualified_name": "score::mw::com::SamplePtr::operator<",
-      "kind": "method",
-      "signature": "operator< : bool (const SamplePtr<SampleType> &) const noexcept"
-    },
-    {
       "name": "operator=",
       "qualified_name": "score::mw::com::SamplePtr::operator=",
       "kind": "method",
@@ -676,16 +982,46 @@
       "signature": "operator= : SamplePtr<SampleType> &(std::nullptr_t) noexcept"
     },
     {
-      "name": "operator>",
-      "qualified_name": "score::mw::com::SamplePtr::operator>",
-      "kind": "method",
-      "signature": "operator> : bool (const SamplePtr<SampleType> &) const noexcept"
-    },
-    {
       "name": "~SamplePtr<SampleType>",
       "qualified_name": "score::mw::com::SamplePtr::~SamplePtr<SampleType>",
       "kind": "destructor",
       "signature": "~SamplePtr<SampleType> : void () noexcept"
+    },
+    {
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "template_free_operator",
+      "signature": "operator!= : bool (std::nullptr_t, const SamplePtr<SampleType> &) noexcept"
+    },
+    {
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "template_free_operator",
+      "signature": "operator!= : bool (const SamplePtr<SampleType> &, std::nullptr_t) noexcept"
+    },
+    {
+      "name": "operator<",
+      "qualified_name": "score::mw::com::operator<",
+      "kind": "friend",
+      "signature": "operator< : bool (const SamplePtr<SampleType> &, const SamplePtr<SampleType> &) noexcept"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "template_free_operator",
+      "signature": "operator== : bool (std::nullptr_t, const SamplePtr<SampleType> &) noexcept"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "template_free_operator",
+      "signature": "operator== : bool (const SamplePtr<SampleType> &, std::nullptr_t) noexcept"
+    },
+    {
+      "name": "operator>",
+      "qualified_name": "score::mw::com::operator>",
+      "kind": "friend",
+      "signature": "operator> : bool (const SamplePtr<SampleType> &, const SamplePtr<SampleType> &) noexcept"
     },
     {
       "name": "SampleAllocateePtr",
@@ -772,6 +1108,18 @@
       "signature": "~SampleAllocateePtr<SampleType> : void () noexcept"
     },
     {
+      "name": "operator!=",
+      "qualified_name": "score::mw::com::operator!=",
+      "kind": "template_free_operator",
+      "signature": "operator!= : bool (const SampleAllocateePtr<T1> &, const SampleAllocateePtr<T2> &) noexcept"
+    },
+    {
+      "name": "operator==",
+      "qualified_name": "score::mw::com::operator==",
+      "kind": "template_free_operator",
+      "signature": "operator== : bool (const SampleAllocateePtr<T1> &, const SampleAllocateePtr<T2> &) noexcept"
+    },
+    {
       "name": "GenericProxy",
       "qualified_name": "score::mw::com::GenericProxy::GenericProxy",
       "kind": "constructor",
@@ -787,7 +1135,7 @@
       "name": "operator=",
       "qualified_name": "score::mw::com::GenericProxy::operator=",
       "kind": "method",
-      "signature": "operator= : GenericProxy &(GenericProxy &&) noexcept"
+      "signature": "operator= : GenericProxy &(GenericProxy &&) & noexcept"
     },
     {
       "name": "~GenericProxy",
@@ -916,22 +1264,10 @@
       "signature": "InjectMock : void (ISkeletonBase &)"
     },
     {
-      "name": "OfferService",
-      "qualified_name": "score::mw::com::GenericSkeleton::OfferService",
-      "kind": "method",
-      "signature": "OfferService : Result<void> () [[nodiscard]]"
-    },
-    {
       "name": "SkeletonBase",
       "qualified_name": "score::mw::com::GenericSkeleton::SkeletonBase",
       "kind": "constructor",
       "signature": "SkeletonBase : void (std::unique_ptr<SkeletonBinding>, InstanceIdentifier)"
-    },
-    {
-      "name": "StopOfferService",
-      "qualified_name": "score::mw::com::GenericSkeleton::StopOfferService",
-      "kind": "method",
-      "signature": "StopOfferService : void ()"
     },
     {
       "name": "~SkeletonBase",

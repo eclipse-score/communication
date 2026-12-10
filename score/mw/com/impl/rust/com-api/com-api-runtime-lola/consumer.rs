@@ -1,15 +1,15 @@
-/********************************************************************************
- * Copyright (c) 2025 Contributors to the Eclipse Foundation
+/*******************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information regarding copyright ownership.
  *
  * This program and the accompanying materials are made available under the
  * terms of the Apache License Version 2.0 which is available at
- * https://www.apache.org/licenses/LICENSE-2.0
+ * <https://www.apache.org/licenses/LICENSE-2.0>
  *
  * SPDX-License-Identifier: Apache-2.0
- ********************************************************************************/
+ *******************************************************************************/
 
 //! This file implements the consumer side of the COM API for LoLa runtime.
 //! It provides the necessary structures and traits to create consumers
@@ -29,8 +29,8 @@
 //TODO: revist this once com-api is stable - Ticket-234827
 #![allow(clippy::needless_lifetimes)]
 
-use crate::Debug;
 use core::clone::Clone;
+use core::fmt::Debug;
 use core::future::Future;
 use core::marker::PhantomData;
 use core::mem::ManuallyDrop;
@@ -947,7 +947,12 @@ where
 
         // SAFETY: dyn_callback has the signature FnMut(HandleContainer, NativeFindServiceHandle)
         // which matches the find-service callback contract required by FindServiceCallable.
-        let callable = unsafe { FindServiceCallable::new(std::mem::transmute(dyn_callback)) };
+        let callable = unsafe {
+            FindServiceCallable::new(std::mem::transmute::<
+                Box<dyn FnMut(HandleContainer, NativeFindServiceHandle) + Send + 'static>,
+                FatPtr,
+            >(dyn_callback))
+        };
 
         let bridge = self.bridge.clone();
         let find_service_result = instance_specifier_lola.and_then(|spec| {
@@ -1161,7 +1166,7 @@ pub fn create_sample_callback<'a, T: CommData + Debug, B: FFIBridge>(
                 inner: LolaBinding {
                     data: ManuallyDrop::new(sample_ptr),
                     bridge: bridge.clone(),
-                    type_ops: type_ops.clone(),
+                    type_ops: *type_ops,
                 },
             };
 

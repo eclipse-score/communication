@@ -215,12 +215,32 @@ cc_library(
 )
 
 cc_unit_test(
+    name = "shared_memory_object_creator_test",
+    srcs = [
+        "shared_memory_object_creator_test.cpp",
+    ],
+    deps = [
+        ":shared_memory_object_creator",
+    ],
+)
+
+cc_unit_test(
     name = "command_line_parser_test",
     srcs = [
         "command_line_parser_test.cpp",
     ],
     deps = [
         ":command_line_parser",
+    ],
+)
+
+cc_unit_test(
+    name = "stop_token_sig_term_handler_test",
+    srcs = [
+        "stop_token_sig_term_handler_test.cpp",
+    ],
+    deps = [
+        ":stop_token_sig_term_handler",
     ],
 )
 

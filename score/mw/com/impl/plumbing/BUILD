@@ -12,7 +12,20 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY", "if_e2e_enabled", "if_someip_enabled")
+
+unit(
+    name = "mw_com_binding_factories",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/plumbing/dependability:unit_design",
+    ],
+    visibility = ["//score/mw/com/dependability:__pkg__"],
+    implementation = [],
+)
 
 cc_library(
     name = "plumbing",
@@ -79,8 +92,7 @@ cc_library(
     hdrs = ["skeleton_method_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     deps = [
         ":i_skeleton_method_binding_factory",
@@ -115,7 +127,7 @@ cc_unit_test(
     deps = [
         ":skeleton_method_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
@@ -136,9 +148,54 @@ cc_library(
     deps = [
         "//score/mw/com/impl:instance_identifier",
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
         "//score/mw/com/impl/configuration",
         "@score_baselibs//score/concurrency:executor",
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
+)
+
+cc_library(
+    name = "generic_proxy_event_binding_factory_mock",
+    testonly = True,
+    srcs = ["generic_proxy_event_binding_factory_mock.cpp"],
+    hdrs = ["generic_proxy_event_binding_factory_mock.h"],
+    visibility = [
+        "//score/mw/com/impl:__subpackages__",
+    ],
+    deps = [
+        ":i_generic_proxy_event_binding_factory",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_library(
+    name = "generic_proxy_event_binding_factory",
+    srcs = ["generic_proxy_event_binding_factory.cpp"],
+    hdrs = ["generic_proxy_event_binding_factory.h"],
+    implementation_deps = [":proxy_event_binding_factory_impl"],
+    tags = ["FFI"],
+    deps = [
+        ":i_generic_proxy_event_binding_factory",
+        "//score/mw/com/impl:generic_proxy_event_binding",
+        "//score/mw/com/impl:handle_type",
+        "//score/mw/com/impl:proxy_binding",
+        "//score/mw/com/impl:service_element_type",
+    ],
+)
+
+cc_library(
+    name = "i_generic_proxy_event_binding_factory",
+    srcs = ["i_generic_proxy_event_binding_factory.cpp"],
+    hdrs = ["i_generic_proxy_event_binding_factory.h"],
+    tags = ["FFI"],
+    visibility = [
+        "//score/mw/com/impl/plumbing:__subpackages__",
+    ],
+    deps = [
+        "//score/mw/com/impl:generic_proxy_event_binding",
+        "//score/mw/com/impl:handle_type",
+        "//score/mw/com/impl:proxy_binding",
+        "//score/mw/com/impl:service_element_type",
+        "@score_baselibs//score/result",
     ],
 )
 
@@ -167,9 +224,11 @@ cc_library(
         "//score/mw/com/impl/plumbing:__subpackages__",
     ],
     deps = [
-        "//score/mw/com/impl:instance_identifier",
-        "//score/mw/com/impl:proxy_base",
-        "@score_baselibs//score/language/futurecpp",
+        "//score/mw/com/impl:handle_type",
+        "//score/mw/com/impl:proxy_binding",
+        "//score/mw/com/impl:proxy_event_binding",
+        "@score_baselibs//score/memory:data_type_size_info",
+        "@score_baselibs//score/result",
     ],
 )
 
@@ -257,8 +316,7 @@ cc_library(
     hdrs = ["proxy_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     visibility = [
         "//score/mw/com/impl/plumbing:__subpackages__",
@@ -294,23 +352,44 @@ cc_library(
 )
 
 cc_library(
+    name = "someip_proxy_element_building_blocks",
+    srcs = ["someip_proxy_element_building_blocks.cpp"],
+    hdrs = ["someip_proxy_element_building_blocks.h"],
+    implementation_deps = [
+        "@score_baselibs//score/language/futurecpp",
+    ],
+    tags = ["FFI"],
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
+    visibility = [
+        "//score/mw/com/impl/plumbing:__subpackages__",
+    ],
+    deps = [
+        "//score/mw/com/impl:handle_type",
+        "//score/mw/com/impl:service_element_type",
+        "//score/mw/com/impl/bindings/someip:element_fq_id",
+        "//score/mw/com/impl/configuration",
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
     name = "proxy_event_binding_factory_impl",
     srcs = ["proxy_event_binding_factory_impl.cpp"],
     hdrs = ["proxy_event_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     visibility = [
         "//score/mw/com/impl/plumbing:__subpackages__",
     ],
     deps = [
         ":binding_factory_error",
+        ":i_generic_proxy_event_binding_factory",
         ":i_proxy_event_binding_factory",
         ":lola_proxy_element_building_blocks",
         "@score_baselibs//score/language/futurecpp",
-    ],
+    ] + if_someip_enabled([":someip_proxy_element_building_blocks"]),
 )
 
 cc_library(
@@ -319,8 +398,7 @@ cc_library(
     hdrs = ["proxy_field_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     deps = [
         ":i_proxy_field_binding_factory",
@@ -339,8 +417,7 @@ cc_library(
     hdrs = ["proxy_method_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     visibility = [
         "//score/mw/com/impl/plumbing:__subpackages__",
@@ -361,9 +438,8 @@ cc_library(
         "//score/mw/com/impl/bindings/lola",
         "//score/mw/com/impl/bindings/lola:partial_restart_path_builder",
         "//score/mw/com/impl/bindings/lola:shm_path_builder",
-        "//score/mw/com/impl/bindings/someip",
         "@score_baselibs//score/mw/log",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     deps = [
         ":i_skeleton_binding_factory",
@@ -377,13 +453,13 @@ cc_library(
     hdrs = ["skeleton_service_element_binding_factory_impl.h"],
     tags = ["FFI"],
     deps = [
+        "//score/mw/com/flags:someip_feature",
         "//score/mw/com/impl:field_tags_store",
         "//score/mw/com/impl:skeleton_base",
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
         "//score/mw/com/impl/configuration",
         "@score_baselibs//score/language/futurecpp",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
 )
 
 cc_library(
@@ -392,8 +468,7 @@ cc_library(
     hdrs = ["skeleton_event_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     deps = [
         ":i_skeleton_event_binding_factory",
@@ -408,8 +483,7 @@ cc_library(
     hdrs = ["skeleton_field_binding_factory_impl.h"],
     implementation_deps = [
         "//score/mw/com/impl/bindings/lola",
-        "//score/mw/com/impl/bindings/someip",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
     tags = ["FFI"],
     deps = [
         ":i_skeleton_field_binding_factory",
@@ -437,11 +511,15 @@ cc_library(
     name = "proxy_event_binding_factory",
     srcs = ["proxy_event_binding_factory.cpp"],
     hdrs = ["proxy_event_binding_factory.h"],
+    implementation_deps = [":proxy_event_binding_factory_impl"],
     tags = ["FFI"],
     deps = [
-        "proxy_event_binding_factory_impl",
         ":i_proxy_event_binding_factory",
-        "@score_baselibs//score/language/futurecpp",
+        "//score/mw/com/impl:handle_type",
+        "//score/mw/com/impl:proxy_binding",
+        "//score/mw/com/impl:service_element_type",
+        "@score_baselibs//score/memory:data_type_size_info",
+        "@score_baselibs//score/result",
     ],
 )
 
@@ -635,11 +713,10 @@ cc_library(
     deps = [
         "//score/mw/com/impl:runtime_interfaces",
         "//score/mw/com/impl/bindings/lola:runtime",
-        "//score/mw/com/impl/bindings/someip:runtime",
         "//score/mw/com/impl/configuration",
         "//score/mw/com/impl/tracing/configuration:tracing_filter_config",
         "@score_baselibs//score/language/futurecpp",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip:runtime"]),
 )
 
 cc_library(
@@ -653,6 +730,7 @@ cc_library(
         "//score/mw/com/impl:__subpackages__",
     ],
     deps = [
+        ":generic_proxy_event_binding_factory",
         ":proxy_event_binding_factory",
         ":sample_allocatee_ptr",
         ":skeleton_event_binding_factory",
@@ -695,11 +773,11 @@ cc_library(
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
+        "//score/mw/com/flags:someip_feature",
         "//score/mw/com/impl:sample_allocatee_tracker",
         "//score/mw/com/impl/bindings/lola:event",
         "//score/mw/com/impl/bindings/mock_binding:sample_allocatee_ptr",
-        "//score/mw/com/impl/bindings/someip:sample_allocatee_ptr",
-    ],
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip:sample_allocatee_ptr"]),
 )
 
 cc_library(
@@ -714,12 +792,13 @@ cc_library(
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":sample_allocatee_ptr",
+        "//score/mw/com/flags:e2e_feature",
         "//score/mw/com/impl:sample_reference_tracker",
         "//score/mw/com/impl/bindings/lola:event",
         "//score/mw/com/impl/bindings/mock_binding:sample_allocatee_ptr",
         "//score/mw/com/impl/bindings/mock_binding:sample_ptr",
         "@score_baselibs//score/language/futurecpp",
-    ],
+    ] + if_e2e_enabled(["//score/mw/com/impl/e2e:e2e_result"]),
 )
 
 cc_unit_test(
@@ -732,11 +811,13 @@ cc_unit_test(
         "-aborts_upon_exception",
     ],
     deps = [
+        ":binding_factory_error",
         ":proxy_method_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
+        "//score/mw/com/impl/util:type_erased_storage",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
     ],
 )
@@ -747,11 +828,14 @@ cc_unit_test(
         "proxy_event_field_binding_factory_test.cpp",
     ],
     deps = [
+        ":proxy_event_binding_factory",
+        ":proxy_field_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
-    ],
+        "//score/mw/com/impl/util:type_erased_storage",
+    ] + if_someip_enabled(["//score/mw/com/impl/bindings/someip"]),
 )
 
 cc_unit_test(
@@ -760,6 +844,7 @@ cc_unit_test(
         "proxy_event_binding_factory_test.cpp",
     ],
     deps = [
+        ":generic_proxy_event_binding_factory",
         ":proxy_event_binding_factory",
     ],
 )
@@ -783,7 +868,7 @@ cc_unit_test(
         ":skeleton_event_binding_factory",
         ":skeleton_field_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
     ],
@@ -797,7 +882,7 @@ cc_unit_test(
     deps = [
         ":skeleton_event_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
     ],
@@ -811,7 +896,7 @@ cc_unit_test(
     deps = [
         ":skeleton_field_binding_factory",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration/test:configuration_store",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
     ],
@@ -861,7 +946,7 @@ cc_unit_test(
         "//score/mw/com/impl/bindings/lola:runtime_mock",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",
         "//score/mw/com/impl/bindings/lola/test_doubles",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
         "//score/mw/com/impl/test:runtime_mock_guard",
         "@score_baselibs//score/mw/log",

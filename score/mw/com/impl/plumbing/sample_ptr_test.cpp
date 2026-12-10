@@ -99,6 +99,14 @@ TYPED_TEST(SamplePtrGenericTypeTest, CanBeDefaultConstructed)
     ::testing::Test::RecordProperty("DerivationTechnique", "Analysis of requirements");
 
     SamplePtr<TypeParam> unit{};
+
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+    const auto e2e_result = unit.GetE2EResult();
+    EXPECT_EQ(e2e_result.data_integrity, e2e::DataIntegrityStatus::kDisabled);
+    EXPECT_EQ(e2e_result.sequence, e2e::SequenceStatus::kDisabled);
+    EXPECT_EQ(e2e_result.historical_health, e2e::HistoricalHealthStatus::kDisabled);
+    EXPECT_EQ(e2e_result.summary, e2e::Summary::kDisabled);
+#endif
 }
 
 TYPED_TEST(SamplePtrGenericTypeTest, CanBeNullptrConstructed)
@@ -379,6 +387,24 @@ TYPED_TEST(SamplePtrGenericTypeTest, MovingSamplePtrWillMoveSampleReferenceGuard
     // Then the nubmer of available samples will not change.
     EXPECT_EQ(tracker.GetNumAvailableSamples(), max_num_samples - 1);
 }
+
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+TEST(SamplePtr, RawCheckOutcomeProvidedAtConstructionIsCarriedThroughRebindToTypedSamplePtr)
+{
+    // Given a type-erased SamplePtr constructed with the outcome of the binding's E2E check
+    const e2e::RawCheckOutcome binding_outcome{e2e::DataIntegrityStatus::kError, e2e::SequenceStatus::kErrorRepeated};
+    SamplePtr<void> type_erased{
+        mock_binding::MakeSamplePtr(new TestSampleType{42U}), SampleReferenceGuard{}, binding_outcome};
+
+    // When rebinding it to a typed SamplePtr
+    SamplePtr<TestSampleType> typed{std::move(type_erased)};
+
+    // Then the typed SamplePtr carries the same E2E result
+    EXPECT_EQ(typed.GetE2EResult().data_integrity, e2e::DataIntegrityStatus::kError);
+    EXPECT_EQ(typed.GetE2EResult().sequence, e2e::SequenceStatus::kErrorRepeated);
+    EXPECT_EQ(typed.GetE2EResult().summary, e2e::Summary::kDisabled);
+}
+#endif
 
 TEST_F(LolaForwardingSamplePtrTest, GreaterThanReturnsTrueWhenForwardedLolaSampleIsNewer)
 {

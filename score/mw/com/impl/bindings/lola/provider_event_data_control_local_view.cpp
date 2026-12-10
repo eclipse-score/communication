@@ -33,7 +33,8 @@ constexpr auto MAX_ALLOCATE_RETRIES = 100U;
 template <template <class> class AtomicIndirectorType>
 ProviderEventDataControlLocalView<AtomicIndirectorType>::ProviderEventDataControlLocalView(
     EventDataControl& event_data_control)
-    : state_slots_{event_data_control.state_slots_.begin(), event_data_control.state_slots_.size()}
+    : state_slots_{event_data_control.state_slots_.begin(), event_data_control.state_slots_.size()},
+      last_offer_timestamp_{event_data_control.last_offer_timestamp_}
 {
 }
 
@@ -56,13 +57,11 @@ auto ProviderEventDataControlLocalView<AtomicIndirectorType>::AllocateNextSlot()
             continue;
         }
 
-        if (TryAllocateSlot(oldest_unused_slot_info_result.value()).has_value())
+        if (TryAllocateSlot(*oldest_unused_slot_info_result).has_value())
         {
-            LogPerformanceMetrics(retry_counter);
-            return oldest_unused_slot_info_result.value().slot_index;
+            return oldest_unused_slot_info_result->slot_index;
         }
     }
-    LogPerformanceMetrics(retry_counter);
     return {};
 }
 
@@ -105,7 +104,7 @@ template <template <class> class AtomicIndirectorType>
 void ProviderEventDataControlLocalView<AtomicIndirectorType>::SetSlotValue(const SlotInfo slot_info) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(static_cast<std::size_t>(slot_info.slot_index) < state_slots_.size());
-    state_slots_[slot_info.slot_index].store(slot_info.slot_value, std::memory_order_release);
+    state_slots_[static_cast<std::size_t>(slot_info.slot_index)].store(slot_info.slot_value, std::memory_order_release);
 }
 
 template <template <class> class AtomicIndirectorType>
@@ -149,7 +148,10 @@ auto ProviderEventDataControlLocalView<AtomicIndirectorType>::TryAllocateSlot(co
 
     auto old_slot_value = slot_info.slot_value;
     const auto was_slot_allocated = AtomicIndirectorType<EventSlotStatus::value_type>::compare_exchange_strong(
-        state_slots_[slot_info.slot_index], old_slot_value, in_writing_value, std::memory_order_acq_rel);
+        state_slots_[static_cast<std::size_t>(slot_info.slot_index)],
+        old_slot_value,
+        in_writing_value,
+        std::memory_order_acq_rel);
     if (!was_slot_allocated)
     {
         return {};
@@ -200,39 +202,6 @@ auto ProviderEventDataControlLocalView<AtomicIndirectorType>::RemoveAllocationsF
             }
         }
     }
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ProviderEventDataControlLocalView<AtomicIndirectorType>::DumpPerformanceCounters() -> void
-{
-    std::cout << "EventDataControl performance breakdown\n"
-              << "======================================\n"
-              << "\nnum_alloc_misses:  " << num_alloc_misses << "\nnum_alloc_retries: "
-              << num_alloc_retries
-              // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-              // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-              // operator follows the idiomatic way that both features in conjunction were designed in the C++
-              // standard. coverity[autosar_cpp14_m8_4_4_violation : FALSE]
-              << std::endl;
-}
-
-template <template <class> class AtomicIndirectorType>
-void ProviderEventDataControlLocalView<AtomicIndirectorType>::LogPerformanceMetrics(
-    std::uint64_t retry_counter) noexcept
-{
-    score::cpp::ignore = num_alloc_retries.fetch_add(retry_counter);
-
-    if ((retry_counter >= 100U))
-    {
-        ++num_alloc_misses;
-    }
-}
-
-template <template <class> class AtomicIndirectorType>
-auto ProviderEventDataControlLocalView<AtomicIndirectorType>::ResetPerformanceCounters() -> void
-{
-    num_alloc_misses.store(0U);
-    num_alloc_retries.store(0U);
 }
 
 template class ProviderEventDataControlLocalView<concurrency::AtomicIndirectorReal>;

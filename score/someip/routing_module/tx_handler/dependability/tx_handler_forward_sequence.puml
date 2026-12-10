@@ -1,0 +1,53 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml tx_handler_forward_sequence
+
+participant GenericProxyEvent
+participant RoutingBridge
+participant TxHandler
+participant SomeipMessageHeaderWriter
+participant UdpTransport
+
+note over GenericProxyEvent, TxHandler : LoLa thread: the receive handler marks the event pending
+TxHandler -> UdpTransport : someip_transport_wakeup()
+
+== Data-path thread ==
+RoutingBridge -> TxHandler : ProcessPendingSamples()
+activate TxHandler
+note right of TxHandler : releases unreferenced samples and retired proxies, creates the proxies of discovered providers
+loop each pending event
+    TxHandler -> GenericProxyEvent : GetNewSamples(receiver, free sample count)
+    loop each new sample
+        alt payload size exceeds kMaxPayloadSize
+            note right of TxHandler : drop, log error
+        else valid sample
+            TxHandler -> SomeipMessageHeaderWriter : Write(header, header buffer)
+            loop each remote subscriber
+                TxHandler -> UdpTransport : someip_transport_send_datagram(socket_handle, subscriber, header, payload, size, sample)
+                UdpTransport --> TxHandler : 0 or errno
+            end
+            opt field event
+                note right of TxHandler : caches the sample and releases the previous value
+            end
+        end
+    end
+end
+deactivate TxHandler
+
+== Any thread ==
+UdpTransport -> RoutingBridge : someip_routing_release_payload(sample)
+RoutingBridge -> TxHandler : OnPayloadReleased(sample)
+note right of TxHandler : marks the send context free and wakes the data-path thread
+
+@enduml

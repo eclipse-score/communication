@@ -21,6 +21,7 @@
 namespace score::memory::shared
 {
 
+// Deviation of MISRA RULE-6-7-2: codeql::misra_deviation_next_line(mock-injection-static-pointer)
 ISealedShm* SealedShm::mock_{nullptr};
 
 // Suppress "AUTOSAR C++14 A16-0-1" rule findings. This rule stated: "The pre-processor shall only be used for
@@ -60,7 +61,7 @@ auto SealedShm::OpenAnonymous(const mode_t mode) noexcept -> score::cpp::expecte
 #endif
 }
 
-auto SealedShm::Seal(int fd, std::uint64_t size) noexcept -> score::cpp::expected_blank<score::os::Error>
+auto SealedShm::Seal(std::int32_t fd, std::uint64_t size) noexcept -> score::cpp::expected_blank<score::os::Error>
 {
 // coverity[autosar_cpp14_a16_0_1_violation] Need to limit this functionality to QNX only
 #if defined __QNX__

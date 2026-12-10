@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/configuration/config_parser.h"
 
+#include "score/json/json_literals.h"
+
 #include "score/mw/com/impl/configuration/service_identifier_type.h"
 
 #include <score/assert_support.hpp>
@@ -32,7 +34,7 @@ namespace score::mw::com::impl
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
 
 class ConfigParserFixture : public ::testing::Test
 {

@@ -12,7 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/impl/generic_proxy_event.h"
 
-#include "score/mw/com/impl/plumbing/proxy_event_binding_factory.h"
+#include "score/mw/com/impl/plumbing/generic_proxy_event_binding_factory.h"
 
 #include <score/assert.hpp>
 
@@ -29,6 +29,7 @@ GenericProxyEvent::GenericProxyEvent(ProxyBase& parent, const std::string_view e
                              return Result<std::unique_ptr<ProxyEventBinding>>{std::move(binding)};
                          })}
 {
+    ProxyBaseView{parent}.RegisterEvent(event_name, GetReferenceToMoveable());
 }
 
 GenericProxyEvent::GenericProxyEvent(const std::string_view event_name,

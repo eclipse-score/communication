@@ -49,91 +49,72 @@ bool IsNonRecoverableError(const score::result::Error error)
     return !(analysis::tracing::IsErrorRecoverable(static_cast<ErrorCode>(*error)));
 }
 
-const std::unordered_map<ProxyEventTracePointType, analysis::tracing::TracePointType>
-    // Suppress "AUTOSAR C++14 A3-3-2" rule finding. This rule states: "Static and thread-local objects shall be
-    // constant-initialized.".
-    // std::unordered_map doesn't have a constexpr constructor.
-    // coverity[autosar_cpp14_a3_3_2_violation]
-    kProxyEventTracePointToTracingTracePointMap{
-        {ProxyEventTracePointType::SUBSCRIBE, analysis::tracing::TracePointType::kProxyEventSub},
-        {ProxyEventTracePointType::UNSUBSCRIBE, analysis::tracing::TracePointType::kProxyEventUnsub},
-        {ProxyEventTracePointType::SUBSCRIBE_STATE_CHANGE,
-         analysis::tracing::TracePointType::kProxyEventSubstateChange},
-        {ProxyEventTracePointType::SET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
-         analysis::tracing::TracePointType::kProxyEventSetChghdl},
-        {ProxyEventTracePointType::UNSET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
-         analysis::tracing::TracePointType::kProxyEventUnsetChghdl},
-        {ProxyEventTracePointType::SUBSCRIPTION_STATE_CHANGE_HANDLER_CALLBACK,
-         analysis::tracing::TracePointType::kProxyEventChghdl},
-        {ProxyEventTracePointType::SET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyEventSetRechdl},
-        {ProxyEventTracePointType::UNSET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyEventUnsetRechdl},
-        {ProxyEventTracePointType::RECEIVE_HANDLER_CALLBACK, analysis::tracing::TracePointType::kProxyEventRechdl},
-        {ProxyEventTracePointType::GET_NEW_SAMPLES, analysis::tracing::TracePointType::kProxyEventGetSamples},
-        {ProxyEventTracePointType::GET_NEW_SAMPLES_CALLBACK, analysis::tracing::TracePointType::kProxyEventSampleCb},
-    };
-
-const std::unordered_map<ProxyFieldTracePointType, analysis::tracing::TracePointType>
-    // Suppress "AUTOSAR C++14 A3-3-2" rule finding. This rule states: "Static and thread-local objects shall be
-    // constant-initialized.".
-    // std::unordered_map doesn't have a constexpr constructor.
-    // coverity[autosar_cpp14_a3_3_2_violation]
-    kProxyFieldTracePointToTracingTracePointMap{
-        {ProxyFieldTracePointType::SUBSCRIBE, analysis::tracing::TracePointType::kProxyFieldSub},
-        {ProxyFieldTracePointType::UNSUBSCRIBE, analysis::tracing::TracePointType::kProxyFieldUnsub},
-        {ProxyFieldTracePointType::SUBSCRIBE_STATE_CHANGE,
-         analysis::tracing::TracePointType::kProxyFieldSubstateChange},
-        {ProxyFieldTracePointType::SET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
-         analysis::tracing::TracePointType::kProxyFieldSetChghdl},
-        {ProxyFieldTracePointType::UNSET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
-         analysis::tracing::TracePointType::kProxyFieldUnsetChghdl},
-        {ProxyFieldTracePointType::SUBSCRIPTION_STATE_CHANGE_HANDLER_CALLBACK,
-         analysis::tracing::TracePointType::kProxyFieldChghdl},
-        {ProxyFieldTracePointType::SET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyFieldSetRechdl},
-        {ProxyFieldTracePointType::UNSET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyFieldUnsetRechdl},
-        {ProxyFieldTracePointType::RECEIVE_HANDLER_CALLBACK, analysis::tracing::TracePointType::kProxyFieldRechdl},
-        {ProxyFieldTracePointType::GET_NEW_SAMPLES, analysis::tracing::TracePointType::kProxyFieldGetSamples},
-        {ProxyFieldTracePointType::GET_NEW_SAMPLES_CALLBACK, analysis::tracing::TracePointType::kProxyFieldSampleCb},
-        {ProxyFieldTracePointType::GET, analysis::tracing::TracePointType::kProxyFieldGet},
-        {ProxyFieldTracePointType::GET_RESULT, analysis::tracing::TracePointType::kProxyFieldGetResult},
-        {ProxyFieldTracePointType::SET, analysis::tracing::TracePointType::kProxyFieldSet},
-        {ProxyFieldTracePointType::SET_RESULT, analysis::tracing::TracePointType::kProxyFieldSetResult},
-    };
-
-const std::unordered_map<SkeletonEventTracePointType, analysis::tracing::TracePointType>
-    // Suppress "AUTOSAR C++14 A3-3-2" rule finding. This rule states: "Static and thread-local objects shall be
-    // constant-initialized.".
-    // std::unordered_map doesn't have a constexpr constructor.
-    // coverity[autosar_cpp14_a3_3_2_violation]
-    kSkeletonEventTracePointToTracingTracePointMap{
-        {SkeletonEventTracePointType::SEND, analysis::tracing::TracePointType::kSkelEventSnd},
-        {SkeletonEventTracePointType::SEND_WITH_ALLOCATE, analysis::tracing::TracePointType::kSkelEventSndA},
-    };
-
-const std::unordered_map<SkeletonFieldTracePointType, analysis::tracing::TracePointType>
-    // Suppress "AUTOSAR C++14 A3-3-2" rule finding. This rule states: "Static and thread-local objects shall be
-    // constant-initialized.".
-    // std::unordered_map doesn't have a constexpr constructor.
-    // coverity[autosar_cpp14_a3_3_2_violation]
-    kSkeletonFieldTracePointToTracingTracePointMap{
-        {SkeletonFieldTracePointType::UPDATE, analysis::tracing::TracePointType::kSkelFieldUpd},
-        {SkeletonFieldTracePointType::UPDATE_WITH_ALLOCATE, analysis::tracing::TracePointType::kSkelFieldUpdA},
-        {SkeletonFieldTracePointType::GET_CALL, analysis::tracing::TracePointType::kSkelFieldGetCall},
-        {SkeletonFieldTracePointType::GET_CALL_RESULT, analysis::tracing::TracePointType::kSkelFieldGetCallResult},
-        {SkeletonFieldTracePointType::SET_CALL, analysis::tracing::TracePointType::kSkelFieldSetCall},
-        {SkeletonFieldTracePointType::SET_CALL_RESULT, analysis::tracing::TracePointType::kSkelFieldSetCallResult},
-    };
-
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 analysis::tracing::TracePointType InternalToExternalTracePointType(
     const TracingRuntime::TracePointType& internal_trace_point_type)
 {
+    // unordered_maps are static to not have to construct them on every call
+    static const std::unordered_map<ProxyEventTracePointType, analysis::tracing::TracePointType>
+        kProxyEventTracePointToTracingTracePointMap{
+            {ProxyEventTracePointType::SUBSCRIBE, analysis::tracing::TracePointType::kProxyEventSub},
+            {ProxyEventTracePointType::UNSUBSCRIBE, analysis::tracing::TracePointType::kProxyEventUnsub},
+            {ProxyEventTracePointType::SUBSCRIBE_STATE_CHANGE,
+             analysis::tracing::TracePointType::kProxyEventSubstateChange},
+            {ProxyEventTracePointType::SET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
+             analysis::tracing::TracePointType::kProxyEventSetChghdl},
+            {ProxyEventTracePointType::UNSET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
+             analysis::tracing::TracePointType::kProxyEventUnsetChghdl},
+            {ProxyEventTracePointType::SUBSCRIPTION_STATE_CHANGE_HANDLER_CALLBACK,
+             analysis::tracing::TracePointType::kProxyEventChghdl},
+            {ProxyEventTracePointType::SET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyEventSetRechdl},
+            {ProxyEventTracePointType::UNSET_RECEIVE_HANDLER,
+             analysis::tracing::TracePointType::kProxyEventUnsetRechdl},
+            {ProxyEventTracePointType::RECEIVE_HANDLER_CALLBACK, analysis::tracing::TracePointType::kProxyEventRechdl},
+            {ProxyEventTracePointType::GET_NEW_SAMPLES, analysis::tracing::TracePointType::kProxyEventGetSamples},
+            {ProxyEventTracePointType::GET_NEW_SAMPLES_CALLBACK,
+             analysis::tracing::TracePointType::kProxyEventSampleCb},
+        };
+
+    static const std::unordered_map<ProxyFieldTracePointType, analysis::tracing::TracePointType>
+        kProxyFieldTracePointToTracingTracePointMap{
+            {ProxyFieldTracePointType::SUBSCRIBE, analysis::tracing::TracePointType::kProxyFieldSub},
+            {ProxyFieldTracePointType::UNSUBSCRIBE, analysis::tracing::TracePointType::kProxyFieldUnsub},
+            {ProxyFieldTracePointType::SUBSCRIBE_STATE_CHANGE,
+             analysis::tracing::TracePointType::kProxyFieldSubstateChange},
+            {ProxyFieldTracePointType::SET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
+             analysis::tracing::TracePointType::kProxyFieldSetChghdl},
+            {ProxyFieldTracePointType::UNSET_SUBSCRIPTION_STATE_CHANGE_HANDLER,
+             analysis::tracing::TracePointType::kProxyFieldUnsetChghdl},
+            {ProxyFieldTracePointType::SUBSCRIPTION_STATE_CHANGE_HANDLER_CALLBACK,
+             analysis::tracing::TracePointType::kProxyFieldChghdl},
+            {ProxyFieldTracePointType::SET_RECEIVE_HANDLER, analysis::tracing::TracePointType::kProxyFieldSetRechdl},
+            {ProxyFieldTracePointType::UNSET_RECEIVE_HANDLER,
+             analysis::tracing::TracePointType::kProxyFieldUnsetRechdl},
+            {ProxyFieldTracePointType::RECEIVE_HANDLER_CALLBACK, analysis::tracing::TracePointType::kProxyFieldRechdl},
+            {ProxyFieldTracePointType::GET_NEW_SAMPLES, analysis::tracing::TracePointType::kProxyFieldGetSamples},
+            {ProxyFieldTracePointType::GET_NEW_SAMPLES_CALLBACK,
+             analysis::tracing::TracePointType::kProxyFieldSampleCb},
+            {ProxyFieldTracePointType::GET, analysis::tracing::TracePointType::kProxyFieldGet},
+            {ProxyFieldTracePointType::GET_RESULT, analysis::tracing::TracePointType::kProxyFieldGetResult},
+            {ProxyFieldTracePointType::SET, analysis::tracing::TracePointType::kProxyFieldSet},
+            {ProxyFieldTracePointType::SET_RESULT, analysis::tracing::TracePointType::kProxyFieldSetResult},
+        };
+
+    static const std::unordered_map<SkeletonEventTracePointType, analysis::tracing::TracePointType>
+        kSkeletonEventTracePointToTracingTracePointMap{
+            {SkeletonEventTracePointType::SEND, analysis::tracing::TracePointType::kSkelEventSnd},
+            {SkeletonEventTracePointType::SEND_WITH_ALLOCATE, analysis::tracing::TracePointType::kSkelEventSndA},
+        };
+
+    static const std::unordered_map<SkeletonFieldTracePointType, analysis::tracing::TracePointType>
+        kSkeletonFieldTracePointToTracingTracePointMap{
+            {SkeletonFieldTracePointType::UPDATE, analysis::tracing::TracePointType::kSkelFieldUpd},
+            {SkeletonFieldTracePointType::UPDATE_WITH_ALLOCATE, analysis::tracing::TracePointType::kSkelFieldUpdA},
+            {SkeletonFieldTracePointType::GET_CALL, analysis::tracing::TracePointType::kSkelFieldGetCall},
+            {SkeletonFieldTracePointType::GET_CALL_RESULT, analysis::tracing::TracePointType::kSkelFieldGetCallResult},
+            {SkeletonFieldTracePointType::SET_CALL, analysis::tracing::TracePointType::kSkelFieldSetCall},
+            {SkeletonFieldTracePointType::SET_CALL_RESULT, analysis::tracing::TracePointType::kSkelFieldSetCallResult},
+        };
+
     auto visitor = score::cpp::overload(
         [](const ProxyEventTracePointType& proxy_event_trace_point) -> analysis::tracing::TracePointType {
             if (proxy_event_trace_point == ProxyEventTracePointType::INVALID)
@@ -217,7 +198,7 @@ TracingRuntimeAtomicState::TracingRuntimeAtomicState(TracingRuntimeAtomicState&&
 {
 }
 
-TracingRuntimeAtomicState& TracingRuntimeAtomicState::operator=(TracingRuntimeAtomicState&& other) noexcept
+TracingRuntimeAtomicState& TracingRuntimeAtomicState::operator=(TracingRuntimeAtomicState&& other) & noexcept
 {
     // Suppress "AUTOSAR C++14 A12-8-4", The rule states: "Move constructor shall not initialize its class
     // members and base classes using copy semantics".
@@ -501,12 +482,6 @@ Result<analysis::tracing::ShmObjectHandle> TracingRuntime::GetRegisteredShmObjec
     return std::move(shm_object_handle.value());
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 Result<void> TracingRuntime::Trace(const BindingType binding_type,
                                    const ServiceElementTracingData service_element_tracing_data,
                                    const ServiceElementInstanceIdentifierView service_element_instance_identifier,

@@ -78,7 +78,8 @@ std::uint8_t GetNumberOfTracingSlots(const InstanceIdentifier& instance_identifi
     const auto instance_identifier_view = InstanceIdentifierView(instance_identifier);
     const auto& service_instance_deployment = instance_identifier_view.GetServiceInstanceDeployment();
     const auto& lola_service_instance_deployment = [&service_instance_deployment]() {
-        if (const auto* val = std::get_if<LolaServiceInstanceDeployment>(&service_instance_deployment.bindingInfo_))
+        if (const auto* val = std::get_if<LolaServiceInstanceDeployment>(&service_instance_deployment.bindingInfo_);
+            val != nullptr)
         {
             return *val;
         }
@@ -143,14 +144,6 @@ std::uint8_t GetNumberOfTracingSlots(const InstanceIdentifier& instance_identifi
     return slots_per_tracing_point;
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 TracingData ExtractBindingTracingData(const impl::SampleAllocateePtr<void>& sample_data_ptr,
                                       memory::DataTypeSizeInfo sample_type_size_info)
 {
@@ -171,6 +164,7 @@ TracingData ExtractBindingTracingData(const impl::SampleAllocateePtr<void>& samp
 
             return {trace_point_data_id, {lola_ptr.get(), sample_type_size_info.Size()}};
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         // Suppress "AUTOSAR C++14 A8-4-12" rule finding. This rule states: "A std::unique_ptr shall be passed to a
         // function as: (1) a copy to express the function assumes ownership (2) an lvalue reference to express that
         // the function replaces the managed object".
@@ -181,6 +175,7 @@ TracingData ExtractBindingTracingData(const impl::SampleAllocateePtr<void>& samp
         [](const someip::SampleAllocateePtr&) -> TracingData {
             std::terminate();
         },
+#endif
         // Suppress "AUTOSAR C++14 A8-4-12" rule finding. This rule states: "A std::unique_ptr shall be passed to a
         // function as: (1) a copy to express the function assumes ownership (2) an lvalue reference to express that
         // the function replaces the managed object".
@@ -305,9 +300,9 @@ SkeletonEventTracingData GenerateSkeletonTracingStructFromFieldConfig(const Inst
 auto CreateTracingSendCallback(SkeletonEventTracingData& skeleton_event_tracing_data,
                                memory::DataTypeSizeInfo skeleton_event_size_info,
                                const SkeletonEventBinding& skeleton_event_binding)
-    -> std::optional<typename SkeletonEventBinding::SendTraceCallback>
+    -> std::optional<SkeletonEventBinding::SendTraceCallback>
 {
-    std::optional<typename SkeletonEventBinding::SendTraceCallback> tracing_handler{};
+    std::optional<SkeletonEventBinding::SendTraceCallback> tracing_handler{};
     if (skeleton_event_tracing_data.enable_send)
     {
         tracing_handler = [&skeleton_event_tracing_data, skeleton_event_size_info, &skeleton_event_binding](
@@ -321,9 +316,9 @@ auto CreateTracingSendCallback(SkeletonEventTracingData& skeleton_event_tracing_
 auto CreateTracingSendWithAllocateCallback(SkeletonEventTracingData& skeleton_event_tracing_data,
                                            memory::DataTypeSizeInfo skeleton_event_size_info,
                                            const SkeletonEventBinding& skeleton_event_binding)
-    -> std::optional<typename SkeletonEventBinding::SendTraceCallback>
+    -> std::optional<SkeletonEventBinding::SendTraceCallback>
 {
-    std::optional<typename SkeletonEventBinding::SendTraceCallback> tracing_handler{};
+    std::optional<SkeletonEventBinding::SendTraceCallback> tracing_handler{};
     if (skeleton_event_tracing_data.enable_send_with_allocate)
     {
         tracing_handler = [&skeleton_event_tracing_data, skeleton_event_size_info, &skeleton_event_binding](

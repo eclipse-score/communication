@@ -120,10 +120,6 @@ class Runtime final : public IRuntime
     /// \brief Implements score::mw::com::runtime::ResolveInstanceIds
     /// \param specifier specifier for which resolution shall be done.
     /// \return resolved instance identifiers for given _specifier_
-    // Suppress "AUTOSAR C++14 A10-3-1" rule finding: Virtual function declaration shall contain exactly one of the
-    // three specifiers: (1) virtual, (2) override, (3) final. Gcc compiler bug leads to a compiler warning if
-    // override is not added, even if final keyword is there. (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78010)
-    // coverity[autosar_cpp14_a10_3_1_violation]
     std::vector<InstanceIdentifier> resolve(const InstanceSpecifier& specifier) const final;
 
     /// \brief see IRuntime::GetBindingRuntime

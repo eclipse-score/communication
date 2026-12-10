@@ -46,6 +46,7 @@ std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_
             }
             return {};
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [&](const SomeIpServiceTypeDeployment& deployment) -> std::string_view {
             const auto it = deployment.events_.find(std::string{search_name});
             if (it != deployment.events_.end())
@@ -54,6 +55,7 @@ std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_
             }
             return {};
         },
+#endif
         [](const score::cpp::blank&) noexcept -> std::string_view {
             return {};
         });
@@ -135,11 +137,13 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
                                       std::forward_as_tuple(stable_name),
                                       std::forward_as_tuple(skeleton, stable_name, std::move(event_binding_ptr)));
 
+        // COV_JUSTIFIED_START generic-skeleton-event-emplace-failure-unreachable
         if (!emplace_result.second)
         {
             score::mw::log::LogError("GenericSkeleton") << "Failed to emplace event in map: " << info.name;
             return MakeUnexpected(ComErrc::kBindingFailure);
         }
+        // COV_JUSTIFIED_STOP
     }
 
     return skeleton;
@@ -148,16 +152,6 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
 ServiceElementMapView<GenericSkeletonEvent> GenericSkeleton::GetEvents() const noexcept
 {
     return ServiceElementMapViewFactory<GenericSkeletonEvent>::Create(*events_);
-}
-
-Result<void> GenericSkeleton::OfferService()
-{
-    return SkeletonBase::OfferService();
-}
-
-void GenericSkeleton::StopOfferService()
-{
-    SkeletonBase::StopOfferService();
 }
 
 GenericSkeleton::GenericSkeleton(const InstanceIdentifier& identifier, std::unique_ptr<SkeletonBinding> binding)

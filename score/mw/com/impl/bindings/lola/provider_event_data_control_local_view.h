@@ -22,6 +22,7 @@
 #include <score/span.hpp>
 
 #include <atomic>
+#include <functional>
 
 namespace score::mw::com::impl::lola
 {
@@ -101,17 +102,20 @@ class ProviderEventDataControlLocalView final
     /// \details This function shall _only_ be called on skeleton side and _only_ if a previous skeleton instance died.
     void RemoveAllocationsForWriting() noexcept;
 
-    // helper for performance indication (no production usage)
-    static void DumpPerformanceCounters();
-    static void ResetPerformanceCounters();
+    EventSlotStatus::EventTimeStamp GetLastOfferTimestamp() const noexcept
+    {
+        return last_offer_timestamp_.get().load(std::memory_order_acquire);
+    }
+
+    void SetLastOfferTimestamp(const EventSlotStatus::EventTimeStamp timestamp) noexcept
+    {
+        last_offer_timestamp_.get().store(timestamp, std::memory_order_release);
+    }
 
   private:
     /// \brief Finds oldest unused slot within control slots, if there is any.
     /// \return if an unused slot is found, returns its index, otherwise, an empty optional is returned.
     std::optional<ProviderEventDataControlLocalView::SlotInfo> FindOldestUnusedSlot() const noexcept;
-
-    /// \brief Logs performance metrics for slot allocation attempts.
-    void LogPerformanceMetrics(std::uint64_t retry_counter) noexcept;
 
     /// \brief Sets the slot value for the given slot index.
     ///
@@ -120,10 +124,7 @@ class ProviderEventDataControlLocalView final
     void SetSlotValue(const SlotInfo slot_info) noexcept;
 
     LocalEventControlSlots state_slots_;
-
-    // helper variables to calculated performance indicators
-    static inline std::atomic_uint_fast64_t num_alloc_misses{0U};
-    static inline std::atomic_uint_fast64_t num_alloc_retries{0U};
+    std::reference_wrapper<std::atomic<EventSlotStatus::EventTimeStamp>> last_offer_timestamp_;
 };
 
 }  // namespace score::mw::com::impl::lola

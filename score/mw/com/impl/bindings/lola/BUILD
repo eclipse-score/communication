@@ -12,7 +12,89 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+
+component(
+    name = "lola_binding",
+    components = [
+        ":proxy_and_service_elements",
+        ":skeleton_and_service_elements",
+        ":event_data_control_unit",
+        ":runtime_unit",
+        ":partial_restart",
+        ":sample_management_pointers",
+        "//score/mw/com/impl/bindings/lola/service_discovery:service_discovery_unit",
+        "//score/mw/com/impl/bindings/lola/messaging:message_passing_service_unit",
+        "//score/mw/com/impl/bindings/lola/methods:method_data_control_unit",
+    ],
+    requirements = [],
+    target_compatible_with = ["@platforms//os:linux"],
+    tests = [],
+    visibility = ["//score/mw/com/dependability:__pkg__"],
+)
+
+unit(
+    name = "proxy_and_service_elements",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/proxy_and_service_elements:unit_design",
+    ],
+    implementation = [],
+)
+
+unit(
+    name = "skeleton_and_service_elements",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/skeleton_and_service_elements:unit_design",
+    ],
+    implementation = [],
+)
+
+unit(
+    name = "event_data_control_unit",
+    design_name = "event_data_control",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/event_data_control:unit_design",
+    ],
+    implementation = [],
+)
+
+unit(
+    name = "runtime_unit",
+    design_name = "runtime",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/runtime:unit_design",
+    ],
+    implementation = [],
+)
+
+unit(
+    name = "partial_restart",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/partial_restart:unit_design",
+    ],
+    implementation = [],
+)
+
+unit(
+    name = "sample_management_pointers",
+    scope = [],
+    tests = [],
+    unit_design = [
+        "//score/mw/com/impl/bindings/lola/dependability/sample_management_pointers:unit_design",
+    ],
+    implementation = [],
+)
 
 cc_library(
     name = "lola",
@@ -202,8 +284,6 @@ cc_library(
         "//score/mw/com/impl/bindings/lola/test_doubles:__pkg__",
     ],
     deps = [
-        "//score/memory/shared:managed_memory_resource",
-        "//score/memory/shared:polymorphic_offset_ptr_allocator",
         "@score_baselibs//score/containers:non_relocatable_vector",
     ],
 )
@@ -253,8 +333,6 @@ cc_library(
         "//score/mw/com/impl/bindings/lola/test_doubles:__pkg__",
     ],
     deps = [
-        ":application_id_pid_mapping",
-        ":application_id_pid_mapping_entry",
         ":element_fq_id",
         ":event_control",
         ":event_data_control",
@@ -295,6 +373,7 @@ cc_library(
     ],
     deps = [
         ":event",
+        ":event_data_storage_local_view",
         ":i_partial_restart_path_builder",
         ":i_shm_path_builder",
         ":partial_restart_path_builder",
@@ -360,6 +439,7 @@ cc_library(
     deps = [
         ":event",
         ":event_control",
+        ":event_data_storage_local_view",
         ":event_subscription_control",
         ":proxy_instance_identifier",
         ":service_data_storage",
@@ -493,43 +573,6 @@ cc_library(
 )
 
 cc_library(
-    name = "application_id_pid_mapping",
-    srcs = ["application_id_pid_mapping.cpp"],
-    hdrs = ["application_id_pid_mapping.h"],
-    implementation_deps = ["@score_baselibs//score/mw/log"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
-    deps = [
-        ":application_id_pid_mapping_entry",
-        ":register_pid_fake",
-        "@score_baselibs//score/concurrency:atomic_indirector",
-        "@score_baselibs//score/containers:dynamic_array",
-    ],
-)
-
-cc_library(
-    name = "application_id_pid_mapping_entry",
-    srcs = ["application_id_pid_mapping_entry.cpp"],
-    hdrs = ["application_id_pid_mapping_entry.h"],
-    implementation_deps = ["@score_baselibs//score/mw/log"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
-    deps = [],
-)
-
-cc_library(
-    name = "register_pid_fake",
-    srcs = ["register_pid_fake.cpp"],
-    hdrs = ["register_pid_fake.h"],
-    tags = ["FFI"],
-    visibility = ["//score/mw/com/impl:__subpackages__"],
-    deps = [
-        ":application_id_pid_mapping_entry",
-        "@score_baselibs//score/containers:dynamic_array",
-    ],
-)
-
-cc_library(
     name = "event_data_control",
     srcs = ["event_data_control.cpp"],
     hdrs = ["event_data_control.h"],
@@ -640,6 +683,8 @@ cc_library(
         ":event_slot_status",
         ":provider_event_data_control_local_view",
         "@score_baselibs//score/concurrency:atomic_indirector",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/language/safecpp/safe_math",
     ],
 )
 
@@ -662,6 +707,23 @@ cc_library(
         "//score/memory/shared:polymorphic_offset_ptr_allocator",
         "//score/mw/com/impl:initialize_sample_callback",
         "@score_baselibs//score/memory:data_type_size_info",
+    ],
+)
+
+cc_library(
+    name = "event_data_storage_local_view",
+    srcs = ["event_data_storage_local_view.cpp"],
+    hdrs = ["event_data_storage_local_view.h"],
+    implementation_deps = [
+        "@score_baselibs//score/language/safecpp/safe_math",
+    ],
+    tags = ["FFI"],
+    visibility = [
+        "//score/mw/com/impl:__subpackages__",
+    ],
+    deps = [
+        ":event_data_storage",
+        "@score_baselibs//score/language/futurecpp",
     ],
 )
 
@@ -872,16 +934,6 @@ cc_unit_test(
 )
 
 cc_unit_test(
-    name = "application_id_pid_mapping_test",
-    srcs = ["application_id_pid_mapping_test.cpp"],
-    deps = [
-        ":application_id_pid_mapping",
-        "@score_baselibs//score/concurrency:atomic_indirector",
-        "@score_baselibs//score/concurrency:atomic_indirector_mock_binding",
-    ],
-)
-
-cc_unit_test(
     name = "skeleton_method_test",
     srcs = ["skeleton_method_test.cpp"],
     features = [
@@ -1008,10 +1060,11 @@ cc_unit_test(
         "aborts_upon_exception",
     ],
     deps = [
+        ":event_data_storage_local_view",
         ":skeleton",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
         "//score/mw/com/impl/bindings/lola/test:transaction_log_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/tracing:tracing_runtime_mock",
     ],
 )
@@ -1032,6 +1085,7 @@ cc_unit_test(
         "//score/mw/com/impl:binding_type",
         "//score/mw/com/impl/bindings/lola/test:skeleton_test_resources",
         "//score/mw/com/impl/configuration/test:configuration_store",
+        "@score_baselibs//score/concurrency:notification",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
         "@score_baselibs//score/memory:data_type_size_info",
@@ -1051,8 +1105,9 @@ cc_unit_test(
         ":shm_path_builder_mock",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",
         "//score/mw/com/impl/bindings/lola/test:transaction_log_test_resources",
-        "//score/mw/com/impl/bindings/mock_binding:mock_binding_lib",
+        "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/configuration",
+        "//score/mw/com/impl/util:type_erased_storage",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
         "@score_baselibs//score/result",
     ],
@@ -1094,6 +1149,8 @@ cc_unit_test(
     srcs = ["proxy_event_get_new_samples_test.cpp"],
     deps = [
         ":proxy",
+        "//score/mw/com/impl:field_tags",
+        "//score/mw/com/impl:proxy_field",
         "//score/mw/com/impl:sample_reference_tracker",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_fixture",
         "//score/mw/com/impl/bindings/lola/test:proxy_event_test_resources",
@@ -1138,7 +1195,6 @@ cc_unit_test(
         "//score/memory/shared:shared_memory_resource_heap_allocator_mock",
         "//score/mw/com/impl:runtime",
         "//score/mw/com/impl:runtime_mock",
-        "//score/mw/com/impl/bindings/lola/messaging:message_passing_service_mock",
         "//score/mw/com/impl/bindings/lola/test:transaction_log_test_resources",
         "//score/mw/com/impl/test:runtime_mock_guard",
     ],
@@ -1166,6 +1222,25 @@ cc_unit_test(
     ],
     deps = [
         ":event_data_storage",
+        "//score/memory/shared:new_delete_delegate_resource",
+        "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
+        "@score_baselibs//score/memory:data_type_size_info",
+        "@score_baselibs//score/mw/log",
+    ],
+)
+
+cc_unit_test(
+    name = "event_data_storage_local_view_test",
+    srcs = [
+        "event_data_storage_local_view_test.cpp",
+    ],
+    features = [
+        # SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED catches an exception, so disable aborts_upon_exception.
+        "-aborts_upon_exception",
+    ],
+    deps = [
+        ":event_data_storage",
+        ":event_data_storage_local_view",
         "//score/memory/shared:new_delete_delegate_resource",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
         "@score_baselibs//score/memory:data_type_size_info",
@@ -1271,6 +1346,7 @@ cc_unit_test(
     deps = [
         ":linear_search_map",
         "//score/memory/shared:new_delete_delegate_resource",
+        "//score/memory/shared:polymorphic_offset_ptr_allocator",
         "@score_baselibs//score/mw/log",
     ],
 )

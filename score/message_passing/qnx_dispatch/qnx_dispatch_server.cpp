@@ -37,7 +37,8 @@ QnxDispatchServer::ServerConnection::ServerConnection(ClientIdentity client_iden
       send_mutex_{},
       reply_message_{server.engine_->GetMemoryResource()},
       max_notify_size_{static_cast<std::size_t>(server.max_notify_size_)},
-      notify_storage_{server.server_config_.max_queued_notifies, server.engine_->GetMemoryResource()},
+      notify_storage_{static_cast<std::size_t>(server.server_config_.max_queued_notifies),
+                      server.engine_->GetMemoryResource()},
       notify_pool_{},
       send_queue_{}
 {
@@ -52,7 +53,6 @@ QnxDispatchServer::ServerConnection::ServerConnection(ClientIdentity client_iden
     notify_pool_.assign(notify_storage_.begin(), notify_storage_.end());
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchServer::ServerConnection::AcceptConnection(
     UserData&& data,
     score::cpp::pmr::unique_ptr<ServerConnection>&& self) noexcept
@@ -61,13 +61,11 @@ void QnxDispatchServer::ServerConnection::AcceptConnection(
     self_ = std::move(self);
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 const ClientIdentity& QnxDispatchServer::ServerConnection::GetClientIdentity() const& noexcept
 {
     return client_identity_;
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 UserData& QnxDispatchServer::ServerConnection::GetUserData() noexcept
 {
     return *user_data_;
@@ -141,11 +139,6 @@ void QnxDispatchServer::ServerConnection::RequestDisconnect() noexcept
     // TODO: implement as ionotify for zero-read (once this functionality is demanded)
 }
 
-// Suppress AUTOSAR C++14 A15-5-3 violation for variant access in ProcessInput
-// Rationale: std::get<HandlerPointerT>(user_data) is preceded by std::holds_alternative check,
-// guaranteeing the variant contains the correct type. No std::bad_variant_access can be thrown.
-// The exception handling rule is satisfied as no actual exception can occur in this context.
-// coverity[autosar_cpp14_a15_5_3_violation]
 bool QnxDispatchServer::ServerConnection::ProcessInput(const std::uint8_t code,
                                                        const score::cpp::span<const std::uint8_t> message) noexcept
 {
@@ -154,14 +147,14 @@ bool QnxDispatchServer::ServerConnection::ProcessInput(const std::uint8_t code,
     using HandlerPointerT = score::cpp::pmr::unique_ptr<IConnectionHandler>;
     bool result = false;
 
-    switch (code)
+    switch (static_cast<std::uint32_t>(code))
     {
-        case score::cpp::to_underlying(ClientToServer::REQUEST):
+        case static_cast<std::uint32_t>(score::cpp::to_underlying(ClientToServer::REQUEST)):
         {
             score::cpp::expected_blank<score::os::Error> response_result;
-            if (std::holds_alternative<HandlerPointerT>(user_data))
+            if (auto* const handler = std::get_if<HandlerPointerT>(&user_data); handler != nullptr)
             {
-                response_result = std::get<HandlerPointerT>(user_data)->OnMessageSentWithReply(*this, message);
+                response_result = (*handler)->OnMessageSentWithReply(*this, message);
             }
             else
             {
@@ -171,12 +164,12 @@ bool QnxDispatchServer::ServerConnection::ProcessInput(const std::uint8_t code,
             break;
         }
 
-        case score::cpp::to_underlying(ClientToServer::SEND):
+        case static_cast<std::uint32_t>(score::cpp::to_underlying(ClientToServer::SEND)):
         {
             score::cpp::expected_blank<score::os::Error> send_result;
-            if (std::holds_alternative<HandlerPointerT>(user_data))
+            if (auto* const handler = std::get_if<HandlerPointerT>(&user_data); handler != nullptr)
             {
-                send_result = std::get<HandlerPointerT>(user_data)->OnMessageSent(*this, message);
+                send_result = (*handler)->OnMessageSent(*this, message);
             }
             else
             {
@@ -254,7 +247,8 @@ std::int32_t QnxDispatchServer::ServerConnection::ProcessReadRequest(resmgr_cont
     // could also be dispatch->resmgr_msgreplyv(), if we decide to introduce that
     score::cpp::ignore = os_resources.channel->MsgReplyv(ctp->rcvid, ctp->status, io.data(), io.size());
     send_queue_.pop_front();
-    if (send_message.code == score::cpp::to_underlying(ServerToClient::NOTIFY))
+    if (static_cast<std::uint32_t>(send_message.code) ==
+        static_cast<std::uint32_t>(score::cpp::to_underlying(ServerToClient::NOTIFY)))
     {
         // if a NOTIFY message instance, return it to notify pool
         notify_pool_.push_front(send_message);
@@ -273,12 +267,6 @@ void QnxDispatchServer::ServerConnection::ProcessDisconnect() noexcept
     self_.reset();
 }
 
-// Suppress AUTOSAR C++14 A15-5-1, A15-5-3 violation for variant access in destructor
-// Rationale: std::get<HandlerPointerT>(user_data) is preceded by std::holds_alternative check,
-// guaranteeing the variant contains the correct type. No std::bad_variant_access can be thrown.
-// The exception handling rule is satisfied as no actual exception can occur in this context.
-// coverity[autosar_cpp14_a15_5_1_violation]
-// coverity[autosar_cpp14_a15_5_3_violation]
 QnxDispatchServer::ServerConnection::~ServerConnection() noexcept
 {
     auto& server = GetQnxDispatchServer();
@@ -286,9 +274,9 @@ QnxDispatchServer::ServerConnection::~ServerConnection() noexcept
     {
         auto& user_data = *user_data_;
         using HandlerPointerT = score::cpp::pmr::unique_ptr<IConnectionHandler>;
-        if (std::holds_alternative<HandlerPointerT>(user_data))
+        if (auto* const handler = std::get_if<HandlerPointerT>(&user_data); handler != nullptr)
         {
-            std::get<HandlerPointerT>(user_data)->OnDisconnect(*this);
+            (*handler)->OnDisconnect(*this);
         }
         else
         {
@@ -313,9 +301,7 @@ QnxDispatchServer::QnxDispatchServer(std::shared_ptr<QnxDispatchEngine> engine,
       connect_callback_{},
       disconnect_callback_{},
       sent_callback_{},
-      sent_with_reply_callback_{},
-      listener_command_{},
-      listener_endpoint_{}
+      sent_with_reply_callback_{}
 {
     score::cpp::ignore = max_request_size_;  // currently unused
 }
@@ -329,7 +315,6 @@ QnxDispatchServer::~QnxDispatchServer() noexcept
 }
 
 // NOLINTNEXTLINE(google-default-arguments) TODO:
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected_blank<score::os::Error> QnxDispatchServer::StartListening(
     ConnectCallback connect_callback,
     DisconnectCallback disconnect_callback,
@@ -393,7 +378,8 @@ std::int32_t QnxDispatchServer::ProcessConnect(resmgr_context_t* const ctp, io_o
     }
 
     // from now on, the connection can extract server from its iofunc_ocb_t base class
-    connection->AcceptConnection(std::move(data_expected.value()), std::move(connection));
+    auto* const connection_pointer = connection.get();
+    connection_pointer->AcceptConnection(std::move(data_expected.value()), std::move(connection));
     return EOK;
 }
 

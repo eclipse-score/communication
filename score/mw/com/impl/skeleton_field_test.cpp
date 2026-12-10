@@ -141,13 +141,13 @@ class SkeletonFieldTestFixture : public ::testing::Test
             }));
 
         ON_CALL(skeleton_method_binding_factory_mock_guard_.factory_mock_,
-                Create(kInstanceIdWithLolaBinding, _, _, MethodType::kGet))
+                Create(kInstanceIdWithLolaBinding, _, _, MethodType::kGet, _, _))
             .WillByDefault(InvokeWithoutArgs([this]() {
                 return std::make_unique<mock_binding::SkeletonMethodFacade>(skeleton_field_get_binding_mock_);
             }));
 
         ON_CALL(skeleton_method_binding_factory_mock_guard_.factory_mock_,
-                Create(kInstanceIdWithLolaBinding, _, _, MethodType::kSet))
+                Create(kInstanceIdWithLolaBinding, _, _, MethodType::kSet, _, _))
             .WillByDefault(InvokeWithoutArgs([this]() {
                 return std::make_unique<mock_binding::SkeletonMethodFacade>(skeleton_field_set_binding_mock_);
             }));
@@ -851,7 +851,7 @@ TEST(SkeletonFieldInitialValueTest, MoveAssigningFieldBeforePrepareOfferWillKeep
     SkeletonMethodBindingFactoryMockGuard skeleton_method_binding_factory_mock_guard{};
 
     mock_binding::SkeletonMethod skeleton_method_mock{};
-    ON_CALL(skeleton_method_binding_factory_mock_guard.factory_mock_, Create(_, _, _, _))
+    ON_CALL(skeleton_method_binding_factory_mock_guard.factory_mock_, Create(_, _, _, _, _, _))
         .WillByDefault(InvokeWithoutArgs([&skeleton_method_mock]() {
             return std::make_unique<mock_binding::SkeletonMethodFacade>(skeleton_method_mock);
         }));
@@ -1234,6 +1234,54 @@ TEST_F(SkeletonFieldSetHandlerTest, PrepareOfferSucceedsWithoutHandlerWhenWithSe
     const auto result = unit.my_dummy_field_.PrepareOffer();
 
     // Then it succeeds
+    EXPECT_TRUE(result.has_value());
+}
+
+TEST_F(SkeletonFieldSetHandlerTest, RegisterSetHandlerFailsWhileFieldIsOffered)
+{
+    GivenAFieldWithSetterAndGetterEnabled();
+
+    // Given a set handler is registered and the field is offered
+    ASSERT_TRUE(unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {}).has_value());
+    ASSERT_TRUE(unit_->my_setter_field_.Update(kDummyInitialValue).has_value());
+    ASSERT_TRUE(unit_->my_setter_field_.PrepareOffer().has_value());
+
+    // When RegisterSetHandler is called again while the field is still offered
+    const auto result = unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {});
+
+    // Then it fails with kRegisterHandlerNotAllowedWhileOffered
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ComErrc::kRegisterHandlerNotAllowedWhileOffered);
+}
+
+TEST_F(SkeletonFieldSetHandlerTest, RegisterSetHandlerSucceedsAfterPrepareStopOffer)
+{
+    GivenAFieldWithSetterAndGetterEnabled();
+
+    // Given a set handler is registered and the field is offered
+    ASSERT_TRUE(unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {}).has_value());
+    ASSERT_TRUE(unit_->my_setter_field_.Update(kDummyInitialValue).has_value());
+    ASSERT_TRUE(unit_->my_setter_field_.PrepareOffer().has_value());
+
+    // When the field is stop-offered
+    unit_->my_setter_field_.PrepareStopOffer();
+
+    // Then RegisterSetHandler can be called again successfully
+    const auto result = unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {});
+    EXPECT_TRUE(result.has_value());
+}
+
+TEST_F(SkeletonFieldSetHandlerTest, RegisterSetHandlerSucceedsBeforeFieldIsEverOffered)
+{
+    GivenAFieldWithSetterAndGetterEnabled();
+
+    // Given a set handler is registered without the field ever having been offered
+    ASSERT_TRUE(unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {}).has_value());
+
+    // When RegisterSetHandler is called again
+    const auto result = unit_->my_setter_field_.RegisterSetHandler([](TestSampleType& /*value*/) noexcept {});
+
+    // Then it still succeeds since the field was never offered
     EXPECT_TRUE(result.has_value());
 }
 

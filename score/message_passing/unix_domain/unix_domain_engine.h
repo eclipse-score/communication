@@ -80,6 +80,7 @@ class UnixDomainEngine final : public ISharedResourceEngine
     {
         return logger_;
     }
+    const LoggingCallback&& GetLogger() && noexcept = delete;
 
     using FinalizeOwnerCallback = score::cpp::callback<void() /* noexcept */>;
 
@@ -117,12 +118,6 @@ class UnixDomainEngine final : public ISharedResourceEngine
     {
         QUIT,
         TIMER
-    };
-
-    struct CleanupCommand
-    {
-        FinalizeOwnerCallback callback;
-        const void* owner;
     };
 
     void UnpollEndpoint(const std::size_t index) noexcept;

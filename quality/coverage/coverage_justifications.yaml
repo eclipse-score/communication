@@ -64,7 +64,7 @@ justifications:
   #
   - id: flag-file-crawler-defensive
     category: defensive_programming
-    platforms: [linux, qnx]  # applies to both platforms
+    platforms: [linux, qnx] # applies to both platforms
     reason: >
       Defensive guard for flag file parsing. Only entered if a flag file exists,
       so the file must be parseable. Guard protects against filesystem race conditions.
@@ -73,26 +73,35 @@ justifications:
         line_start: 29
         line_end: 29
 
+  - id: generic-skeleton-event-emplace-failure-unreachable
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      Defensive programming: emplace() into the events map can only fail if the key already exists.
+      Duplicate event names are rejected earlier in GenericSkeleton::Create() (kServiceElementAlreadyExists),
+      and stable_name is the configuration key found for exactly that (already unique) event name.
+      Therefore the emplace can never fail at this point.
+
   - id: gateway-clear-nonblock-on-accepted-socket
     platforms: [linux, qnx]
     category: defensive_programming
     reason: >
-       Defensive programming: Posix system call can only go wrong if the socket file descriptor is invalid,
-       but socket has just been accepted in an earlier step.
+      Defensive programming: Posix system call can only go wrong if the socket file descriptor is invalid,
+      but socket has just been accepted in an earlier step.
 
   - id: gateway-handle-response-only-ack-response
     platforms: [linux, qnx]
     category: defensive_programming
     reason: >
-       Defensive programming: Type has already been checked before this function has been called.
+      Defensive programming: Type has already been checked before this function has been called.
 
   - id: gateway-dispatch-loop-calls-handler
     platforms: [linux, qnx]
     category: tool_false_positive
     reason: >
-       Coverage tool incorrectly marks this line as not covered. Lines immediately before and after are covered.
-       Covered by the test BidirectionalTransportSocketFixture.DispatchThreadDeliversQueuedMessageToHandler
-       inside score/mw/com/gateway/transport_layer/sample/bidirectional_transport_test.cpp
+      Coverage tool incorrectly marks this line as not covered. Lines immediately before and after are covered.
+      Covered by the test BidirectionalTransportSocketFixture.DispatchThreadDeliversQueuedMessageToHandler
+      inside score/mw/com/gateway/transport_layer/sample/bidirectional_transport_test.cpp
 
   - id: ivshmem-bind-shm-to-bar-shm-ctl-special-success
     category: defensive_programming
@@ -109,7 +118,7 @@ justifications:
     category: defensive_programming
     platforms: [qnx]
     reason: >
-      Idempotent guard in WriteDirectoryEntry() requires multi-VM concurrent write race; 
+      Idempotent guard in WriteDirectoryEntry() requires multi-VM concurrent write race;
       single-process tests cache allocations on first write, preventing re-entry.
     locations:
       - file: score/mw/com/gateway/transport_layer/qemu/ivshmem/ivshmem_typed_memory_provider.cpp
@@ -120,7 +129,7 @@ justifications:
     category: defensive_programming
     platforms: [qnx]
     reason: >
-      QNX PCI API calls require real ivshmem device. Tests with no hardware hit pci_device_find→PCI_BDF_NONE 
+      QNX PCI API calls require real ivshmem device. Tests with no hardware hit pci_device_find→PCI_BDF_NONE
       and cannot mock PCI subsystem APIs.
     locations:
       - file: score/mw/com/gateway/transport_layer/qemu/ivshmem/ivshmem_bar_discovery.cpp
@@ -137,3 +146,136 @@ justifications:
       - file: score/mw/com/gateway/transport_layer/qemu/qemu_hypervisor_transport.cpp
         line_start: 356
         line_end: 357
+
+  - id: handle-type-hash-buffer-size-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      ToHashString() always returns a fixed-length string of constexpr size, independent of the id values.
+      So the assertion gives the same result on every call (per compilation), and any test that hashes a
+      HandleType proves it never fails.
+
+  - id: reference-to-moveable-make-unique-nonnull-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      std::make_unique never returns nullptr (it throws std::bad_alloc on allocation failure),
+      so reference_to_moveable_ is always non-null. The assert-failure path is unreachable.
+
+  - id: sample-allocatee-tracker-deallocate-underflow-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      Defensive underflow check in SampleAllocateeTracker::Deallocate(). Deallocate() is only
+      called via a SampleAllocateeGuard, which is handed out by Allocate() (which first does
+      fetch_add) and deallocates at most once. Thus the pre-decrement value 'previous' is always
+      greater than 0, making the assert-failure path unreachable without violating the guard's
+      allocate/deallocate pairing.
+
+  - id: sample-reference-tracker-available-samples-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      Available_samples_ starts at max_num_samples_ and every deallocation only gives back
+      samples that were previously taken out, so it can never grow above max_num_samples_.
+      The assert-failure path is therefore unreachable.
+
+  - id: proxy-field-dispatch-nonnull-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      In the production ProxyFieldImpl ctor, each Make*IfEnabled helper whose tag is in the pack returns the result
+      of std::make_unique, which never returns nullptr (it throws std::bad_alloc on allocation failure). So every
+      dispatch checked by these asserts is always non-null and the assert-failure paths are unreachable.
+
+  - id: subscribe-state-exhaustive
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      SubscriptionState has exactly three enumerators: kNotSubscribed, kSubscribed and kSubscriptionPending.
+      kNotSubscribed is handled by the preceding branch, so when the else-if is reached the state is always
+      kSubscribed or kSubscriptionPending. The condition can therefore never evaluate to false.
+
+  - id: unsubscribe-binding-nonnull-assert
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      Unsubscribe() only reaches this assert if is_subscribed_flag_ is set. The flag is only set after Subscribe()
+      has used binding_ (or on the mock path, which returns earlier), and is cleared on move. So binding_ is never
+      null here and the assert-failure path is unreachable.
+
+  - id: rx-handler-invalid-lola-specifier
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      LolaInstanceSpecifier() formats the uint16 service and instance IDs as fixed-width hexadecimal components in
+      the canonical someip/<service>/<instance> form. Those typed inputs cannot produce an invalid specifier, so this
+      defensive error path is unreachable without changing the mapping contract.
+
+  - id: rx-handler-offer-service-failure
+    category: other
+    platforms: [linux, qnx]
+    reason: >-
+      RxHandler owns a concrete GenericSkeleton and has no injection point for making OfferService() fail.
+      GenericSkeletonTest.OfferServiceReturnsErrorIfBindingFails verifies that OfferService() propagates a binding
+      failure. Exercising this caller branch would require adding a test-only skeleton factory seam, so the existing
+      lower-level failure test is accepted for this defensive propagation path.
+
+  - id: routing-manager-dispatch-default
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      RoutingManager::OnCommand() enqueues only commands returned by Decode(), which rejects unknown opcode values
+      with kUnknownOpcode before Dispatch() is called. The default case is retained as a defensive fallback for
+      internally constructed commands or future opcode changes; malformed wire input is covered by
+      RoutingManagerTest.DiscardsInvalidCommandAndKeepsTheConnection.
+
+  - id: routing-manager-enqueue-wakeup
+    category: tool_false_positive
+    platforms: [linux]
+    reason: >-
+      RoutingManagerTest.AppliesCommandsOnlyWhenProcessedInArrivalOrder passes with wakeups_ equal to three after
+      three valid commands are enqueued. In an isolated LLVM coverage run, the queue insertion lines have three hits
+      but this callback invocation is reported with zero hits. The test assertion and absence of disconnects prove
+      the callback executes; LLVM attributes no line count to this call site.
+
+  - id: routing-bridge-entry-eio-fallback
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      This fallback maps startup failures without an OS-dependent error code to EIO. The production entry point owns
+      a static concrete ServerFactory, so producing a synthetic zero-code startup error would require an injection
+      seam solely for this defensive case. Existing startup tests cover the normal errno-preserving failure path.
+
+  - id: log-limiter-clock-failure
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      The limiter calls clock_gettime() with the supported CLOCK_MONOTONIC ID and a valid local timespec. The failure
+      branch is a defensive fallback to the previous timestamp for an OS clock-call failure; deterministically
+      triggering it would require interposing the system call or adding clock injection to this low-level C helper.
+
+  - id: rx-handler-lola-event-map-miss
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      GenericSkeleton::Create() validates each supplied event name and inserts every event before returning success.
+      GetEvents() exposes that same event map, so a requested event missing from the map is unreachable unless the
+      GenericSkeleton contract is violated.
+
+  - id: rx-handler-unoffered
+    category: other
+    platforms: [linux, qnx]
+    reason: >-
+      These guards handle a RemoteService retained after OfferService() fails. RxHandler owns a concrete
+      GenericSkeleton and cannot inject that failure; the handler-level offer failure is already justified separately,
+      and GenericSkeleton tests cover lower-level failure propagation. Reaching these follow-on states would require
+      introducing the same test-only injection seam.
+
+  - id: handler-send-failure
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >-
+      ForwardToLola() calls Send() only after Allocate() succeeds for an offered event. The concrete LoLa
+      SkeletonEvent::Send() publishes the allocated slot and returns success without a failure path, so this generic
+      Send() error handler cannot be triggered through the production LoLa receive path.

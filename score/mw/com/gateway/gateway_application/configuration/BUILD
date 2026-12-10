@@ -48,7 +48,10 @@ cc_library(
     implementation_deps = [
         "@score_baselibs//score/mw/log",
     ],
-    visibility = ["//score/mw/com/gateway:__subpackages__"],
+    visibility = [
+        "//score/mw/com/doc/tutorial/chapter_14:__pkg__",
+        "//score/mw/com/gateway:__subpackages__",
+    ],
     deps = [
         ":gateway_configuration",
         "@score_baselibs//score/json",
@@ -61,6 +64,6 @@ cc_unit_test(
     data = ["example/mw_com_gateway_config.json"],
     deps = [
         ":gateway_config_parser",
-        "@score_baselibs//score/json",
+        "@score_baselibs//score/json:json_literals",
     ],
 )

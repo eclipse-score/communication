@@ -248,12 +248,14 @@ class SkeletonBaseFixture : public ::testing::Test
 
     void ExpectStopOfferService() noexcept
     {
-        // PrepareStopOffer is called on the skeleton binding and both events
-        EXPECT_CALL(*event_binding_mock_1_, PrepareStopOffer());
-        EXPECT_CALL(*event_binding_mock_2_, PrepareStopOffer());
-        EXPECT_CALL(*field_binding_mock_1_, PrepareStopOffer());
-        EXPECT_CALL(*field_binding_mock_2_, PrepareStopOffer());
-        EXPECT_CALL(*binding_mock_, PrepareStopOffer(_));
+        // The method handlers are stopped first, as they access the state of the events and fields that is torn down
+        // by their PrepareStopOffer. Afterwards PrepareStopOffer is called on both events, both fields and the binding
+        const ::testing::Expectation stop_method_handling = EXPECT_CALL(*binding_mock_, StopMethodHandling());
+        EXPECT_CALL(*event_binding_mock_1_, PrepareStopOffer()).After(stop_method_handling);
+        EXPECT_CALL(*event_binding_mock_2_, PrepareStopOffer()).After(stop_method_handling);
+        EXPECT_CALL(*field_binding_mock_1_, PrepareStopOffer()).After(stop_method_handling);
+        EXPECT_CALL(*field_binding_mock_2_, PrepareStopOffer()).After(stop_method_handling);
+        EXPECT_CALL(*binding_mock_, PrepareStopOffer(_)).After(stop_method_handling);
         EXPECT_CALL(service_discovery_mock_, StopOfferService(_));
     }
 
@@ -268,9 +270,10 @@ class SkeletonBaseFixture : public ::testing::Test
 
     void ExpectMinimalStopOfferService() noexcept
     {
-        // PrepareStopOffer is called on the skeleton binding and the single event
-        EXPECT_CALL(*minimal_event_binding_mock__, PrepareStopOffer());
-        EXPECT_CALL(*minimal_binding_mock_, PrepareStopOffer(_));
+        // PrepareStopOffer is called on the skeleton binding and the single event, after the method handlers stopped
+        const ::testing::Expectation stop_method_handling = EXPECT_CALL(*minimal_binding_mock_, StopMethodHandling());
+        EXPECT_CALL(*minimal_event_binding_mock__, PrepareStopOffer()).After(stop_method_handling);
+        EXPECT_CALL(*minimal_binding_mock_, PrepareStopOffer(_)).After(stop_method_handling);
         EXPECT_CALL(service_discovery_mock_, StopOfferService(_));
     }
 
@@ -371,6 +374,28 @@ TEST_F(SkeletonBaseOfferFixture, SecondOfferServiceCallWorks)
     // Then no error is returned for both calls
     ASSERT_TRUE(offer_result_1.has_value());
     ASSERT_TRUE(offer_result_2.has_value());
+}
+
+TEST_F(SkeletonBaseOfferFixture, OfferServiceNotifiesRegisteredMethodsThatServiceIsOffered)
+{
+    // Given a constructed Skeleton with a valid identifier and a method registered directly on it
+    CreateMinimalSkeleton(GetInstanceIdentifierWithValidBinding());
+    const std::string method_name{"dummy_method"};
+    SkeletonMethodBase method{method_name, std::make_unique<mock_binding::SkeletonMethod>(), MethodType::kMethod};
+    SkeletonBaseView{*simple_skeleton_}.RegisterMethod(method_name, method.GetReferenceToMoveable());
+
+    // Expecting that the method is not yet offered
+    ASSERT_FALSE(method.IsServiceOffered());
+
+    // Expecting that PrepareOffer gets called on the skeleton binding and the event
+    ExpectMinimalOfferService();
+
+    // When offering a Service
+    const auto offer_result = simple_skeleton_->OfferService();
+
+    // Then no error is returned and the registered method is notified that the service is now offered
+    ASSERT_TRUE(offer_result.has_value());
+    EXPECT_TRUE(method.IsServiceOffered());
 }
 
 TEST_F(SkeletonBaseOfferFixture, OfferServiceFailsIfAllMethodsHaveNotBeenRegistered)
@@ -657,6 +682,37 @@ TEST_F(SkeletonBaseStopOfferFixture, PrepareStopOffer)
     skeleton_->StopOfferService();
 }
 
+TEST_F(SkeletonBaseStopOfferFixture, StopOfferServiceNotifiesRegisteredMethodsThatServiceIsNoLongerOffered)
+{
+    // Given a constructed Skeleton with a valid identifier and a method registered directly on it
+    CreateMinimalSkeleton(GetInstanceIdentifierWithValidBinding());
+    const std::string method_name{"dummy_method"};
+    SkeletonMethodBase method{method_name, std::make_unique<mock_binding::SkeletonMethod>(), MethodType::kMethod};
+    SkeletonBaseView{*simple_skeleton_}.RegisterMethod(method_name, method.GetReferenceToMoveable());
+
+    // Expecting that PrepareOffer and PrepareStopOffer get called on the skeleton binding and the event
+    bool method_offered_while_handling_stopped{false};
+    ON_CALL(*minimal_binding_mock_, StopMethodHandling()).WillByDefault([&]() {
+        method_offered_while_handling_stopped = method.IsServiceOffered();
+    });
+    ExpectMinimalOfferService();
+    ExpectMinimalStopOfferService();
+
+    // When offering a Service
+    const auto offer_result = simple_skeleton_->OfferService();
+    ASSERT_TRUE(offer_result.has_value());
+    ASSERT_TRUE(method.IsServiceOffered());
+
+    // When stop offering the Service
+    simple_skeleton_->StopOfferService();
+
+    // Then the registered method was still marked as offered while the method handling was stopped
+    EXPECT_TRUE(method_offered_while_handling_stopped);
+
+    // and is notified afterwards that the service is no longer offered
+    EXPECT_FALSE(method.IsServiceOffered());
+}
+
 TEST_F(SkeletonBaseStopOfferFixture, SecondStopOfferServiceCallWorks)
 {
     // Given a constructed Skeleton with a valid identifier with one event registered with the skeleton
@@ -692,8 +748,9 @@ TEST_F(SkeletonBaseStopOfferFixture, StopOfferIsNotCalledIfServiceWasNotOffered)
     EXPECT_CALL(*event_binding_mock_1_, PrepareStopOffer()).Times(0);
     EXPECT_CALL(*field_binding_mock_1_, PrepareStopOffer()).Times(0);
 
-    // and that the binding does not get un-initialized (PrepareStopOffer() called)
+    // and that the binding does not get un-initialized (PrepareStopOffer() called) and no method handling is stopped
     EXPECT_CALL(*binding_mock_, PrepareStopOffer(_)).Times(0);
+    EXPECT_CALL(*binding_mock_, StopMethodHandling()).Times(0);
 
     // When stop offering a Service
     skeleton_->StopOfferService();
@@ -972,6 +1029,11 @@ class DummyField : public SkeletonFieldBase
     Result<void> RegisterGetHandler() override
     {
         return {};
+    }
+
+    void NotifySetMethodServiceOffered(const bool is_offered) noexcept override
+    {
+        std::ignore = is_offered;
     }
 };
 const auto kServiceIdentifier = make_ServiceIdentifierType("foo", 13, 37);

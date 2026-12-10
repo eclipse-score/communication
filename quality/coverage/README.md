@@ -1,3 +1,16 @@
+<!-- ----------------------------------------------------------------------------
+  Copyright (c) 2026 Contributors to the Eclipse Foundation
+
+  See the NOTICE file(s) distributed with this work for additional
+  information regarding copyright ownership.
+
+  This program and the accompanying materials are made available under the
+  terms of the Apache License Version 2.0 which is available at
+  https://www.apache.org/licenses/LICENSE-2.0
+
+  SPDX-License-Identifier: Apache-2.0
+----------------------------------------------------------------------------- -->
+
 # Coverage Infrastructure
 
 This directory contains the tooling to generate, post-process, and report C++ code coverage for the Score Communication project. It supports two platforms:
@@ -34,7 +47,7 @@ Coverage reports **must** be generated directly by `llvm-cov show` using LLVM's 
 
 ### REQ-COV-002: Instrumentation Filtering
 
-Only project source code under `//score/message_passing` and `//score/mw/com` shall be instrumented and reported. Tests, benchmarks, and external/third-party code must be excluded from the report.
+Only project source code under `//score/message_passing`, `//score/mw/com` and `//score/someip` shall be instrumented and reported. Tests, benchmarks, and external/third-party code must be excluded from the report.
 
 > **Note:** `--experimental_use_llvm_covmap` causes Bazel to instrument ALL targets regardless of `--instrumentation_filter`. Actual source filtering is enforced by `--ignore-filename-regex` in the merger and reporter. See `coverage.bazelrc` for details.
 

@@ -67,12 +67,6 @@ ProxyEventBase::~ProxyEventBase() noexcept
 ProxyEventBase::ProxyEventBase(ProxyEventBase&&) noexcept = default;
 ProxyEventBase& ProxyEventBase::operator=(ProxyEventBase&&) noexcept = default;
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from '.value()' in case the returned
-// result doesn't have value but as we check before with 'has_value()' so no way for throwing std::bad_optional_access
-// which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 Result<void> ProxyEventBase::Subscribe(const std::size_t max_sample_count)
 {
     if (proxy_event_base_mock_ != nullptr)
@@ -108,6 +102,10 @@ Result<void> ProxyEventBase::Subscribe(const std::size_t max_sample_count)
             return MakeUnexpected(ComErrc::kMaxSampleCountNotRealizable);
         }
     }
+    else
+    {
+        // Subscription state is not subscribable or re-subscribable: nothing to do.
+    }
     is_subscribed_flag_.Set();
     return {};
 }
@@ -130,8 +128,10 @@ void ProxyEventBase::Unsubscribe()
         return;
     }
 
+    // COV_JUSTIFIED_START unsubscribe-binding-nonnull-assert
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(binding_ != nullptr,
                                                 "binding_ must be set if Subscribe completed successfully.");
+    // COV_JUSTIFIED_STOP
 
     tracing::TraceUnsubscribe(tracing_data_, *binding_);
 

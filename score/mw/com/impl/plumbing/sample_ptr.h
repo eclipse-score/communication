@@ -13,6 +13,9 @@
 #ifndef SCORE_MW_COM_IMPL_PLUMBING_SAMPLE_PTR_H
 #define SCORE_MW_COM_IMPL_PLUMBING_SAMPLE_PTR_H
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+#include "score/mw/com/impl/e2e/e2e_result.h"
+#endif
 #include "score/mw/com/impl/sample_reference_tracker.h"
 
 #include "score/mw/com/impl/bindings/lola/sample_ptr.h"
@@ -29,6 +32,8 @@
 
 namespace score::mw::com::impl
 {
+
+class ProxyEventBase;
 
 /// \brief Binding agnostic reference to a sample received from a proxy event binding.
 ///
@@ -48,10 +53,25 @@ class SamplePtr final
     /// \tparam BindingSamplePtrType The type of the sample pointer. Needs to be one of the types listed in the variant
     ///                              holding the actual pointer.
     /// \param binding_sample_ptr The binding-specific sample pointer.
+    /// \param reference_guard Reference counting guard managing the count of SamplePtrs that are alive.
+    /// \param raw_check_outcome Per-sample outcome of the binding's own E2E check. The binding cannot set the summary
+    ///                          or historical health; ProxyEventBase completes the E2EResult before the sample reaches
+    ///                          the application. Only available if E2E support is enabled
+    ///                          (experimental_enable_e2e_protection).
     template <typename BindingSamplePtrType>
-    SamplePtr(BindingSamplePtrType&& binding_sample_ptr, SampleReferenceGuard reference_guard)
+    SamplePtr(BindingSamplePtrType&& binding_sample_ptr,
+              SampleReferenceGuard reference_guard
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+              ,
+              const e2e::RawCheckOutcome raw_check_outcome = {}
+#endif
+              )
         : binding_sample_ptr_{std::forward<BindingSamplePtrType>(binding_sample_ptr)},
           reference_guard_{std::move(reference_guard)}
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+          ,
+          e2e_result_{raw_check_outcome.data_integrity, raw_check_outcome.sequence}
+#endif
     {
     }
 
@@ -73,9 +93,17 @@ class SamplePtr final
     SamplePtr(const SamplePtr<SampleType>&) = delete;
     // coverity[autosar_cpp14_a13_3_1_violation]
     SamplePtr(SamplePtr<SampleType>&& other) noexcept
-        : binding_sample_ptr_{std::move(other.binding_sample_ptr_)}, reference_guard_{std::move(other.reference_guard_)}
+        : binding_sample_ptr_{std::move(other.binding_sample_ptr_)},
+          reference_guard_{std::move(other.reference_guard_)}
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+          ,
+          e2e_result_{other.e2e_result_}
+#endif
     {
         other.binding_sample_ptr_ = score::cpp::blank{};
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+        other.e2e_result_ = e2e::E2EResult{};
+#endif
     }
     SamplePtr& operator=(const SamplePtr<SampleType>&) = delete;
     SamplePtr& operator=(SamplePtr<SampleType>&& other) & noexcept = default;
@@ -153,6 +181,14 @@ class SamplePtr final
         return get();
     }
 
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+    /// \brief Returns the E2E result associated with this received sample.
+    [[nodiscard]] e2e::E2EResult GetE2EResult() const
+    {
+        return e2e_result_;
+    }
+#endif
+
     /// \brief deref underlying managed object.
     ///
     /// Only enabled if the SampleType is not void
@@ -170,7 +206,7 @@ class SamplePtr final
         return get();
     }
 
-    bool operator<(const SamplePtr& other) const noexcept
+    friend bool operator<(const SamplePtr& lhs_ptr, const SamplePtr& rhs_ptr) noexcept
     {
         return std::visit(score::cpp::overload(
                               [](const lola::SamplePtr& lhs, const lola::SamplePtr& rhs) noexcept -> bool {
@@ -179,11 +215,11 @@ class SamplePtr final
                               [](const auto&, const auto&) noexcept -> bool {
                                   return false;
                               }),
-                          binding_sample_ptr_,
-                          other.binding_sample_ptr_);
+                          lhs_ptr.binding_sample_ptr_,
+                          rhs_ptr.binding_sample_ptr_);
     }
 
-    bool operator>(const SamplePtr& other) const noexcept
+    friend bool operator>(const SamplePtr& lhs_ptr, const SamplePtr& rhs_ptr) noexcept
     {
         return std::visit(score::cpp::overload(
                               [](const lola::SamplePtr& lhs, const lola::SamplePtr& rhs) noexcept -> bool {
@@ -192,8 +228,8 @@ class SamplePtr final
                               [](const auto&, const auto&) noexcept -> bool {
                                   return false;
                               }),
-                          binding_sample_ptr_,
-                          other.binding_sample_ptr_);
+                          lhs_ptr.binding_sample_ptr_,
+                          rhs_ptr.binding_sample_ptr_);
     }
     explicit operator bool() const noexcept
     {
@@ -207,6 +243,9 @@ class SamplePtr final
 
         swap(binding_sample_ptr_, other.binding_sample_ptr_);
         swap(reference_guard_, other.reference_guard_);
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+        swap(e2e_result_, other.e2e_result_);
+#endif
     }
 
     /// \brief Swaps the managed objects of *this and another SamplePtr object other, even if other has a
@@ -219,6 +258,9 @@ class SamplePtr final
         using std::swap;
         swap(binding_sample_ptr_, other.binding_sample_ptr_);
         swap(reference_guard_, other.reference_guard_);
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+        swap(e2e_result_, other.e2e_result_);
+#endif
     }
 
     void Reset(SamplePtr other = nullptr) noexcept
@@ -235,6 +277,19 @@ class SamplePtr final
 
     std::variant<score::cpp::blank, lola::SamplePtr, mock_binding::SamplePtr> binding_sample_ptr_;
     SampleReferenceGuard reference_guard_;
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+    e2e::E2EResult e2e_result_{};
+
+    // Suppress "AUTOSAR C++14 A11-3-1" rule finding.
+    // The binding-independent proxy base is the sole owner of final E2E-result attachment.
+    // coverity[autosar_cpp14_a11_3_1_violation]
+    friend class ProxyEventBase;
+
+    void SetE2EResult(const e2e::E2EResult result)
+    {
+        e2e_result_ = result;
+    }
+#endif
 
     // Suppress "AUTOSAR C++14 A11-3-1", The rule states: "Friend declarations shall not be used".
     // Design decision: needed so that the interim rebind ctor above can access the private members of a

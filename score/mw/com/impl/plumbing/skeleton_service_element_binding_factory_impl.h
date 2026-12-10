@@ -17,13 +17,18 @@
 #include "score/mw/com/impl/bindings/lola/skeleton.h"
 #include "score/mw/com/impl/bindings/lola/skeleton_event.h"
 #include "score/mw/com/impl/bindings/lola/skeleton_event_properties.h"
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
 #include "score/mw/com/impl/bindings/someip/element_fq_id.h"
 #include "score/mw/com/impl/bindings/someip/skeleton.h"
+#include "score/mw/com/impl/bindings/someip/skeleton_event.h"
 #include "score/mw/com/impl/bindings/someip/skeleton_event_properties.h"
+#endif
 #include "score/mw/com/impl/configuration/binding_service_type_deployment.h"
 #include "score/mw/com/impl/configuration/lola_service_instance_deployment.h"
 #include "score/mw/com/impl/configuration/service_instance_deployment.h"
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
 #include "score/mw/com/impl/configuration/someip_service_instance_deployment.h"
+#endif
 #include "score/mw/com/impl/field_tags_store.h"
 #include "score/mw/com/impl/skeleton_base.h"
 #include "score/mw/com/impl/tracing/skeleton_event_tracing_data.h"
@@ -51,6 +56,13 @@ namespace score::mw::com::impl
 namespace detail
 {
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+using SomeIpSkeletonEventBinding = someip::SkeletonEvent;
+#else
+// Placeholder for the (then unused) SOME/IP template argument of CreateSkeletonEventOrField.
+using SomeIpSkeletonEventBinding = void;
+#endif
+
 /// \brief Creates a SkeletonEventProperties object from the configuration and field tags (for a field)
 ///
 /// For an event, the number of slots and max subscribers comes purely from the configuration. For a field, we also take
@@ -68,7 +80,8 @@ inline lola::SkeletonEventProperties CreateSkeletonEventProperties(
                                             "was not specified in the configuration. Terminating.";
         std::terminate();
     }
-    const auto number_of_slots = lola_event_instance_deployment.GetNumberOfSampleSlotsExcludingTracingSlot().value();
+    const auto number_of_slots =
+        static_cast<std::size_t>(lola_event_instance_deployment.GetNumberOfSampleSlotsExcludingTracingSlot().value());
 
     // If we are creating SkeletonEventProperties for an event of for a field with a notifier, then the user must
     // provide the number of slots and number of subscribers in the configuration.
@@ -84,7 +97,7 @@ inline lola::SkeletonEventProperties CreateSkeletonEventProperties(
             std::terminate();
         }
 
-        max_subscribers = lola_event_instance_deployment.max_subscribers_.value();
+        max_subscribers = static_cast<std::size_t>(lola_event_instance_deployment.max_subscribers_.value());
     }
     else
     {
@@ -95,16 +108,18 @@ inline lola::SkeletonEventProperties CreateSkeletonEventProperties(
     }
 
     const bool is_getter_enabled = !is_event && field_tags_store->HasGetter();
-    const auto number_of_field_getter_slots = is_getter_enabled ? lola::kMaxConcurrentFieldGetterSamplePtrs : 0U;
+    const auto number_of_field_getter_slots =
+        static_cast<std::size_t>(is_getter_enabled ? lola::kMaxConcurrentFieldGetterSamplePtrs : 0U);
 
     const bool is_setter_enabled = !is_event && field_tags_store->HasSetter();
 
-    return lola::SkeletonEventProperties{number_of_slots,
-                                         lola_event_instance_deployment.GetNumberOfTracingSlots(),
-                                         number_of_field_getter_slots,
-                                         is_setter_enabled,
-                                         max_subscribers,
-                                         lola_event_instance_deployment.enforce_max_samples_};
+    return lola::SkeletonEventProperties{
+        number_of_slots,
+        static_cast<std::size_t>(lola_event_instance_deployment.GetNumberOfTracingSlots()),
+        number_of_field_getter_slots,
+        is_setter_enabled,
+        max_subscribers,
+        lola_event_instance_deployment.enforce_max_samples_};
 }
 
 inline lola::SkeletonEventProperties CreateSkeletonEventProperties(
@@ -115,6 +130,7 @@ inline lola::SkeletonEventProperties CreateSkeletonEventProperties(
                                          field_tags_store);
 }
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
 /// \brief Creates SkeletonEventProperties for the SOME/IP binding from the configuration and field tags.
 ///
 /// \details Mirrors the LoLa overload above. It is simpler because the SOME/IP binding has neither IPC tracing slots
@@ -135,7 +151,8 @@ inline someip::SkeletonEventProperties CreateSomeIpSkeletonEventProperties(
                                               "was not specified in the configuration. Terminating.";
         std::terminate();
     }
-    const auto number_of_slots = someip_event_instance_deployment.GetNumberOfSampleSlots().value();
+    const auto number_of_slots =
+        static_cast<std::size_t>(someip_event_instance_deployment.GetNumberOfSampleSlots().value());
 
     const bool is_event = !field_tags_store.has_value();
     const bool is_field_with_subscription_semantics = !is_event && field_tags_store->HasNotifier();
@@ -148,7 +165,7 @@ inline someip::SkeletonEventProperties CreateSomeIpSkeletonEventProperties(
                                                   "not specified in the configuration. Terminating.";
             std::terminate();
         }
-        max_subscribers = someip_event_instance_deployment.max_subscribers_.value();
+        max_subscribers = static_cast<std::size_t>(someip_event_instance_deployment.max_subscribers_.value());
     }
     else if (someip_event_instance_deployment.max_subscribers_.has_value())
     {
@@ -170,6 +187,7 @@ inline someip::SkeletonEventProperties CreateSomeIpSkeletonEventProperties(
     return CreateSomeIpSkeletonEventProperties(someip_field_instance_deployment.someip_event_instance_deployment_,
                                                field_tags_store);
 }
+#endif
 
 }  // namespace detail
 
@@ -177,14 +195,6 @@ template <typename SkeletonServiceElementBinding,
           typename LolaSkeletonServiceElement,
           typename SomeIpSkeletonServiceElement,
           ServiceElementType element_type>
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto CreateSkeletonEventOrField(const InstanceIdentifier& identifier,
                                 SkeletonBinding& parent_binding,
                                 const std::string_view service_element_name,
@@ -246,6 +256,7 @@ auto CreateSkeletonEventOrField(const InstanceIdentifier& identifier,
                                                                 skeleton_event_properties,
                                                                 impl::tracing::SkeletonEventTracingData{});
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [identifier_view, &parent_binding, &service_element_name, &sample_type_size_info, field_tags_store](
             const SomeIpServiceTypeDeployment& someip_service_type_deployment) -> ReturnType {
             auto* const someip_parent = dynamic_cast<someip::Skeleton*>(&parent_binding);
@@ -282,6 +293,7 @@ auto CreateSkeletonEventOrField(const InstanceIdentifier& identifier,
                                                                   skeleton_event_properties,
                                                                   impl::tracing::SkeletonEventTracingData{});
         },
+#endif
         [](const score::cpp::blank&) noexcept -> ReturnType {
             return nullptr;
         });
@@ -339,12 +351,14 @@ auto CreateGenericSkeletonEventOrField(const InstanceIdentifier& identifier,
                                                             size_info,
                                                             tracing::SkeletonEventTracingData{});
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         // TODO(someip-generic-skeleton-event-field): Create the generic SOME/IP skeleton event or field binding.
         // This arm is listed explicitly instead of being served by the score::cpp::blank arm because
         // std::visit requires an arm for every variant alternative.
         [](const SomeIpServiceTypeDeployment&) noexcept -> ReturnType {
             return nullptr;
         },
+#endif
         [](const score::cpp::blank&) noexcept -> ReturnType {
             return nullptr;
         });

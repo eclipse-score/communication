@@ -33,6 +33,7 @@
 // TODO: PMR
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <memory>
@@ -101,8 +102,6 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
 
     void UnregisterMethodCallHandler(const ProxyMethodInstanceIdentifier proxy_method_instance_identifier) override;
 
-    void NotifyOutdatedNodeId(const pid_t outdated_node_id, const pid_t target_node_id) noexcept override;
-
     /// \brief Registers a callback for event notification existence changes.
     /// \details This callback is invoked when the existence of event notification registrations changes:
     ///          with 'true' when the first event notification is registered and with 'false' when the last event
@@ -140,8 +139,6 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
         kRegisterEventNotifier = 1,  //< event notifier registration message sent by proxy_events
         kUnregisterEventNotifier,    //< event notifier un-registration message sent by proxy_events
         kNotifyEvent,                //< event update notification message sent by skeleton_events
-        kOutdatedNodeId,  //< outdated node id message (sent from a LoLa process in the role as consumer to the
-                          // producer)
     };
 
     enum class MessageWithReplyType : std::uint8_t
@@ -204,8 +201,11 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
                                        const pid_t sender_node_id) noexcept;
     void HandleUnregisterNotificationMsg(const score::cpp::span<const std::uint8_t> payload,
                                          const pid_t sender_node_id) noexcept;
-    void HandleOutdatedNodeIdMsg(const score::cpp::span<const std::uint8_t> payload,
-                                 const pid_t sender_node_id) noexcept;
+    /// \brief Cleans up all artefacts related to a client node, which disconnected from our server.
+    /// \details Removes the node from the event update interested nodes, informs the registered handler status change
+    ///          callbacks, if the last remote handler of an event vanished and evicts the client connection to this
+    ///          node from the client cache.
+    void HandleClientDisconnect(const pid_t disconnected_node_id) noexcept;
     score::Result<void> HandleSubscribeServiceMethodMsg(const score::cpp::span<const std::uint8_t> payload,
                                                         const uid_t sender_uid,
                                                         const pid_t sender_node_id);
@@ -271,9 +271,9 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
     template <typename MapType>
     // Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be
     // called implicitly".
-    // This is a false positive: .at() could throw if the index is outside of the range of the container but it is
-    // checked before accessing the dest_buffer that the function will break as soon as the index is equal to the
-    // buffersize. So an access out of the range and consequently a call to std::terminate() is not possible.
+    // This is a false positive: it is checked before accessing the dest_buffer that the function will break as soon
+    // as the index is equal to the buffersize. So an access out of the range and consequently a call to
+    // std::terminate() is not possible.
     // coverity[autosar_cpp14_a15_5_3_violation : FALSE]
     static std::pair<std::uint32_t, bool> CopyNodeIdentifiers(ElementFqId event_id,
                                                               MapType& src_map,
@@ -300,7 +300,7 @@ class MessagePassingServiceInstance : public IMessagePassingServiceInstance
                     // That return `pid_t` type as a result. Tolerated implicit conversion as underlying types are
                     // the same
                     // coverity[autosar_cpp14_m5_0_3_violation : FALSE]
-                    dest_buffer.at(num_nodeids_copied) = *iter;
+                    *std::next(dest_buffer.begin(), static_cast<std::ptrdiff_t>(num_nodeids_copied)) = *iter;
                     num_nodeids_copied++;
                     if (num_nodeids_copied == dest_buffer.size())
                     {

@@ -33,13 +33,6 @@ inputs:
       Explicit values: recreate, recreate-update, read-only, update-disk, disabled.
     required: false
     default: ""
-  ubuntu-snapshot-mirror-url:
-    description: >
-      Optional secret URL part to override for public Ubuntu snapshot mirror base URL.
-      If set, Bazel downloader rewrites snapshot.ubuntu.com URLs to this mirror first
-      and keeps the original URL as fallback.
-    required: false
-    default: ""
   repository-cache:
     description: >
       Whether to enable Bazel repository cache in setup-bazel.
@@ -70,13 +63,14 @@ runs:
         echo "Cache mode: ${MODE}"
 
     - name: Free Disk Space (Ubuntu)
-      uses: eclipse-score/more-disk-space@v1
+      uses: eclipse-score/more-disk-space@beee38c3b4426a7c43fdfeb2495d1af812179c3e # v1.3.0
       with:
         level: 4
 
     - name: Install Bazelisk
-      uses: bazel-contrib/setup-bazel@0.19.0
+      uses: bazel-contrib/setup-bazel@104e3eea9447cdaa4b00d0fb46191a3985d26ab3 # v0.19.1
       with:
+        bazelisk-version: 1.30.0
         bazelisk-cache: true
         disk-cache: false
         repository-cache: ${{ fromJSON(inputs.repository-cache) }}
@@ -87,18 +81,16 @@ runs:
       with:
         cache-mode: ${{ env.CACHE_MODE }}
         disk-cache-name: ${{ inputs.disk-cache }}
-        github-token: ${{ github.token }}
+        # Cache cleanup needs actions: write; never hand it to fork-triggered runs.
+        github-token: ${{ github.event_name != 'pull_request_target' && github.token || '' }}
 
-    - name: Configure optional Ubuntu snapshot mirror for Bazel downloader
+    # The Bazel downloader rewrites snapshot.ubuntu.com, archive.ubuntu.com and
+    # ports.ubuntu.com URLs to this mirror first and keeps the original URL as fallback.
+    - name: Configure Ubuntu snapshot mirror for Bazel downloader
       shell: bash
       env:
-        UBUNTU_SNAPSHOT_MIRROR_URL: ${{ inputs.ubuntu-snapshot-mirror-url }}
+        UBUNTU_SNAPSHOT_MIRROR_URL: score-communication-pub-90f2y5ur
       run: |
-        if [[ -z "${UBUNTU_SNAPSHOT_MIRROR_URL}" ]]; then
-          echo "No override for public Ubuntu snapshot mirror configured; using default snapshot.ubuntu.com URL."
-          exit 0
-        fi
-
         MIRROR_URL="${UBUNTU_SNAPSHOT_MIRROR_URL}"
         DOWNLOADER_CONFIG="${GITHUB_WORKSPACE}/user.downloader_config"
 
@@ -114,13 +106,18 @@ runs:
                 f"rewrite snapshot.ubuntu.com/ubuntu/[^/]*/(.*) {mirror_url}.debmirror.stablebuild.com/2026-04-01T10:40:01Z/ports.ubuntu.com/$1",
                 # Retain public mirror as fallback should quota of override mirror be exhausted
                 "rewrite snapshot.ubuntu.com/ubuntu/(.*) snapshot.ubuntu.com/ubuntu/$1",
+                # Dependencies of score_baselibs are downloaded from the archive mirrors directly
+                f"rewrite archive.ubuntu.com/ubuntu/(.*) {mirror_url}.debmirror.stablebuild.com/2026-04-01T10:40:01Z/archive.ubuntu.com/ubuntu/$1",
+                "rewrite archive.ubuntu.com/ubuntu/(.*) archive.ubuntu.com/ubuntu/$1",
+                f"rewrite ports.ubuntu.com/ubuntu-ports/(.*) {mirror_url}.debmirror.stablebuild.com/2026-04-01T10:40:01Z/ports.ubuntu.com/$1",
+                "rewrite ports.ubuntu.com/ubuntu-ports/(.*) ports.ubuntu.com/ubuntu-ports/$1",
             ]) + "\n",
             encoding="utf-8",
         )
         PY
 
         echo "common --downloader_config=${DOWNLOADER_CONFIG}" >> "${GITHUB_WORKSPACE}/user.bazelrc"
-        echo "Configured Bazel downloader mirror with fallback for Ubuntu snapshot URLs."
+        echo "Configured Bazel downloader mirror with fallback for Ubuntu snapshot and archive URLs."
 
     - name: Allow linux-sandbox
       uses: eclipse-score/cicd-actions/unblock-user-namespace-for-linux-sandbox@f89865691445b60e9229c36adb1c37b675e1ca85

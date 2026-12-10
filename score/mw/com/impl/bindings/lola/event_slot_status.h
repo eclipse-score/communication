@@ -47,10 +47,6 @@ class EventSlotStatus final
     static constexpr EventTimeStamp FIRST_VALID_TIMESTAMP = 1U;
 
     /// \brief The highest possible value that EventTimeStamp can reach
-    // Suppress "AUTOSAR C++14 A0-1-1", The rule states: "A project shall not contain instances of non-volatile
-    // variables being given values that are not subsequently used"
-    // Variable is used in EventDataControl.
-    // coverity[autosar_cpp14_a0_1_1_violation : FALSE]
     static constexpr EventTimeStamp TIMESTAMP_MAX = std::numeric_limits<EventTimeStamp>::max();
 
     /// \brief If default constructed, SlotStatus is invalid
@@ -123,6 +119,7 @@ class EventSlotStatus final
     {
         return data_;
     }
+    explicit operator const value_type&() const&& noexcept = delete;
 
     bool IsUsed() const noexcept
     {
@@ -136,11 +133,6 @@ class EventSlotStatus final
     /// \return true if timestamp is valid and within ]min; max[, false otherwise
     bool IsTimeStampBetween(const EventTimeStamp min_timestamp, const EventTimeStamp max_timestamp) const noexcept
     {
-        // Suppress "AUTOSAR C++14 A5-2-6" rule finding. This rule states:"The operands of a logical && or \\ shall be
-        // parenthesized if the operands contain binary operators".
-        // This a false-positive, all operands are parenthesized.
-        // A bug ticket has been created to track this: [Ticket-165315](broken_link_j/Ticket-165315)
-        // coverity[autosar_cpp14_a5_2_6_violation : FALSE]
         return ((IsInWriting() == false) && (IsInvalid() == false) && (GetTimeStamp() > min_timestamp) &&
                 (GetTimeStamp() < max_timestamp));
     }

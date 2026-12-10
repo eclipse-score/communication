@@ -1,5 +1,5 @@
 /********************************************************************************
- * Copyright (c) 2025 Contributors to the Eclipse Foundation
+ * Copyright (c) 2025, 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information regarding copyright ownership.
@@ -26,23 +26,6 @@ namespace score::mw::com::impl::lola
 {
 namespace
 {
-// Suppress "AUTOSAR C++14 A16-0-1" rule findings. This rule stated: "The pre-processor shall only be used for
-// unconditional and conditional file inclusion and include guards, and using the following directives: (1) #ifndef,
-// #ifdef, (3) #if, (4) #if defined, (5) #elif, (6) #else, (7) #define, (8) #endif, (9) #include.".
-// Checks whether we run over QNX or linux to choose the appropriate path.
-// coverity[autosar_cpp14_a16_0_1_violation]
-#ifdef __QNXNTO__
-// Suppress "AUTOSAR C++14 A3-3-2" rule finding. This rule states: "Static and thread-local objects shall be
-// constant-initialized.".
-// score::filesystem::Path is not literal class as it has std::vector data member.
-// coverity[autosar_cpp14_a3_3_2_violation]
-const filesystem::Path TMP_PATH{"/tmp_discovery/mw_com_lola/service_discovery"};
-// coverity[autosar_cpp14_a16_0_1_violation]
-#else
-// coverity[autosar_cpp14_a3_3_2_violation]
-const filesystem::Path TMP_PATH{"/tmp/mw_com_lola/service_discovery"};
-// coverity[autosar_cpp14_a16_0_1_violation]
-#endif
 
 constexpr os::Stat::Mode ALL_PERMISSIONS{os::Stat::Mode::kReadWriteExecUser | os::Stat::Mode::kReadWriteExecGroup |
                                          os::Stat::Mode::kReadWriteExecOthers};
@@ -149,6 +132,13 @@ auto GetQualityTypeString(QualityType quality_type) noexcept -> std::string_view
 
 auto GetSearchPathForIdentifier(const EnrichedInstanceIdentifier& enriched_instance_identifier) -> filesystem::Path
 {
+// path variables are made static to not have to construct them on every call
+#ifdef __QNXNTO__
+    static const filesystem::Path TMP_PATH{"/tmp_discovery/mw_com_lola/service_discovery"};
+#else
+    static const filesystem::Path TMP_PATH{"/tmp/mw_com_lola/service_discovery"};
+#endif
+
     const auto service_id =
         enriched_instance_identifier.GetBindingSpecificServiceId<LolaServiceTypeDeployment>().value();
     auto search_path = TMP_PATH / std::to_string(static_cast<std::uint32_t>(service_id));
@@ -232,15 +222,15 @@ FlagFile::FlagFile(FlagFile&& other) noexcept
 
 auto FlagFile::Exists(const EnrichedInstanceIdentifier& enriched_instance_identifier) -> bool
 {
-    return !GetMatchingFlagFilePaths(enriched_instance_identifier).empty();
+    return !GetMatchingPaths(enriched_instance_identifier).empty();
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'status.value()' in case the status
-// doesn't have value but as we check before with 'has_value()' so no way for throwing std::bad_optional_access which
-// leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
+auto FlagFile::GetMatchingPaths(const EnrichedInstanceIdentifier& enriched_instance_identifier)
+    -> std::vector<filesystem::Path>
+{
+    return GetMatchingFlagFilePaths(enriched_instance_identifier);
+}
+
 auto FlagFile::CreateSearchPath(const EnrichedInstanceIdentifier& enriched_instance_identifier,
                                 const filesystem::Filesystem& filesystem) -> Result<filesystem::Path>
 {
@@ -260,11 +250,25 @@ auto FlagFile::CreateSearchPath(const EnrichedInstanceIdentifier& enriched_insta
         const Result<filesystem::FileStatus> status = filesystem.standard->Status(path);
         if (status.has_value())
         {
-            if ((status.value().Type() == filesystem::FileType::kDirectory) &&
-                (status.value().Permissions() == ALL_PERMISSIONS))
+            if (status.value().Type() == filesystem::FileType::kDirectory)
             {
-                result = Result<void>{};
-                break;
+                if (status.value().Permissions() == ALL_PERMISSIONS)
+                {
+                    result = Result<void>{};
+                    break;
+                }
+
+                // A creator may have died after mkdir applied its umask but before setting the required permissions.
+                const auto permission_result = filesystem.standard->Permissions(
+                    path, ALL_PERMISSIONS, filesystem::PermOptions::kReplace | filesystem::PermOptions::kNoFollow);
+                if (permission_result.has_value())
+                {
+                    mw::log::LogInfo("lola") << "Completed permissions on existing offer path" << path;
+                    result = Result<void>{};
+                    break;
+                }
+                mw::log::LogError("lola")
+                    << "Failed to complete permissions on offer path" << path << ":" << permission_result.error();
             }
         }
 

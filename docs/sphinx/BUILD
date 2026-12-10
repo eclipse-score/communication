@@ -19,6 +19,7 @@ load(
 )
 load("//bazel/rules:generate_quality_links.bzl", "generate_quality_links")
 load("//docs/sphinx/utils:defs.bzl", "generate_api_rst")
+load("//score/someip/flags:flags.bzl", "if_someip_daemon_enabled")
 
 # Capture the Doxygen XML output for Breathe
 sphinx_docs_library(
@@ -74,6 +75,7 @@ sphinx_module(
             "memory_shared.rst",
             "message_passing.rst",
             "quality_reports.rst",
+            "someip.rst",
             ":doxygen_xml",
             ":generate_api_rst",
             ":quality_links",
@@ -83,10 +85,14 @@ sphinx_module(
         "//score/mw/com/dependability:mw_com_rst",
         "//score/message_passing/dependability:dependable_element_message_passing_rst",
         "//score/memory/shared/dependability:dependable_element_memory_shared_rst",
+        "//score/someip/doc:someip_doc_rst",
         "//:contributing_md",
         "//score/mw/com:readme_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
-    ],
+        "//score/mw/com/gateway/transport_layer:transport_h_doc",
+    ] + if_someip_daemon_enabled([
+        "//score/someip/dependability:someip_rst",
+    ]),
     exec_compatible_with = ["@platforms//os:linux"],
     extra_opts = [
         "-Dbreathe_default_project=doxygen_build",
@@ -98,5 +104,6 @@ sphinx_module(
     ],
     index = "index.rst",
     target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//score/message_passing/dependability/software_unit_design:__pkg__"],
     deps = [],
 )

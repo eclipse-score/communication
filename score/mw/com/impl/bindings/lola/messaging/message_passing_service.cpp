@@ -53,13 +53,13 @@ MessagePassingService::MessagePassingService(
       client_factory_{score::cpp::pmr::make_shared<Engine>(score::cpp::pmr::get_default_resource(),
                                                            score::cpp::pmr::get_default_resource(),
                                                            GetMwLogLogger())},
+      qm_{},
+      asil_b_{},
       // Suppress "AUTOSAR C++14 A15-4-2" rule findings. This rule states: "Throwing an exception in a
       // "noexcept" function." In this case it is ok, because the system anyways forces the process to
       // terminate if an exception is thrown.
       // coverity[autosar_cpp14_a15_4_2_violation]
-      local_event_thread_pool_{kNumberOfLocalThreads, kLocalThreadPoolName},
-      qm_{},
-      asil_b_{}
+      local_event_thread_pool_{kNumberOfLocalThreads, kLocalThreadPoolName}
 {
     ServerFactory server_factory{client_factory_.GetEngine()};
 
@@ -112,15 +112,6 @@ void MessagePassingService::UnregisterEventNotification(
     auto& instance = GetMessagePassingServiceInstance(asil_level);
 
     instance.UnregisterEventNotification(event_id, registration_no, target_node_id);
-}
-
-void MessagePassingService::NotifyOutdatedNodeId(const QualityType asil_level,
-                                                 const pid_t outdated_node_id,
-                                                 const pid_t target_node_id) noexcept
-{
-    auto& instance = GetMessagePassingServiceInstance(asil_level);
-
-    instance.NotifyOutdatedNodeId(outdated_node_id, target_node_id);
 }
 
 IMessagePassingServiceInstance& MessagePassingService::GetMessagePassingServiceInstance(

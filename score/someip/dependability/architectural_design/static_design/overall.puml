@@ -1,0 +1,72 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+@startuml SomeIp_StaticDesign
+
+package someip <<SEooC>> {
+
+  component SDControl <<component>> {
+    component SDControlProtocol <<unit>>
+  }
+  component RoutingControlProtocol <<component>> {
+    component RoutingControlCodec <<unit>>
+  }
+
+
+  interface sd_protocol
+  interface routing_control_protocol
+
+  RoutingControlProtocol -u- routing_control_protocol
+  SDControl -d- sd_protocol
+
+  component SDDaemon <<component>> {
+    component ServiceManager <<unit>>
+    component SDFacade <<unit>>
+    component SDOnlyRouter <<unit>>
+
+    interface OnMessage
+    interface ServiceRouterApi
+
+    SDFacade --( OnMessage
+    ServiceManager -u- OnMessage
+    SDFacade --( ServiceRouterApi
+    ServiceManager -l-( ServiceRouterApi
+    SDOnlyRouter -r- ServiceRouterApi
+    SDOnlyRouter --( routing_control_protocol
+    SDFacade -l-( sd_protocol
+  }
+
+  component RoutingModule <<component>> {
+    component RxHandler <<unit>>
+    component TxHandler <<unit>>
+    component SomeipHeader <<unit>>
+    component RoutingManager <<unit>>
+    component UdpTransport <<unit>>
+    component RoutingBridge <<unit>>
+    component LolaMapping <<unit>>
+
+    interface RoutingCommands
+    interface UdpTransportApi
+    interface RoutingCallbacks
+
+    RoutingBridge -u- RoutingCommands
+    RoutingManager --( RoutingCommands
+    RoutingManager --( routing_control_protocol
+    UdpTransport -d- UdpTransportApi
+    RxHandler --( UdpTransportApi
+    TxHandler --( UdpTransportApi
+    RoutingBridge -d- RoutingCallbacks
+    UdpTransport --( RoutingCallbacks
+  }
+}
+
+@enduml

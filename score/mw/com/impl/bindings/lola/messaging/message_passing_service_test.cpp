@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/messaging/message_passing_service.h"
 
+#include "score/concurrency/notification.h"
 #include "score/mw/com/impl/bindings/lola/messaging/message_passing_service_instance_factory_mock.h"
 #include "score/mw/com/impl/bindings/lola/messaging/message_passing_service_instance_mock.h"
 #include "score/mw/com/impl/com_error.h"
@@ -20,6 +21,10 @@
 #include <gtest/gtest-death-test.h>
 #include <gtest/gtest.h>
 
+#include <score/stop_token.hpp>
+
+#include <atomic>
+#include <chrono>
 #include <memory>
 
 namespace score::mw::com::impl::lola::test
@@ -288,50 +293,6 @@ TEST_F(MessagePassingServiceDeathTest, UnregisterEventNotificationAbortsWithInva
     WithAsilBAndQmInstance();
     MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
     EXPECT_DEATH(unit.UnregisterEventNotification(QualityType::kInvalid, event_id, handler_no, pid), "");
-}
-
-TEST_F(MessagePassingServiceTest, NotifyOutdatedNodeIdDispatchesToAsilQMInstance)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // Expecting a call to RegisterEventNotification of ASIL-QM mock instance
-    EXPECT_CALL(*asil_qm_message_passing_service_instance_mock_, NotifyOutdatedNodeId(pid, old_pid)).Times(1);
-    EXPECT_CALL(*asil_b_message_passing_service_instance_mock_, NotifyOutdatedNodeId(_, _)).Times(0);
-
-    // When calling RegisterEventNotification
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    unit.NotifyOutdatedNodeId(QualityType::kASIL_QM, pid, old_pid);
-}
-
-TEST_F(MessagePassingServiceTest, NotifyOutdatedNodeIdDispatchesToAsilBInstance)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // Expecting a call to RegisterEventNotification of ASIL-B mock instance
-    EXPECT_CALL(*asil_qm_message_passing_service_instance_mock_, NotifyOutdatedNodeId(_, _)).Times(0);
-    EXPECT_CALL(*asil_b_message_passing_service_instance_mock_, NotifyOutdatedNodeId(pid, old_pid)).Times(1);
-
-    // When calling RegisterEventNotification
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    unit.NotifyOutdatedNodeId(QualityType::kASIL_B, pid, old_pid);
-}
-
-TEST_F(MessagePassingServiceDeathTest, NotifyOutdatedNodeIdAbortsWithInvalidAsilLevel)
-{
-    // Given some input parameters to the tested function call
-    constexpr pid_t pid{5};
-    constexpr pid_t old_pid{4};
-
-    // When calling NotifyOutdatedNodeId with an invalid ASIL level THEN it terminates
-    WithAsilBAndQmInstance();
-    MessagePassingService unit{asil_qm_cfg_, asil_qm_cfg_, std::move(factory_)};
-    EXPECT_DEATH(unit.NotifyOutdatedNodeId(QualityType::kInvalid, pid, old_pid), "");
 }
 
 TEST_F(MessagePassingServiceTest, RegisterEventNotificationExistenceChangedCallbackDispatchesToAsilBInstance)
@@ -635,6 +596,61 @@ TEST_F(MessagePassingServiceQMDelegationTest, UnregisterOnServiceMethodUnsubscri
             QualityType::kASIL_B, kSkeletonInstanceId, {});
         ASSERT_TRUE(guard.has_value());
     }  // guard destroyed here — triggers unregister
+}
+
+class InstanceMockNotifyingOnDestruction final : public MessagePassingServiceInstanceMock
+{
+  public:
+    InstanceMockNotifyingOnDestruction(std::atomic<bool>& destroyed, score::concurrency::Notification& notification)
+        : destroyed_{destroyed}, notification_{notification}
+    {
+    }
+    ~InstanceMockNotifyingOnDestruction() override
+    {
+        destroyed_.store(true);
+        notification_.notify();
+    }
+
+  private:
+    std::atomic<bool>& destroyed_;
+    score::concurrency::Notification& notification_;
+};
+
+TEST_F(MessagePassingServiceTest, LocalEventTaskIsFinishedBeforeInstanceIsDestroyed)
+{
+    // Given a service whose instance posts a long running task to the executor, which is left on stop request or on
+    // destruction of the instance
+    std::atomic<bool> instance_destroyed{false};
+    score::concurrency::Notification instance_destroyed_notification{};
+    score::concurrency::Notification task_started{};
+    std::atomic<bool> task_finished{false};
+    std::atomic<bool> instance_destroyed_when_task_finished{false};
+
+    ON_CALL(*factory_, Create(ClientQualityType::kASIL_QM, _, _, _, _))
+        .WillByDefault([&](const ClientQualityType,
+                           const AsilSpecificCfg,
+                           score::message_passing::IServerFactory&,
+                           score::message_passing::IClientFactory&,
+                           score::concurrency::Executor& executor) -> std::unique_ptr<IMessagePassingServiceInstance> {
+            executor.Post([&](const score::cpp::stop_token& token) noexcept {
+                task_started.notify();
+                instance_destroyed_notification.waitWithAbort(token);
+                instance_destroyed_when_task_finished.store(instance_destroyed.load());
+                task_finished.store(true);
+            });
+            return std::make_unique<InstanceMockNotifyingOnDestruction>(instance_destroyed,
+                                                                        instance_destroyed_notification);
+        });
+    auto unit = std::make_unique<MessagePassingService>(asil_qm_cfg_, std::nullopt, std::move(factory_));
+    ASSERT_TRUE(task_started.waitForWithAbort(std::chrono::seconds{10}, {})) << "task did not start within 10 s";
+
+    // When destroying the service
+    unit.reset();
+
+    // Then the task has finished while the instance still existed
+    EXPECT_TRUE(task_finished.load());
+    EXPECT_FALSE(instance_destroyed_when_task_finished.load());
+    EXPECT_TRUE(instance_destroyed.load());
 }
 
 }  // namespace score::mw::com::impl::lola::test

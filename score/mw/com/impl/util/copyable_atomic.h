@@ -44,7 +44,7 @@ class CopyableAtomic
     // defaulted move-ctor will be defined as deleted and not take place in overload resolution!
     // \see https://en.cppreference.com/w/cpp/language/move_constructor -> Deleted move constructor
     CopyableAtomic(CopyableAtomic&& other) noexcept = default;
-    CopyableAtomic& operator=(const CopyableAtomic& rhs) noexcept
+    CopyableAtomic& operator=(const CopyableAtomic& rhs) & noexcept
     {
         if (this == &rhs)
         {
@@ -55,18 +55,15 @@ class CopyableAtomic
     }
 
     // Same as move-ctor above!
-    CopyableAtomic& operator=(CopyableAtomic&& rhs) noexcept = default;
+    CopyableAtomic& operator=(CopyableAtomic&& rhs) & noexcept = default;
 
     ~CopyableAtomic() = default;
 
-    // NOLINTBEGIN(google-explicit-constructor): Explanation provided below.
-    // We want to have implicit conversions exactly as std::atomic allows as this is just a wrapper around std::atomic.
     // coverity[autosar_cpp14_a13_5_2_violation]
-    operator T() const noexcept
+    explicit operator T() const noexcept
     {
-        return atomic_.operator T();
+        return atomic_.load();
     }
-    // NOLINTEND(google-explicit-constructor): see above for detailed explanation
     std::atomic<T>& GetUnderlying() &
     {
         // Suppress "AUTOSAR C++14 A9-3-1" rule finding: "Member functions shall not return non-const “raw” pointers or
@@ -82,6 +79,7 @@ class CopyableAtomic
     {
         return atomic_;
     }
+    const std::atomic<T>&& GetUnderlying() const&& = delete;
 
   private:
     std::atomic<T> atomic_;

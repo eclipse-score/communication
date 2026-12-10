@@ -12,9 +12,6 @@
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/transaction_log_rollback_executor.h"
 
-#include "score/mw/com/impl/bindings/lola/application_id_pid_mapping.h"
-#include "score/mw/com/impl/bindings/lola/messaging/message_passing_service_mock.h"
-#include "score/mw/com/impl/bindings/lola/register_pid_fake.h"
 #include "score/mw/com/impl/bindings/lola/rollback_synchronization.h"
 #include "score/mw/com/impl/bindings/lola/runtime_mock.h"
 #include "score/mw/com/impl/bindings/lola/service_data_control.h"
@@ -45,10 +42,6 @@ using ::testing::ReturnRef;
 
 constexpr std::uint64_t kMemoryResourceId{10U};
 const TransactionLogId kDummyTransactionLogId{20U};
-const pid_t kDummyProviderPid{33U};
-const pid_t kDummyOldConsumerPid{17U};
-const pid_t kDummyCurrentConsumerPid{155U};
-const QualityType kDummyQualityType{QualityType::kASIL_QM};
 const ElementFqId kDummyElementFqId{1U, 2U, 3U, ServiceElementType::EVENT};
 const SkeletonInstanceIdentifier kSkeletonInstanceIdentifier{kDummyElementFqId.service_id_,
                                                              kDummyElementFqId.instance_id_};
@@ -67,8 +60,6 @@ class TransactionLogRollbackExecutorFixture : public ::testing::Test
     {
         ON_CALL(runtime_mock_guard_.runtime_mock_, GetBindingRuntime(BindingType::kLoLa))
             .WillByDefault(Return(&lola_runtime_mock_));
-        ON_CALL(lola_runtime_mock_, GetPid()).WillByDefault(Return(kDummyCurrentConsumerPid));
-        ON_CALL(lola_runtime_mock_, GetLolaMessaging).WillByDefault(ReturnRef(message_passing_service_mock_));
         ON_CALL(lola_runtime_mock_, GetRollbackSynchronization()).WillByDefault(ReturnRef(rollback_synchronization_));
     }
 
@@ -77,11 +68,8 @@ class TransactionLogRollbackExecutorFixture : public ::testing::Test
         service_data_control_ = std::make_unique<ServiceDataControl>(kNumberOfServiceElements, memory_resource_mock_);
         AddEvent(kDummyElementFqId, kDummySkeletonEventProperties);
 
-        unit_ = std::make_unique<TransactionLogRollbackExecutor>(*service_data_control_,
-                                                                 kSkeletonInstanceIdentifier,
-                                                                 kDummyQualityType,
-                                                                 kDummyProviderPid,
-                                                                 kDummyTransactionLogId);
+        unit_ = std::make_unique<TransactionLogRollbackExecutor>(
+            *service_data_control_, kSkeletonInstanceIdentifier, kDummyTransactionLogId);
 
         return *this;
     }
@@ -96,13 +84,6 @@ class TransactionLogRollbackExecutorFixture : public ::testing::Test
                                   skeleton_event_properties.enforce_max_samples,
                                   memory_resource_mock_));
         ASSERT_TRUE(emplace_result.second);
-    }
-
-    void AddApplicationIdPidMapping(std::uint32_t application_id, pid_t pid) noexcept
-    {
-        const auto result_pid = service_data_control_->application_id_pid_mapping_.RegisterPid(application_id, pid);
-        ASSERT_TRUE(result_pid.has_value());
-        ASSERT_EQ(result_pid.value(), pid);
     }
 
     ConsumerEventDataControlLocalView<> GetConsumerEventDataControlLocalView(const ElementFqId element_fq_id) noexcept
@@ -121,9 +102,10 @@ class TransactionLogRollbackExecutorFixture : public ::testing::Test
 
     void InsertServiceDataControl() noexcept
     {
-        auto rollback_mutex = rollback_synchronization_.GetMutex(kSkeletonInstanceIdentifier);
-        // we expect that the mutex did not yet exist, but has been created by our call.
-        ASSERT_FALSE(rollback_mutex.second);
+        auto& entry = rollback_synchronization_.GetEntry(kSkeletonInstanceIdentifier);
+        // we expect that the entry did not yet exist, but has been created by our call.
+        ASSERT_FALSE(entry.rollback_prepared);
+        entry.rollback_prepared = true;
     }
 
     TransactionLogSet::TransactionLogNode& RegisterProxyElementWithTransactionLogSet(
@@ -148,7 +130,6 @@ class TransactionLogRollbackExecutorFixture : public ::testing::Test
     RuntimeMockGuard runtime_mock_guard_{};
     lola::RuntimeMock lola_runtime_mock_{};
     memory::shared::SharedMemoryResourceHeapAllocatorMock memory_resource_mock_{kMemoryResourceId};
-    MessagePassingServiceMock message_passing_service_mock_{};
 
     // In this test fixture, we want to simulate that we are opening the shared memory region of a crashed process
     // (including the TransactionLogSet). We can then test the rollback funtionality of the
@@ -199,38 +180,8 @@ TEST_F(TransactionLogRollbackExecutorRollbackLogsFixture,
     std::ignore = unit_->RollbackTransactionLogs();
 
     // expect, that the synchronization mutex for service_data_control_ exists afterward
-    auto [mutex, mutex_existed] = rollback_synchronization_.GetMutex(kSkeletonInstanceIdentifier);
-    EXPECT_EQ(mutex_existed, true);
-}
-
-TEST_F(TransactionLogRollbackExecutorRollbackLogsFixture, WillNotifyProviderOutdatedPidWhenPidAlreadyRegistered)
-{
-    WithTransactionLogRollbackExecutor();
-
-    // given, we already have an existing application_id/pid mapping registered for our application_id
-    AddApplicationIdPidMapping(static_cast<std::uint32_t>(kDummyTransactionLogId), kDummyOldConsumerPid);
-
-    // expect, that the provider will get notified about the old/previous pid being outdated
-    EXPECT_CALL(message_passing_service_mock_,
-                NotifyOutdatedNodeId(kDummyQualityType, kDummyOldConsumerPid, kDummyProviderPid));
-
-    // when RollbackTransactionLogs() is called.
-    auto result = unit_->RollbackTransactionLogs();
-    EXPECT_TRUE(result.has_value());
-}
-
-TEST_F(TransactionLogRollbackExecutorRollbackLogsFixture, WillNotNotifyProviderOutdatedPidWhenPidNotAlreadyRegistered)
-{
-    WithTransactionLogRollbackExecutor();
-
-    // given, we don't have yet an existing application_id/pid mapping registered for our application_id
-
-    // expect, that NO provider notification happens about an old/previous pid being outdated
-    EXPECT_CALL(message_passing_service_mock_, NotifyOutdatedNodeId(_, _, _)).Times(0);
-
-    // when RollbackTransactionLogs() is called.
-    auto result = unit_->RollbackTransactionLogs();
-    EXPECT_TRUE(result.has_value());
+    auto& entry = rollback_synchronization_.GetEntry(kSkeletonInstanceIdentifier);
+    EXPECT_TRUE(entry.rollback_prepared);
 }
 
 TEST_F(TransactionLogRollbackExecutorRollbackLogsFixture, RollbackTransactionLogsCanBeCalledMultiThreaded)
@@ -255,15 +206,17 @@ TEST_F(TransactionLogRollbackExecutorRollbackLogsFixture, RollbackTransactionLog
         });
     }
 
-    for (std::size_t i = 0; i < kMaxSubscribers; ++i)
+    // Each call rolls back one arbitrary node, so node i is not tied to thread i. Wait for all threads before checking.
+    for (auto& thread : threads)
     {
-        auto& thread = threads.at(i);
         if (thread.joinable())
         {
             thread.join();
         }
+    }
 
-        auto transaction_log_node = transaction_log_nodes.at(i);
+    for (const auto& transaction_log_node : transaction_log_nodes)
+    {
         EXPECT_FALSE(transaction_log_node.get().IsActive());
         EXPECT_FALSE(transaction_log_node.get().NeedsRollback());
     }
@@ -355,25 +308,6 @@ TEST_F(TransactionLogRollbackExecutorMarkNeedRollbackDeathTest, FailingToGetLola
 
     ON_CALL(runtime_mock_guard_.runtime_mock_, GetBindingRuntime(BindingType::kLoLa)).WillByDefault(Return(nullptr));
     EXPECT_DEATH(std::ignore = unit_->RollbackTransactionLogs(), ".*");
-}
-
-TEST_F(TransactionLogRollbackExecutorMarkNeedRollbackDeathTest, FailingToRegisterPidTerminates)
-{
-    WithTransactionLogRollbackExecutor();
-
-    // Given that RegisterPid will return an empty result when called
-    RegisterPidFake register_pid_fake{};
-    const std::optional<pid_t> empty_register_pid_result{};
-    register_pid_fake.InjectRegisterPidResult(empty_register_pid_result);
-    ApplicationIdPidMapping<score::memory::shared::PolymorphicOffsetPtrAllocator<ApplicationIdPidMappingEntry>>::
-        InjectRegisterPidFake(register_pid_fake);
-
-    // When calling RollbackTransactionLogs
-    // Then the program terminates
-    EXPECT_DEATH(std::ignore = unit_->RollbackTransactionLogs(), ".*");
-
-    ApplicationIdPidMapping<
-        score::memory::shared::PolymorphicOffsetPtrAllocator<ApplicationIdPidMappingEntry>>::ClearRegisterPidFake();
 }
 
 }  // namespace

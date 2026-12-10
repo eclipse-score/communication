@@ -1,3 +1,16 @@
+<!-- ----------------------------------------------------------------------------
+  Copyright (c) 2026 Contributors to the Eclipse Foundation
+
+  See the NOTICE file(s) distributed with this work for additional
+  information regarding copyright ownership.
+
+  This program and the accompanying materials are made available under the
+  terms of the Apache License Version 2.0 which is available at
+  https://www.apache.org/licenses/LICENSE-2.0
+
+  SPDX-License-Identifier: Apache-2.0
+----------------------------------------------------------------------------- -->
+
 # Extensions to the `mw::com` API
 
 The following extensions have been added to the `mw::com` API.
@@ -27,6 +40,8 @@ kept low, we **do** accept binding implementations, which report back a number N
 samples_,
 
 Our `LoLa` binding implementation always returns _really available new samples_ from this API call.
+For LoLa events and fields, samples from earlier or stopped offer phases are excluded from both this count and
+`GetNewSamples()`. Samples already held in `SamplePtr`s remain valid until released.
 
 ### Rationale
 

@@ -24,6 +24,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <tuple>
 
@@ -130,9 +131,10 @@ class ConsumerEventDataControlLocalView final
         return state_slots_.size();
     }
 
-    // helper for performance indication (no production usage)
-    static void DumpPerformanceCounters();
-    static void ResetPerformanceCounters();
+    EventSlotStatus::EventTimeStamp GetLastOfferTimestamp() const noexcept
+    {
+        return last_offer_timestamp_.get().load(std::memory_order_acquire);
+    }
 
   private:
     /// \brief Sets the cached TransactionLogLocalView which is used to avoid looking up the log directly in shared
@@ -153,6 +155,7 @@ class ConsumerEventDataControlLocalView final
     }
 
     LocalEventControlSlots state_slots_;
+    std::reference_wrapper<const std::atomic<EventSlotStatus::EventTimeStamp>> last_offer_timestamp_;
 
     /// \brief Cached TransactionLogLocalView used by a ProxyEvent (and SkeletonEvent when tracing is enabled) to avoid
     /// looking up the log in the TransactionLogSet.
@@ -162,10 +165,6 @@ class ConsumerEventDataControlLocalView final
     /// the TransactionLog in shared memory on demand is expensive, we create a TransactionLogLocalView once on
     /// construction.
     std::optional<TransactionLogLocalView> transaction_log_local_view_;
-
-    // helper variables to calculated performance indicators
-    static inline std::atomic_uint_fast64_t num_ref_misses{0U};
-    static inline std::atomic_uint_fast64_t num_ref_retries{0U};
 };
 
 }  // namespace score::mw::com::impl::lola

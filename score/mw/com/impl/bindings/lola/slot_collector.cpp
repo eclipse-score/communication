@@ -14,6 +14,7 @@
 
 #include <score/assert.hpp>
 
+#include <algorithm>
 #include <iterator>
 
 namespace score::mw::com::impl::lola
@@ -28,7 +29,8 @@ SlotCollector::SlotCollector(ConsumerEventDataControlLocalView<>& event_data_con
 
 std::size_t SlotCollector::GetNumNewSamplesAvailable() const noexcept
 {
-    return event_data_control_local_.get().GetNumNewEvents(last_ts_);
+    const auto& control = event_data_control_local_.get();
+    return control.GetNumNewEvents(std::max(last_ts_, control.GetLastOfferTimestamp()));
 }
 
 SlotCollector::SlotIndices SlotCollector::GetNewSamplesSlotIndices(const std::size_t max_count) noexcept
@@ -54,6 +56,7 @@ SlotCollector::SlotIndices SlotCollector::GetNewSamplesSlotIndices(const std::si
 
 SlotCollector::SlotIndexVector::const_iterator SlotCollector::CollectSlots(const std::size_t max_count) noexcept
 {
+    const auto last_search_time = std::max(last_ts_, event_data_control_local_.get().GetLastOfferTimestamp());
     EventSlotStatus::EventTimeStamp current_highest = EventSlotStatus::TIMESTAMP_MAX;
     auto collected_slot = collected_slots_.begin();
 
@@ -62,7 +65,7 @@ SlotCollector::SlotIndexVector::const_iterator SlotCollector::CollectSlots(const
     for (std::size_t count = 0U; count < max_count; ++count)
     {
         const std::optional<SlotIndexType> slot =
-            event_data_control_local_.get().ReferenceNextEvent(last_ts_, current_highest);
+            event_data_control_local_.get().ReferenceNextEvent(last_search_time, current_highest);
         if (!(slot.has_value()))
         {
             break;

@@ -80,6 +80,7 @@ namespace score::mw::com::impl
 
 using TracingFilterConfig = tracing::TracingFilterConfig;
 
+// Deviation of MISRA RULE-6-7-2: codeql::misra_deviation_next_line(mock-injection-static-pointer)
 IRuntime* Runtime::mock_ = nullptr;
 std::optional<Configuration> Runtime::initialization_config_{};
 bool Runtime::runtime_initialization_locked_{false};
@@ -158,7 +159,7 @@ Result<void> Runtime::HandleAddonConfiguration(const Configuration& config)
                                     "Please remove global configuration from add-on configuration.";
     }
 
-    const auto merge_result = Runtime::getInstanceInternal().MergeAdditionalConfiguration(std::move(config));
+    const auto merge_result = Runtime::getInstanceInternal().MergeAdditionalConfiguration(config);
     if (!merge_result.has_value())
     {
         mw::log::LogError("lola") << merge_result.error();
@@ -179,12 +180,6 @@ auto Runtime::getInstance() -> IRuntime&
     }
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'initialization_config_.value()'
-// in case initialization_config_ doesn't have a value but as we check before with 'has_value()' so no way for throwing
-// std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 Runtime& Runtime::getInstanceInternal()
 {
     TouchStaticDependencies();
@@ -288,7 +283,7 @@ std::vector<InstanceIdentifier> Runtime::resolve(const InstanceSpecifier& specif
 
 Result<void> Runtime::MergeAdditionalConfiguration(const Configuration& additional_configuration) noexcept
 {
-    const auto merge_result = configuration_.MergeServiceEntries(std::move(additional_configuration));
+    const auto merge_result = configuration_.MergeServiceEntries(additional_configuration);
     if (!merge_result.has_value())
     {
         return merge_result;

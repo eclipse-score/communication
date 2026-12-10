@@ -65,6 +65,40 @@ And this is the list of bazel `--config=` for the supported configurations:
 
 Note: Not all configs exist right now, that will be fixed in https://github.com/eclipse-score/communication/issues/792.
 
+## Feature flags
+
+Some experimental features are guarded by Bazel build setting flags (feature flags), e.g. `//score/mw/com/flags:experimental_enable_flatbuffers_configuration`.
+Code behind such a flag must be tested in the CI, otherwise it would be merged untested.
+Testing every combination of flags would lead to a combinatorial explosion, so the CI only tests two configurations:
+
+- the defaults (no flag set), i.e. all experimental features deactivated
+- `--config=activate_all_experimental_features`, which activates all experimental features at once
+
+Rules for feature flags:
+
+- The `build_setting_default` of a feature flag must deactivate the experimental feature.
+- Every feature flag must be added to `activate_all_experimental_features` in [`.bazelrc`](./.bazelrc) with the value that activates the feature.
+- Every feature flag of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) and [`//score/someip/flags`](./score/someip/flags/BUILD) must be added to the `no_experimental_features_enabled` `config_setting` in its own package (with the value that deactivates the feature), which matches the defaults in `select()`s. It makes targets that are only valid without those features, e.g. the check of the public API, incompatible otherwise.
+- When removing a flag, remove it from `activate_all_experimental_features` and `no_experimental_features_enabled` as well.
+
+Note: The flags of [`//score/mw/com/flags`](./score/mw/com/flags/BUILD) and [`//score/someip/flags`](./score/someip/flags/BUILD) are checked by the respective tests
+`//score/mw/com/flags:experimental_flags_test` and `//score/someip/flags:experimental_flags_test`, which run as part of the unit tests. They fail if an `experimental_enable_*` flag
+defaults to a value that activates the feature, has no config in [`.bazelrc`](./.bazelrc), is missing in
+`activate_all_experimental_features` or `no_experimental_features_enabled` or is still set there after it was removed. Feature flags defined in other
+packages are only checked in code review.
+
+The jobs [Build everything and run unit tests (x86-64 linux)](#build-everything-and-run-unit-tests-x86-64-linux) and
+[Run C++ unit tests under address, UB, and leak sanitizers (x86-64 linux)](#run-c-unit-tests-under-address-ub-and-leak-sanitizers-x86-64-linux)
+are run a second time with `--config=activate_all_experimental_features`, as a matrix entry named `(all experimental features)`.
+Each matrix entry runs on its own runner (running both configurations one after the other on one runner exhausts its disk space)
+and has its own Bazel disk cache (the name of the disk cache has the suffix `_experimental`). All other jobs only run with the defaults.
+
+The [nightly cache recreation](./.github/workflows/nightly_cache_recreation.yml) fetches the dependencies of both configurations
+in one job per workflow, sequentially, so that the repository cache is complete. The disk caches of the two configurations are separate,
+so the builds of both configurations are heated concurrently.
+
+A failure can be reproduced locally with e.g. `bazel test --config=activate_all_experimental_features //...`.
+
 ## Pipelines
 
 ### Check and merge queue
@@ -83,7 +117,8 @@ When creating merge commits, conflicts might arise. If that is the case, and con
 hard to see in a pull request what was change. Because of that, to reduce the chance that unintentional changes are merged,
 we forbid merge commits in pull requests.
 
-Note: Not yet implemented, it will be done with https://github.com/eclipse-score/communication/issues/800.
+The check is implemented in the [No merge commits workflow](./.github/workflows/no_merge_commits.yml).
+Instead of merging the target branch into the pull request branch, rebase it.
 
 #### Check for exactly one new line at the end of the file
 
@@ -136,9 +171,12 @@ To ensure that the job is fast, the targets should be built with the right combi
 compilation but still keeping a fast enough execution. To ensure that the job is robust, a failing test
 will be retried up to 3 times.
 
+This job additionally runs as a separate matrix entry with [all experimental features activated](#feature-flags).
+
 #### Run C++ unit tests under address, UB, and leak sanitizers (x86-64 linux)
 
 Runs all C++ unit tests under address, undefined behavior (UB), and leak sanitizers.
+This job additionally runs as a separate matrix entry with [all experimental features activated](#feature-flags).
 
 Each unit test target also has a maximum run time [as the job for unit tests without sanitizers](./CI.md#build-everything-and-run-unit-tests-host)
 and the same stability design where a test is rerun 3 times in case of failure.

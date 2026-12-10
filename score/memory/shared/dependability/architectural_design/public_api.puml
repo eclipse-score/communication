@@ -1,0 +1,147 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+@startuml public_api
+skinparam linetype ortho
+
+' This diagram shows the public API of the memory_shared component, i.e. the set of classes,
+' interfaces and supporting types that are actually accessible to a user depending on the
+' cc_library target ":shared" (score/memory/shared/shared_memory_factory.h and
+' score/memory/shared/shared_memory_resource.h, including everything reachable through their
+' public base classes and public operation signatures). Operations are expressed in abstract UML
+' operation syntax (OMG UML 2.5.1), not as a 1:1 copy of the C++ signatures: smart-pointer wrappers
+' are dropped (an operation "returns" an instance of the interface/class), std::optional is
+' expressed via multiplicity "[0..1]", collections via "[0..*]", and primitive C++ types are mapped
+' to their conceptual UML counterpart (std::string -> String, std::size_t / std::uint64_t ->
+' UnsignedInteger, bool -> Boolean, void* -> Pointer).
+'
+' Operations that can report an error at runtime (C++ return type score::cpp::expected<T,
+' score::os::Error> / score::cpp::expected_blank<score::os::Error>) are shown wrapped in the
+' abstracted datatype Result<T> (or the bare Result for the "blank"/no-success-value case) rather
+' than being abstracted away, since the ability to report an error is safety-relevant and needed
+' for the per-operation failure-mode analysis. Result<T>/Result does not model the concrete error
+' type; it merely flags "this operation can fail and reports that failure to the caller" - see the
+' note attached to Result.
+'
+' The diagram is grouped into one package per unit of the memory_shared component (see
+' score/memory/shared/dependability/architectural_design/static_design/overall.puml):
+' - "public API of unit factory_resources": shared_memory_factory.h / shared_memory_resource.h and
+'   everything reachable through their public operation signatures (see above).
+' - "public API of unit allocator_pointer": offset_ptr.h / polymorphic_offset_ptr_allocator.h.
+' - "public API of unit pointer_arithmetic": pointer_arithmetic_util.h. On C++ level these are
+'   free-standing functions (no class); they are aggregated here into a single interface
+'   "PointerArithmeticUtil" (which does not exist as such in the C++ code) purely for the sake of
+'   this diagram and of score/memory/shared/dependability/architectural_design/static_design/
+'   overall.puml - modeling each free function as its own top-level interface there would explode
+'   the diagram's complexity for no architectural benefit.
+
+namespace score::memory::shared {
+
+  ' Declarations for cross-unit references
+  class ManagedMemoryResource
+  class MemoryResourceProxy
+
+  namespace factory_resources <<unit>> {
+
+    interface SharedMemoryFactory {
+      + Open(path : String, isReadWrite : Boolean, allowedProviders : UserId [0..*]) : ISharedMemoryResource [0..1]
+      + Create(path : String, initializer : InitializeCallback, reservedSize : UnsignedInteger, permissions : UserPermissions, preferTypedMemory : Boolean) : ISharedMemoryResource [0..1]
+      + CreateOrOpen(path : String, initializer : InitializeCallback, reservedSize : UnsignedInteger, accessControl : AccessControl, preferTypedMemory : Boolean) : ISharedMemoryResource [0..1]
+      + Remove(path : String)
+    }
+
+    interface SharedMemoryResource {
+      + allocate(bytes: Integer , alignment: Integer) : Pointer
+      + deallocate(pointer: Pointer, bytes: Integer, alignment: Integer) : void
+      + getPath() : String [0..1]
+      + getOwnerUid() : UserId
+      + getMemoryResourceProxy() : MemoryResourceProxy
+      + UnlinkFilesystemEntry() : void
+      + IsInTypedMemory() : Boolean
+    }
+
+    SharedMemoryFactory *-- "n" SharedMemoryResource : creates
+  }
+
+  namespace allocator_pointer <<unit>> {
+
+    class "OffsetPtr<T>" as OffsetPtr {
+      + DoPointerArithmetic(incrementOrDecrement : Integer) : OffsetPtr<T>
+      + DoPointerTargetAccess(offset : Integer) : T
+      + IsValid() : Boolean
+      + {static} EnableOffsetPtrBoundsChecking(enable : Boolean) : Boolean
+    }
+
+    note bottom of OffsetPtr
+      OffsetPtr<T> is an offset-based pointer usable across process boundaries (e.g. in
+      shared memory) that otherwise behaves like a raw T*.
+      It provides dereferencing capabilities to access the pointed to target, where boundschecking
+      might be applied.
+      It provides pointer arithmetic capabilities to increment/decrement the pointer.
+      It provides a static function to enable/disable bounds checking and a check for validity of the pointer.
+    end note
+
+    class "PolymorphicOffsetPtrAllocator<T>" as PolymorphicOffsetPtrAllocator {
+      + allocate(size : UnsignedInteger) : OffsetPtr<T>
+      + deallocate(pointer : OffsetPtr<T>, size : UnsignedInteger)
+    }
+
+    PolymorphicOffsetPtrAllocator *-- "1" OffsetPtr : uses
+
+    ' Cross-unit relations: constructed from and dispatches to types provided by factory_resources.
+    PolymorphicOffsetPtrAllocator ..> ManagedMemoryResource : constructed from
+    PolymorphicOffsetPtrAllocator ..> MemoryResourceProxy : references
+
+  }
+
+  namespace pointer_arithmetic <<unit>> {
+
+    interface PointerArithmeticUtil <<utility>> {
+      + {static} AddOffsetToPointerAsInteger(pointerAsInteger : UnsignedInteger, offset : UnsignedInteger) : UnsignedInteger
+      + {static} AddSignedOffsetToPointerAsInteger(pointerAsInteger : UnsignedInteger, offset : Integer) : UnsignedInteger
+      + {static} SubtractOffsetFromPointerAsInteger(pointerAsInteger : UnsignedInteger, offset : UnsignedInteger) : UnsignedInteger
+      + {static} CalculateAlignedSize(size : UnsignedInteger, alignment : UnsignedInteger) : UnsignedInteger
+      + {static} CalculateAlignedSizeOfSequence(dataTypeInfos : DataTypeSizeInfo [0..*]) : UnsignedInteger
+      + {static} CastPointerToInteger(pointer : Pointer) : UnsignedInteger
+      + {static} CastIntegerToPointer<PointerType>(integer : UnsignedInteger) : PointerType
+      + {static} AddOffsetToPointer<PointerType>(pointer : PointerType, offset : Integer) : PointerType
+      + {static} PointerToLogValue(pointer : Pointer) : String
+      + {static} SubtractPointersBytes(first : Pointer, second : Pointer) : Integer
+      + {static} AbsoluteValue<SignedInteger>(value : SignedInteger) : UnsignedInteger
+      + {static} UndoSignedToUnsignedIntegerCast<UnsignedInteger>(value : UnsignedInteger) : Integer
+      + {static} AddUnsignedToSigned<SignedInteger>(signedValue : SignedInteger, unsignedValue : UnsignedInteger) : SignedInteger
+      + {static} SubtractUnsignedFromSigned<SignedInteger>(signedValue : SignedInteger, unsignedValue : UnsignedInteger) : SignedInteger
+    }
+
+    note bottom of PointerArithmeticUtil
+      Aggregates the free-standing functions of pointer_arithmetic_util.h into a single
+      interface for this diagram (no such class/interface exists in the C++ code). See
+      class_diagram_pointer_arithmetic.puml for the actual, non-abstracted free-function
+      signatures (modeled there as a <<utility>> class, consistent with this abstraction).
+    end note
+
+    ' Cross-unit relations: factory_resources and allocator_pointer internally use these utility functions.
+    ManagedMemoryResource ..> PointerArithmeticUtil : uses
+    MemoryResourceProxy ..> PointerArithmeticUtil : uses
+    OffsetPtr ..> PointerArithmeticUtil : uses
+
+  }
+
+}
+package external_types_other_components {
+    class FileDescriptor <<external>>
+}
+
+interface ISharedMemoryResource
+ISharedMemoryResource ..> FileDescriptor : uses
+
+@enduml

@@ -118,8 +118,8 @@ dependable_element   (SEooC — complete Safety Element out of Context)
 
 Two rules:
 
-- A `unit` must always be wrapped in a `component` — it cannot sit directly under
-  `dependable_element`.
+- A `unit` must always be wrapped in a `component`. A unit directly under `dependable_element`
+  (or a `<<unit>>` directly under `<<SEooC>>`) is an error.
 - A `component` may nest: it can contain other components as well as units, to arbitrary depth.
 
 ---
@@ -201,13 +201,13 @@ package safety_software_seooc_example <<SEooC>> {
 
         interface InternalInterface
         unit_1 -l-( InternalInterface
-        unit_2 )-r- InternalInterface
+        unit_2 -r- InternalInterface
     }
 }
 
 interface SampleLibraryAPI
 
-safety_software_seooc_example )-d- SampleLibraryAPI
+safety_software_seooc_example -d- SampleLibraryAPI
 
 @enduml
 ```
@@ -219,7 +219,7 @@ target names, and `safety_software_seooc_example` matches the `dependable_elemen
 ### Interfaces & ports
 
 Any component-type element (`<<SEooC>>` or `<<component>>`) can bind an interface with lollipop
-syntax — `-(` for a **required** (incoming) binding and `)-` for a **provided** (outgoing) one.
+syntax — `-(` for a **required** (incoming) binding and `-`, `--`, or `--()` for a **provided** (outgoing) one.
 The `bazel_component` validator does not check interface bindings themselves, but the API and
 sequence validators do (see below).
 
@@ -237,7 +237,7 @@ interface IRequired
 interface IProvided
 
 p_in  -( IRequired : requires
-p_out )- IProvided : provides
+p_out - IProvided : provides
 ```
 
 - `portin` / `portout` must be declared **inside** the `<<SEooC>>` or `<<component>>` element.
@@ -256,7 +256,7 @@ cross-checked against each other and against the implementation.
 |------|-----------|-----------------------|---------|
 | **Static** | `static` | Bazel `dependable_element`/`component`/`unit` tree; internal API; public API; sequences | Structural component/unit tree — the anchor for all other checks |
 | **Dynamic** (sequence) | `dynamic` | Static component diagram; internal API | Unit interactions — participant names and cross-unit calls |
-| **Public API** | `public_api` | Static diagram (top-level interfaces bound from the SEooC) | Interfaces the SEooC exposes; also feeds `FailureMode.interface` traceability |
+| **Public API** | `public_api` | Static diagram (top-level interfaces bound from the SEooC) | Interfaces the SEooC exposes (class diagrams only); each public method becomes an `ApiMethod` TRLC record that `FailureMode.interface` references |
 | **Internal API** | `internal_api` | Static component diagram; sequences | Interfaces between components/units inside the SEooC |
 
 Real example diagrams (verbatim, from [`examples/seooc/design/`](../../../bazel/rules/rules_score/examples/seooc/design)):
@@ -297,10 +297,70 @@ namespace safety_software_seooc_example {
 ```
 
 - **Public API** interfaces must be top-level in the static diagram and bound from the `<<SEooC>>`
-  (e.g. `safety_software_seooc_example )-d- SampleLibraryAPI`); interfaces nested inside
+  (e.g. `safety_software_seooc_example -d- SampleLibraryAPI`); interfaces nested inside
   components/units are treated as *internal* API.
+- **Public API records**: only public methods (all overloads) and free functions yield `ApiMethod`
+  records; attributes, enums, typedefs and non-public members yield none. `package` is required with
+  `public_api`; reports show the generated `public_api.trlc` as item location, not the `.puml`.
 - **Internal API** interfaces are modeled inside the owning element's `namespace` so their
   fully-qualified name reflects containment.
+
+
+### Sequence diagrams
+
+Full guide: `validation/core/docs/specifications/sequence_design.md`.
+
+| Write | Meaning | Checked against |
+|-------|---------|-----------------|
+| `participant unit_1 <<unit>>` | unit (or class in `unit_design`) | unit / class ids |
+| `participant comp_a` | component or SEooC as one black box | component ids; does not cover its units |
+| `actor User` | application using the SEooC | public API |
+| `participant Platform <<external>>` | platform or other SEooC (letter case of the stereotype is ignored) | not checked |
+| `[-> unit_1 : op()` | found gate: unspecified sender | method checked against the interfaces the element provides (internal or public API); counts for coverage |
+| `unit_1 ->] : op()` | lost gate: unspecified receiver | not checked; does not count for coverage |
+
+- `->` is a synchronous call, `->>` an asynchronous call (only `>>` / `<<` heads are async; `\` and `/`
+  are drawing style); `-->` / `-->>` and `return` are replies and are never validated as calls. Only
+  `A -> B ** : op()` is a create message (`!!` a delete message); a `create X` statement does not
+  change the kind of the following messages.
+- Actor to SEooC: the method shall be declared on a public API interface the element provides (`)-`).
+  Callback (any call from an SEooC element to an actor): the label shall name a public API interface
+  the element requires (`-(`), one of its methods, or a callback value name: a public API parameter
+  of a `<<callback>>` interface type, or a value the actor registered earlier in the same diagram
+  (`App -> unit : Register(cb)` then `unit ->> App : cb(a, b)`; same actor, required type, `operator()`
+  argument count; `&cb`, `std::move(cb)`, `std::forward<T>(cb)` also register `cb`; a registered name
+  wins over an interface or method of the same name; registrations stay within one diagram). Without
+  component context the whole public API
+  is searched by name. Checked whenever a public API is declared, even without internal API diagrams.
+- A component or SEooC lifeline is a black box: it needs a shared interface with its partner (union of
+  its units' interfaces), the method shall be declared on a shared interface, and it never covers the
+  interface connection between two units inside it.
+- `actor` / `<<external>>` declared in any sequence diagram applies to that uid in all of them. Such a
+  uid shall not name a unit, component or SEooC.
+- **Zoom**: a call `X -> C : op()` into a SEooC, component or unit is refined by a call from the same
+  sender with the same method to a direct child of `C` in another diagram; the call shall be the first
+  call of that diagram. No marker is needed. Every
+  call `C` makes to an element outside it or to its environment shall appear in at least one refining diagram, which shall not use
+  elements outside `C` beyond those partners, nor `C` itself. Close a synchronous zoomed call with
+  `-->`, `return` (after `++` or `activate`) or `deactivate`; an asynchronous one (`->>`) needs no
+  reply
+  (`validation/core/docs/specifications/sequence_refinement.md`). In the docs the call label links to
+  the refining diagram.
+- **Same-level detail**: an entry without calls from its receiver or descendants links to another
+  diagram's first call with the same resolved sender, receiver, non-empty method and call kind if
+  that detail has such a call. Both synchronous windows must close; asynchronous windows need
+  `ref over Receiver : score-window-end` on every path (one-line markers are hidden in the docs).
+  Entries in different cases of one `alt` do not overlap. Automatic matching, also across
+  architectural designs, can link unrelated scenarios. The receiver stays visible; normal sequence/API validation still applies.
+- **Arguments**: when both calls write arguments, zoom and same-level details need the same count and
+  equal arguments (`Mode::kSet` equals `kSet`, `HandleType handle` equals `handle`, but `*p` differs
+  from `p` and `1.5` from `5`); otherwise
+  arguments are not compared. A detail with other arguments is not reported, it just does not refine.
+- **Fragment refinement**: `ref over P1, P2 : arch-ref <diagram>` is refined by the diagram with that
+  `@startuml` name, e.g. one per `alt` case. The diagram (and the diagrams it refers to) shall exist
+  once, stay inside the `ref over` participants and not lead back. If one `alt` case has an
+  `arch-ref`, every case with calls needs one (not checked for an `alt` without `else`). Calls of the
+  referenced diagram count as exits of a zoom window. The box text links to the diagram in the docs.
 
 ---
 
@@ -339,11 +399,6 @@ so the identifier matches the `static` diagram. A name that does not resolve to 
 as the component diagram is a **cross-diagram validation mismatch** (see **Active validations**,
 `component_sequence.md`).
 
-`ExternalEndpoint` is a reserved participant name for an actor outside the described architecture;
-it is emitted verbatim (no scope) so it always matches itself across diagrams.
-Declare it as `participant ExternalEndpoint` (or `participant "ExternalEndpoint" as ext`), at most
-once per diagram.
-
 **Best practices**:
 - Name every architecture-relevant element with the Bazel target / C++ name; skip the alias unless
   the name is long or qualified.
@@ -351,7 +406,7 @@ once per diagram.
   identical on both sides.
 - In sequence diagrams, write the full qualified name (`"Component::Unit"`) once nesting is
   involved; use the bare name only when the unit is top-level.
-- Use `ExternalEndpoint` verbatim for out-of-scope actors.
+- Declare out-of-scope parties as `actor` or `participant X <<external>>` (see **Sequence diagrams**).
 - Treat identifiers as derived, not authored — to change one, change the nesting or the name, not
   the identifier itself.
 
@@ -386,6 +441,7 @@ One target bundles every diagram kind (from [`examples/seooc/design/BUILD`](../.
 ```starlark
 architectural_design(
     name         = "sample_seooc_design",
+    package      = "sample_seooc_api",   # required with public_api; TRLC package of public_api.trlc
     static       = ["static_design.puml", "overview_design.puml", "index.md"],
     dynamic      = ["dynamic_design.puml"],
     public_api   = ["public_api.puml", "public_api.rst"],
@@ -439,7 +495,11 @@ are bucketed by diagram kind, detected per file in the order component, activity
 
 Full rules and examples: `plantuml/parser/docs/element-identifiers.md` (section 4).
 
-`static`/`dynamic` accept `.puml`, `.png`, `.svg`, `.rst`, `.md`. To combine a
+`static`/`dynamic` accept `.puml`, `.iuml`, `.png`, `.svg`, `.rst`, `.md`. To share statements
+between diagrams, `!include` a fragment (a `.iuml` file without `@startuml`) and list it in any
+view (source files in the target's package or below, as are the diagrams of that view): the directive's path is relative to the
+including file's directory, and a `.iuml` file is never a diagram (no output, no wrapper page;
+any view's diagrams may include it; not in `unit_design`). To combine a
 diagram with prose, add both the RST/Markdown wrapper *and* the referenced `.puml` to the same
 list (as `public_api.puml` + `public_api.rst` above, which overrides `public_api.puml`'s
 generated wrapper page); the wrapper embeds the diagram with `.. uml:: file.puml`. `index.md`
@@ -590,7 +650,8 @@ the source of truth for what is checked and which notation is valid**.
 | **Component ↔ public API** | `component_public_api.md` | top-level interfaces in `static` ↔ `public_api` class diagram; must be bound from the SEooC | sensitive |
 | **Component ↔ internal API** | `component_internal_api.md` | interfaces in `static` ↔ `internal_api` diagram | sensitive |
 | **Component ↔ sequence** | `component_sequence.md` | unit ids + interface connections in `static` ↔ `dynamic` sequence diagrams | sensitive |
-| **Sequence ↔ internal API** | `sequence_internal_api.md` | sequence method calls ↔ `internal_api` interfaces (method name, consumer/provider role, interface coverage) | sensitive |
+| **Sequence ↔ internal API** | `sequence_internal_api.md` | sequence method calls ↔ `internal_api` interfaces (method name, consumer/provider role, interface coverage, gate messages) | sensitive |
+| **Sequence ↔ public API** | `sequence_public_api.md` | actor calls and callbacks in sequence diagrams ↔ `public_api` class diagram | sensitive |
 | **Class design ↔ implementation** | `class_design_implementation.md` | `unit_design` class diagram ↔ C++ implementation (entities, methods, variables, enums, relationships, templates) | sensitive + type normalization |
 
 Additional element-level checks (see [`docs/user_guide/general.rst`](../../../bazel/rules/rules_score/docs/user_guide/general.rst)):
@@ -601,10 +662,13 @@ Additional element-level checks (see [`docs/user_guide/general.rst`](../../../ba
 | **Integrity level** | a `dependable_element` must not `deps` on one with a lower `integrity_level` (D > C > B > A) | violation fails the build |
 
 > **Only `bazel_component` is case-insensitive** — every other validator matches names
-> case-sensitively. Keep diagram names identical to the code/target names.
+> case-sensitively. Keep diagram names identical to the code/target names. Two `<<SEooC>>`/
+> `<<component>>`/`<<unit>>` ids must not differ only in case, nor two ids of any other kind;
+> ids of different kinds may (unit `runtime` next to interface `Runtime` is fine).
 >
-> `maturity = "development"` downgrades scope and coverage violations to warnings; switch back to
-> `"release"` before certification.
+> `maturity = "development"` turns findings into warnings for that target only; set it per
+> `architectural_design`, `unit`, `dependability_analysis` and `dependable_element`. Switch back
+> to `"release"` before certification.
 
 ---
 
@@ -624,8 +688,8 @@ Traceability from a feature requirement down to implementing components runs thr
   case-insensitively, but every other validator is case-sensitive, so keep them identical.
 - Model down to the `unit` level in the static diagram; every implemented unit must appear (and no
   extra ones — missing *and* extra elements both fail).
-- Sequence diagrams are validated: participant names must equal the component-diagram unit
-  names, and every cross-unit call must correspond to an interface connection (and be declared in
+- Sequence diagrams are validated: unit participant names must equal the component-diagram unit
+  names (actors and `<<external>>` participants are exempt), and every call between two elements must correspond to an interface connection (and be declared in
   the internal API). Keep them at the unit-interaction level.
 - Unit-design class diagrams are validated against the C++ implementation — the design is the
   contract (implementation-only members are allowed, design-only members are not).

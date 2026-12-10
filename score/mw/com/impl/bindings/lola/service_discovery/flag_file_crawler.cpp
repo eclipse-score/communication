@@ -109,12 +109,6 @@ FlagFileCrawler::FlagFileCrawler(os::InotifyInstance& inotify_instance, filesyst
 {
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'result.value()' in case the
-// 'result' doesn't have value but as we check before with 'has_value()' so no way for throwing std::bad_optional_access
-// which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFileCrawler::Crawl(const EnrichedInstanceIdentifier& enriched_instance_identifier)
     -> score::Result<QualityAwareContainer<KnownInstancesContainer>>
 {
@@ -135,12 +129,6 @@ auto FlagFileCrawler::CrawlAndWatch(const EnrichedInstanceIdentifier& enriched_i
     return CrawlAndWatchImpl(enriched_instance_identifier, kAddWatch);
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'instance_watch_descriptor.value()'
-// in case the 'instance_watch_descriptor' doesn't have value but as we check before with 'has_value()' so no way for
-// throwing std::bad_optional_access which leds to std::terminate().
-// This suppression should be removed after fixing[Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFileCrawler::CrawlAndWatchImpl(const EnrichedInstanceIdentifier& enriched_instance_identifier,
                                         const bool add_watch)
     -> score::Result<std::tuple<std::unordered_map<os::InotifyWatchDescriptor, EnrichedInstanceIdentifier>,
@@ -205,12 +193,6 @@ auto FlagFileCrawler::CrawlAndWatchImpl(const EnrichedInstanceIdentifier& enrich
     return {{watch_descriptors, known_instances}};
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFileCrawler::CrawlAndWatchWithRetry(const EnrichedInstanceIdentifier& enriched_instance_identifier,
                                              const std::uint32_t max_number_of_retries)
     -> score::Result<std::tuple<std::unordered_map<os::InotifyWatchDescriptor, EnrichedInstanceIdentifier>,
@@ -270,12 +252,6 @@ auto FlagFileCrawler::ParseQualityTypeFromString(const std::string_view filename
     return QualityType::kInvalid;
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'instance_id.value()' in case the
-// 'instance_id' doesn't have value but as we check before with 'has_value()' so no way for throwing
-// std::bad_optional_access which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFileCrawler::GatherExistingInstanceDirectories(const EnrichedInstanceIdentifier& enriched_instance_identifier)
     -> score::Result<std::vector<EnrichedInstanceIdentifier>>
 {
@@ -316,12 +292,6 @@ auto FlagFileCrawler::GatherExistingInstanceDirectories(const EnrichedInstanceId
     return enriched_instance_identifiers;
 }
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, std::terminate() is implicitly called from 'directory_creation_result.value()'
-// in case the 'directory_creation_result' doesn't have value but as we check before with 'has_value()' so no way for
-// throwing std::bad_optional_access which leds to std::terminate().
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto FlagFileCrawler::AddWatchToInotifyInstance(const EnrichedInstanceIdentifier& enriched_instance_identifier)
     -> Result<os::InotifyWatchDescriptor>
 {

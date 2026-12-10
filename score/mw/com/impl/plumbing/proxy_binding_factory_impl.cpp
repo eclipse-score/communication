@@ -13,6 +13,9 @@
 #include "score/mw/com/impl/plumbing/proxy_binding_factory_impl.h"
 
 #include "score/mw/com/impl/bindings/lola/proxy.h"
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+#include "score/mw/com/impl/bindings/someip/proxy.h"
+#endif
 #include "score/mw/com/impl/plumbing/binding_factory_error.h"
 
 #include <score/overload.hpp>
@@ -24,14 +27,6 @@
 namespace score::mw::com::impl
 {
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 Result<std::unique_ptr<ProxyBinding>> ProxyBindingFactoryImpl::Create(const HandleType& handle) noexcept
 {
     using ReturnType = Result<std::unique_ptr<ProxyBinding>>;
@@ -50,14 +45,17 @@ Result<std::unique_ptr<ProxyBinding>> ProxyBindingFactoryImpl::Create(const Hand
             }
             return proxy_creation_result;
         },
-        // The SOME/IP binding does not support this service element (yet). It is listed explicitly (instead of
-        // being served by the score::cpp::blank arm) because std::visit requires an arm for every variant
-        // alternative.
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         // coverity[autosar_cpp14_a7_1_7_violation]
-        [](const SomeIpServiceInstanceDeployment&) noexcept -> ReturnType {
-            // TODO(someip-proxy): Create the SOME/IP proxy binding.
-            return MakeUnexpected(BindingFactoryErrorCode::kUnsupportedBindingType);
+        [handle](const SomeIpServiceInstanceDeployment&) noexcept -> ReturnType {
+            auto proxy_creation_result = someip::Proxy::Create(handle);
+            if (proxy_creation_result == nullptr)
+            {
+                return MakeUnexpected(BindingFactoryErrorCode::kProxyCreationFailed);
+            }
+            return proxy_creation_result;
         },
+#endif
         // coverity[autosar_cpp14_a7_1_7_violation]
         [](const score::cpp::blank&) noexcept -> ReturnType {
             return MakeUnexpected(BindingFactoryErrorCode::kUnsupportedBindingType);

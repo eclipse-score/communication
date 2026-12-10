@@ -40,7 +40,7 @@ common:linux_x64 --config=linux_x64_gcc_15
 # Default required by https://github.com/eclipse-score/communication/blob/main/CI.md#supported-configurations
 common --config=linux_x64_gcc_15
 
-common --extra_toolchains=//bazel/toolchains:score_communication_libclang_toolchain
+common --extra_toolchains=//bazel/toolchains/clang_with_libclang
 
 build --incompatible_strict_action_env
 test --test_output=errors
@@ -78,6 +78,11 @@ build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=overloaded-virtua
 build --per_file_copt=external/.*flatbuffers.*@-Wno-error=deprecated
 build --host_per_file_copt=external/.*flatbuffers.*@-Wno-error=deprecated
 
+# score_baselibs (v0.2.18 number.cpp compares floats with ==)
+# TODO: Remove once fixed in baselibs: https://github.com/eclipse-score/baselibs/issues/828
+build --per_file_copt=external/.*score_baselibs.*@-Wno-error=float-equal
+build --host_per_file_copt=external/.*score_baselibs.*@-Wno-error=float-equal
+
 # googletest
 build --per_file_copt=external/.*googletest.*@-Wno-error=switch-enum
 build --host_per_file_copt=external/.*googletest.*@-Wno-error=switch-enum
@@ -112,11 +117,36 @@ build --host_per_file_copt=external/.*json_schema_validator.*@-Wno-error=float-e
 build --per_file_copt=external/.*json_schema_validator.*@-Wno-error=shadow
 build --host_per_file_copt=external/.*json_schema_validator.*@-Wno-error=shadow
 
+# rules_cc_autoconf (pulled in by score_rules_imagefs) does not compile cleanly under -Werror.
+build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-unknown-warning-option
+build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-unknown-warning-option
+build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=shadow
+build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=shadow
+build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=maybe-uninitialized
+build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=maybe-uninitialized
+build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=sign-conversion
+build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=sign-conversion
+build --per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
+build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
+
 # Enable the experimental FlatBuffers configuration path.
 build:flatbuffers --//score/mw/com/flags:experimental_enable_flatbuffers_configuration=True
 
 # Enable the lg-someip targets (see //score/lg-someip:enable_lgsomeip).
 common:lgsomeip --//score/lg-someip:enable_lgsomeip=True
+
+# Enable the (experimental) SOME/IP binding and daemon.
+build:someip --//score/mw/com/flags:experimental_enable_someip_binding=True
+build:someip --//score/someip/flags:experimental_enable_someip_daemon=True
+
+# Enable the (experimental) E2E protection.
+build:e2e --//score/mw/com/flags:experimental_enable_e2e_protection=True
+
+# Activates all experimental feature flags at once, see CI.md#feature-flags.
+# Every experimental feature flag must be added here.
+build:activate_all_experimental_features --config=flatbuffers
+build:activate_all_experimental_features --config=someip
+build:activate_all_experimental_features --config=e2e
 
 common:linux_x86_64_score_gcc_12_2_0_posix --platforms=@score_bazel_platforms//:x86_64-linux-gcc_12.2.0-posix
 common:linux_x86_64_score_gcc_12_2_0_posix --extra_toolchains=@score_gcc_x86_64_toolchain//:x86_64-linux
@@ -143,31 +173,34 @@ common:linux_arm64_gcc_12 --config=linux_aarch64_score_gcc_12_2_0_posix
 # https://www.qnx.com/download/download/79858/installation.tgz failed) then the reason might be, that you did not yet
 # accept the "Download Center Usage Policy". In this case do the download once in the browser, which redirects you to
 # the acceptance page once.
-common:qnx_x86_64 --credential_helper_timeout="60s" # QNX credential helper can be slow
+common:_qnx_license --credential_helper_timeout="60s" # QNX credential helper can be slow
+common:_qnx_license --credential_helper=*.qnx.com=%workspace%/third_party/qnx_credential_helper.py
+common:_qnx_license --sandbox_writable_path=/var/tmp
+
+common:qnx_x86_64 --config=_qnx_license
 common:qnx_x86_64 --platforms=@score_bazel_platforms//:x86_64-qnx-sdp_8.0.0-posix
 common:qnx_x86_64 --extra_toolchains=@score_qnx_x86_64_ifs_toolchain//:ifs-x86_64-qnx-sdp_8.0.0
 common:qnx_x86_64 --extra_toolchains=@score_qcc_x86_64_toolchain//:x86_64-qnx-sdp_8.0.0
 common:qnx_x86_64 --extra_toolchains=@score_toolchains_rust//toolchains/ferrocene:ferrocene_x86_64_pc_nto_qnx800
-common:qnx_x86_64 --credential_helper=*.qnx.com=%workspace%/third_party/qnx_credential_helper.py
-common:qnx_x86_64 --sandbox_writable_path=/var/tmp
 common:qnx_x86_64 --test_env=QEMU_CPU=Cascadelake-Server-v5
 
-common:qnx_arm64 --credential_helper_timeout="60s" # QNX credential helper can be slow
+common:qnx_arm64 --config=_qnx_license
 common:qnx_arm64 --platforms=@score_bazel_platforms//:aarch64-qnx-sdp_8.0.0-posix
 common:qnx_arm64 --extra_toolchains=@score_qnx_aarch64_ifs_toolchain//:ifs-aarch64-qnx-sdp_8.0.0
 common:qnx_arm64 --extra_toolchains=@score_qcc_aarch64_toolchain//:aarch64-qnx-sdp_8.0.0
 common:qnx_arm64 --extra_toolchains=@score_toolchains_rust//toolchains/ferrocene:ferrocene_aarch64_unknown_nto_qnx800
-common:qnx_arm64 --credential_helper=*.qnx.com=%workspace%/third_party/qnx_credential_helper.py
-common:qnx_arm64 --sandbox_writable_path=/var/tmp
 common:qnx_arm64 --test_env=QEMU_CPU=Cascadelake-Server-v5
 
 common:qnx --config=qnx_x86_64
 
 # unshare /dev/shm and /tmp
+build --sandbox_tmpfs_path=/dev/shm
 test --sandbox_tmpfs_path=/dev/shm
+build --sandbox_tmpfs_path=/tmp
 test --sandbox_tmpfs_path=/tmp
 
 # Tests require to be run in a sandbox. Otherwise some will be flaky.
+build --nosandbox_default_allow_network
 test --nosandbox_default_allow_network
 
 # As explained in the CI design (https://github.com/eclipse-score/communication/blob/main/CI.md#check-and-merge-queue), we do not want to fail
@@ -194,10 +227,10 @@ import %workspace%/quality/static_analysis/static_analysis.bazelrc
 build --//docs/sphinx/utils:use_native_sphinx_build
 
 # Configure system JDK for plantuml
-build --java_language_version=21
-build --tool_java_language_version=21
-build --java_runtime_version=remotejdk_21
-build --tool_java_runtime_version=remotejdk_21
+build --java_language_version=25
+build --tool_java_language_version=25
+build --java_runtime_version=remotejdk_25
+build --tool_java_runtime_version=remotejdk_25
 
 # Import AI checker custom configuration
 try-import %workspace%/.bazelrc.ai_checker

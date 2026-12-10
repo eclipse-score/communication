@@ -17,6 +17,7 @@
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
 
 #include <iostream>
+#include <tuple>
 
 #include <sys/siginfo.h>
 
@@ -36,8 +37,8 @@ struct select_msg_t
 constexpr std::uint16_t kIomgrStickySelect = _IOMGR_PRIVATE_BASE;
 
 // Pulse signals from server to client that we have...
-constexpr std::uint16_t kSignalNewData = 0U;  // new protocol message to read
-constexpr std::uint16_t kSignalPing = 1U;     // ping to react on
+constexpr std::uint32_t kSignalNewData = 0U;  // new protocol message to read
+constexpr std::uint32_t kSignalPing = 1U;     // ping to react on
 
 template <typename T>
 // Suppress "AUTOSAR C++14 A9-5-1" rule finding: "Unions shall not be used.".
@@ -47,42 +48,27 @@ auto ValueOrTerminate(const score::cpp::expected<T, score::os::Error> expected, 
 {
     if (!expected.has_value())
     {
-        std::cerr << "QnxDispatchEngine: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "QnxDispatchEngine: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
     return expected.value();
 }
 
 template <typename T>
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: namespace-scoped function, not a global (Ticket-234468)
 void IfUnexpectedTerminate(const score::cpp::expected<T, score::os::Error> expected, const std::string_view error_text)
 {
     if (!expected.has_value())
     {
-        std::cerr << "QnxDispatchEngine: " << error_text << ": "
-                  << expected.error().ToString()
-                  // Suppress AUTOSAR C++14 M8-4-4, rule finding: "A function identifier shall either be used to call
-                  // the function or it shall be preceded by &". Passing std::endl to std::cout object with the stream
-                  // operator follows the idiomatic way that both features in conjunction were designed in the C++
-                  // standard.
-                  // coverity[autosar_cpp14_m8_4_4_violation : FALSE] Ticket-219101
-                  << std::endl;
+        std::cerr << "QnxDispatchEngine: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
 }
 
 struct SelectPulseValue
 {
-    std::uint32_t index;
-    std::uint16_t signal;
-    std::uint16_t nonce;
+    std::size_t index;
+    std::uint32_t signal;
+    std::uint32_t nonce;
 };
 
 inline std::uintptr_t PackSelectPulseValue(const SelectPulseValue value)
@@ -93,9 +79,9 @@ inline std::uintptr_t PackSelectPulseValue(const SelectPulseValue value)
 inline SelectPulseValue UnpackSelectPulseValue(const std::uintptr_t pulse_value)
 {
     SelectPulseValue value{};
-    value.index = static_cast<std::uint32_t>(pulse_value & UINT32_MAX);
-    value.signal = static_cast<std::uint16_t>((pulse_value >> 32U) & UINT16_MAX);
-    value.nonce = static_cast<std::uint16_t>(pulse_value >> 48U);
+    value.index = static_cast<std::size_t>(pulse_value & UINT32_MAX);
+    value.signal = static_cast<std::uint32_t>((pulse_value >> 32U) & std::numeric_limits<std::uint16_t>::max());
+    value.nonce = static_cast<std::uint32_t>(pulse_value >> 48U);
     return value;
 }
 
@@ -177,8 +163,6 @@ void QnxDispatchEngine::InitClientThread() noexcept
 // Justification: raw pointers are used in method signatures to maintain compatibility with the QNX API,
 // which provides parameters as raw pointers.
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::TimerPulseCallback(message_context_t* /*ctp*/,
                                           int /*code*/,
                                           unsigned /*flags*/,
@@ -194,8 +178,6 @@ int QnxDispatchEngine::TimerPulseCallback(message_context_t* /*ctp*/,
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::SelectPulseCallback(message_context_t* ctp,
                                            int /*code*/,
                                            unsigned /*flags*/,
@@ -211,7 +193,8 @@ int QnxDispatchEngine::SelectPulseCallback(message_context_t* ctp,
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access) C API
     const auto pulse_value = reinterpret_cast<std::uintptr_t>(ctp->msg->pulse.value.sival_ptr);
     const auto value = UnpackSelectPulseValue(pulse_value);
-    if ((value.index >= self.poll_endpoints_.size()) || (self.poll_endpoints_[value.index].nonce != value.nonce) ||
+    if ((value.index >= self.poll_endpoints_.size()) ||
+        (static_cast<std::uint32_t>(self.poll_endpoints_[value.index].nonce) != value.nonce) ||
         (self.poll_endpoints_[value.index].endpoint == nullptr))
     {
         // invalid or obsolete pulse; return without doing anything
@@ -231,8 +214,6 @@ int QnxDispatchEngine::SelectPulseCallback(message_context_t* ctp,
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
-// coverity[autosar_cpp14_a0_1_3_violation] false-positive: used as a pulse callback
 int QnxDispatchEngine::CoidDeathPulseCallback(message_context_t* ctp,
                                               int /*code*/,
                                               unsigned /*flags*/,
@@ -257,8 +238,8 @@ int QnxDispatchEngine::CoidDeathPulseCallback(message_context_t* ctp,
         return 0;
     }
 
-    const auto found =
-        std::find_if(self.poll_endpoints_.begin(), self.poll_endpoints_.end(), [coid](PollEndpoint& poll) noexcept {
+    const auto found = std::find_if(
+        self.poll_endpoints_.begin(), self.poll_endpoints_.end(), [coid](const PollEndpoint& poll) noexcept {
             return (poll.endpoint != nullptr) && (poll.endpoint->fd == coid);
         });
     if (found != self.poll_endpoints_.end())
@@ -283,7 +264,6 @@ QnxDispatchEngine::~QnxDispatchEngine() noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected<std::int32_t, score::os::Error> QnxDispatchEngine::TryOpenClientConnection(
     std::string_view identifier) noexcept
 {
@@ -299,7 +279,6 @@ void QnxDispatchEngine::CloseClientConnection(std::int32_t client_fd) noexcept
     score::cpp::ignore = os_resources_.unistd->close(client_fd);
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
@@ -313,9 +292,10 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
     posix_endpoint_list_.push_back(endpoint);
 
     std::size_t index = poll_endpoints_.size();
-    const auto found = std::find_if(poll_endpoints_.begin(), poll_endpoints_.end(), [](PollEndpoint& poll) noexcept {
-        return poll.endpoint == nullptr;
-    });
+    const auto found =
+        std::find_if(poll_endpoints_.begin(), poll_endpoints_.end(), [](const PollEndpoint& poll) noexcept {
+            return poll.endpoint == nullptr;
+        });
     if (found != poll_endpoints_.end())
     {
         index = static_cast<std::size_t>(std::distance(poll_endpoints_.begin(), found));
@@ -334,7 +314,7 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
         }
         // LCOV_EXCL_STOP
 
-        poll_endpoints_.push_back(PollEndpoint{&endpoint, 0U});
+        poll_endpoints_.push_back(PollEndpoint{&endpoint, 0U, {}});
         // now at poll_endpoints_[index]
     }
     const auto nonce = poll_endpoints_[index].nonce;
@@ -345,11 +325,13 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
     select_msg.hdr.mgrid = kIomgrStickySelect;
     select_msg.hdr.subtype = 0U;
 
-    for (auto [signal, event_ptr] : {std::make_pair(kSignalNewData, &select_msg.select_event),
-                                     std::make_pair(kSignalPing, &select_msg.ping_event)})
+    auto& registered_events = poll_endpoints_[index].registered_events;
+    for (auto [signal, event_ptr, registered] :
+         {std::make_tuple(kSignalNewData, &select_msg.select_event, &registered_events[0U]),
+          std::make_tuple(kSignalPing, &select_msg.ping_event, &registered_events[1U])})
     {
         SelectPulseValue value{};
-        value.index = static_cast<std::uint32_t>(index);
+        value.index = index;
         value.signal = signal;
         value.nonce = nonce;
         const uintptr_t pulse_value = PackSelectPulseValue(value);
@@ -367,6 +349,8 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
                      " MsgRegisterEvent error ",
                      register_expected.error().ToString());
         }
+        registered->event = *event_ptr;
+        registered->is_registered = register_expected.has_value();
     }
 
     // NOLINTBEGIN(score-banned-function) implementing FFI wrapper
@@ -383,7 +367,6 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
@@ -392,32 +375,33 @@ void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) no
     UnselectEndpoint(endpoint);
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::UnselectEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
     const auto found =
-        std::find_if(poll_endpoints_.begin(), poll_endpoints_.end(), [&endpoint](PollEndpoint& poll) noexcept {
+        std::find_if(poll_endpoints_.begin(), poll_endpoints_.end(), [&endpoint](const PollEndpoint& poll) noexcept {
             return poll.endpoint == &endpoint;
         });
     if (found != poll_endpoints_.end())  // LCOV_EXCL_BR_LINE for unrealisting condition of insertion failure
     {
-        const std::size_t index = static_cast<std::size_t>(std::distance(poll_endpoints_.begin(), found));
-        const auto nonce = found->nonce;
         found->endpoint = nullptr;
 
-        sigevent event{};
-        for (auto signal : {kSignalNewData, kSignalPing})
+        for (auto& registered : found->registered_events)
         {
-            SelectPulseValue value{};
-            value.index = static_cast<std::uint32_t>(index);
-            value.signal = signal;
-            value.nonce = nonce;
-            const uintptr_t pulse_value = PackSelectPulseValue(value);
-
-            std::int32_t side_channel_coid = client_runner_.GetSideChannelCoid();
-            SIGEV_PULSE_INIT(&event, side_channel_coid, SIGEV_PULSE_PRIO_INHERIT, kSelectPulseCode, pulse_value);
+            if (!registered.is_registered)
+            {
+                continue;
+            }
+            registered.is_registered = false;
             // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
-            score::cpp::ignore = os_resources_.channel->MsgUnregisterEvent(&event);
+            const auto unregister_expected = os_resources_.channel->MsgUnregisterEvent(&registered.event);
+            if (!unregister_expected.has_value())
+            {
+                LogError(logger_,
+                         "QnxDispatchEngine::UnselectEndpoint ",
+                         this,
+                         " MsgUnregisterEvent error ",
+                         unregister_expected.error().ToString());
+            }
         }
     }
 
@@ -427,7 +411,6 @@ void QnxDispatchEngine::UnselectEndpoint(PosixEndpointEntry& endpoint) noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 void QnxDispatchEngine::EnqueueCommand(CommandQueueEntry& entry,
                                        const TimePoint until,
                                        CommandCallback callback,
@@ -463,7 +446,6 @@ void QnxDispatchEngine::CleanUpOwner(const void* const owner) noexcept
     }
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::SendProtocolMessage(
     const std::int32_t fd,
     std::uint8_t code,
@@ -493,7 +475,6 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::SendProtocolMess
     return score::cpp::make_unexpected(result_expected.error());
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> QnxDispatchEngine::ReceiveProtocolMessage(
     const std::int32_t fd,
     std::uint8_t& code) noexcept
@@ -544,9 +525,12 @@ void QnxDispatchEngine::ProcessTimerQueue() noexcept
         // no future event to wait for (yet); no need to re-arm timer
         return;
     }
-    const auto distance = std::chrono::duration_cast<std::chrono::nanoseconds>(then - Clock::now()).count() + 1;
+    // +1 avoids a zero value, which would disarm the timer; unsigned arithmetic wraps without overflow UB
+    const auto distance =
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(then - Clock::now()).count()) +
+        1U;
     struct _itimer itimer{};
-    itimer.nsec = static_cast<std::uint64_t>(distance);
+    itimer.nsec = distance;
     itimer.interval_nsec = 0U;
     score::cpp::ignore = os_resources_.timer->TimerSettime(timer_id_, 0, &itimer, nullptr);
 }
@@ -570,7 +554,6 @@ void QnxDispatchEngine::SetupResourceManagerCallbacks() noexcept
     io_funcs_.msg = &io_msg;
 }
 
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: class method (Ticket-234468)
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(ResourceManagerServer& server,
                                                                             const QnxResourcePath& path) noexcept
 {
@@ -599,7 +582,9 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(Reso
     // The bitwise OR operation is performed exclusively on unsigned values,
     // and the result is assigned to an auto-deduced unsigned type
     // coverity[autosar_cpp14_m5_0_21_violation]
-    constexpr auto perm_0666 = static_cast<std::uint32_t>(S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
+    constexpr auto perm_0666 = static_cast<std::uint32_t>(S_IRUSR) | static_cast<std::uint32_t>(S_IWUSR) |
+                               static_cast<std::uint32_t>(S_IRGRP) | static_cast<std::uint32_t>(S_IWGRP) |
+                               static_cast<std::uint32_t>(S_IROTH) | static_cast<std::uint32_t>(S_IWOTH);
     constexpr mode_t attrMode{static_cast<std::uint32_t>(S_IFNAM) | perm_0666};
     os_resources_.iofunc->iofunc_attr_init(&server.attr, attrMode, nullptr, nullptr);
 
@@ -811,7 +796,7 @@ std::int32_t QnxDispatchEngine::io_msg(resmgr_context_t* const ctp,
                  read_expected.error().ToString());
         return read_expected.error().GetOsDependentErrorCode();
     }
-    if (read_expected.value() < static_cast<std::int64_t>(sizeof(select_msg)))
+    if (read_expected.value() < sizeof(select_msg))
     {
         LogError(self.logger_, "QnxDispatchEngine::io_msg ", &self, " message size too small");
         return EBADMSG;

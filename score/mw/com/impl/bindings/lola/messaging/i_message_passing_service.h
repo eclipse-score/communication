@@ -257,22 +257,6 @@ class IMessagePassingService
         MethodCallHandler method_call_callback,
         const uid_t allowed_proxy_uid) = 0;
 
-    /// \brief Notify given target_node_id about outdated_node_id being an old/not to be used node identifier.
-    /// \details This is used by LoLa proxy instances during creation, when they detect, that they are re-starting
-    ///          (regularly or after crash) and are re-using a certain service instance, which they had used before, but
-    ///          with a different node id (pid) than before. They send this notification with their previous pid to the
-    ///          node, that is providing the service, so that this node can cleanup artifacts relating to the
-    ///          old/previous node id. These artifacts to cleanup are EventUpdateNotificationHandlers
-    ///          (EventReceiveHandlers), which have been registered previously by the LoLa proxy instance. Normally the
-    ///          LoLa proxy instance would withdraw this registration on destruction. This notification serves the job
-    ///          to do this cleanup, if the LoLa proxy instance crashed and didn't do the withdrawal.
-    /// \param asil_level asil level of the provided event.
-    /// \param outdated_node_id
-    /// \param target_node_id
-    virtual void NotifyOutdatedNodeId(const QualityType asil_level,
-                                      const pid_t outdated_node_id,
-                                      const pid_t target_node_id) noexcept = 0;
-
     /// \brief Registers a callback for event notification existence changes.
     /// \details This callback is invoked when the existence of event notification registrations changes:
     ///          with 'true' when the first event notification is registered and with 'false' when the last event

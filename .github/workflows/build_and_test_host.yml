@@ -39,26 +39,28 @@ on:
         description: "When true, runs --nobuild to fetch dependencies only."
         type: string
         default: "false"
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL:
-        required: false
 
 concurrency:
   group: pr-quality-host-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
 
 jobs:
+  # Each matrix entry runs on its own runner, because both configurations on one runner exhaust its disk space.
+  # A fetch-only run fetches the dependencies of both configurations in one job, so it needs no second entry.
   build_and_test_host:
-    name: GCC15
+    name: GCC15${{ matrix.experimental-features == 'true' && ' (all experimental features)' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        experimental-features: ${{ fromJSON(inputs.fetch-only == 'true' && '["false"]' || '["false", "true"]') }}
     uses: ./.github/workflows/_build_and_test_gcc15.yml
     with:
       cache-mode: ${{ inputs.cache-mode }}
       fetch-only: ${{ inputs.fetch-only }}
+      experimental-features: ${{ matrix.experimental-features }}
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build_and_test_tsan:
     name: Thread Sanitizer
@@ -69,20 +71,21 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build_and_test_asan_ubsan_lsan:
-    name: Address & Undefined Behavior Sanitizer
+    name: Address & Undefined Behavior Sanitizer${{ matrix.experimental-features == 'true' && ' (all experimental features)' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        experimental-features: ${{ fromJSON(inputs.fetch-only == 'true' && '["false"]' || '["false", "true"]') }}
     uses: ./.github/workflows/_address_sanitizer.yml
     with:
       cache-mode: ${{ inputs.cache-mode }}
       fetch-only: ${{ inputs.fetch-only }}
+      experimental-features: ${{ matrix.experimental-features }}
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   lint:
     name: Linters
@@ -94,5 +97,3 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}

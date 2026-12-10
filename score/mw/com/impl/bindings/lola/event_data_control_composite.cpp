@@ -14,6 +14,10 @@
 #include "score/mw/com/impl/bindings/lola/control_slot_types.h"
 #include "score/mw/com/impl/bindings/lola/event_slot_status.h"
 
+#include "score/language/safecpp/safe_math/safe_math.h"
+
+#include <score/utility.hpp>
+
 #include <algorithm>
 #include <optional>
 
@@ -29,44 +33,33 @@ constexpr std::size_t MAX_MULTI_ALLOCATE_RETRY_COUNT{100U};
 
 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): all members are initialized in the delegated constructor
 template <template <class> class AtomicIndirectorType>
-EventDataControlComposite<AtomicIndirectorType>::EventDataControlComposite(
-    ProviderEventDataControlLocalView<AtomicIndirectorType>& asil_qm_control_local)
-    : EventDataControlComposite{asil_qm_control_local, nullptr}
+EventDataControlComposite<AtomicIndirectorType>::EventDataControlComposite(EventDataControl& asil_qm_control)
+    : EventDataControlComposite{asil_qm_control, nullptr}
 {
 }
 
 template <template <class> class AtomicIndirectorType>
-EventDataControlComposite<AtomicIndirectorType>::EventDataControlComposite(
-    ProviderEventDataControlLocalView<AtomicIndirectorType>& asil_qm_control_local,
-    ProviderEventDataControlLocalView<AtomicIndirectorType>* const asil_b_control_local)
-    : asil_qm_control_local_{asil_qm_control_local},
-      asil_b_control_local_{asil_b_control_local},
-      ignore_qm_control_{false}
+EventDataControlComposite<AtomicIndirectorType>::EventDataControlComposite(EventDataControl& asil_qm_control,
+                                                                           EventDataControl* const asil_b_control)
+    : asil_qm_control_local_{asil_qm_control}, asil_b_control_local_{}, ignore_qm_control_{false}
 {
+    if (asil_b_control != nullptr)
+    {
+        score::cpp::ignore = asil_b_control_local_.emplace(*asil_b_control);
+    }
 }
 
 template <template <class> class AtomicIndirectorType>
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings. This rule states: "The std::terminate() function shall not be called
-// implicitly". This is a false positive, all results which are accessed with '.value()' that could implicitly call
-// 'std::terminate()' (in case it doesn't have value) has a check in advance using '.has_value()', so no way for
-// throwing std::bad_optional_access which leds to std::terminate(). This suppression should be removed after fixing
-// [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto EventDataControlComposite<AtomicIndirectorType>::GetNextFreeMultiSlot() const noexcept
     -> std::optional<typename ProviderEventDataControlLocalView<AtomicIndirectorType>::SlotInfo>
 {
     EventSlotStatus::EventTimeStamp oldest_time_stamp{EventSlotStatus::TIMESTAMP_MAX};
     std::optional<typename ProviderEventDataControlLocalView<AtomicIndirectorType>::SlotInfo> slot_info{};
 
-    for (SlotIndexType slot_index = 0U;
-         // Suppress "AUTOSAR C++14 A4-7-1" rule finding. This rule states: "An integer expression shall not lead to
-         // loss.". As the maximum number of slots is std::uint16_t, so there is no case for a data loss here.
-         // coverity[autosar_cpp14_a4_7_1_violation]
-         slot_index < static_cast<SlotIndexType>(asil_b_control_local_->state_slots_.size());
+    for (SlotIndexType slot_index = 0U; safe_math::CmpLess(slot_index, asil_b_control_local_->state_slots_.size());
          ++slot_index)
     {
-        const EventSlotStatus slot_qm{
-            asil_qm_control_local_.get().state_slots_[slot_index].load(std::memory_order_acquire)};
+        const EventSlotStatus slot_qm{asil_qm_control_local_.state_slots_[slot_index].load(std::memory_order_acquire)};
         const EventSlotStatus slot_b{asil_b_control_local_->state_slots_[slot_index].load(std::memory_order_acquire)};
 
         // This situation normally could never happen because if we allocate a slot, we will _always_ record the
@@ -114,7 +107,7 @@ auto EventDataControlComposite<AtomicIndirectorType>::AllocateNextMultiSlot() no
         const auto free_multi_slot_result = GetNextFreeMultiSlot();
         if (free_multi_slot_result.has_value())
         {
-            const auto qm_old_slot_value_result = asil_qm_control_local_.get().TryAllocateSlot(*free_multi_slot_result);
+            const auto qm_old_slot_value_result = asil_qm_control_local_.TryAllocateSlot(*free_multi_slot_result);
             if (!(qm_old_slot_value_result.has_value()))
             {
                 continue;
@@ -123,8 +116,7 @@ auto EventDataControlComposite<AtomicIndirectorType>::AllocateNextMultiSlot() no
             const auto asil_b_allocation_result = asil_b_control_local_->TryAllocateSlot(*free_multi_slot_result);
             if (!(asil_b_allocation_result.has_value()))
             {
-                asil_qm_control_local_.get().SetSlotValue(
-                    {free_multi_slot_result->slot_index, qm_old_slot_value_result.value()});
+                asil_qm_control_local_.SetSlotValue({free_multi_slot_result->slot_index, *qm_old_slot_value_result});
                 continue;
             }
             return free_multi_slot_result->slot_index;
@@ -137,9 +129,9 @@ auto EventDataControlComposite<AtomicIndirectorType>::AllocateNextMultiSlot() no
 template <template <class> class AtomicIndirectorType>
 auto EventDataControlComposite<AtomicIndirectorType>::AllocateNextSlot() noexcept -> AllocationResult
 {
-    if (asil_b_control_local_ == nullptr)
+    if (!asil_b_control_local_.has_value())
     {
-        return {asil_qm_control_local_.get().AllocateNextSlot(), false};
+        return {asil_qm_control_local_.AllocateNextSlot(), false};
     }
 
     if (ignore_qm_control_)
@@ -166,28 +158,28 @@ auto EventDataControlComposite<AtomicIndirectorType>::EventReady(const SlotIndex
                                                                  EventSlotStatus::EventTimeStamp time_stamp) noexcept
     -> void
 {
-    if (asil_b_control_local_ != nullptr)
+    if (asil_b_control_local_.has_value())
     {
         asil_b_control_local_->EventReady(slot_index, time_stamp);
     }
 
     if (!ignore_qm_control_)
     {
-        asil_qm_control_local_.get().EventReady(slot_index, time_stamp);
+        asil_qm_control_local_.EventReady(slot_index, time_stamp);
     }
 }
 
 template <template <class> class AtomicIndirectorType>
 auto EventDataControlComposite<AtomicIndirectorType>::Discard(const SlotIndexType slot_index) -> void
 {
-    if (asil_b_control_local_ != nullptr)
+    if (asil_b_control_local_.has_value())
     {
         asil_b_control_local_->Discard(slot_index);
     }
 
     if (!ignore_qm_control_)
     {
-        asil_qm_control_local_.get().Discard(slot_index);
+        asil_qm_control_local_.Discard(slot_index);
     }
 }
 
@@ -199,23 +191,23 @@ bool EventDataControlComposite<AtomicIndirectorType>::IsQmControlDisconnected() 
 
 template <template <class> class AtomicIndirectorType>
 ProviderEventDataControlLocalView<AtomicIndirectorType>&
-EventDataControlComposite<AtomicIndirectorType>::GetQmEventDataControlLocal() const& noexcept
+EventDataControlComposite<AtomicIndirectorType>::GetQmEventDataControlLocal() & noexcept
 {
     return asil_qm_control_local_;
 }
 
 template <template <class> class AtomicIndirectorType>
 ProviderEventDataControlLocalView<AtomicIndirectorType>*
-EventDataControlComposite<AtomicIndirectorType>::GetAsilBEventDataControlLocal() noexcept
+EventDataControlComposite<AtomicIndirectorType>::GetAsilBEventDataControlLocal() & noexcept
 {
-    return asil_b_control_local_;
+    return asil_b_control_local_.has_value() ? &(*asil_b_control_local_) : nullptr;
 }
 
 template <template <class> class AtomicIndirectorType>
 EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>::GetEventSlotTimestamp(
     const SlotIndexType slot_index) const noexcept
 {
-    if (asil_b_control_local_ != nullptr)
+    if (asil_b_control_local_.has_value())
     {
         const EventSlotStatus event_slot_status{(*asil_b_control_local_)[slot_index]};
         const EventSlotStatus::EventTimeStamp sample_timestamp{event_slot_status.GetTimeStamp()};
@@ -223,7 +215,7 @@ EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>:
     }
     else
     {
-        const EventSlotStatus event_slot_status{asil_qm_control_local_.get()[slot_index]};
+        const EventSlotStatus event_slot_status{asil_qm_control_local_[slot_index]};
         const EventSlotStatus::EventTimeStamp sample_timestamp{event_slot_status.GetTimeStamp()};
         return sample_timestamp;
     }
@@ -237,14 +229,9 @@ template <template <class> class AtomicIndirectorType>
 // coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>::GetLatestTimestamp() const noexcept
 {
-    EventSlotStatus::EventTimeStamp latest_time_stamp{EventSlotStatus::INVALID_TIMESTAMP};
-    auto& control = (asil_b_control_local_ != nullptr) ? *asil_b_control_local_ : asil_qm_control_local_.get();
-    for (SlotIndexType slot_index = 0U;
-         // Suppress "AUTOSAR C++14 A4-7-1" rule finding. This rule states: "An integer expression shall not lead to
-         // loss.". As the maximum number of slots is std::uint16_t, so there is no case for a data loss here.
-         // coverity[autosar_cpp14_a4_7_1_violation]
-         slot_index < static_cast<SlotIndexType>(control.state_slots_.size());
-         ++slot_index)
+    auto& control = (asil_b_control_local_.has_value()) ? *asil_b_control_local_ : asil_qm_control_local_;
+    EventSlotStatus::EventTimeStamp latest_time_stamp{control.GetLastOfferTimestamp()};
+    for (SlotIndexType slot_index = 0U; safe_math::CmpLess(slot_index, control.state_slots_.size()); ++slot_index)
     {
         SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(static_cast<std::size_t>(slot_index) < control.state_slots_.size());
         const EventSlotStatus slot{control.state_slots_[slot_index].load(std::memory_order_acquire)};
@@ -255,6 +242,17 @@ EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>:
         }
     }
     return latest_time_stamp;
+}
+
+template <template <class> class AtomicIndirectorType>
+void EventDataControlComposite<AtomicIndirectorType>::SetLastOfferTimestamp(
+    const EventSlotStatus::EventTimeStamp timestamp) noexcept
+{
+    asil_qm_control_local_.SetLastOfferTimestamp(timestamp);
+    if (asil_b_control_local_.has_value())
+    {
+        asil_b_control_local_->SetLastOfferTimestamp(timestamp);
+    }
 }
 
 template class EventDataControlComposite<concurrency::AtomicIndirectorReal>;

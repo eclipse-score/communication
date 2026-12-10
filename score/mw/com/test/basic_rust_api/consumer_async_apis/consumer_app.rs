@@ -1,4 +1,4 @@
-/********************************************************************************
+/*******************************************************************************
  * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
@@ -6,10 +6,10 @@
  *
  * This program and the accompanying materials are made available under the
  * terms of the Apache License Version 2.0 which is available at
- * https://www.apache.org/licenses/LICENSE-2.0
+ * <https://www.apache.org/licenses/LICENSE-2.0>
  *
  * SPDX-License-Identifier: Apache-2.0
- ********************************************************************************/
+ *******************************************************************************/
 
 //! Consumer (proxy) binary for the BigData com-api SCT.
 //! it use the async APIs for Service Discovery and Receive samples.
@@ -35,7 +35,6 @@ use score_com::{
     ServiceDiscovery, Subscriber, Subscription,
 };
 use std::path::Path;
-use std::sync::mpsc;
 use std::thread;
 
 const CONFIG_PATH: &str = "etc/config.json";
@@ -107,20 +106,14 @@ async fn receive_with_cancellation<R: Runtime>(
 
     println!("[bigdata-consumer] Using async cancellable receive with timeout");
 
-    // Thread for simulating a timeout mechanism.
-    // This is just for demonstration purposes, but in a real application you would likely use a more robust timer mechanism or library.
-    let (timer_tx, timer_rx) = mpsc::channel::<oneshot::Sender<()>>();
-    thread::spawn(move || {
-        while let Ok(reply_tx) = timer_rx.recv() {
-            thread::sleep(Duration::from_millis(50));
-            let _ = reply_tx.send(());
-        }
-    });
-
     while total_cycle < num_cycles {
-        // Request a timeout from the shared timer thread.
+        // Thread for simulating a timeout mechanism.
+        // This is just for demonstration purposes, but in a real application you would likely use a more robust timer mechanism or library.
         let (tx, rx) = oneshot::channel();
-        timer_tx.send(tx).expect("Timer thread unexpectedly stopped");
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            let _ = tx.send(());
+        });
 
         // Map the receiver to resolve to () instead of Result<(), Canceled>
         let timeout_future = rx.map(|_| ());

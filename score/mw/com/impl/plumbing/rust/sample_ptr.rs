@@ -1,20 +1,21 @@
-/********************************************************************************
- * Copyright (c) 2025 Contributors to the Eclipse Foundation
+/*******************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information regarding copyright ownership.
  *
  * This program and the accompanying materials are made available under the
  * terms of the Apache License Version 2.0 which is available at
- * https://www.apache.org/licenses/LICENSE-2.0
+ * <https://www.apache.org/licenses/LICENSE-2.0>
  *
  * SPDX-License-Identifier: Apache-2.0
- ********************************************************************************/
+ *******************************************************************************/
+
 use core::fmt::Debug;
 use std::mem::ManuallyDrop;
 
 use common_rs::{
-    BlankBinding, CustomDeleter, CxxOptional, EventDataControl, SlotIndexType, TransactionLogIndex, UniquePtr,
+    BlankBinding, ConsumerEventDataControlLocalView, CustomDeleter, CxxOptional, SlotIndexType, UniquePtr,
 };
 
 type MockBinding<T> = UniquePtr<T, CustomDeleter>;
@@ -26,9 +27,8 @@ union MockVariant<T> {
 
 #[repr(C)]
 struct SlotDecrementer {
-    _event_data_control: *mut EventDataControl,
+    _event_data_control_local: *mut ConsumerEventDataControlLocalView,
     _event_slot_index: SlotIndexType,
-    _transaction_log_idx: TransactionLogIndex,
 }
 
 #[repr(C)]
@@ -66,10 +66,25 @@ struct SampleReferenceGuard {
     _tracker: *mut SampleReferenceTracker,
 }
 
+/// Mirror of `e2e::E2EResult`. All members are `std::uint8_t` based enums.
+///
+/// Only part of `SamplePtr` if the E2E protection is enabled (`SCORE_MW_COM_E2E_PROTECTION_ENABLED` on the C++ side,
+/// `--config=e2e`), which is mapped to the crate feature `e2e_protection`.
+#[cfg(feature = "e2e_protection")]
+#[repr(C)]
+struct E2EResult {
+    _data_integrity: u8,
+    _sequence: u8,
+    _historical_health: u8,
+    _summary: u8,
+}
+
 #[repr(C)]
 pub struct SamplePtr<T> {
     _binding_sample_ptr: BindingVariant<T>,
     _sample_reference_guard: SampleReferenceGuard,
+    #[cfg(feature = "e2e_protection")]
+    _e2e_result: E2EResult,
 }
 
 // SAFETY: There is no connection of any data to a particular thread, also not on C++ side.
@@ -128,6 +143,57 @@ mod tests {
     fn test_slot_decrementer_size() {
         let cpp_size = SamplePtrLola::get_slot_decrementer_size();
         verify_size_and_align!(SlotDecrementer, cpp_size, "SlotDecrementer");
+    }
+
+    #[test]
+    fn test_sample_reference_guard_size() {
+        let cpp_size = SamplePtrLola::get_sample_reference_guard_size();
+        verify_size_and_align!(SampleReferenceGuard, cpp_size, "SampleReferenceGuard");
+    }
+
+    #[test]
+    fn test_event_time_stamp_size() {
+        let cpp_size = SamplePtrLola::get_event_time_stamp_size();
+        verify_size_and_align!(u32, cpp_size, "EventTimeStamp");
+    }
+
+    #[test]
+    fn test_lola_binding_field_offsets() {
+        // C++ lola::SamplePtr: managed_object_, slot_decrementer_, timestamp_ (declaration order).
+        assert_eq!(std::mem::offset_of!(LolaBinding<i32>, _managed_object), 0);
+        assert!(std::mem::offset_of!(LolaBinding<i32>, _slot_decrementer) >= std::mem::size_of::<*const i32>());
+        assert!(
+            std::mem::offset_of!(LolaBinding<i32>, _timestamp)
+                >= std::mem::offset_of!(LolaBinding<i32>, _slot_decrementer)
+                    + std::mem::size_of::<CxxOptional<SlotDecrementer>>()
+        );
+    }
+
+    #[test]
+    fn test_sample_ptr_field_offsets() {
+        // C++ SamplePtr: binding_sample_ptr_, reference_guard_ (declaration order).
+        assert_eq!(std::mem::offset_of!(SamplePtr<i32>, _binding_sample_ptr), 0);
+        assert!(
+            std::mem::offset_of!(SamplePtr<i32>, _sample_reference_guard) >= std::mem::size_of::<BindingVariant<i32>>()
+        );
+    }
+
+    #[cfg(feature = "e2e_protection")]
+    #[test]
+    fn test_e2e_result_size() {
+        let cpp_size = SamplePtrLola::get_e2e_result_size();
+        verify_size_and_align!(E2EResult, cpp_size, "E2EResult");
+    }
+
+    #[cfg(feature = "e2e_protection")]
+    #[test]
+    fn test_e2e_result_is_last_field_of_sample_ptr() {
+        // C++ SamplePtr declares e2e_result_ after reference_guard_.
+        assert!(
+            std::mem::offset_of!(SamplePtr<i32>, _e2e_result)
+                >= std::mem::offset_of!(SamplePtr<i32>, _sample_reference_guard)
+                    + std::mem::size_of::<SampleReferenceGuard>()
+        );
     }
 
     #[test]

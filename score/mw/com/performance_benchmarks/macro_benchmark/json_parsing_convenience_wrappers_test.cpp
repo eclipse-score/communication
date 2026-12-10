@@ -11,8 +11,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include "score/mw/com/performance_benchmarks/macro_benchmark/json_parsing_convenience_wrappers.h"
-#include "score/json/internal/model/any.h"
-#include "score/json/json_parser.h"
+#include "score/json/any.h"
+#include "score/json/json_literals.h"
 
 #include <score/stop_token.hpp>
 
@@ -29,7 +29,8 @@ namespace score::mw::com::test
 namespace
 {
 
-using score::json::operator""_json;
+using score::json::literals::operator""_json;
+
 TEST(JsonParsingConvinienceFuncionsTest, ParseJsonFromFile)
 {
     std::string_view path = "score/mw/com/performance_benchmarks/macro_benchmark/config/logging.json";
@@ -37,7 +38,6 @@ TEST(JsonParsingConvinienceFuncionsTest, ParseJsonFromFile)
     EXPECT_TRUE(parsed_json.size() > 0);
 }
 
-using score::json::operator""_json;
 TEST(JsonParsingConvinienceFuncionsTest, FindJsonKeyWithValidKeySucceeds)
 {
     std::string_view key = "bla";
@@ -54,7 +54,6 @@ TEST(JsonParsingConvinienceFuncionsTest, FindJsonKeyWithValidKeySucceeds)
 
 TEST(JsonParsingConvinienceFuncionsTest, FindJsonKeyWithInValidKeyFails)
 {
-    using score::json::operator""_json;
     std::string_view key = "bla";
     // given a top level object that does not contain the searched key
     const auto json_root = R"({ "not_bla" : 10 })"_json;
@@ -144,7 +143,7 @@ TYPED_TEST(JsonParsingConvinienceFuncionsTypedTest, ParseJsonKeySucceedsWhenValu
 {
     auto [json_str, val] = TypeIntrospector::GetJsonStr<TypeParam>();
 
-    const auto root_json{json::operator""_json(json_str.c_str(), json_str.size())};
+    const auto root_json{json::literals::operator""_json(json_str.c_str(), json_str.size())};
     const auto& json_obj = root_json.template As<json::Object>().value().get();
     auto parsed_val = parse_json_key<TypeParam>("root_key", json_obj);
 

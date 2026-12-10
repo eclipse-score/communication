@@ -31,8 +31,11 @@
 
 #include <score/span.hpp>
 
+#include <atomic>
 #include <cstddef>
+#include <functional>
 #include <optional>
+#include <utility>
 
 namespace score::mw::com::impl::lola
 {
@@ -44,9 +47,18 @@ class ServiceDataStorage
     /// \details The value-type of the map is a pointer to the storage of the type-erased event-data slots.
     ///          The OffsetPtr points to a EventDataStorage, which gets created by events/fields, when calling
     ///          Skeleton::Register()!
-    using EventDataStorageMap = LinearSearchMap<ElementFqId, memory::shared::OffsetPtr<EventDataStorage>>;
+    using EventDataStorageMap =
+        LinearSearchMap<ElementFqId,
+                        memory::shared::OffsetPtr<EventDataStorage>,
+                        std::equal_to<ElementFqId>,
+                        memory::shared::PolymorphicOffsetPtrAllocator<
+                            std::pair<ElementFqId, memory::shared::OffsetPtr<EventDataStorage>>>>;
     /// \brief associative container mapping a service-element (event/field) to its (type-erased) meta-information.
-    using EventMetaInfoMap = LinearSearchMap<ElementFqId, EventMetaInfo>;
+    using EventMetaInfoMap =
+        LinearSearchMap<ElementFqId,
+                        EventMetaInfo,
+                        std::equal_to<ElementFqId>,
+                        memory::shared::PolymorphicOffsetPtrAllocator<std::pair<ElementFqId, EventMetaInfo>>>;
 
     /// \brief Ctor for the ServiceDataStorage with a given memory resource to be used for internal storage allocation.
     /// \details ServiceDataStorage no longer uses dynamically allocating map-types. Instead, it uses fixed-capacity
@@ -58,14 +70,28 @@ class ServiceDataStorage
     ///        events_metainfo_.
     /// \param resource memory-resource to be used for the (single, up-front) allocation of the containers.
     ServiceDataStorage(const std::size_t number_of_events_and_fields, memory::shared::ManagedMemoryResource& resource)
-        : events_(number_of_events_and_fields, resource),
-          events_metainfo_(number_of_events_and_fields, resource),
+        : events_(number_of_events_and_fields, {}, EventDataStorageMap::allocator_type{resource}),
+          events_metainfo_(number_of_events_and_fields, {}, EventMetaInfoMap::allocator_type{resource}),
           skeleton_pid_{impl::GetBindingRuntime<lola::IRuntime>(BindingType::kLoLa).GetPid()},
           skeleton_uid_{os::Unistd::instance().getuid()},
           allocator_{resource},
           resource_proxy_{*resource.getMemoryResourceProxy()}
     {
     }
+
+    ServiceDataStorage(ServiceDataStorage&& other) noexcept
+        : events_{std::move(other.events_)},
+          events_metainfo_{std::move(other.events_metainfo_)},
+          skeleton_pid_{other.skeleton_pid_.load(std::memory_order_relaxed)},
+          skeleton_uid_{other.skeleton_uid_.load(std::memory_order_relaxed)},
+          allocator_{std::move(other.allocator_)},
+          resource_proxy_{other.resource_proxy_}
+    {
+    }
+
+    ServiceDataStorage(const ServiceDataStorage&) = delete;
+    ServiceDataStorage& operator=(const ServiceDataStorage&) = delete;
+    ServiceDataStorage& operator=(ServiceDataStorage&&) = delete;
 
     /// \brief Constructs a new (type-erased) EventDataStorage for the given service-element (event/field) on the
     ///        very same memory-resource this ServiceDataStorage was constructed on, and registers it (together with
@@ -113,10 +139,13 @@ class ServiceDataStorage
     void UpdateSkeletonUid(const uid_t uid);
 
   private:
+    static_assert(std::atomic<pid_t>::is_always_lock_free, "std::atomic<pid_t> must be lock-free for shared memory");
+    static_assert(std::atomic<uid_t>::is_always_lock_free, "std::atomic<uid_t> must be lock-free for shared memory");
+
     EventDataStorageMap events_;
     EventMetaInfoMap events_metainfo_;
-    pid_t skeleton_pid_;
-    uid_t skeleton_uid_;
+    std::atomic<pid_t> skeleton_pid_;
+    std::atomic<uid_t> skeleton_uid_;
 
     memory::shared::PolymorphicOffsetPtrAllocator<EventDataStorage> allocator_;
     const memory::shared::MemoryResourceProxy& resource_proxy_;

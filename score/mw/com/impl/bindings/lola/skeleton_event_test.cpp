@@ -822,6 +822,8 @@ TEST_F(SkeletonEventTimestampFixture, PrepareOfferInitializesCurrentTimestampFro
 
     std::ignore = skeleton_event_->PrepareOffer(std::nullopt);
 
+    EXPECT_EQ(existing_event_control_qm.data_control.last_offer_timestamp_.load(), existing_latest_timestamp);
+
     auto allocated_slot_result = skeleton_event_->Allocate(SampleAllocateeGuard{});
     ASSERT_TRUE(allocated_slot_result.has_value());
     auto allocated_slot = std::move(allocated_slot_result).value();
@@ -836,6 +838,58 @@ TEST_F(SkeletonEventTimestampFixture, PrepareOfferInitializesCurrentTimestampFro
 
     const EventSlotStatus final_slot_status{existing_provider_control_qm[allocated_slot_index]};
     EXPECT_EQ(final_slot_status.GetTimeStamp(), existing_latest_timestamp + 1U);
+}
+
+TEST_F(SkeletonEventTimestampFixture, ReopenedAsilOfferPublishesTheSameLatestOfferTimestampForBothQualities)
+{
+    auto qm_storage = CreateServiceDataControlWithEvent(fake_element_fq_id_, QualityType::kASIL_QM);
+    auto asil_storage = CreateServiceDataControlWithEvent(fake_element_fq_id_, QualityType::kASIL_B);
+    auto data_storage = CreateServiceDataStorageWithEvent<test::TestSampleType>(fake_element_fq_id_);
+    auto& qm = GetEventControlFromServiceDataControl(fake_element_fq_id_, *qm_storage);
+    auto& asil = GetEventControlFromServiceDataControl(fake_element_fq_id_, *asil_storage);
+    ProviderEventDataControlLocalView<> qm_provider{qm.data_control};
+    ProviderEventDataControlLocalView<> asil_provider{asil.data_control};
+    qm_provider.EventReady(0U, 42U);
+    asil_provider.EventReady(0U, 42U);
+    ExpectControlSegmentOpened(*qm_storage, asil_storage.get());
+    ExpectDataSegmentOpened(data_storage);
+    WithAlreadyConnectedProxy();
+
+    InitialiseSkeletonEvent(fake_element_fq_id_,
+                            fake_event_name_,
+                            max_samples_,
+                            max_subscribers_,
+                            kEnforceMaxSamples,
+                            QualityType::kASIL_B);
+    ASSERT_TRUE(skeleton_event_->PrepareOffer(std::nullopt).has_value());
+    EXPECT_EQ(qm.data_control.last_offer_timestamp_.load(), 42U);
+    EXPECT_EQ(asil.data_control.last_offer_timestamp_.load(), 42U);
+}
+
+TEST_F(SkeletonEventTimestampFixture, StopOfferUpdatesLastOfferTimestampForBothQualityLevels)
+{
+    InitialiseSkeletonEvent(fake_element_fq_id_,
+                            fake_event_name_,
+                            max_samples_,
+                            max_subscribers_,
+                            kEnforceMaxSamples,
+                            QualityType::kASIL_B);
+    ASSERT_TRUE(skeleton_event_->PrepareOffer(std::nullopt).has_value());
+    auto* const qm = GetEventControl(fake_element_fq_id_, QualityType::kASIL_QM);
+    auto* const asil = GetEventControl(fake_element_fq_id_, QualityType::kASIL_B);
+    ASSERT_NE(qm, nullptr);
+    ASSERT_NE(asil, nullptr);
+    EXPECT_EQ(qm->data_control.last_offer_timestamp_.load(), 0U);
+    EXPECT_EQ(asil->data_control.last_offer_timestamp_.load(), 0U);
+
+    ASSERT_TRUE(SendValueByCopy(*skeleton_event_, test::TestSampleType{}).has_value());
+    ASSERT_TRUE(SendValueByCopy(*skeleton_event_, test::TestSampleType{}).has_value());
+    EXPECT_EQ(qm->data_control.last_offer_timestamp_.load(), 0U);
+    EXPECT_EQ(asil->data_control.last_offer_timestamp_.load(), 0U);
+
+    skeleton_event_->PrepareStopOffer();
+    EXPECT_EQ(qm->data_control.last_offer_timestamp_.load(), 2U);
+    EXPECT_EQ(asil->data_control.last_offer_timestamp_.load(), 2U);
 }
 
 using SkeletonEventPrepareOfferFixture = SkeletonEventFixture;

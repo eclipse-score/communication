@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/skeleton.h"
 #include "score/mw/com/impl/binding_type.h"
+#include "score/mw/com/impl/bindings/lola/event_data_storage_local_view.h"
 #include "score/mw/com/impl/bindings/lola/partial_restart_path_builder_mock.h"
 #include "score/mw/com/impl/bindings/lola/provider_event_data_control_local_view.h"
 #include "score/mw/com/impl/bindings/lola/shm_path_builder_mock.h"
@@ -928,21 +929,11 @@ class SkeletonRegisterParamaterisedFixture : public SkeletonTestMockedSharedMemo
     EventDataControlComposite<> GetEventDataControlCompositeFromRegistrationResult(
         const Skeleton::RegistrationResult& registration_result)
     {
-        event_control_qm_local_view_.emplace(registration_result.event_control_qm.data_control);
-
-        if (registration_result.event_control_asil_b != nullptr)
-        {
-            event_control_asil_b_local_view_.emplace(registration_result.event_control_asil_b->data_control);
-        }
-
-        ProviderEventDataControlLocalView<>* event_control_asil_b_local_view =
-            registration_result.event_control_asil_b != nullptr ? &event_control_asil_b_local_view_.value() : nullptr;
-        return EventDataControlComposite<>{event_control_qm_local_view_.value(), event_control_asil_b_local_view};
+        EventDataControl* const asil_b_control = (registration_result.event_control_asil_b != nullptr)
+                                                     ? &registration_result.event_control_asil_b->data_control
+                                                     : nullptr;
+        return EventDataControlComposite<>{registration_result.event_control_qm.data_control, asil_b_control};
     }
-
-  private:
-    std::optional<ProviderEventDataControlLocalView<>> event_control_qm_local_view_{};
-    std::optional<ProviderEventDataControlLocalView<>> event_control_asil_b_local_view_{};
 };
 
 TEST_P(SkeletonRegisterParamaterisedFixture, RegisterWillCreateEventDataIfShmRegionWasCreated)
@@ -1180,9 +1171,9 @@ TEST_P(SkeletonRegisterParamaterisedFixture, ValidEventDataSlotsExistAfterEventI
         skeleton_->Register(element_fq_id, test::kDefaultEventProperties, test::kTestSampleTypeSizeInfo);
 
     // Then a valid slot-vector with the right size exists and we can access/write to it:
-    ASSERT_EQ(event_reg_result.event_data_storage.GetNumberOfSlots(), test::kMaxSlots);
-    auto* type_erased_slot_ptr =
-        event_reg_result.event_data_storage.GetTypeErasedDataSlot(3, test::kTestSampleTypeSizeInfo.Size());
+    const EventDataStorageLocalView event_data_storage_local_view{event_reg_result.event_data_storage,
+                                                                  test::kTestSampleTypeSizeInfo};
+    auto* type_erased_slot_ptr = event_data_storage_local_view.GetTypeErasedDataSlot(3);
     test::TestSampleType test_value = 42U;
     memcpy(type_erased_slot_ptr, &test_value, test::kTestSampleTypeSizeInfo.Size());
 

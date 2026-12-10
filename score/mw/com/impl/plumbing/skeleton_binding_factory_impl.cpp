@@ -15,7 +15,9 @@
 #include "score/mw/com/impl/bindings/lola/partial_restart_path_builder.h"
 #include "score/mw/com/impl/bindings/lola/shm_path_builder.h"
 #include "score/mw/com/impl/bindings/lola/skeleton.h"
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
 #include "score/mw/com/impl/bindings/someip/skeleton.h"
+#endif
 
 #include "score/filesystem/filesystem.h"
 
@@ -47,14 +49,6 @@ const LolaServiceTypeDeployment& GetLolaServiceTypeDeploymentFromInstanceIdentif
 
 }  // namespace
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall
-// not be called implicitly.". std::visit Throws std::bad_variant_access if
-// as-variant(vars_i).valueless_by_exception() is true for any variant vars_i in vars. The variant may only become
-// valueless if an exception is thrown during different stages. Since we don't throw exceptions, it's not possible
-// that the variant can return true from valueless_by_exception and therefore not possible that std::visit throws
-// an exception.
-// This suppression should be removed after fixing [Ticket-173043](broken_link_j/Ticket-173043)
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 auto SkeletonBindingFactoryImpl::Create(const InstanceIdentifier& identifier) noexcept
     -> std::unique_ptr<SkeletonBinding>
 {
@@ -70,10 +64,12 @@ auto SkeletonBindingFactoryImpl::Create(const InstanceIdentifier& identifier) no
             return lola::Skeleton::Create(
                 identifier, filesystem, std::move(shm_path_builder), std::move(partial_restart_path_builder));
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         // coverity[autosar_cpp14_a7_1_7_violation]
         [&identifier](const SomeIpServiceInstanceDeployment&) noexcept -> std::unique_ptr<SkeletonBinding> {
             return someip::Skeleton::Create(identifier);
         },
+#endif
         // coverity[autosar_cpp14_a7_1_7_violation]
         [](const score::cpp::blank&) noexcept -> std::unique_ptr<SkeletonBinding> {
             return nullptr;

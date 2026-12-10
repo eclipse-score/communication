@@ -281,23 +281,25 @@ score::Result<void> Configuration::CrossCheckServiceInstancesToTypes() const
         // LCOV_EXCL_BR_START: Defensive programming: Parse() currently terminates if the ServiceInstanceDeployment
         // contains anything other than a Lola binding. Therefore, it's impossible to reach this point without
         // a LolaServiceInstanceDeployment.
-        if (!std::holds_alternative<LolaServiceInstanceDeployment>(service_instance.second.bindingInfo_))
+        const auto* const serviceInstanceDeploymentPtr =
+            std::get_if<LolaServiceInstanceDeployment>(&service_instance.second.bindingInfo_);
+        if (serviceInstanceDeploymentPtr == nullptr)
         {
             return MakeUnexpected(
                 configuration_errc::configuration_unsupported_instance_binding,
                 "Service instance refers to an not yet supported binding. This is invalid, terminating");
         }
-        if (!std::holds_alternative<LolaServiceTypeDeployment>(foundServiceType->second.binding_info_))
+        const auto* const serviceTypeDeploymentPtr =
+            std::get_if<LolaServiceTypeDeployment>(&foundServiceType->second.binding_info_);
+        if (serviceTypeDeploymentPtr == nullptr)
         {
             return MakeUnexpected(configuration_errc::configuration_unsupported_type_binding,
                                   "Service type refers to an not yet supported binding. This is invalid, terminating");
         }
-        const auto& serviceInstanceDeployment =
-            std::get<LolaServiceInstanceDeployment>(service_instance.second.bindingInfo_);
+        const auto& serviceInstanceDeployment = *serviceInstanceDeploymentPtr;
         for (const auto& eventInstanceElement : serviceInstanceDeployment.events_)
         {
-            const auto& serviceTypeDeployment =
-                std::get<LolaServiceTypeDeployment>(foundServiceType->second.binding_info_);
+            const auto& serviceTypeDeployment = *serviceTypeDeploymentPtr;
             const auto search = serviceTypeDeployment.events_.find(eventInstanceElement.first);
             if (search == serviceTypeDeployment.events_.cend())
             {
@@ -308,8 +310,7 @@ score::Result<void> Configuration::CrossCheckServiceInstancesToTypes() const
         }
         for (const auto& fieldInstanceElement : serviceInstanceDeployment.fields_)
         {
-            const auto& serviceTypeDeployment =
-                std::get<LolaServiceTypeDeployment>(foundServiceType->second.binding_info_);
+            const auto& serviceTypeDeployment = *serviceTypeDeploymentPtr;
             const auto search = serviceTypeDeployment.fields_.find(fieldInstanceElement.first);
             if (search == serviceTypeDeployment.fields_.cend())
             {
@@ -327,9 +328,11 @@ score::Result<bool> Configuration::HasLolaServiceDeployment() const
         [](const LolaServiceTypeDeployment&) {
             return true;
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [](const SomeIpServiceTypeDeployment&) noexcept {
             return false;
         },
+#endif
         [](const score::cpp::blank&) noexcept {
             return false;
         });
@@ -344,28 +347,19 @@ score::Result<bool> Configuration::HasLolaServiceDeployment() const
     return false;
 }
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
 score::Result<bool> Configuration::HasSomeIpServiceDeployment() const noexcept
 {
-    auto deployment_info_visitor = score::cpp::overload(
-        [](const LolaServiceTypeDeployment&) noexcept {
-            return false;
-        },
-        [](const SomeIpServiceTypeDeployment&) {
-            return true;
-        },
-        [](const score::cpp::blank&) noexcept {
-            return false;
-        });
-
     for (const auto& service_type : GetServiceTypes())
     {
-        if (std::visit(deployment_info_visitor, service_type.second.binding_info_))
+        if (std::holds_alternative<SomeIpServiceTypeDeployment>(service_type.second.binding_info_))
         {
             return true;
         }
     }
     return false;
 }
+#endif
 
 std::set<std::string_view> Configuration::GetServiceTypeNames() const noexcept
 {
@@ -385,9 +379,11 @@ std::set<std::string_view> Configuration::GetElementNamesOfServiceType(const std
         [&result, element_type](const LolaServiceTypeDeployment& lola_service_deployment) {
             InsertServiceElementNames(lola_service_deployment, element_type, result);
         },
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [&result, element_type](const SomeIpServiceTypeDeployment& someip_service_deployment) {
             InsertServiceElementNames(someip_service_deployment, element_type, result);
         },
+#endif
         // LCOV_EXCL_START (Unreachable Code: GetElementNamesOfServiceType can only be called on an existing service
         // type. I.e. The ServiceTypeDeployment can never be score::cpp::blank. This code is there because std::visit
         // must handle all std::variant alternatives.

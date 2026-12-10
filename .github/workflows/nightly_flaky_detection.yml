@@ -60,8 +60,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-gcc15-integration:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -74,8 +72,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-asan-ubsan-lsan:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -88,8 +84,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-tsan:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -102,8 +96,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-qnx-unit:
     strategy:
@@ -124,10 +116,10 @@ jobs:
       contents: read
       actions: write
     secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+      SCORE_BOT_QNX_PKG_PAT: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
 
   flaky-qnx-integration:
     strategy:
@@ -148,10 +140,10 @@ jobs:
       contents: read
       actions: write
     secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+      SCORE_BOT_QNX_PKG_PAT: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
 
   aggregate-flaky-results:
     name: Aggregate flaky detection reports
@@ -169,11 +161,11 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download per-config artifacts
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: nightly-flaky-*-${{ github.run_id }}
           path: /tmp/nightly_flaky
@@ -209,7 +201,7 @@ jobs:
 
       - name: Upload consolidated artifact
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-flaky-summary-${{ github.run_id }}
           path: /tmp/nightly_flaky/merged

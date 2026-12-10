@@ -11,6 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
+load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
 
 # RST documentation files and the source files they reference via literalinclude.
@@ -25,6 +26,7 @@ sphinx_docs_library(
         "//score/mw/com/doc/tutorial/chapter_11:doc_files",
         "//score/mw/com/doc/tutorial/chapter_12:doc_files",
         "//score/mw/com/doc/tutorial/chapter_13:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_14:doc_files",
         "//score/mw/com/doc/tutorial/chapter_2:doc_files",
         "//score/mw/com/doc/tutorial/chapter_3:doc_files",
         "//score/mw/com/doc/tutorial/chapter_4:doc_files",
@@ -33,6 +35,7 @@ sphinx_docs_library(
         "//score/mw/com/doc/tutorial/chapter_7:doc_files",
         "//score/mw/com/doc/tutorial/chapter_8:doc_files",
         "//score/mw/com/doc/tutorial/chapter_9:doc_files",
+        "//score/mw/com/doc/tutorial/rust:doc_files",
     ],
     prefix = "score/mw/com/doc/tutorial/",
     visibility = ["//docs/sphinx:__pkg__"],
@@ -47,6 +50,7 @@ filegroup(
         "//score/mw/com/doc/tutorial/chapter_11",
         "//score/mw/com/doc/tutorial/chapter_12",
         "//score/mw/com/doc/tutorial/chapter_13",
+        "//score/mw/com/doc/tutorial/chapter_14",
         "//score/mw/com/doc/tutorial/chapter_2",
         "//score/mw/com/doc/tutorial/chapter_3",
         "//score/mw/com/doc/tutorial/chapter_4",
@@ -57,4 +61,33 @@ filegroup(
         "//score/mw/com/doc/tutorial/chapter_9",
     ],
     visibility = ["//score/mw/com/doc:__subpackages__"],
+)
+
+# Checks that every literalinclude marker used in the tutorial chapters exists
+# exactly once in the included file and that start comes before end.
+py_test(
+    name = "check_literalinclude_markers",
+    size = "small",
+    srcs = ["check_literalinclude_markers.py"],
+    data = [
+        "README.rst",
+        "//score/mw/com/doc/tutorial/chapter_1:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_10:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_11:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_12:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_13:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_14:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_2:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_3:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_4:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_5:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_6:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_7:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_8:doc_files",
+        "//score/mw/com/doc/tutorial/chapter_9:doc_files",
+        "//score/mw/com/doc/tutorial/rust:doc_files",
+        "//score/mw/com/gateway/transport_layer:transport.h",
+    ],
+    main = "check_literalinclude_markers.py",
+    target_compatible_with = ["@platforms//os:linux"],
 )
