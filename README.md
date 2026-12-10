@@ -1,4 +1,4 @@
-<!---- 
+<!----
 *******************************************************************************
 Copyright (c) 2026 Contributors to the Eclipse Foundation
 
@@ -80,6 +80,12 @@ communication/
 ├── bazel/         # Build configuration
 └── BUILD          # Root build file
 ```
+
+## Language APIs
+
+- **C++**: Primary `mw::com` API, see [User Guide](#for-users).
+- **Rust**: Crate `score_com` on top of the C++ implementation via FFI. Service interfaces are defined with the `interface!` macro, with producer and consumer roles for events (sync and async reception, timeouts, streams). Currently supports Event APIs.
+See the [Rust tutorial](https://eclipse-score.github.io/communication/latest/score/mw/com/doc/tutorial/rust/README.html) and the [Rust design](score/mw/com/rust/README.md).
 
 ## Documentation
 
