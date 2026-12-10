@@ -24,9 +24,6 @@ on:
         description: "When true, runs --nobuild to fetch dependencies only."
         type: string
         default: "false"
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL:
-        required: false
 
 jobs:
   coverage:
@@ -42,7 +39,6 @@ jobs:
         with:
           disk-cache: ${{ inputs.fetch-only != 'true' && 'coverage_report' || '' }}
           cache-mode: ${{ inputs.cache-mode }}
-          ubuntu-snapshot-mirror-url: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
       - name: Fetch dependencies (--nobuild)
         if: inputs.fetch-only == 'true'

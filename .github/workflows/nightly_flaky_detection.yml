@@ -60,8 +60,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-gcc15-integration:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -74,8 +72,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-asan-ubsan-lsan:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -88,8 +84,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-tsan:
     uses: ./.github/workflows/_nightly_flaky_detection_runner.yml
@@ -102,8 +96,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   flaky-qnx-unit:
     strategy:
@@ -124,7 +116,6 @@ jobs:
       contents: read
       actions: write
     secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
@@ -148,7 +139,6 @@ jobs:
       contents: read
       actions: write
     secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}

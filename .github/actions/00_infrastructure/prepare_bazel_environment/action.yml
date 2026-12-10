@@ -33,13 +33,6 @@ inputs:
       Explicit values: recreate, recreate-update, read-only, update-disk, disabled.
     required: false
     default: ""
-  ubuntu-snapshot-mirror-url:
-    description: >
-      Optional secret URL part to override for public Ubuntu snapshot mirror base URL.
-      If set, Bazel downloader rewrites snapshot.ubuntu.com, archive.ubuntu.com and ports.ubuntu.com URLs to this mirror first
-      and keeps the original URL as fallback.
-    required: false
-    default: ""
   repository-cache:
     description: >
       Whether to enable Bazel repository cache in setup-bazel.
@@ -91,16 +84,13 @@ runs:
         # Cache cleanup needs actions: write; never hand it to fork-triggered runs.
         github-token: ${{ github.event_name != 'pull_request_target' && github.token || '' }}
 
-    - name: Configure optional Ubuntu snapshot mirror for Bazel downloader
+    # The Bazel downloader rewrites snapshot.ubuntu.com, archive.ubuntu.com and
+    # ports.ubuntu.com URLs to this mirror first and keeps the original URL as fallback.
+    - name: Configure Ubuntu snapshot mirror for Bazel downloader
       shell: bash
       env:
-        UBUNTU_SNAPSHOT_MIRROR_URL: ${{ inputs.ubuntu-snapshot-mirror-url }}
+        UBUNTU_SNAPSHOT_MIRROR_URL: score-communication-pub-90f2y5ur
       run: |
-        if [[ -z "${UBUNTU_SNAPSHOT_MIRROR_URL}" ]]; then
-          echo "No override for public Ubuntu snapshot mirror configured; using default snapshot.ubuntu.com URL."
-          exit 0
-        fi
-
         MIRROR_URL="${UBUNTU_SNAPSHOT_MIRROR_URL}"
         DOWNLOADER_CONFIG="${GITHUB_WORKSPACE}/user.downloader_config"
 

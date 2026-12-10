@@ -39,9 +39,6 @@ on:
         description: "When true, runs --nobuild to fetch dependencies only."
         type: string
         default: "false"
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL:
-        required: false
 
 concurrency:
   group: pr-quality-host-${{ github.event.pull_request.number || github.run_id }}
@@ -64,8 +61,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build_and_test_tsan:
     name: Thread Sanitizer
@@ -76,8 +71,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   build_and_test_asan_ubsan_lsan:
     name: Address & Undefined Behavior Sanitizer${{ matrix.experimental-features == 'true' && ' (all experimental features)' || '' }}
@@ -93,8 +86,6 @@ jobs:
     permissions:
       contents: read
       actions: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
 
   lint:
     name: Linters
@@ -106,5 +97,3 @@ jobs:
       contents: read
       actions: write
       security-events: write
-    secrets:
-      UBUNTU_SNAPSHOT_MIRROR_URL: ${{ secrets.UBUNTU_SNAPSHOT_MIRROR_URL }}
