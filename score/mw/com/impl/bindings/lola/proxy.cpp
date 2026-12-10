@@ -545,7 +545,8 @@ ConsumerEventDataControlLocalView<> Proxy::GetConsumerEventDataControlLocalView(
     if (event_entry == service_data_control.event_controls_.end())
     {
         score::mw::log::LogFatal("lola") << __func__ << __LINE__
-                                         << "Unable to find control channel for given event instance. Terminating.";
+                                         << "Unable to find control channel for given event instance: " << element_fq_id
+                                         << " Terminating.";
         std::terminate();
     }
     // Suppress "AUTOSAR C++14 M7-5-1" rule: "A function shall not return a reference or a pointer to an automatic
