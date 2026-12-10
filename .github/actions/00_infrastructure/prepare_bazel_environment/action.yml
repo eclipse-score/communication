@@ -59,6 +59,8 @@ runs:
         else
           MODE="disabled"
         fi
+        # Validation-only: exercise dependency downloads as well as builds and tests.
+        MODE="disabled"
         echo "CACHE_MODE=${MODE}" >> "$GITHUB_ENV"
         echo "Cache mode: ${MODE}"
 
@@ -73,23 +75,25 @@ runs:
         bazelisk-version: 1.30.0
         bazelisk-cache: true
         disk-cache: false
-        repository-cache: ${{ fromJSON(inputs.repository-cache) }}
+        repository-cache: false
         cache-save: ${{ env.CACHE_MODE != 'read-only' && env.CACHE_MODE != 'disabled' }}
 
     - name: Register post cache save hook and restore caches
       uses: ./.github/actions/00_infrastructure/setup_bazel_cache
       with:
         cache-mode: ${{ env.CACHE_MODE }}
-        # Validation-only: retain dependency downloads, not build or test results.
+        # Validation-only: skip repository and build-result cache restore/save.
         disk-cache-name: ""
         # Cache cleanup needs actions: write; never hand it to fork-triggered runs.
         github-token: ${{ github.event_name != 'pull_request_target' && github.token || '' }}
 
-    - name: Disable build and test result caches for validation
+    - name: Disable dependency, build, and test caches for validation
       shell: bash
       run: |
         cat >> "$HOME/.bazelrc" <<'EOF'
         startup --batch
+        common --repository_cache=
+        common --repo_contents_cache=
         build --nouse_action_cache
         build --disk_cache=
         build --remote_cache=
@@ -135,3 +139,7 @@ runs:
 
     - name: Allow linux-sandbox
       uses: eclipse-score/cicd-actions/unblock-user-namespace-for-linux-sandbox@f89865691445b60e9229c36adb1c37b675e1ca85
+
+    - name: Download all Debian packages for validation
+      shell: bash
+      run: bazel fetch @ubuntu24_04_sysroot//... @ubuntu24_04_integration_testing//...
