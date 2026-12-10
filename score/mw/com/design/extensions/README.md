@@ -40,6 +40,8 @@ kept low, we **do** accept binding implementations, which report back a number N
 samples_,
 
 Our `LoLa` binding implementation always returns _really available new samples_ from this API call.
+For LoLa events and fields, samples from earlier or stopped offer phases are excluded from both this count and
+`GetNewSamples()`. Samples already held in `SamplePtr`s remain valid until released.
 
 ### Rationale
 

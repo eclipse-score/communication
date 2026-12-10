@@ -22,6 +22,7 @@
 #include <score/span.hpp>
 
 #include <atomic>
+#include <functional>
 
 namespace score::mw::com::impl::lola
 {
@@ -101,6 +102,16 @@ class ProviderEventDataControlLocalView final
     /// \details This function shall _only_ be called on skeleton side and _only_ if a previous skeleton instance died.
     void RemoveAllocationsForWriting() noexcept;
 
+    EventSlotStatus::EventTimeStamp GetLastOfferTimestamp() const noexcept
+    {
+        return last_offer_timestamp_.get().load(std::memory_order_acquire);
+    }
+
+    void SetLastOfferTimestamp(const EventSlotStatus::EventTimeStamp timestamp) noexcept
+    {
+        last_offer_timestamp_.get().store(timestamp, std::memory_order_release);
+    }
+
   private:
     /// \brief Finds oldest unused slot within control slots, if there is any.
     /// \return if an unused slot is found, returns its index, otherwise, an empty optional is returned.
@@ -113,6 +124,7 @@ class ProviderEventDataControlLocalView final
     void SetSlotValue(const SlotInfo slot_info) noexcept;
 
     LocalEventControlSlots state_slots_;
+    std::reference_wrapper<std::atomic<EventSlotStatus::EventTimeStamp>> last_offer_timestamp_;
 };
 
 }  // namespace score::mw::com::impl::lola

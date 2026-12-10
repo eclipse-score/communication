@@ -111,6 +111,18 @@ class ProviderEventDataControlLocalViewFixture : public ::testing::Test
     std::unique_ptr<ProviderEventDataControlLocalView<concurrency::AtomicIndirectorMock>> unit_mock_{nullptr};
 };
 
+TEST_F(ProviderEventDataControlLocalViewFixture, OfferTimestampAccessUsesSharedControlData)
+{
+    GivenAProviderEventDataControlLocalViewUsingRealAtomics(kMaxSlots);
+    EXPECT_EQ(unit_->GetLastOfferTimestamp(), EventSlotStatus::INVALID_TIMESTAMP);
+
+    unit_->SetLastOfferTimestamp(42U);
+    EXPECT_EQ(event_data_control_->last_offer_timestamp_.load(), 42U);
+
+    event_data_control_->last_offer_timestamp_.store(43U);
+    EXPECT_EQ(unit_->GetLastOfferTimestamp(), 43U);
+}
+
 TEST_F(ProviderEventDataControlLocalViewFixture, CanAllocateOneSlotWithoutContention)
 {
     RecordProperty("Verifies", "SCR-5899076");

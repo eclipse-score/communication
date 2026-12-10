@@ -34,7 +34,8 @@ constexpr auto MAX_REFERENCE_RETRIES = 100U;
 template <template <class> class AtomicIndirectorType>
 ConsumerEventDataControlLocalView<AtomicIndirectorType>::ConsumerEventDataControlLocalView(
     EventDataControl& event_data_control_shared)
-    : state_slots_{event_data_control_shared.state_slots_.begin(), event_data_control_shared.state_slots_.size()}
+    : state_slots_{event_data_control_shared.state_slots_.begin(), event_data_control_shared.state_slots_.size()},
+      last_offer_timestamp_{event_data_control_shared.last_offer_timestamp_}
 {
 }
 

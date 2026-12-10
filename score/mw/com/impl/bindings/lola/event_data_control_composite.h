@@ -110,8 +110,7 @@ class EventDataControlComposite
     /// \brief Returns the timestamp of the provided slot index
     EventSlotStatus::EventTimeStamp GetEventSlotTimestamp(const SlotIndexType slot_index) const noexcept;
 
-    /// \brief Returns the latest timestamp of all slots which are currently marked as ready (i.e. have been written to
-    /// by a provider and can be consumet)
+    /// \brief Returns the latest ready slot timestamp or the last offer boundary, whichever is greater.
     ///
     /// This function is used in the partial restart case in which a skeleton instance dies and restarts while there are
     /// still proxies connected to the old shared memory region. In this case, the skeleton will open and continue to
@@ -119,6 +118,9 @@ class EventDataControlComposite
     /// latest timestamp in the old shared memory region to ensure that the referencing semantics related to the
     /// timestamp remain correct.
     EventSlotStatus::EventTimeStamp GetLatestTimestamp() const noexcept;
+
+    /// Publishes the exclusive lower timestamp bound for both consumer quality levels.
+    void SetLastOfferTimestamp(EventSlotStatus::EventTimeStamp timestamp) noexcept;
 
   private:
     ProviderEventDataControlLocalView<AtomicIndirectorType> asil_qm_control_local_;

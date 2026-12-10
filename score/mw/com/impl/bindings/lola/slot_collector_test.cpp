@@ -116,6 +116,43 @@ TEST_F(SlotCollectorWithFakeMem, DoNotReceiveEventsFromThePast)
     EXPECT_THAT(CalculateNumberOfCollectedSlots(no_new_sample), Eq(0));
 }
 
+TEST_F(SlotCollectorWithFakeMem, FiltersSamplesAtOrBeforeTheCurrentOfferBoundary)
+{
+    const auto old_slot = AllocateSlot(1U);
+    const auto boundary_slot = AllocateSlot(2U);
+    const auto current_slot = AllocateSlot(3U);
+    event_data_control_.last_offer_timestamp_.store(2U);
+
+    SlotCollector collector{consumer_event_data_control_local_, 3U};
+    EXPECT_EQ(collector.GetNumNewSamplesAvailable(), 1U);
+    const auto slots = collector.GetNewSamplesSlotIndices(3U);
+    ASSERT_EQ(CalculateNumberOfCollectedSlots(slots), 1U);
+    EXPECT_EQ(*slots.begin, current_slot);
+    consumer_event_data_control_local_.DereferenceEvent(current_slot);
+    EXPECT_EQ(consumer_event_data_control_local_[old_slot].GetReferenceCount(), 0U);
+    EXPECT_EQ(consumer_event_data_control_local_[boundary_slot].GetReferenceCount(), 0U);
+}
+
+TEST_F(SlotCollectorWithFakeMem, AppliesChangedOfferBoundaryToAnExistingCollector)
+{
+    SlotCollector collector{consumer_event_data_control_local_, 3U};
+    AllocateSlot(1U);
+    AllocateSlot(2U);
+    event_data_control_.last_offer_timestamp_.store(2U);
+    EXPECT_EQ(collector.GetNumNewSamplesAvailable(), 0U);
+    EXPECT_EQ(CalculateNumberOfCollectedSlots(collector.GetNewSamplesSlotIndices(3U)), 0U);
+
+    const auto new_slot = AllocateSlot(3U);
+    EXPECT_EQ(collector.GetNumNewSamplesAvailable(), 1U);
+    const auto slots = collector.GetNewSamplesSlotIndices(3U);
+    ASSERT_EQ(CalculateNumberOfCollectedSlots(slots), 1U);
+    EXPECT_EQ(*slots.begin, new_slot);
+    consumer_event_data_control_local_.DereferenceEvent(new_slot);
+
+    event_data_control_.last_offer_timestamp_.store(3U);
+    EXPECT_EQ(collector.GetNumNewSamplesAvailable(), 0U);
+}
+
 using SlotCollectorWithFakeMemDeathTest = SlotCollectorWithFakeMem;
 TEST_F(SlotCollectorWithFakeMemDeathTest, CreatingSlotCollectorWith0MaxSlotsTerminates)
 {

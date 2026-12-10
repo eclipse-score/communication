@@ -229,8 +229,8 @@ template <template <class> class AtomicIndirectorType>
 // coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>::GetLatestTimestamp() const noexcept
 {
-    EventSlotStatus::EventTimeStamp latest_time_stamp{EventSlotStatus::INVALID_TIMESTAMP};
     auto& control = (asil_b_control_local_.has_value()) ? *asil_b_control_local_ : asil_qm_control_local_;
+    EventSlotStatus::EventTimeStamp latest_time_stamp{control.GetLastOfferTimestamp()};
     for (SlotIndexType slot_index = 0U; safe_math::CmpLess(slot_index, control.state_slots_.size()); ++slot_index)
     {
         SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(static_cast<std::size_t>(slot_index) < control.state_slots_.size());
@@ -242,6 +242,17 @@ EventSlotStatus::EventTimeStamp EventDataControlComposite<AtomicIndirectorType>:
         }
     }
     return latest_time_stamp;
+}
+
+template <template <class> class AtomicIndirectorType>
+void EventDataControlComposite<AtomicIndirectorType>::SetLastOfferTimestamp(
+    const EventSlotStatus::EventTimeStamp timestamp) noexcept
+{
+    asil_qm_control_local_.SetLastOfferTimestamp(timestamp);
+    if (asil_b_control_local_.has_value())
+    {
+        asil_b_control_local_->SetLastOfferTimestamp(timestamp);
+    }
 }
 
 template class EventDataControlComposite<concurrency::AtomicIndirectorReal>;

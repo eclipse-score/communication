@@ -18,6 +18,8 @@
 #include "score/containers/dynamic_array.h"
 #include "score/memory/shared/polymorphic_offset_ptr_allocator.h"
 
+#include <atomic>
+
 namespace score::mw::com::impl::lola
 {
 
@@ -53,6 +55,11 @@ class EventDataControl
     EventDataControl& operator=(EventDataControl&&) & noexcept = delete;
 
     EventControlSlots state_slots_;
+
+    /// Samples at or before this timestamp belong to an earlier or stopped offer.
+    static_assert(std::atomic<EventSlotStatus::EventTimeStamp>::is_always_lock_free,
+                  "The offer timestamp must be lock-free in shared memory.");
+    std::atomic<EventSlotStatus::EventTimeStamp> last_offer_timestamp_{EventSlotStatus::INVALID_TIMESTAMP};
 };
 
 }  // namespace score::mw::com::impl::lola

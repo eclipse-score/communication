@@ -51,9 +51,8 @@ ProxyEvent::ProxyEvent(Proxy& parent,
 
 Result<std::size_t> ProxyEvent::GetNumNewSamplesAvailable() const
 {
-    /// In case of LoLa binding we can also dispatch to GetNumNewSamplesAvailableImpl() in case of kSubscriptionPending!
-    /// Because a pre-condition to kSubscriptionPending is that we once had a successful subscription... and then we can
-    /// always access the samples even if the provider went down.
+    // A successful subscription retains its collector while subscription is pending.
+    // Samples remain subject to the shared offer boundary.
     const auto subscription_state = GetSubscriptionState();
     if (subscription_state == SubscriptionState::kNotSubscribed)
     {
@@ -91,9 +90,8 @@ SubscriptionState ProxyEvent::GetSubscriptionState() const noexcept
 
 inline Result<std::size_t> ProxyEvent::GetNewSamples(Callback&& receiver, TrackerGuardFactory& tracker)
 {
-    /// In case of LoLa binding we can also dispatch to GetNewSamplesImpl() in case of kSubscriptionPending!
-    /// Because a pre-condition to kSubscriptionPending is that we once had a successful subscription... and then we can
-    /// always access the samples even if the provider went down.
+    // A successful subscription retains its collector while subscription is pending.
+    // Samples remain subject to the shared offer boundary.
     const auto subscription_state = GetSubscriptionState();
     if (subscription_state == SubscriptionState::kNotSubscribed)
     {
@@ -104,6 +102,7 @@ inline Result<std::size_t> ProxyEvent::GetNewSamples(Callback&& receiver, Tracke
     const auto max_sample_count = tracker.GetNumAvailableGuards();
     const auto slot_indices = GetNewSamplesSlotIndices(max_sample_count);
 
+    std::size_t num_delivered_slots{0U};
     for (auto slot_index_it = slot_indices.begin; slot_index_it != slot_indices.end; ++slot_index_it)
     {
         const void* type_erased_sample_ptr = event_data_storage_local_.GetTypeErasedDataSlot(*slot_index_it);
@@ -112,6 +111,11 @@ inline Result<std::size_t> ProxyEvent::GetNewSamples(Callback&& receiver, Tracke
         const EventSlotStatus::EventTimeStamp sample_timestamp{event_slot_status.GetTimeStamp()};
 
         SamplePtr sample{type_erased_sample_ptr, event_data_control_local_, *slot_index_it};
+
+        if (sample_timestamp <= event_data_control_local_.GetLastOfferTimestamp())
+        {
+            continue;
+        }
 
         auto guard = std::move(*tracker.TakeGuard());
         auto sample_binding_independent = this->MakeSamplePtr(std::move(sample), std::move(guard));
@@ -125,10 +129,10 @@ inline Result<std::size_t> ProxyEvent::GetNewSamples(Callback&& receiver, Tracke
         // coverity[autosar_cpp14_a15_4_2_violation]
         receiver(std::move(sample_binding_independent),
                  static_cast<impl::tracing::ITracingRuntime::TracePointDataId>(sample_timestamp));
+        ++num_delivered_slots;
     }
 
-    const auto num_collected_slots = static_cast<std::size_t>(std::distance(slot_indices.begin, slot_indices.end));
-    return num_collected_slots;
+    return num_delivered_slots;
 }
 
 SlotCollector::SlotIndices ProxyEvent::GetNewSamplesSlotIndices(const std::size_t max_count)
