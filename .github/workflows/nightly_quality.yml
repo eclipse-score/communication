@@ -45,6 +45,8 @@ on:
         required: false
       SCORE_QNX_PASSWORD:
         required: false
+      SCORE_BOT_QNX_PKG_PAT:
+        required: false
 
 permissions:
   contents: write
@@ -87,6 +89,7 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+      SCORE_BOT_QNX_PKG_PAT: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
 
   # --------------------------------------------------------------------
   # Collect results, build the dashboard, upload artifact for docs.yml

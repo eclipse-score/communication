@@ -41,6 +41,8 @@ on:
         required: true
       SCORE_QNX_PASSWORD:
         required: true
+      SCORE_BOT_QNX_PKG_PAT:
+        required: false
 
 concurrency:
   group: build_and_test_qnx-${{ github.event.pull_request.number || github.run_id }}
@@ -148,6 +150,7 @@ jobs:
         env:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: bazel build --config=ci --config=qnx -- //score/...
       - name: Test QNX
         if: inputs.fetch_only != 'true'
@@ -155,6 +158,7 @@ jobs:
         env:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: bazel test --config=ci --config=qnx -- //score/...
       - name: Upload failed Bazel test logs
         if: inputs.fetch_only != 'true' && failure() && steps.run-tests.outcome == 'failure'
@@ -166,4 +170,5 @@ jobs:
         env:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: bazel build --nobuild --config=ci --config=qnx -- //score/...
