@@ -117,7 +117,8 @@ When creating merge commits, conflicts might arise. If that is the case, and con
 hard to see in a pull request what was change. Because of that, to reduce the chance that unintentional changes are merged,
 we forbid merge commits in pull requests.
 
-Note: Not yet implemented, it will be done with https://github.com/eclipse-score/communication/issues/800.
+The check is implemented in the [No merge commits workflow](./.github/workflows/no_merge_commits.yml).
+Instead of merging the target branch into the pull request branch, rebase it.
 
 #### Check for exactly one new line at the end of the file
 
