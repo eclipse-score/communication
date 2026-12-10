@@ -15,6 +15,7 @@
 
 #include "score/mw/com/impl/data_type_meta_info.h"
 #include "score/mw/com/impl/generic_skeleton_event.h"
+#include "score/mw/com/impl/generic_skeleton_method.h"
 #include "score/mw/com/impl/instance_identifier.h"
 #include "score/mw/com/impl/instance_specifier.h"
 #include "score/mw/com/impl/service_element_map_view.h"
@@ -32,12 +33,21 @@ namespace score::mw::com::impl
 struct EventInfo
 {
     std::string_view name;
-    DataTypeMetaInfo data_type_meta_info;
+    DataTypeMetaInfo data_type_meta_info; // TODO: this has to be replaced
+};
+
+struct MethodInfo
+{
+    std::string_view name;
+    MethodType type;
+    std::optional<memory::DataTypeSizeInfo> in_arg_type_info{};
+    std::optional<memory::DataTypeSizeInfo> return_type_info{};
 };
 
 struct GenericSkeletonServiceElementInfo
 {
     score::cpp::span<const EventInfo> events{};
+    score::cpp::span<const MethodInfo> methods{};
 };
 
 /// @brief Represents a type-erased, runtime-configurable skeleton for a service instance.
@@ -49,6 +59,7 @@ class GenericSkeleton : public SkeletonBase
 {
   public:
     using EventMapView = ServiceElementMapView<GenericSkeletonEvent>;
+    using MethodMapView = ServiceElementMapView<GenericSkeletonMethod>;
     /// \brief Creates a GenericSkeleton and all its service elements (events + fields) atomically.
     ///
     /// \contract
@@ -72,6 +83,7 @@ class GenericSkeleton : public SkeletonBase
     /// \note The returned view is valid as long as the GenericSkeleton lives.
     [[nodiscard]] EventMapView GetEvents() const noexcept;
 
+    [[nodiscard]] MethodMapView GetMethods() const noexcept;
   private:
     // Private constructor, only callable by static Create methods.
     GenericSkeleton(const InstanceIdentifier& identifier, std::unique_ptr<SkeletonBinding> binding);
@@ -81,6 +93,8 @@ class GenericSkeleton : public SkeletonBase
     /// GenericSkeleton. This is required as we hand out views to this map (see GetEvents()), which need to be valid
     /// even after the GenericSkeleton instance has been moved.
     std::unique_ptr<ServiceElementMapViewFactory<GenericSkeletonEvent>::map_type> events_;
+
+    std::unique_ptr<ServiceElementMapViewFactory<GenericSkeletonMethod>::map_type> methods_;
 };
 }  // namespace score::mw::com::impl
 

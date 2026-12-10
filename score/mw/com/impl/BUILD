@@ -235,6 +235,7 @@ cc_library(
         ":skeleton_binding",
         "//score/mw/com/impl/plumbing:skeleton_binding_factory",
         "//score/mw/com/impl/plumbing:skeleton_event_binding_factory",
+        "//score/mw/com/impl/plumbing:skeleton_method_binding_factory",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/memory:data_type_size_info",
     ],
@@ -245,6 +246,7 @@ cc_library(
     deps = [
         ":data_type_meta_info",
         ":generic_skeleton_event",
+        ":generic_skeleton_method",
         ":instance_identifier",
         ":instance_specifier",
         ":service_element_map_view",
@@ -274,6 +276,25 @@ cc_library(
         ":skeleton_event_base",
         ":skeleton_event_binding",
         "//score/mw/com/impl/plumbing:sample_allocatee_ptr",
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
+    name = "generic_skeleton_method",
+    srcs = ["generic_skeleton_method.cpp"],
+    hdrs = ["generic_skeleton_method.h"],
+    implementation_deps = [
+        ":skeleton_base",
+    ],
+    tags = ["FFI"],
+    visibility = [
+        "//score/mw/com:__subpackages__",
+    ],
+    deps = [
+        ":error",
+        "//score/mw/com/impl/methods:skeleton_method_base",
+        "//score/mw/com/impl/methods:skeleton_method_binding",
         "@score_baselibs//score/result",
     ],
 )
