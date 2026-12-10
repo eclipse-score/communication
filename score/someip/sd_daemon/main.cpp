@@ -27,35 +27,13 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdlib>
-#include <exception>
 #include <memory>
-#include <string_view>
 
 namespace
 {
 
 constexpr auto kLogContext{"SDMN"};
 constexpr std::chrono::milliseconds kRoutingModuleConnectTimeout{2000};
-
-/// Creates lg-someip's ServiceManager, which reads the configuration file; returns nullptr on failure.
-std::unique_ptr<lgsomeip::ServiceManager> CreateServiceManager(const char* const config_path,
-                                                               std::shared_ptr<lgsomeip::ServiceRouter> router) noexcept
-{
-    try
-    {
-        return std::make_unique<lgsomeip::ServiceManager>("someip_sd_daemon", config_path, std::move(router));
-    }
-    catch (const std::exception& exception)
-    {
-        score::mw::log::LogError(kLogContext)
-            << "Reading the configuration failed:" << std::string_view{exception.what()};
-    }
-    catch (...)
-    {
-        score::mw::log::LogError(kLogContext) << "Reading the configuration failed with an unknown exception";
-    }
-    return nullptr;
-}
 
 }  // namespace
 
@@ -86,27 +64,23 @@ int main(int argc, char** argv)
 
     const score::cpp::span<char*> arguments{argv, static_cast<std::size_t>(argc)};
     auto router = std::make_shared<score::someip::sd_daemon::SdOnlyRouter>(routing_control);
-    const auto service_manager = CreateServiceManager(arguments[1], router);
-    if (service_manager == nullptr)
-    {
-        return EXIT_FAILURE;
-    }
+    // Reads the configuration file; lg-someip reports an unreadable configuration with an exception, which
+    // terminates the daemon.
+    const auto service_manager =
+        std::make_unique<lgsomeip::ServiceManager>("someip_sd_daemon", arguments[1], router);
     router->SetServiceManager(service_manager.get());
     score::someip::sd_daemon::ServiceManagerAdapter service_discovery{*service_manager};
 
     score::message_passing::ServerFactory server_factory{};
     score::someip::sd_daemon::SdFacade facade{server_factory, service_discovery, *router};
 
-    if ((!service_discovery.Init()) || (!router->IsInitialized()))
+    service_discovery.Init();
+    if (!router->IsInitialized())
     {
         score::mw::log::LogError(kLogContext) << "Initializing service discovery failed";
         return EXIT_FAILURE;
     }
-    if (!service_discovery.Start())
-    {
-        score::mw::log::LogError(kLogContext) << "Starting service discovery failed";
-        return EXIT_FAILURE;
-    }
+    service_discovery.Start();
     if (!facade.Start().has_value())
     {
         service_discovery.Stop();

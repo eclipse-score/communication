@@ -21,8 +21,8 @@ except for one bug fix patch. ``ServiceManagerAdapter`` wraps it towards the oth
 
 - It implements ``IServiceManager`` (the ``OnMessage`` interface in the architecture), through which
   ``SDFacade`` passes the SOME/IP-SD messages of local clients and reports disconnected clients.
-- It catches every exception thrown by lg-someip, logs it and reports a failure instead. lg-someip reports errors
-  with exceptions, S-CORE code does not use exceptions for error handling.
+- It does not catch exceptions. lg-someip reports errors with exceptions, S-CORE code does not use exceptions for
+  error handling; an exception thrown by lg-someip terminates the process.
 
 .. uml:: service_manager_class_diagram.puml
    :align: center
@@ -45,15 +45,52 @@ Behavior
 - ``OnInternalMessage(message)`` passes a SOME/IP-SD message of a local client to the state machine. The client id
   is the client part (upper 16 bits) of the request id. An empty message is rejected.
 - ``OnDisconnectedApplication(client_id)`` removes the SOME/IP-SD state of a disconnected client.
-- All functions return ``false`` (``Stop()``: logs only) if lg-someip threw an exception.
+- Only ``OnInternalMessage`` reports a failure, by returning ``false`` for an empty message.
 
 Threads
 """""""
 
-``OnInternalMessage`` and ``OnDisconnectedApplication`` are only called on the multiplexer thread of
-``SDOnlyRouter``. The state machine processes received SOME/IP-SD messages and its timer on the same thread, so all
-its inputs are serialized. Only route additions run on a worker thread of the state machine (``SomeipSvcConn``).
+The SD daemon runs the SOME/IP-SD state machine without locking it from the outside: all inputs reach it on one
+thread, the multiplexer thread of ``SDOnlyRouter``. ``OnInternalMessage`` and ``OnDisconnectedApplication`` are only
+called on that thread. The state machine processes received SOME/IP-SD messages and its timer on the same thread, so
+all its inputs are serialized. Only route additions run on a worker thread of the state machine (``SomeipSvcConn``),
+which lg-someip starts for every new offer; it also sends the internal offer messages that follow a successful route
+addition.
 
 The state machine calls back into the ``ServiceRouter`` interface of ``SDOnlyRouter`` to send SOME/IP-SD messages,
 to deliver messages to local clients (``send_internal_message``) and to report routes (``add_route``,
 ``add_subscribe_route``, ...).
+
+.. list-table:: Threads and how access is synchronized
+   :header-rows: 1
+   :widths: 22 38 40
+
+   * - Thread
+     - Runs
+     - Consistency
+   * - ``score::message_passing`` threads
+     - Callbacks of ``SDFacade`` for connect, disconnect and client messages
+     - Only decode and ``Post``; the client state is never touched. The table of connections is protected by a
+       mutex.
+   * - Multiplexer thread
+     - Posted tasks, received SD messages, the SD timer, all ``ServiceManager`` callbacks except ``add_route``
+     - Single thread: the state machine, the client state of ``SDFacade`` and the reboot detection need no lock.
+       Tasks run in the order they were posted.
+   * - ``ServiceManager`` worker (``SomeipSvcConn``)
+     - ``add_route`` and the internal offer messages after it
+     - ``SDOnlyRouter`` protects its route bookkeeping with a mutex. Messages for clients only go through the
+       internal message handler, which posts them onto the multiplexer thread.
+   * - Any thread
+     - ``Post``, ``SetInternalMessageHandler`` and ``RoutingControlClient::Send``
+     - Task queue, handler and connection state are protected by their own mutexes. The routing control connection
+       is fully ordered: the routing module applies the commands in the order they were sent.
+
+The state machine's own lists (for example the available services, which the worker thread also reads and writes)
+are protected by mutexes inside lg-someip.
+
+.. uml:: service_manager_threads_sequence.puml
+   :align: center
+   :alt: Threads of the SD daemon
+
+For the architecture of lg-someip, its ``ServiceManager`` and its ``Multiplexer``, see the lg-someip repository
+(https://github.com/LGE-OSS/lg-someip), in particular ``docs/lgsomeip.md``.

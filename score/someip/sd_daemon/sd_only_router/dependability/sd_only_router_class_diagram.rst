@@ -87,7 +87,7 @@ Routing commands
      - event, remote IPv4 UDP endpoint; repeated on every renewal
    * - ``remove_subscribe_route``
      - ``kRemoveLocalSubscription`` or ``kRemoveRemoteSubscription``
-     - as above
+     - as above; a local subscription is only removed when the last subscribed application unsubscribed
    * - ``AnnounceShutdown()``
      - ``kShutdown``
      - none
@@ -97,14 +97,19 @@ Events are sorted in ascending order. Service instances without configuration, w
 forwarded. ``remove_route`` carries no direction, so ``SdOnlyRouter`` remembers the remote and local service
 instances it forwarded.
 
+The routing module has a single local subscription per event, whereas several local applications can subscribe to the
+same event. ``SdOnlyRouter`` therefore remembers the application ids that subscribed to each event and forwards
+``kRemoveLocalSubscription`` only when the last of them unsubscribed. The subscribers of a service instance are
+forgotten when its route is removed. A remote subscription is removed by the endpoint of the subscriber, so other
+remote subscribers of the event are not affected.
+
 Error handling
 """"""""""""""
 
-No method throws. ``init()`` logs failures of the network setup and leaves ``IsInitialized()`` ``false``;
-``start()`` and ``stop()`` do nothing then. Exceptions of lg-someip during the setup, while processing a received
-message or in a posted task are caught and logged. A routing command that ``RoutingControlClient`` cannot deliver
-(not connected, connection lost, invalid command, transport error) is dropped and logged; service discovery
-continues.
+No method throws and the router does not catch exceptions. ``init()`` logs failures of the network setup and leaves
+``IsInitialized()`` ``false``; ``start()`` and ``stop()`` do nothing then. A routing command that
+``RoutingControlClient`` cannot deliver (not connected, connection lost, invalid command, transport error) is dropped
+and logged; service discovery continues.
 
 Threads
 """""""

@@ -123,6 +123,37 @@ TEST_F(RoutingControlClientTest, ConnectTimesOutWhileTheRoutingModuleIsNotReacha
     EXPECT_FALSE(client_.Send(RemoveRemoteService()));
 }
 
+TEST_F(RoutingControlClientTest, ConnectFailsWhenTheConnectionStopsWhileConnecting)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_RoutingModuleUnavailable",
+          "a routing module that stops the connection while it is being established",
+          "the routing control client connects",
+          "connecting reports a failure without waiting for the timeout");
+
+    state_on_start_ = IClientConnection::State::kStopped;
+
+    EXPECT_FALSE(client_.Connect(std::chrono::seconds{5}));
+}
+
+TEST_F(RoutingControlClientTest, ConnectsLaterOnTheExistingConnection)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_RoutingCommands,SomeipSdDaemon.CR_SdDaemon_RoutingModuleUnavailable",
+          "a routing module that accepts the connection only after the first connect timed out",
+          "the routing control client connects again and the connection reports that it is ready twice",
+          "no second connection is created, connecting succeeds and commands are sent");
+
+    state_on_start_ = IClientConnection::State::kStarting;
+    EXPECT_CALL(factory_, Create(_, _)).Times(1);
+
+    EXPECT_FALSE(client_.Connect(kTimeout));
+    state_callback_(IClientConnection::State::kReady);
+    EXPECT_TRUE(client_.Connect(kTimeout));
+    state_callback_(IClientConnection::State::kReady);
+
+    EXPECT_TRUE(client_.Send(RemoveRemoteService()));
+    EXPECT_EQ(sent_.size(), 1U);
+}
+
 TEST_F(RoutingControlClientTest, SendsEncodedRoutingCommands)
 {
     Trace("SomeipSdDaemon.CR_SdDaemon_RoutingCommands",

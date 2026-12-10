@@ -20,7 +20,10 @@ cc_library(
     srcs = ["sd_control_protocol.cpp"],
     hdrs = ["sd_control_protocol.h"],
     visibility = ["//score/someip:__subpackages__"],
-    deps = ["@score_baselibs//score/language/futurecpp"],
+    deps = [
+        "//score/someip/little_endian",
+        "@score_baselibs//score/language/futurecpp",
+    ],
 )
 
 cc_unit_test(

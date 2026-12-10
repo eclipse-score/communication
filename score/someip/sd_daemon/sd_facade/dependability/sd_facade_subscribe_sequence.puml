@@ -13,47 +13,49 @@
 
 @startuml sd_facade_subscribe_sequence
 
-participant ExternalEndpoint
+participant "Client\n(message_passing)" as Client
 participant SdFacade
+participant ServiceManager
 
-note over ExternalEndpoint, SdFacade
+note over Client, SdFacade
   message_passing thread: a client sends a subscribe message.
   SdFacade decodes it and posts it to the message loop
   (multiplexer thread); invalid messages are logged and dropped.
 end note
 
-ExternalEndpoint -> SdFacade : HandleClientMessage(client_id, message)
+Client -> SdFacade : HandleClientMessage(client_id, message)
 activate SdFacade
 note right of SdFacade
   records the subscription; the SOME/IP-SD subscribe is only
   passed to the ServiceManager (OnInternalMessage) while the
   service instance is available
 end note
-SdFacade --> ExternalEndpoint
+SdFacade --> Client
 deactivate SdFacade
 
-note over ExternalEndpoint, SdFacade
+note over SdFacade, ServiceManager
   The ServiceManager reports the offer of the instance to the client
   (send_internal_message); SdOnlyRouter passes it to the handler of
   SdFacade, which posts it to the message loop again.
 end note
 
-ExternalEndpoint -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
+ServiceManager -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
 activate SdFacade
+SdFacade -> Client : Notify(kAvailability)
+SdFacade -> ServiceManager : OnInternalMessage(subscribe)
 note right of SdFacade
-  notifies the client of the availability (kAvailability),
   passes the pending subscribe to the ServiceManager
 end note
-SdFacade --> ExternalEndpoint
+SdFacade --> ServiceManager
 deactivate SdFacade
 
-ExternalEndpoint -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
+ServiceManager -> SdFacade : HandleServiceManagerMessage(client_id, bytes)
 activate SdFacade
 note right of SdFacade
-  subscribe acknowledgement: notifies the client of the
-  subscription state (kSubscriptionState, flag 1)
+  subscribe acknowledgement
 end note
-SdFacade --> ExternalEndpoint
+SdFacade -> Client : Notify(kSubscriptionState, flag 1)
+SdFacade --> ServiceManager
 deactivate SdFacade
 
 @enduml

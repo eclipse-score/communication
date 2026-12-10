@@ -36,6 +36,20 @@ cc_binary(
     ],
 )
 
+cc_binary(
+    name = "sd_daemon_probe",
+    srcs = ["sd_daemon_probe.cpp"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        "//score/message_passing",
+        "//score/mw/com",
+        "//score/someip/routing_module/lola_mapping",
+        "//score/someip/sd_control_protocol",
+        "@score_baselibs//score/filesystem",
+        "@score_baselibs//score/language/futurecpp",
+    ],
+)
+
 pkg_files(
     name = "logging_config",
     srcs = select({
@@ -131,3 +145,49 @@ SUPPORTED_PLATFORMS = [
     )
     for platform in SUPPORTED_PLATFORMS
 ]
+
+# The SD daemon on top of the routing module: the SD daemon controls the routing module with the routing control
+# protocol, a probe plays the remote SOME/IP-SD node and a local client of the SD daemon, and observes the routing
+# module through LoLa.
+pkg_application(
+    name = "sd_daemon_test_app",
+    app_name = "someip_routing",
+    bin = [
+        ":sd_daemon_probe",
+        "//score/someip/routing_module:platform_routing_module",
+        "//score/someip/sd_daemon:someip_sd_daemon",
+    ],
+    etc = [
+        "mw_com_config.json",
+        "sd_daemon_config.json",
+    ],
+    etc_deps = [":logging_config"],
+)
+
+SD_DAEMON_SCENARIOS = [
+    ("sd_daemon_remote_offer_test", "test_remote_offer_is_routed"),
+    ("sd_daemon_subscription_test", "test_remote_subscription_delivers_notifications"),
+    ("sd_daemon_two_subscribers_test", "test_route_is_kept_until_the_last_subscriber_unsubscribes"),
+]
+
+[
+    integration_test(
+        name = "linux_" + name,
+        timeout = "moderate",
+        srcs = ["linux_sd_daemon_test.py"],
+        args = [
+            "-k",
+            test_case,
+        ],
+        filesystem = ":sd_daemon_test_app",
+        tags = ["exclusive"],
+        target_compatible_with = ["@platforms//os:linux"],
+        visibility = ["//score/someip/sd_daemon:__pkg__"],
+    )
+    for name, test_case in SD_DAEMON_SCENARIOS
+]
+
+test_suite(
+    name = "linux_sd_daemon_test",
+    tests = [":linux_" + name for name, _ in SD_DAEMON_SCENARIOS],
+)

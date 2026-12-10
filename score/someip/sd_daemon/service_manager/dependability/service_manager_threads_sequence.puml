@@ -1,0 +1,114 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml service_manager_threads_sequence
+
+participant "Client\n(message_passing thread)" as Client
+participant SdFacade
+participant SdOnlyRouter
+participant ServiceManager
+participant "Worker\n(SomeipSvcConn thread)" as Worker
+participant RoutingControlClient
+
+== Client request: from the message_passing thread onto the multiplexer thread ==
+
+Client -> SdFacade : OnMessage(connection, data)
+activate SdFacade
+note right of SdFacade
+  message_passing thread: only decodes the message,
+  no client state is touched
+end note
+SdFacade -> SdOnlyRouter : Post(task)
+note right of SdOnlyRouter
+  any thread: appends the task under task_mutex_ and
+  writes a byte to the wakeup pipe of the multiplexer
+end note
+SdFacade --> Client
+deactivate SdFacade
+
+SdOnlyRouter -> SdFacade : task: HandleClientMessage(client_id, message)
+activate SdFacade
+note right of SdFacade
+  multiplexer thread: RunPostedTasks drains the pipe and runs the
+  tasks in the order they were posted. The client state of
+  SdFacade is only accessed here.
+end note
+SdFacade -> ServiceManager : OnInternalMessage(message)
+note right of ServiceManager
+  multiplexer thread: no lock needed, the state machine
+  is entered from this thread only (see below)
+end note
+SdFacade --> SdOnlyRouter
+deactivate SdFacade
+
+== Received SD datagram: already on the multiplexer thread ==
+
+note over SdOnlyRouter
+  multiplexer thread: the SD UDP endpoint received a datagram
+end note
+SdOnlyRouter -> ServiceManager : on_external_message(endpoint, message, reboot)
+note right of ServiceManager
+  Client requests, received SD messages and the SD timer
+  (TimerMux, registered on the same multiplexer) all enter
+  the state machine on the multiplexer thread. They are
+  serialized without locking each other out.
+end note
+
+== New offer: route addition on a worker thread ==
+
+ServiceManager -> Worker : start thread (handle_new_offer_service)
+activate Worker
+Worker -> SdOnlyRouter : add_route(service_id, instance_id, app_id, ...)
+activate SdOnlyRouter
+note right of SdOnlyRouter
+  worker thread: routes_mutex_ protects the sets of forwarded
+  remote and local services, which remove_route reads
+  on the multiplexer thread
+end note
+SdOnlyRouter -> RoutingControlClient : Send(command)
+note right of RoutingControlClient
+  any thread: the connection is fully ordered, the routing
+  module applies the commands in the order they were sent.
+  Dropped and logged if it is not connected.
+end note
+SdOnlyRouter --> Worker : true
+deactivate SdOnlyRouter
+
+Worker -> SdOnlyRouter : send_internal_message(message, client_id)
+activate SdOnlyRouter
+note right of SdOnlyRouter
+  worker thread: calls a copy of the internal message handler
+  (handler_mutex_ only protects replacing it)
+end note
+SdOnlyRouter -> SdFacade : internal message handler(client_id, bytes)
+note right of SdFacade
+  any thread: does not touch any client state, it only posts
+  the message again. It never re-enters the ServiceManager
+  from within its own processing either.
+end note
+SdFacade -> SdOnlyRouter : Post(task)
+SdOnlyRouter --> Worker
+deactivate SdOnlyRouter
+deactivate Worker
+
+SdOnlyRouter -> SdFacade : task: HandleServiceManagerMessage(client_id, bytes)
+activate SdFacade
+note right of SdFacade
+  multiplexer thread: updates the client state and notifies
+  the client under connections_mutex_, so a client that is
+  disconnecting at the same time is never notified
+end note
+SdFacade -> Client : Notify(message)
+deactivate SdFacade
+
+@enduml

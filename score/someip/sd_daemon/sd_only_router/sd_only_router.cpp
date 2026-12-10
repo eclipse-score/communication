@@ -35,8 +35,6 @@
 #include <array>
 #include <chrono>
 #include <cstring>
-#include <exception>
-#include <string_view>
 
 namespace score::someip::sd_daemon
 {
@@ -226,19 +224,7 @@ void SdOnlyRouter::RunPostedTasks() noexcept
     }
     for (auto& task : tasks)
     {
-        // Tasks may call into lg-someip (e.g. the ServiceManager timer on QNX), which may throw.
-        try
-        {
-            task();
-        }
-        catch (const std::exception& exception)
-        {
-            score::mw::log::LogError(kLogContext) << "Posted task failed:" << std::string_view{exception.what()};
-        }
-        catch (...)
-        {
-            score::mw::log::LogError(kLogContext) << "Posted task failed with an unknown exception";
-        }
+        task();
     }
 }
 
@@ -250,19 +236,7 @@ void SdOnlyRouter::init()
         score::mw::log::LogError(kLogContext) << "ServiceManager not set";
         return;
     }
-    try
-    {
-        initialized_ = SetUpEndpoints();
-    }
-    catch (const std::exception& exception)
-    {
-        score::mw::log::LogError(kLogContext)
-            << "Setting up the SD endpoints failed:" << std::string_view{exception.what()};
-    }
-    catch (...)
-    {
-        score::mw::log::LogError(kLogContext) << "Setting up the SD endpoints failed with an unknown exception";
-    }
+    initialized_ = SetUpEndpoints();
 }
 
 bool SdOnlyRouter::SetUpEndpoints()
@@ -463,19 +437,7 @@ void SdOnlyRouter::on_message(std::shared_ptr<lgsomeip::Endpoint> endpoint,
         score::mw::log::LogInfo(kLogContext) << "Reboot of" << ToString(sender) << "detected";
     }
 
-    try
-    {
-        service_manager_->on_external_message(endpoint, sd_message, reboot);
-    }
-    catch (const std::exception& exception)
-    {
-        score::mw::log::LogError(kLogContext)
-            << "SD message from" << ToString(sender) << "failed:" << std::string_view{exception.what()};
-    }
-    catch (...)
-    {
-        score::mw::log::LogError(kLogContext) << "SD message from" << ToString(sender) << "failed";
-    }
+    service_manager_->on_external_message(endpoint, sd_message, reboot);
 }
 
 std::shared_ptr<lgsomeip::osabstraction::Multiplexer> SdOnlyRouter::get_multiplexer()
@@ -575,6 +537,9 @@ void SdOnlyRouter::remove_route(const std::uint16_t service_id, const std::uint1
     std::optional<Opcode> opcode{};
     {
         std::lock_guard<std::mutex> lock{routes_mutex_};
+        // The routing module drops the subscriptions of a removed service instance together with it.
+        local_subscribers_.erase(local_subscribers_.lower_bound(SubscriptionKey{service_id, instance_id, 0U}),
+                                 local_subscribers_.upper_bound(SubscriptionKey{service_id, instance_id, 0xFFFFU}));
         if (local_services_.erase(key) != 0U)
         {
             opcode = Opcode::kRemoveLocalService;
@@ -612,6 +577,10 @@ void SdOnlyRouter::add_subscribe_route(const std::uint16_t service_id,
     // A local client subscribed to a remote service instance.
     if ((app_id != 0U) && (address == nullptr))
     {
+        {
+            std::lock_guard<std::mutex> lock{routes_mutex_};
+            static_cast<void>(local_subscribers_[SubscriptionKey{service_id, instance_id, event_id}].insert(app_id));
+        }
         Message command = Command(Opcode::kAddLocalSubscription, service_id, instance_id);
         command.event = event_id;
         Forward(command);
@@ -643,11 +612,30 @@ void SdOnlyRouter::remove_subscribe_route(const std::uint16_t service_id,
 
     if (app_id != 0U)
     {
-        Message command = Command(Opcode::kRemoveLocalSubscription, service_id, instance_id);
-        command.event = event_id;
-        Forward(command);
+        bool last_subscriber{false};
+        {
+            std::lock_guard<std::mutex> lock{routes_mutex_};
+            const auto found = local_subscribers_.find(SubscriptionKey{service_id, instance_id, event_id});
+            if (found != local_subscribers_.end())
+            {
+                static_cast<void>(found->second.erase(app_id));
+                if (found->second.empty())
+                {
+                    local_subscribers_.erase(found);
+                    last_subscriber = true;
+                }
+            }
+        }
+        if (last_subscriber)
+        {
+            Message command = Command(Opcode::kRemoveLocalSubscription, service_id, instance_id);
+            command.event = event_id;
+            Forward(command);
+        }
         return;
     }
+    // The routing module removes a remote subscription by the endpoint of the subscriber, so other subscribers of the
+    // event are not affected.
     Message command = Command(Opcode::kRemoveRemoteSubscription, service_id, instance_id);
     command.event = event_id;
     if (SetRemoteEndpoint(address, command))

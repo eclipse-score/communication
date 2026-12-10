@@ -19,6 +19,7 @@ unit_design(
         "service_manager_adapter_class.puml",
         "service_manager_class_diagram.puml",
         "service_manager_class_diagram.rst",
+        "service_manager_threads_sequence.puml",
     ],
     visibility = ["//score/someip/sd_daemon/service_manager:__pkg__"],
 )

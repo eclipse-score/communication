@@ -32,8 +32,7 @@ RebootDetector --> SdOnlyRouter : bool
 deactivate RebootDetector
 note right of SdOnlyRouter
   passes the message and the reboot result to the
-  ServiceManager (on_external_message); exceptions are
-  caught and logged
+  ServiceManager (on_external_message)
 end note
 SdOnlyRouter --> ExternalEndpoint
 deactivate SdOnlyRouter

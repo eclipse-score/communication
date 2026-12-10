@@ -49,7 +49,6 @@ cc_library(
     deps = [
         ":i_service_manager",
         ":lg_someip",
-        "@score_baselibs//score/mw/log",
     ],
 )
 

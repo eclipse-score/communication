@@ -65,36 +65,14 @@ class ServiceManagerAdapterTest : public ::testing::Test
     ServiceManagerAdapter adapter_{*service_manager_};
 };
 
-TEST_F(ServiceManagerAdapterTest, InitReportsFailureInsteadOfPropagatingAnException)
-{
-    Trace("SomeipSdDaemon.CR_SdDaemon_ExceptionContainment",
-          "a service manager adapter whose service router throws during initialization",
-          "the adapter is initialized",
-          "initialization reports a failure and no exception leaves the adapter");
-
-    router_->throw_on_init = true;
-
-    EXPECT_FALSE(adapter_.Init());
-}
-
-TEST_F(ServiceManagerAdapterTest, InitSucceedsWithWorkingRouter)
-{
-    Trace("SomeipSdDaemon.CR_SdDaemon_ExceptionContainment",
-          "a service manager adapter with a working service router",
-          "the adapter is initialized",
-          "initialization reports success");
-
-    EXPECT_TRUE(adapter_.Init());
-}
-
 TEST_F(ServiceManagerAdapterTest, RejectsMissingClientMessage)
 {
-    Trace("SomeipSdDaemon.CR_SdDaemon_ExceptionContainment",
+    Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
           "an initialized service manager adapter",
           "an empty client SD message is passed",
           "the message is rejected");
 
-    ASSERT_TRUE(adapter_.Init());
+    adapter_.Init();
 
     EXPECT_FALSE(adapter_.OnInternalMessage(nullptr));
 }
@@ -106,7 +84,7 @@ TEST_F(ServiceManagerAdapterTest, ForwardsClientOfferToTheStateMachine)
           "an offer of that instance by a client is passed and the state machine is destroyed",
           "the offer is accepted and the state machine adds exactly one route for it");
 
-    ASSERT_TRUE(adapter_.Init());
+    adapter_.Init();
 
     EXPECT_TRUE(adapter_.OnInternalMessage(
         ClientMessage(lgsomeip::SOMEIP_SD_ENTRY::OFFERSERVICE::TYPEID, 0x2345U, 0x0001U, 2U)));
@@ -122,11 +100,24 @@ TEST_F(ServiceManagerAdapterTest, ForwardsFindServiceAndDisconnect)
           "a client finds a configured service instance and then disconnects",
           "both are accepted by the state machine");
 
-    ASSERT_TRUE(adapter_.Init());
+    adapter_.Init();
 
     EXPECT_TRUE(adapter_.OnInternalMessage(
         ClientMessage(lgsomeip::SOMEIP_SD_ENTRY::FINDSERVICE::TYPEID, 0x1234U, 0x5678U, 1U)));
-    EXPECT_TRUE(adapter_.OnDisconnectedApplication(kClientId));
+    adapter_.OnDisconnectedApplication(kClientId);
+}
+
+TEST_F(ServiceManagerAdapterTest, StartsAndStopsAnInitializedStateMachine)
+{
+    Trace("SomeipSdDaemon.CR_SdDaemon_Serialization",
+          "an initialized service manager adapter",
+          "the adapter is started and stopped",
+          "the state machine runs its timer on the multiplexer of the service router and is stopped again");
+
+    adapter_.Init();
+
+    adapter_.Start();
+    adapter_.Stop();
 }
 
 }  // namespace

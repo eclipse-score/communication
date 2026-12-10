@@ -27,21 +27,19 @@ namespace score::someip::sd_daemon::testing
 {
 
 /// ServiceRouter without sockets or threads for unit tests of components that drive lg-someip's ServiceManager.
-/// It counts the routes the ServiceManager adds and can throw from init(), like a router whose network setup
-/// fails. Compiled without the aborts_upon_exception feature on purpose.
+/// It counts the routes the ServiceManager adds.
 class FakeServiceRouter final : public lgsomeip::ServiceRouter
 {
   public:
-    bool throw_on_init{false};
     std::atomic<std::uint32_t> add_route_calls{0U};
 
-    void init() override;
+    void init() override {}
     void start() override {}
     void stop() override {}
 
     std::shared_ptr<lgsomeip::osabstraction::Multiplexer> get_multiplexer() override
     {
-        return nullptr;
+        return multiplexer_;
     }
     std::shared_ptr<lgsomeip::Endpoint> get_service_discovery_multicast_endpoint() override
     {
@@ -100,6 +98,11 @@ class FakeServiceRouter final : public lgsomeip::ServiceRouter
     void message_passing_set_timer(std::int32_t, std::uint32_t, bool, std::function<void(void)>) override {}
     void message_passing_kill_timer(std::int32_t) override {}
 #endif
+
+  private:
+    // Never started, so the router has no thread; the ServiceManager registers its timer on it.
+    std::shared_ptr<lgsomeip::osabstraction::Multiplexer> multiplexer_{
+        std::make_shared<lgsomeip::osabstraction::Multiplexer>()};
 };
 
 }  // namespace score::someip::sd_daemon::testing

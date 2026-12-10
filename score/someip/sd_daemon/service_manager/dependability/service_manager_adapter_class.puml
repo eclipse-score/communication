@@ -15,11 +15,11 @@
 
 class ServiceManagerAdapter {
     + ServiceManagerAdapter(service_manager : lgsomeip::ServiceManager&) noexcept
-    + Init() noexcept : bool
-    + Start() noexcept : bool
+    + Init() noexcept : void
+    + Start() noexcept : void
     + Stop() noexcept : void
     + OnInternalMessage(message : const std::shared_ptr<lgsomeip::MessageSD>&) noexcept override : bool
-    + OnDisconnectedApplication(client_id : uint16_t) noexcept override : bool
+    + OnDisconnectedApplication(client_id : uint16_t) noexcept override : void
 }
 
 @enduml
