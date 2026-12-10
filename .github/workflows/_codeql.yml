@@ -39,6 +39,8 @@ on:
         required: false
       SCORE_QNX_PASSWORD:
         required: false
+      SCORE_BOT_QNX_PKG_PAT:
+        required: false
 
 jobs:
   # Whether to additionally analyze the --config=qnx build is derived
@@ -139,6 +141,7 @@ jobs:
         env:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: |
           set -euo pipefail
 

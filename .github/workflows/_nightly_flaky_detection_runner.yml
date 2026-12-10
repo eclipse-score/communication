@@ -61,6 +61,8 @@ on:
         required: false
       SCORE_QNX_PASSWORD:
         required: false
+      SCORE_BOT_QNX_PKG_PAT:
+        required: false
     outputs:
       flaky_count:
         description: "Number of flaky targets detected."
@@ -179,6 +181,7 @@ jobs:
         env:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: |
           set -o pipefail
 

@@ -119,6 +119,7 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+      SCORE_BOT_QNX_PKG_PAT: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
 
   flaky-qnx-integration:
     strategy:
@@ -142,6 +143,7 @@ jobs:
       SCORE_QNX_LICENSE: ${{ secrets.SCORE_QNX_LICENSE }}
       SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
       SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+      SCORE_BOT_QNX_PKG_PAT: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
 
   aggregate-flaky-results:
     name: Aggregate flaky detection reports
