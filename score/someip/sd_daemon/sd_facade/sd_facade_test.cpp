@@ -828,11 +828,12 @@ TEST_F(SdFacadeTest, ReleaseAndUnsubscribeOnlyAffectTheAddressedInstanceAndEvent
 
 TEST_F(SdFacadeTest, SubscriptionsOfUnavailableInstancesAreOnlyRecorded)
 {
-    Trace("SomeipSdDaemon.CR_SdDaemon_Subscribe,SomeipSdDaemon.CR_SdDaemon_Unsubscribe,"
-          "SomeipSdDaemon.CR_SdDaemon_ReleaseService",
-          "a client that subscribes twice to an eventgroup of a service instance which is not available",
-          "it unsubscribes, subscribes again and releases the instance",
-          "nothing is passed to the state machine except the end of the find service");
+    Trace(
+        "SomeipSdDaemon.CR_SdDaemon_Subscribe,SomeipSdDaemon.CR_SdDaemon_Unsubscribe,"
+        "SomeipSdDaemon.CR_SdDaemon_ReleaseService",
+        "a client that subscribes twice to an eventgroup of a service instance which is not available",
+        "it unsubscribes, subscribes again and releases the instance",
+        "nothing is passed to the state machine except the end of the find service");
 
     StartAndConnect();
 

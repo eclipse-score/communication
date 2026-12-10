@@ -66,8 +66,7 @@ int main(int argc, char** argv)
     auto router = std::make_shared<score::someip::sd_daemon::SdOnlyRouter>(routing_control);
     // Reads the configuration file; lg-someip reports an unreadable configuration with an exception, which
     // terminates the daemon.
-    const auto service_manager =
-        std::make_unique<lgsomeip::ServiceManager>("someip_sd_daemon", arguments[1], router);
+    const auto service_manager = std::make_unique<lgsomeip::ServiceManager>("someip_sd_daemon", arguments[1], router);
     router->SetServiceManager(service_manager.get());
     score::someip::sd_daemon::ServiceManagerAdapter service_discovery{*service_manager};
 
