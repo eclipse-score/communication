@@ -65,11 +65,21 @@ Current Limitations
 * No SOME/IP-TP and no multicast eventgroups.
 * No methods; events and fields only.
 
+Configuration
+-------------
+
+The LoLa configuration of applications and the routing module is described in :doc:`someip_lola_configuration`.
+
 Dependable Element
 ------------------
 
 The requirements, architectural design, component and unit documentation are generated from the ``someip`` dependable element.
 
 .. include:: dependable_element_link.inc
+
+.. toctree::
+   :hidden:
+
+   someip_lola_configuration
 
 .. include:: dependable_element_toctree.inc

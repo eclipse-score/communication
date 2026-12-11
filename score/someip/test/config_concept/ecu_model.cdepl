@@ -1,0 +1,47 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+// Illustrative ECU model of configuration concept (not parsed yet).
+// Inputs of the future generator: service, event and instance IDs, and per application its UID and its
+// provide / require ports. App2's IPC event_D is not part of the ECU model: it stays in App2's own mw_com_config.json.
+import "platform:/plugin/org.genivi.commonapi.someip/deployment/CommonAPI-SOMEIP_deployment_spec.fdepl"
+import "ecu_model.fidl"
+
+define org.genivi.commonapi.someip.deployment for interface config_concept.ServiceA {
+    SomeIpServiceID = 4097                 // 0x1001
+
+    broadcast EventA {
+        SomeIpEventID = 32769              // 0x8001
+        SomeIpEventGroups = { 1 }
+    }
+}
+
+define org.genivi.commonapi.someip.deployment for interface config_concept.ServiceB {
+    SomeIpServiceID = 8194                 // 0x2002
+
+    broadcast EventB {
+        SomeIpEventID = 32770              // 0x8002
+        SomeIpEventGroups = { 1 }
+    }
+}
+
+// App1 (UID 1001): provides ServiceA (Tx event_A), requires ServiceB (Rx event_B).
+define org.genivi.commonapi.someip.deployment for provider as App1 {
+    instance config_concept.ServiceA {
+        InstanceId = "someip/1001/0001"
+        SomeIpInstanceID = 1
+    }
+}
+
+// Required instances, one per consumer; the generator counts them for the routing module's event_B slots:
+//   App1 (UID 1001) requires config_concept.ServiceB, RequiredSomeIpInstanceID = 1
+//   App2 (UID 1002) requires config_concept.ServiceB, RequiredSomeIpInstanceID = 1
