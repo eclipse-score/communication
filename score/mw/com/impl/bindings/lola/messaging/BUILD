@@ -323,6 +323,18 @@ cc_unit_test(
 )
 
 cc_unit_test(
+    name = "message_passing_client_cache_callback_eviction_test",
+    srcs = ["message_passing_client_cache_callback_eviction_test.cpp"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":message_passing_client_cache",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_communication//score/message_passing:message_passing_unix_domain",
+        "@score_communication//score/message_passing:message_passing_unix_domain_engine",
+    ],
+)
+
+cc_unit_test(
     name = "message_passing_service_instance_test",
     srcs = ["message_passing_service_instance_test.cpp"],
     visibility = [
