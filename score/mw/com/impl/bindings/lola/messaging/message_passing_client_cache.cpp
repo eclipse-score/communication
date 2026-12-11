@@ -79,9 +79,12 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
 std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientCache::GetMessagePassingClient(
     const pid_t target_node_id) noexcept
 {
+    // Declared before the lock, so that an evicted client is destroyed after mutex_ is released: its destructor waits
+    // for the message passing callback thread, which may be waiting for mutex_.
+    std::shared_ptr<score::message_passing::IClientConnection> cached_client{};
     std::lock_guard<std::mutex> lck(mutex_);
 
-    const auto cached_client = UnlockedGetCachedMessagePassingClient(target_node_id);
+    cached_client = UnlockedGetCachedMessagePassingClient(target_node_id);
     if (cached_client != nullptr)
     {
         const auto state = cached_client->GetState();
