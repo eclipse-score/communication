@@ -13,6 +13,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
 
@@ -61,6 +62,11 @@ pkg_application(
     ],
     etc = ["mw_com_config.json"],
     etc_deps = [":logging_config"],
+)
+
+pkg_tar(
+    name = "routing_test_archive",
+    srcs = [":routing_test_app"],
 )
 
 RX_SCENARIOS = [
