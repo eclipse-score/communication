@@ -55,7 +55,7 @@ This provides zero-copy, shared-memory based inter-process communication (IPC) i
   - **Linked Libraries**:
     - `glibc >= 2.34` (Linux only)
 - **Build System**: 8.6 <= Bazel < 9.x (only with Bzlmod)
-- **Operating System**: Linux (Ubuntu 24.04+) or QNX
+- **Operating System**: Linux (Ubuntu 24.04+) or QNX (for the QNX SDP download and license setup see the QNX section in [`.bazelrc`](.bazelrc))
 - **Virtualization**: Docker with user permissions or rootless mode
 
 ### DevContainer Setup(Recommended)

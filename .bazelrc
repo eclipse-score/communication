@@ -157,19 +157,18 @@ common:linux_aarch64_score_gcc_12_2_0_posix --extra_toolchains=@score_toolchains
 common:linux_arm64_gcc_12 --config=linux_aarch64_score_gcc_12_2_0_posix
 
 # In order to build for QNX, you need:
-# * An account on qnx.com
-# * An assigned QNX 8 license to your account
+# * A GitHub token with read access to eclipse-score/qnx_sdp_pkg, from which the QNX SDP is downloaded. How to provide it:
+#   https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_authentication.md
+#   Without access, build the SDP yourself (https://github.com/eclipse-score/qnx_sdp), add an empty REPO.bazel file to
+#   the SDP directory and add this line to your ~/.bazelrc:
+#   common --override_repository=score_bazel_cpp_toolchains++gcc+qnx_sdp_8_0_5_pkg=/absolute/path/to/sdp
+# * An assigned QNX 8 license to your account on qnx.com
 #   * If you are applicable for "Free for non commercial use" see here: https://www.qnx.com/products/everywhere/
-# * The credentials for this account stored in your ~/.netrc (machine qnx.com)
 # * A license stored under `/opt/score_qnx/license/licenses`
 # * Simply copy the directory ~/.qnx/license/licenses to the aforementioned directory. The directory ~/.qnx with the
 #   license included is created, when you install the QNX Software Development Platform (SDP) for QNX 8. Thus, you 1st
 #   have to install the QNX Software Center and then via the Software Center the QNX SDP for QNX 8.
 #   After the installation, you can find the directory ~/.qnx/license/licenses with the license file(s) in it.
-# If you get errors, when downloading files from the QNX server (e.g. WARNING: Download from
-# https://www.qnx.com/download/download/79858/installation.tgz failed) then the reason might be, that you did not yet
-# accept the "Download Center Usage Policy". In this case do the download once in the browser, which redirects you to
-# the acceptance page once.
 common:_qnx_license --credential_helper_timeout="60s" # QNX credential helper can be slow
 common:_qnx_license --credential_helper=*.qnx.com=%workspace%/third_party/qnx_credential_helper.py
 common:_qnx_license --sandbox_writable_path=/var/tmp

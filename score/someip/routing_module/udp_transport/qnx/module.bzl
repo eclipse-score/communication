@@ -15,8 +15,8 @@
 visibility("private")
 
 _SDP_TARGET_DIRS = {
-    "aarch64": "@score_qcc_aarch64_toolchain_pkg//:target_dir",
-    "x86_64": "@score_qcc_x86_64_toolchain_pkg//:target_dir",
+    "aarch64": "@qnx_sdp_8_0_5_pkg//:target_dir",
+    "x86_64": "@qnx_sdp_8_0_5_pkg//:target_dir",
 }
 
 _QNX_KERNEL_FLAGS = [
