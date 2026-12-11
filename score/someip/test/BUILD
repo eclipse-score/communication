@@ -50,6 +50,7 @@ pkg_files(
             "qnx_logging.json": "logging.json",
         },
     }),
+    visibility = ["//score/someip/test:__subpackages__"],
 )
 
 pkg_application(

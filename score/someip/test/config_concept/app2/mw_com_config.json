@@ -1,0 +1,23 @@
+{
+  "serviceTypes": [{
+    "serviceTypeName": "/app2/ipc_d",
+    "version": {"major": 1, "minor": 0},
+    "bindings": [{
+      "binding": "SHM",
+      "serviceId": 20001,
+      "events": [{"eventName": "event_d", "eventId": 1}]
+    }]
+  }],
+  "serviceInstances": [{
+    "instanceSpecifier": "app2/ipc_d",
+    "serviceTypeName": "/app2/ipc_d",
+    "version": {"major": 1, "minor": 0},
+    "instances": [{
+      "instanceId": 1,
+      "asil-level": "QM",
+      "binding": "SHM",
+      "events": [{"eventName": "event_d", "numberOfSampleSlots": 2, "maxSubscribers": 1}]
+    }]
+  }],
+  "global": {"asil-level": "QM"}
+}

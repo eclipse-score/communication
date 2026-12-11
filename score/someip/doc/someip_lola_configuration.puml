@@ -1,0 +1,71 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml concept_a_someip_lola_config
+!theme plain
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam ArrowFontSize 10
+title Concept A: SOME/IP over LoLa configuration
+
+package "Build time" {
+  package "ECU_Model" as ecu_model {
+    file "ecu_model.fidl / .cdepl" as model
+    component "LolaConfigGenerator" as gen
+  }
+  
+  file "someip_config.h\nkAppMaxSamples = 1\nkRoutingModuleMaxSamples = 3\nkAsilLevel = QM" as someip_config
+    
+
+  package "App1" as b_app1 {
+    file "someip_lola_config_json_base.json" as base
+    file "someip_lola_config_json.h \n - event_A \n - event_B" as j1
+  }
+  package "App2" as b_app2 {
+    file "mw_com_config.json \n(developer) \n - IPC event_D" as app2dev
+    file "someip_lola_config_json.h \n - event_B" as j2
+  }
+  package "RoutingModule" as b_rm {
+    file "mw_com_config.json \n - event_A \n - event_B" as jrm
+  }
+}
+
+package "Runtime: QNX 8 ECU" {
+  component "App1\nTx event_A, Rx event_B" as app1
+  component "App2\nTx IPC event_D, Rx event_B" as app2
+  component "SD Daemon\n(sd_stand_in in this test)" as sd
+  node "io-sock" {
+    component "RoutingModule" as rm
+  }
+}
+
+model --> gen
+someip_config --> gen
+gen --> base
+gen --> j1
+gen --> j2
+gen --> jrm
+
+base ..> app1 : InitializeRuntime
+j1 ..> app1 : AddConfiguration
+app2dev ..> app2 : InitializeRuntime
+j2 ..> app2 : AddConfiguration
+jrm ..> rm : InitializeRuntime
+
+app1 --> rm : event_A
+app1 <-- rm : event_B
+app2 <-- rm : event_B
+
+sd -[norank]- rm
+@enduml
