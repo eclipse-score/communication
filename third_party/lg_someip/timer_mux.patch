@@ -1,0 +1,99 @@
+--- a/src/someip/utils/time/TimerMux.h
++++ b/src/someip/utils/time/TimerMux.h
+@@ -20,6 +20,7 @@
+ #include <atomic>
+ #include <condition_variable>
+ #include <functional>
++#include <mutex>
+ #include <string>
+ #include <thread>
+ 
+@@ -58,8 +59,8 @@
+     std::function<void(void)> handler_{nullptr};
+     std::string file_name_{SOMEIP_SOCKET_PATH};
+     std::shared_ptr<lgsomeip::osabstraction::UDPSocket> socket_{nullptr};
+-    std::uint32_t timer_interval_{0};
+-    bool periodic_ = false;
++    std::atomic<std::uint32_t> timer_interval_{0};
++    std::atomic<bool> periodic_{false};
+ 
+ private:
+     void run_timer();
+--- a/src/someip/utils/time/TimerMux.cpp
++++ b/src/someip/utils/time/TimerMux.cpp
+@@ -27,9 +27,6 @@
+     // TODO(lg-someip): Generate a unique file name.
+     file_name_ += name;
+ 
+-    // Timer init
+-    timer_init();
+-
+     // TODO(lg-someip): Create and open the socket file.
+     std::shared_ptr<lgsomeip::osabstraction::Address> address =
+         std::make_shared<lgsomeip::osabstraction::LocalAddress>();
+@@ -38,11 +35,19 @@
+ 
+     socket_ = std::make_shared<lgsomeip::osabstraction::UDPSocket>(address);
+     socket_->bind();
++
++    // Timer init: the timer thread uses socket_, so it is started after the socket has been created.
++    timer_init();
+ }
+ 
+ TimerMux::~TimerMux() {
+     // Thread Stop & Join
+-    timer_state_ = false;
++    {
++        // Change the state under the mutex of the condition variable, otherwise the notification is lost
++        // when the timer thread has evaluated the wait predicate but is not yet waiting.
++        std::lock_guard<std::mutex> lock(thread_mutex_);
++        timer_state_ = false;
++    }
+     condition_.notify_one();
+     try {
+         thread_->join();
+@@ -56,8 +61,11 @@
+ 
+ void TimerMux::set_timer(std::uint32_t interval_milliseconds, bool periodic) {
+     if (socket_ != 0) {
+-        periodic_ = periodic;
+-        timer_interval_ = interval_milliseconds;
++        {
++            std::lock_guard<std::mutex> lock(thread_mutex_);
++            periodic_ = periodic;
++            timer_interval_ = interval_milliseconds;
++        }
+         condition_.notify_one();
+     } else {
+         // TODO(lg-someip): Report the missing timer socket.
+@@ -105,7 +113,7 @@
+     if (handler_ != nullptr) {
+         handler_();
+         if (periodic_) {
+-            set_timer(timer_interval_, periodic_);
++            set_timer(timer_interval_.load(), periodic_.load());
+         }
+     }
+ }
+@@ -122,14 +130,16 @@
+     std::chrono::steady_clock::time_point next(std::chrono::steady_clock::now());
+ 
+     while (1) {
+-        std::unique_lock<std::mutex> lock(thread_mutex_);
+-        condition_.wait(lock, [&] { return timer_interval_ > 0 || !timer_state_; });
+-        if (!timer_state_)
+-            break;
++        {
++            std::unique_lock<std::mutex> lock(thread_mutex_);
++            condition_.wait(lock, [&] { return timer_interval_ > 0 || !timer_state_; });
++            if (!timer_state_)
++                break;
++        }
+ 
+         //        std::chrono::duration<int, std::milli> msec(timer_interval_);
+         //        std::this_thread::sleep_for(msec);
+-        std::chrono::steady_clock::duration duration(std::chrono::milliseconds{timer_interval_});
++        std::chrono::steady_clock::duration duration(std::chrono::milliseconds{timer_interval_.load()});
+         next += duration;
+         std::this_thread::sleep_until(next);
+ 
