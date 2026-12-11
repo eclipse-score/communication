@@ -93,9 +93,9 @@ headers, QNX platform) by layering an extra Bazel `--config` onto the traced
 build via `--build-config`:
 
 ```bash
-# Analyze the QNX build (requires a working QNX SDP setup: qnx.com account,
-# license under /opt/score_qnx/license/licenses, and ~/.netrc credentials —
-# see the QNX section in //.bazelrc).
+# Analyze the QNX build (requires a working QNX SDP setup: a GitHub token with
+# read access to the SDP package, python3, and a license under
+# /opt/score_qnx/license/licenses — see the QNX section in //.bazelrc).
 bazel run //quality/static_analysis:codeql_lint -- \
   --build-config qnx \
   --output-dir /tmp/codeql-results/qnx --output-prefix codeql-nightly-qnx \
