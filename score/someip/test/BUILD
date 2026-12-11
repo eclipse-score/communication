@@ -16,6 +16,24 @@ load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
 
+# Build time: SOME/IP deployment (stand-in for the ECU model output) -> mw::com configuration of the routing module.
+genrule(
+    name = "module_mw_com_config",
+    srcs = ["someip_deployment.json"],
+    outs = ["mw_com_config.json"],
+    cmd = "$(execpath //score/someip/routing_module/lola_configuration:module_config_generator) $< $@",
+    tools = ["//score/someip/routing_module/lola_configuration:module_config_generator"],
+)
+
+cc_binary(
+    name = "sd_config_stub",
+    srcs = ["sd_config_stub.cpp"],
+    deps = [
+        "//score/message_passing",
+        "//score/someip/routing_module/lola_configuration:deployment",
+    ],
+)
+
 cc_binary(
     name = "routing_probe",
     srcs = ["routing_probe.cpp"],
@@ -30,6 +48,8 @@ cc_binary(
         "//score/message_passing",
         "//score/mw/com",
         "//score/someip/routing_control_protocol",
+        "//score/someip/routing_module/lola_configuration",
+        "//score/someip/routing_module/lola_configuration:deployment",
         "//score/someip/routing_module/lola_mapping",
         "@score_baselibs//score/filesystem",
         "@score_baselibs//score/language/futurecpp",
@@ -57,9 +77,14 @@ pkg_application(
     app_name = "someip_routing",
     bin = [
         ":routing_probe",
+        ":sd_config_stub",
         "//score/someip/routing_module:platform_routing_module",
     ],
-    etc = ["mw_com_config.json"],
+    etc = [
+        "app_base_config.json",
+        "someip_deployment.json",
+        ":module_mw_com_config",
+    ],
     etc_deps = [":logging_config"],
 )
 
@@ -78,6 +103,7 @@ RX_SCENARIOS = [
     ("removed_remote_service_test", "test_removed_remote_service_stops_delivery"),
     ("controller_disconnect_test", "test_controller_disconnect_removes_routing_state"),
     ("controller_reconnect_test", "test_service_removal_then_controller_reconnect"),
+    ("app_config_test", "test_application_requests_its_configuration"),
 ]
 
 TX_SCENARIOS = [

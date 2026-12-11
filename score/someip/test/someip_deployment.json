@@ -1,0 +1,11 @@
+{
+  "services": [
+    {"service": 4660, "instance": 1, "major": 3, "minor": 0,
+     "events": [{"event": 32769, "sampleSlots": 4, "maxSubscribers": 1}]},
+    {"service": 4660, "instance": 2, "major": 3, "minor": 0,
+     "events": [{"event": 32769, "sampleSlots": 4, "maxSubscribers": 1}]}
+  ],
+  "applications": [
+    {"id": 1, "uid": 0, "services": [{"service": 4660, "instance": 1}, {"service": 4660, "instance": 2}]}
+  ]
+}
