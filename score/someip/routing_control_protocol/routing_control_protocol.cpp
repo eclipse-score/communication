@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
 
+#include "score/someip/little_endian/little_endian.h"
 #include "score/someip/routing_control_protocol/wire_format.h"
 
 #include <algorithm>
@@ -36,6 +37,8 @@ using detail::kRemoteIpOffset;
 using detail::kRemotePortOffset;
 using detail::kReservedOffset;
 using detail::kServiceOffset;
+using little_endian::Get16;
+using little_endian::Put16;
 
 struct UsedParameters
 {
@@ -76,20 +79,6 @@ constexpr UsedParameters UsedParametersOf(const Opcode opcode) noexcept
         default:
             return UsedParameters{false, false, false, false, false, false, false};
     }
-}
-
-void Put16(const score::cpp::span<std::uint8_t> buffer, const std::size_t offset, const std::uint16_t value) noexcept
-{
-    const std::uint32_t wide_value = value;
-    buffer[offset] = static_cast<std::uint8_t>(wide_value & 0xFFU);
-    buffer[offset + 1U] = static_cast<std::uint8_t>(wide_value >> 8U);
-}
-
-std::uint16_t Get16(const score::cpp::span<const std::uint8_t> data, const std::size_t offset) noexcept
-{
-    const std::uint32_t low_byte = data[offset];
-    const std::uint32_t high_byte = static_cast<std::uint32_t>(data[offset + 1U]) << 8U;
-    return static_cast<std::uint16_t>(low_byte | high_byte);
 }
 
 score::cpp::expected_blank<ErrorCode> Validate(const Message& message) noexcept

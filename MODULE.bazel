@@ -443,6 +443,25 @@ http_archive(
     url = "https://registry.npmjs.org/@microsoft/sarif-multitool-linux/-/sarif-multitool-linux-5.6.0.tgz",
 )
 
+# SOME/IP-SD state machine (ServiceManager) of lg-someip, used by the SOME/IP SD daemon (//score/someip/sd_daemon).
+# rapidjson is no dev_dependency so that @lg_someip also resolves when this module is not the root.
+bazel_dep(name = "rapidjson", version = "1.1.0.bcr.20250205")
+
+LG_SOMEIP_COMMIT = "0288bcd5be06c7ef328e8ab4684b57537427388a"
+
+http_archive(
+    name = "lg_someip",
+    build_file = "//third_party/lg_someip:lg_someip.BUILD",
+    patch_strip = 1,
+    # Fixes a lost wake-up in ~TimerMux (hangs when the TimerMux is destroyed right after its creation) and data
+    # races on the timer state.
+    patch_tool = "patch",
+    patches = ["//third_party/lg_someip:timer_mux.patch"],
+    sha256 = "617035c27429e3af302f7c61401b3bbafe650ce557c50515f420f069b02935a2",
+    strip_prefix = "lg-someip-{commit}".format(commit = LG_SOMEIP_COMMIT),
+    urls = ["https://github.com/LGE-OSS/lg-someip/archive/{commit}.tar.gz".format(commit = LG_SOMEIP_COMMIT)],
+)
+
 register_toolchains(
     "//bazel/toolchains/sphinx",
     dev_dependency = True,
