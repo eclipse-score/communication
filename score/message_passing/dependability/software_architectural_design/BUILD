@@ -15,6 +15,7 @@ load(
     "@score_tooling//bazel/rules/rules_score:rules_score.bzl",
     "architectural_design",
 )
+load("//tools/documentation:defs.bzl", "plantuml_render")
 
 architectural_design(
     name = "message_passing_architectural_design",
@@ -39,4 +40,17 @@ architectural_design(
     ],
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/message_passing/dependability:__subpackages__"],
+)
+
+plantuml_render(
+    name = "message_passing_architectural_design_render",
+    srcs = [
+        "client_server_async_integration.puml",
+        "public_api.puml",
+        "server_client_internal_fault_sequence.puml",
+        "server_client_os_fault_sequence_linux.puml",
+        "server_client_os_fault_sequence_qnx.puml",
+        "server_client_sequence_linux.puml",
+        "server_client_sequence_qnx.puml",
+    ],
 )
