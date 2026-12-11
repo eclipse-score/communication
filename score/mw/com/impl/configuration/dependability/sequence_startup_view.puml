@@ -21,6 +21,7 @@ participant "<u>impl::Runtime:static:</u>" as Runtime
 participant "<u>impl::Runtime:SingletonInstance</u>" as RuntimeInstance
 participant "<u>:Configuration</u>" as Configuration
 participant "<u>:ConfigParser</u>" as ConfigParser
+participant "<u>:Configuration</u>\n(AddOn, temporary)" as AddonConfig
 
 activate OS
 create Process
@@ -69,5 +70,47 @@ deactivate Configuration
 RuntimeInstance --> Process : return: InstanceIdentifierContainer
 deactivate RuntimeInstance
 deactivate Process
+
+== Loading AddOn Configurations (optional) ==
+
+note over Process
+    Not tied to startup: may be invoked at any later
+    point in time, e.g. long after getInstance()/resolve()
+    above, even while the runtime is already in active use
+    (instances resolved, proxies/skeletons created, data
+    flowing). Safe to call concurrently from multiple threads.
+end note
+
+Process -> Runtime ++ : AddConfiguration(RuntimeConfiguration)
+
+Runtime -> ConfigParser ++ : parse(path, const serviceTypeRegistry*)
+create AddonConfig
+ConfigParser -> AddonConfig : create()
+ConfigParser --> Runtime -- : return: Configuration //AddOn
+
+Runtime -> Runtime : HandleAddonConfiguration(addOnConfig)
+
+Runtime -> RuntimeInstance ++ : MergeAdditionalConfiguration(addOnConfig)
+
+RuntimeInstance -> Configuration ++ : MergeServiceEntries(addOnConfig)
+
+alt duplicate service-type/-instance entry, or no prior configuration loaded
+    Configuration --> RuntimeInstance : return: Result<void> //error
+    RuntimeInstance --> Runtime : return: Result<void> //error
+    Runtime -> Runtime : LogError(error); std::terminate()
+    note over Runtime #FFcccc : Terminates process
+end alt
+
+Configuration -> Configuration : atomic_store_explicit(\n  service_types_ / service_instances_,\n  new generation appended)
+Configuration --> RuntimeInstance : return: Result<void> //success
+
+RuntimeInstance -> Configuration : Validate()
+Configuration --> RuntimeInstance -- : return: Result<void> //success
+
+RuntimeInstance --> Runtime -- : return: Result<void> //success
+
+Runtime --> Process -- : return: Result<void> //success
+
+destroy AddonConfig
 
 @enduml

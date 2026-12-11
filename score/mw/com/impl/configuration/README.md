@@ -627,3 +627,77 @@ is being used, whether a property is mandatory or optional or irrelevant, the fo
 | _serviceInstances.instances.events.numberOfIpcTracingSlots_ <br> _serviceInstances.instances.fields.numberOfIpcTracingSlots_ | optional      | -          | if not given on skeleton side, defaults to 0, which means tracing for this event is disabled.                                                                                         |
 | _serviceInstances.instances.fields.useGetIfAvailable_                                                                        | -             | optional   | if not given, defaults to false. Signals that the field getter should be used when the service type declares one.                                                                      |
 | _serviceInstances.instances.fields.useSetIfAvailable_                                                                        | -             | optional   | if not given, defaults to false. Signals that the field setter should be used when the service type declares one.                                                                      |
+
+## AddOn Configurations
+
+### Loading additional configurations at runtime
+
+Besides the single, "central" `mw_com_config.json` described above, `mw::com` allows an application (or a library
+that itself depends on `mw::com` and ships its own service type/instance definitions) to load one or more additional
+**AddOn configurations** at runtime, which get merged into the already loaded configuration. This is exposed via the
+public API `score::mw::com::runtime::AddConfiguration()` (overloaded for a `RuntimeConfiguration`, i.e. a file path, or
+for an in-memory `score::json::Any` object) - see the
+[user facing API examples](../../doc/user_facing_API_examples.md#example-4-using-addconfiguration-to-load-additional-mwcom-configurations)
+for concrete usage examples.
+
+An AddOn configuration is a regular configuration file/object, adhering to the same
+[schema](./mw_com_config_schema.json) as the initial configuration, but it:
+
+- is expected to only contain **new** `serviceTypes`/`serviceInstances` entries, i.e. entries whose `serviceTypeName`
+  resp. `instanceSpecifier` do not yet exist in the already loaded configuration. A clash with an already existing
+  entry is treated as a configuration error and leads to application termination (`std::terminate()`), since it would be
+  ambiguous which of the two conflicting definitions should be chosen.
+- is **not** supposed to contain a [`global`](#global-settings) section. Global settings apply to the whole process and
+  are therefore set by the initial configuration, while a `global` section found in an AddOn configuration is ignored (a
+  warning is logged).
+- requires that a complete, valid configuration has already been loaded (implicitly, or explicitly via
+  `InitializeRuntime()`), which means loading an AddOn configuration before that happened is also treated as an error and leads to
+  application termination.
+
+Unlike `InitializeRuntime()`, which should be called (at most) once, early on, before the runtime singleton is used,
+loading an AddOn configuration has **no such timing restriction**: it may happen directly after startup, or arbitrarily
+later in the application's lifetime - even after the runtime singleton has already been created and is actively used,
+e.g. with service instances already resolved, proxies/skeletons already created and data already flowing - and it is
+safe to do so concurrently, from multiple threads. See the extended flow in the
+[startup sequence diagram](./dependability/sequence_startup_view.puml) for an illustration of this.
+
+### Internal data structures enabling lock-free reads during merges
+
+Since loading an AddOn configuration (a "write") can race with any number of concurrent reads of the already active
+configuration (e.g. `resolve()`-ing an `InstanceSpecifier`, or a `FindService()` call happening on another thread),
+[`Configuration`](./configuration.h) uses `std::shared_ptr` to a `std::list` of `std::shared_ptr`s to the
+unordered maps, which actually hold the deployments:
+
+
+```cpp
+using ServiceTypeDeployments = std::unordered_map<ServiceIdentifierType, ServiceTypeDeployment>;
+using ServiceInstanceDeployments = std::unordered_map<InstanceSpecifier, ServiceInstanceDeployment>;
+
+std::shared_ptr<std::list<std::shared_ptr<ServiceTypeDeployments>>> service_types_;
+std::shared_ptr<std::list<std::shared_ptr<ServiceInstanceDeployments>>> service_instances_;
+```
+
+Every element of the outer `std::list` represents one immutable "generation" of configuration data: the initial
+configuration contributes the first generation/map, and every successfully merged AddOn configuration appends 
+**one more** map containing just its new entries. Already published generations are never modified again.
+
+This design was deliberately chosen to fulfil two goals at the same time:
+
+- **Lock-free read access**: Since existing generations are never mutated, pointers, references and `string_view`s that
+  were previously handed out into entries of earlier generations stay valid for the whole lifetime of the
+  `Configuration` object, regardless of whether (or how many) merges happen concurrently afterward. Readers (e.g.
+  `GetServiceTypeDeployment()`/`GetServiceInstanceDeployment()`) therefore never need to take a lock: they simply load
+  the current list via `std::atomic_load_explicit(&service_types_, std::memory_order_acquire)` and search through its
+  (immutable) generations.
+- **Atomic updates on the write path**: `MergeServiceEntries()` builds a copy of the current generation list with the
+  new generation prepended and publishes it with a single
+  `std::atomic_store_explicit(&service_types_, updated_list, std::memory_order_release)` (analogously for
+  `service_instances_`). This makes the update an atomic operation and a concurrent reader will never read a partially
+  merged state. A dedicated `merge_mutex_` is additionally used, but only to serialize concurrent *writers* against
+  each other (i.e. two `AddConfiguration()` calls racing to merge one another's AddOn configuration in), but the mutex is never
+  acquired on the read path.
+
+In short: the, by far more frequent, read accesses to a `Configuration` remain completely lock-free, while the
+comparatively rare write accesses (merging the initial configuration's entries, or an AddOn configuration's entries)
+are serialized among themselves and published atomically, without ever invalidating data already handed out to
+readers.
