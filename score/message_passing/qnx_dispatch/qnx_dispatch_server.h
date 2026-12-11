@@ -40,6 +40,7 @@ class QnxDispatchServer final : public IServer, private QnxDispatchEngine::Resou
 
         // User methods
         const ClientIdentity& GetClientIdentity() const& noexcept override;
+        const ClientIdentity&& GetClientIdentity() const&& noexcept = delete;
         UserData& GetUserData() noexcept override;
 
         score::cpp::expected_blank<score::os::Error> Reply(

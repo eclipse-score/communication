@@ -117,7 +117,7 @@ inline Result<std::size_t> ProxyEvent::GetNewSamples(Callback&& receiver, Tracke
             continue;
         }
 
-        auto guard = std::move(*tracker.TakeGuard());
+        auto guard = *tracker.TakeGuard();
         auto sample_binding_independent = this->MakeSamplePtr(std::move(sample), std::move(guard));
 
         static_assert(
