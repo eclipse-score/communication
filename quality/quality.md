@@ -13,7 +13,7 @@
 
 # Quality Tools
 
-This document provides instructions for developers on how to execute the quality tools available in Score (Clang-Tidy, Ruff, CodeQL, Coverage, Sanitizers, Copyright Checker, and C++, Bazel Files Formatter) locally.
+This document provides instructions for developers on how to execute the quality tools available in Score (Clang-Tidy, Ruff, Buildifier, CodeQL, Coverage, Sanitizers, Copyright Checker, and C++, Bazel Files Formatter) locally.
 
 ## Clang-Tidy
 
@@ -360,6 +360,32 @@ bazel run //:ruff.fix -- //docs/sphinx/utils/...
 
 > **Note:** Violations without an automatic fix are still reported in the terminal but leave no
 > patch file, same as Clang-Tidy.
+
+### Buildifier
+
+Buildifier checks all Starlark files in the whole repository.
+The check and fix targets do **not** accept Bazel target patterns.
+
+```bash
+# Check the repository (prints findings, fails if there are any)
+bazel run //:buildifier.check
+
+# Fix formatting and auto-fixable findings
+bazel run //:buildifier.fix
+
+# Gating test (also part of `bazel test //...`)
+bazel test //:buildifier_test
+
+# Print the findings as SARIF (used by CI for Code Scanning, buildifier's native --format=sarif)
+bazel run //tools/lint:buildifier_sarif
+```
+
+> **Note:** Unlike the other linters, buildifier is not run via a `rules_lint` aspect (it has no good way to
+> include BUILD files), so there is no `--config=buildifier` and no hold-the-line. Formatting is
+> additionally checked by the formatter below.
+>
+> `//tools/lint:buildifier_sarif` always exits 0 (buildifier does so for `--format=sarif`); CI fails the job
+> through `//:buildifier_test`.
 
 ### C++ and Bazel Files Formatter
 
