@@ -11,14 +11,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+
+py_library(
+    name = "dependable_targets",
+    srcs = ["dependable_targets.py"],
+)
 
 py_binary(
     name = "codeql_lint",
-    srcs = [
-        "codeql_lint.py",
-        "dependable_targets.py",
-    ],
+    srcs = ["codeql_lint.py"],
     args = [
         "--codeql_path=$(rootpath @codeql_bundle//:codeql_cli)",
         "--config_path=$(rootpath :config)",
@@ -37,17 +39,18 @@ py_binary(
     main = "codeql_lint.py",
     tags = ["local"],
     target_compatible_with = ["@platforms//os:linux"],
-    deps = ["@rules_python//python/runfiles"],
+    deps = [
+        ":dependable_targets",
+        "@rules_python//python/runfiles",
+    ],
 )
 
 py_test(
     name = "dependable_targets_test",
-    srcs = [
-        "dependable_targets.py",
-        "dependable_targets_test.py",
-    ],
+    srcs = ["dependable_targets_test.py"],
     imports = ["."],
     main = "dependable_targets_test.py",
+    deps = [":dependable_targets"],
 )
 
 filegroup(

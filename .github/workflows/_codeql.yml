@@ -90,13 +90,12 @@ jobs:
         if: inputs.fetch-only != 'true'
         id: run-codeql
         run: |
+          # Keep the existing roots until the architecture's implementation lists are complete.
           set -euo pipefail
 
-          # Keep the existing roots until the architecture's implementation lists are complete.
-          bazel run --config=ci //quality/static_analysis:codeql_lint -- \
+          bazel run --config=ci //quality/static_analysis:codeql_lint -- --discover-dependable-elements \
             --output-dir /tmp/codeql-results/linux \
             --output-prefix codeql-nightly \
-            --discover-dependable-elements \
             --target //score/message_passing //score/mw/com
 
       - name: Upload Linux SARIF (intermediate)
@@ -146,14 +145,13 @@ jobs:
           SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
         run: |
+          # Keep the existing roots until the architecture's implementation lists are complete.
           set -euo pipefail
 
-          # Keep the existing roots until the architecture's implementation lists are complete.
-          bazel run --config=ci //quality/static_analysis:codeql_lint -- \
+          bazel run --config=ci //quality/static_analysis:codeql_lint -- --discover-dependable-elements \
             --build-config qnx \
             --output-dir /tmp/codeql-results/qnx \
             --output-prefix codeql-nightly-qnx \
-            --discover-dependable-elements \
             --target //score/message_passing //score/mw/com
 
       - name: Upload QNX SARIF (intermediate)
