@@ -438,7 +438,16 @@ void ClientConnection::ProcessStateChange(const State state) noexcept
 
     if (state != State::kStopped)
     {
-        state_ = state;
+        // kReady shall not overwrite a stop. Outside the callback thread, the stop may even be complete by now.
+        State expected{State::kStarting};
+        if (state != State::kReady)
+        {
+            state_ = state;
+        }
+        else if (!state_.compare_exchange_strong(expected, state))
+        {
+            return;
+        }
         if (!callback_context_->state_callback.empty())
         {
             callback_context_->state_callback(state_);
