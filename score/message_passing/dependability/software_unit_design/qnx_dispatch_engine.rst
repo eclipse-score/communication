@@ -105,6 +105,13 @@ concrete connection lifetime remain in the server unit.
 Engine Construction and Destruction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+``EngineConfig`` carries the borrowed memory resource, logger and
+``max_message_size`` (default 2048 bytes). The size describes user-provided
+client-to-server payloads, excluding the protocol code and native header.
+Legacy memory-resource/logger constructors delegate to the same configuration.
+The engine logs and terminates before native setup if adding
+``sizeof(io_write_t) + 1`` would exceed the signed 32-bit QNX receive extent.
+
 .. uml:: qnx_dispatch_engine_lifecycle_activity.puml
    :caption: Runner procedures: :ref:`qnx-dispatch-engine-runner-lifecycle`.
 
@@ -116,6 +123,14 @@ attaches timer, select, and connection-death pulse callbacks and creates the
 monotonic timer. The latter configures resource-manager dispatch buffering
 through a null-path attachment. Checked setup failures log and terminate;
 there is no recoverable initialization result.
+
+``resmgr_attr.msg_max_size`` is the greater of 2088 bytes (the preserved native
+minimum) and ``max_message_size + sizeof(io_write_t) + 1``. It sizes the full
+receive workspace before ``dispatch_context_alloc``, not just user payloads.
+Configure the engine to cover every server's ``ServiceProtocolConfig.max_send_size``
+before construction; subsequent server configuration cannot enlarge this workspace.
+This setting is not a new per-service admission check and does not affect client
+reply/notification storage or Unix Domain receive sizing.
 
 Destruction explicitly stops and joins the server runner first. If the client
 dispatch handle exists, it destroys the timer before stopping and joining the

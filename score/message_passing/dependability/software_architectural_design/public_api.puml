@@ -15,9 +15,26 @@
 
 namespace score::message_passing {
 
+    struct EngineConfig {
+        +memory_resource: pmr::memory_resource*
+        +logger: LoggingCallback
+        +max_message_size: uint32_t
+    }
+
     class Engine {
+        +Engine(config: EngineConfig)
         +Engine(memory_resource, logger)
     }
+
+    Engine ..> EngineConfig : construction settings
+    note bottom of EngineConfig
+        Defaults: borrowed default memory resource, stderr logger,
+        2048-byte user-provided client-to-server payload.
+        QNX sizes its receive workspace to at least 2088 bytes,
+        including the native write header and protocol code byte.
+        Configure for all servers sharing the engine before construction.
+        This is not a per-service admission limit; Unix Domain ignores the size.
+    end note
 
     interface IClientFactory {
         +Create()

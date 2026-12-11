@@ -166,12 +166,20 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         virtual std::int32_t ProcessReadRequest(resmgr_context_t* const ctp) noexcept = 0;
     };
 
+    QnxDispatchEngine(EngineConfig config, OsResources os_resources) noexcept;
+    explicit QnxDispatchEngine(EngineConfig config = {}) noexcept
+        : QnxDispatchEngine(std::move(config), GetDefaultOsResources(config.memory_resource))
+    {
+    }
     QnxDispatchEngine(score::cpp::pmr::memory_resource* memory_resource,
                       OsResources os_resources,
-                      LoggingCallback logger = GetCerrLogger()) noexcept;
+                      LoggingCallback logger = GetCerrLogger()) noexcept
+        : QnxDispatchEngine(EngineConfig{memory_resource, std::move(logger)}, std::move(os_resources))
+    {
+    }
     explicit QnxDispatchEngine(score::cpp::pmr::memory_resource* memory_resource,
                                LoggingCallback logger = GetCerrLogger()) noexcept
-        : QnxDispatchEngine(memory_resource, GetDefaultOsResources(memory_resource), std::move(logger))
+        : QnxDispatchEngine(EngineConfig{memory_resource, std::move(logger)})
     {
     }
     ~QnxDispatchEngine() noexcept override;
@@ -313,6 +321,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
     score::cpp::pmr::memory_resource* const memory_resource_;
     OsResources os_resources_;
     LoggingCallback logger_;
+    const std::uint32_t max_message_size_;
 
     detail::DispatchThreadRunner server_runner_;
     detail::DispatchThreadRunner client_runner_;

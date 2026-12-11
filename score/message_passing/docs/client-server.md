@@ -119,6 +119,35 @@ All the callbacks for the same *Server* instance are called strictly sequentiall
 
 ## Implementation considerations
 
+### Engine receive-size configuration
+
+Construct an `Engine` with `EngineConfig` to configure the borrowed memory
+resource, logger and `max_message_size` (default 2048 bytes). Existing
+memory-resource/logger constructors remain supported. `max_message_size`
+counts only user-provided client-to-server payload bytes; it excludes the
+protocol code byte and native transport headers.
+
+On QNX, set it to at least the largest `ServiceProtocolConfig::max_send_size`
+of every server sharing the engine, before constructing the engine:
+
+```cpp
+EngineConfig config{};
+config.max_message_size = 6000U;
+auto engine = score::cpp::pmr::make_shared<Engine>(config.memory_resource, std::move(config));
+ServerFactory server_factory{engine};
+```
+
+The allocation helper uses the configured memory resource for the engine and
+its shared-ownership control block. `EngineConfig` supplies the same resource
+for the engine's PMR-managed internal storage.
+
+QNX sizes its full dispatch receive workspace to
+`max(2088, max_message_size + sizeof(io_write_t) + 1)` before context allocation.
+The 2088-byte minimum preserves legacy capacity. A full extent exceeding
+`INT32_MAX` logs and terminates during construction. This setting does not
+replace per-service message limits, resize client reply/notification storage,
+or introduce a new admission check. Unix Domain ignores the size field.
+
 ### Client-Server communication protocol
 
 For the purpose of describing the connection setup and teardown and the message exchange, the communication between the Client and the Server can be abstracted _as if_ it implemented as communication via Unix Domain Socket of SOCK_SEQPACKET type. The actual implementation does not need to follow the described communication scheme exactly, as long as the results for the user seem to be the same. In particular, the actual implementation may combine multiple messages in one or both directions into one underlying OS messaging transaction, in order to reduce the number of context switches.

@@ -53,8 +53,12 @@ class UnixDomainEngine final : public ISharedResourceEngine
         score::cpp::pmr::unique_ptr<score::os::Unistd> unistd{};
     };
 
+    explicit UnixDomainEngine(EngineConfig config = {}) noexcept;
     explicit UnixDomainEngine(score::cpp::pmr::memory_resource* memory_resource,
-                              LoggingCallback logger = GetCerrLogger()) noexcept;
+                              LoggingCallback logger = GetCerrLogger()) noexcept
+        : UnixDomainEngine(EngineConfig{memory_resource, std::move(logger)})
+    {
+    }
     ~UnixDomainEngine() noexcept override;
 
     UnixDomainEngine(const UnixDomainEngine&) = delete;
