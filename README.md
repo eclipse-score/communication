@@ -55,7 +55,7 @@ This provides zero-copy, shared-memory based inter-process communication (IPC) i
   - **Linked Libraries**:
     - `glibc >= 2.34` (Linux only)
 - **Build System**: 8.6 <= Bazel < 9.x (only with Bzlmod)
-- **Operating System**: Linux (Ubuntu 24.04+) or QNX (for the QNX SDP download and license setup see the QNX section in [`.bazelrc`](.bazelrc))
+- **Operating System**: Linux (Ubuntu 24.04+) or QNX (see [Building for QNX](#building-for-qnx))
 - **Virtualization**: Docker with user permissions or rootless mode
 
 ### DevContainer Setup(Recommended)
@@ -70,6 +70,15 @@ This provides zero-copy, shared-memory based inter-process communication (IPC) i
 ### Building the Project
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Building for QNX
+
+QNX builds use the QNX SDP version set in [`MODULE.bazel`](MODULE.bazel). Bazel downloads it from the private repository `eclipse-score/qnx_sdp_pkg`, see [Authenticate QNX package downloads](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/consumers/qnx_authentication.md). The QNX license setup is described in the QNX section of [`.bazelrc`](.bazelrc).
+
+Without access to that repository, build your own SDP and point Bazel to it:
+
+1. Build the SDP in a checkout of [`qnx_sdp`](https://github.com/eclipse-score/qnx_sdp), see [Build an SDP and use the output](https://github.com/eclipse-score/qnx_sdp/blob/main/docs/build.md). The build writes to `~/.eclipse` and `~/.qnx`: create both directories and add `--sandbox_writable_path=$HOME/.eclipse --sandbox_writable_path=$HOME/.qnx` to the `bazel build` command given there.
+2. Use the built SDP in this repository, see [Use your own SDP](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/consumers/qnx_integration.md#use-your-own-sdp). In addition, add an empty `REPO.bazel` file to the copied SDP directory and prefix the repository name in the override with `score_bazel_cpp_toolchains++gcc+`.
 
 ## Project Structure
 

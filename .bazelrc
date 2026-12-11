@@ -157,11 +157,8 @@ common:linux_aarch64_score_gcc_12_2_0_posix --extra_toolchains=@score_toolchains
 common:linux_arm64_gcc_12 --config=linux_aarch64_score_gcc_12_2_0_posix
 
 # In order to build for QNX, you need:
-# * A GitHub token with read access to eclipse-score/qnx_sdp_pkg, from which the QNX SDP is downloaded. How to provide it:
-#   https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_authentication.md
-#   Without access, build the SDP yourself (https://github.com/eclipse-score/qnx_sdp), add an empty REPO.bazel file to
-#   the SDP directory and add this line to your ~/.bazelrc:
-#   common --override_repository=score_bazel_cpp_toolchains++gcc+qnx_sdp_8_0_5_pkg=/absolute/path/to/sdp
+# * A GitHub token with read access to eclipse-score/qnx_sdp_pkg, from which the QNX SDP is downloaded, or your own SDP.
+#   See "Building for QNX" in README.md.
 # * An assigned QNX 8 license to your account on qnx.com
 #   * If you are applicable for "Free for non commercial use" see here: https://www.qnx.com/products/everywhere/
 # * A license stored under `/opt/score_qnx/license/licenses`
