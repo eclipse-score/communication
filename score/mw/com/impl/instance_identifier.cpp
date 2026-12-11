@@ -36,6 +36,7 @@ constexpr auto kServiceTypeDeploymentKey = "serviceTypeDeployment";
 
 }  // namespace
 
+// Deviation of MISRA RULE-6-7-2: codeql::misra_deviation_next_line(process-wide-runtime-state)
 Configuration* InstanceIdentifier::configuration_{nullptr};
 
 score::Result<InstanceIdentifier> InstanceIdentifier::Create(std::string&& serialized_format)
