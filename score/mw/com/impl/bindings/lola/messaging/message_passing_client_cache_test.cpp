@@ -17,6 +17,8 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+
 namespace score::mw::com::impl::lola
 {
 namespace
@@ -228,7 +230,8 @@ TEST_P(MessagePassingClientCacheTest, RemoveMessagePassingClientKeepsClientInSto
     // When RemoveMessagePassingClient is called
     client_cache_.RemoveMessagePassingClient(pid_);
 
-    // Then the client is still cached (and will be evicted by the next GetMessagePassingClient call)
+    // Then the client is still cached (and will be evicted by the next GetMessagePassingClient call once it has
+    // stopped)
     EXPECT_EQ(client_cache_.GetCachedMessagePassingClient(pid_), client);
 }
 
@@ -263,33 +266,31 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStoppedClient
     EXPECT_EQ(client2.get(), fresh_connection_ptr);
 }
 
-TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStoppingClient)
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientKeepsStoppingClient)
 {
+    RecordProperty("Description",
+                   "Checks that a cached connection in kStopping is neither stopped again nor destroyed, as its "
+                   "destructor would wait for kStopped, which the message passing callback thread completes.");
+    RecordProperty("TestType", "Unit Test");
+
     // Given a cached client connection that transitions to kStopping state
     EXPECT_CALL(*client_connection_mock_, GetState())
-        .WillOnce(::testing::Return(IClientConnection::State::kReady))     // during CreateNewClient polling
-        .WillOnce(::testing::Return(IClientConnection::State::kStopping))  // during eviction check
-        ;
-    EXPECT_CALL(*client_connection_mock_, GetStopReason())
-        .WillOnce(::testing::Return(IClientConnection::StopReason::kClosedByPeer));
-    EXPECT_CALL(*client_connection_mock_, Stop()).Times(1);
-
+        .WillOnce(::testing::Return(IClientConnection::State::kReady))            // during the wait for the new client
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStopping));  // afterwards
+    // Expect it is neither stopped again nor replaced
+    EXPECT_CALL(*client_connection_mock_, Stop()).Times(0);
     EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
 
     auto client1 = client_cache_.GetMessagePassingClient(pid_);
+    std::weak_ptr<IClientConnection> stopping_client{client1};
+    client1.reset();
 
     // When GetMessagePassingClient is called again for the same node_id
-    // Expect the factory to be called again (stale client was evicted)
-    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
-        .WillOnce(
-            ::testing::Return(::testing::ByMove(score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMock>>(
-                score::cpp::pmr::new_delete_resource()))));
-
     auto client2 = client_cache_.GetMessagePassingClient(pid_);
 
-    // Then a new client is returned
-    EXPECT_NE(client1, client2);
+    // Then the stopping client is returned and still alive
+    EXPECT_EQ(client2, stopping_client.lock());
 }
 
 TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientDoesNotEvictReadyClient)
