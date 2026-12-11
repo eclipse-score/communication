@@ -235,7 +235,9 @@ def dual_qemu_integration_test(
         "tags",
         # "requires-network": the two VMs talk over a host socket, the sandbox
         # network namespace (--nosandbox_default_allow_network) cuts that link.
-        ["requires-network"],
+        # "exclusive": Force serialized execution to avoid resource contention and
+        # potential spurious boot timeouts. (2 QEMU VMs with 1G RAM each)
+        ["requires-network", "exclusive"],
     )
 
     _extend_list_in_kwargs_without_duplicates(
