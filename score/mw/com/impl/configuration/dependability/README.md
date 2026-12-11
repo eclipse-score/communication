@@ -169,7 +169,7 @@ An example of such a mapping is shown here:
                     "events": [
                         {
                             "eventName": "CurrentPressureFrontLeft",
-                            "maxSamples": 50,
+                            "numberOfSampleSlots": 50,
                             "maxSubscribers": 5
                         }
                     ],

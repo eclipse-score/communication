@@ -327,9 +327,9 @@ TEST(TracingFilterConfigGetNumberOfTraceingSlots, minimalTest)
                   "events": [
                       {
                           "eventName": "CurrentPressureFrontLeft",
-                          "maxSamples": 50,
+                          "numberOfSampleSlots": 50,
                           "maxSubscribers": 5,
-                           "numberOfIpcTracingSlots": 27
+                          "numberOfIpcTracingSlots": 27
                       }
                   ],
                   "fields": []
