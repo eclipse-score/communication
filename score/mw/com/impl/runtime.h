@@ -151,6 +151,9 @@ class Runtime final : public IRuntime
     /// those entries in the given configuration already exists in this configuration.
     Result<void> MergeAdditionalConfiguration(const Configuration& additional_configuration) noexcept;
 
+    /// \brief Helper to get the configuration from initialization_config_ if set or the default otherwise
+    static Configuration GetConfiguration();
+
     /// \brief pointer to a mock to be used (set via InjectMock())
     static score::mw::com::impl::IRuntime* mock_;
 
