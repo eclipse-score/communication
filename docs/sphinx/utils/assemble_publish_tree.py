@@ -17,6 +17,7 @@ Creates the publish/ directory structure:
 
     publish/
         <version>/       ← current Sphinx build
+        experimental/    ← docs built from main with experimental features enabled
         stable/          ← copy of newest tagged release (tags only)
         _shared/css/     ← shared version-flyout CSS
         _shared/js/      ← shared version-flyout JS
@@ -133,6 +134,8 @@ def main() -> int:
     versions = [
         {"name": "latest", "version": "latest", "url": f"{repo_url}/latest/"},
     ]
+    if (publish / "experimental" / "index.html").is_file():
+        versions.append({"name": "experimental", "version": "experimental", "url": f"{repo_url}/experimental/"})
     if stable_dir.exists():
         versions.append(
             {

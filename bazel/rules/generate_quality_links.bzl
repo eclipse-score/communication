@@ -39,7 +39,7 @@ def _generate_quality_links_impl(ctx):
     docs_base_url = ctx.var.get("DOCS_BASE_URL", "").rstrip("/")
 
     def _release_asset_url(base_url, version, asset_suffix):
-        if not base_url.startswith("https://"):
+        if version == "experimental" or not base_url.startswith("https://"):
             return ""
         url_without_scheme = base_url[8:]
         url_parts = url_without_scheme.split("/")
