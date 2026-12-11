@@ -34,4 +34,13 @@ unit(
     visibility = ["//score/someip/dependability:__subpackages__"],
     implementation = [],
 )
-# The SOME/IP dependable element is assembled in //score/someip/dependability.
+
+cc_library(
+    name = "someip",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//score/someip/routing_control_protocol",
+        "//score/someip/routing_module:platform_routing_module",
+        "//score/someip/sd_daemon:someip_sd_daemon",
+    ],
+)
