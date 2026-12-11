@@ -102,6 +102,8 @@ TYPED_TEST(SamplePtrGenericTypeTest, CanBeDefaultConstructed)
 
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
     const auto e2e_result = unit.GetE2EResult();
+
+    // Then all E2E statuses are disabled
     EXPECT_EQ(e2e_result.data_integrity, e2e::DataIntegrityStatus::kDisabled);
     EXPECT_EQ(e2e_result.sequence, e2e::SequenceStatus::kDisabled);
     EXPECT_EQ(e2e_result.historical_health, e2e::HistoricalHealthStatus::kDisabled);
