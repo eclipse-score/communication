@@ -17,6 +17,8 @@
 #include "score/mw/com/impl/bindings/someip/service_discovery_client.h"
 #include "score/mw/com/impl/i_binding_runtime.h"
 
+#include "score/message_passing/client_factory.h"
+
 namespace score::mw::com::impl::someip
 {
 
@@ -50,7 +52,9 @@ class Runtime final : public IBindingRuntime
     }
 
   private:
-    ServiceDiscoveryClient service_discovery_client_{};
+    /// \brief Declared before service_discovery_client_, which references it and must be destroyed first.
+    score::message_passing::ClientFactory client_factory_{};
+    ServiceDiscoveryClient service_discovery_client_{client_factory_};
 };
 
 }  // namespace score::mw::com::impl::someip
