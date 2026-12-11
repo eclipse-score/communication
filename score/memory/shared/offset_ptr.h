@@ -196,20 +196,14 @@ class OffsetPtr
 
     // Enabled if PointedType is not void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_not_void<T, PointedType>>
-    // Suppress "AUTOSAR C++14 A7-1-8", The rule states: "A non-type specifier shall be placed before a type specifier
-    // in a declaration.".
-    // Rationale: False positive: all non-type specifiers are before any type specifiers.
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE]
     static OffsetPtr pointer_to(std::add_lvalue_reference_t<T> ref) noexcept;
 
     // Enabled if PointedType is void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_void<T, PointedType>>
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE] See rationale for autosar_cpp14_a7_1_8_violation above
     static OffsetPtr pointer_to(void* const r) noexcept;
 
     // Enabled if PointedType is void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_void<T, PointedType>>
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE] See rationale for autosar_cpp14_a7_1_8_violation above
     static OffsetPtr pointer_to(const void* const r) noexcept;
 
     reference operator*() const;
@@ -284,10 +278,6 @@ class OffsetPtr
 
   private:
     template <typename OtherPointedType>
-    // Suppress "AUTOSAR C++14 A0-1-3" rule finding. This rule states: "Every function defined in an anonymous
-    // namespace, or static function with internal linkage, or private member function shall be used.".
-    // Rationale: False-positive, this function is used in this file.
-    // coverity[autosar_cpp14_a0_1_3_violation : FALSE]
     static std::pair<difference_type, MemoryRegionBounds> CopyFrom(const OffsetPtr<OtherPointedType>& source_offset_ptr,
                                                                    OffsetPtr<PointedType>& target_offset_ptr);
 
@@ -334,64 +324,46 @@ class OffsetPtr
     /// shared memory).
     MemoryRegionBounds memory_bounds_;
 
-    // Friend declarations - They need to be friends to be able to get raw pointers without doing bounds checks.
     template <typename T1, typename T2, typename>
-    // Suppress "AUTOSAR C++14 A11-3-1", The rule declares: "Friend declarations shall not be used".
-    // The comparison operators need to get a raw pointer but do not need to do bounds checking. Since we do not want to
-    // expose this functionality in the public interface (since it could violate safety goals), we make the operators
-    // friends to manually get the raw pointer without bounds checks.
-    // coverity[autosar_cpp14_a11_3_1_violation]
     friend inline bool operator==(const OffsetPtr<T1>& offset_ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator==(const OffsetPtr<T1>& offset_ptr1, T2* const ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator==(T1* const ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<(const OffsetPtr<T1>& offset_ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<(const OffsetPtr<T1>& offset_ptr1, T2* const ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<(T1* const ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<=(const OffsetPtr<T1>& offset_ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<=(const OffsetPtr<T1>& offset_ptr1, T2* const ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline bool operator<=(T1* const ptr1, const OffsetPtr<T2>& offset_ptr2);
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline auto operator-(const OffsetPtr<T1>& offset_ptr1, const OffsetPtr<T2>& offset_ptr2) ->
         typename OffsetPtr<T1>::difference_type;
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline auto operator-(const OffsetPtr<T1>& offset_ptr1, T2* const ptr2) ->
         typename OffsetPtr<T1>::difference_type;
 
     template <typename T1, typename T2, typename>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend inline auto operator-(T1* const ptr1, const OffsetPtr<T2>& offset_ptr2) ->
         typename OffsetPtr<T1>::difference_type;
 
     template <typename T>
-    // coverity[autosar_cpp14_a11_3_1_violation] See rationale for autosar_cpp14_a11_3_1_violation above
     friend void swap(OffsetPtr<T>& left, OffsetPtr<T>& right) noexcept;
 };
 
