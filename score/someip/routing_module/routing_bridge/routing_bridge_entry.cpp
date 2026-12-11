@@ -10,6 +10,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
+#include "score/someip/routing_module/routing_bridge/module_config_directory.h"
 #include "score/someip/routing_module/routing_bridge/routing_bridge.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
@@ -19,6 +20,9 @@
 #include "score/mw/com/runtime_configuration.h"
 #include "score/mw/log/logging.h"
 
+#if defined(__QNXNTO__)
+#include <dlfcn.h>
+#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -35,6 +39,7 @@ using score::someip::routing_module::RoutingBridge;
 
 constexpr auto kLogContext{"SRTM"};
 #if defined(__QNXNTO__)
+int kModulePathAnchor{0};
 constexpr std::string_view kModulePath{"/opt/someip_routing/bin/mods-someip-routing.so"};
 #else
 constexpr std::string_view kModulePath{"/opt/someip_routing/bin/linux_routing_module"};
@@ -49,9 +54,13 @@ std::optional<RoutingBridge>& Bridge() noexcept
 /// Installed path of the platform-specific routing module binary.
 std::string_view ModulePath() noexcept
 {
-    // TODO: module path is needed to discover logging and mw_com config.
-    // currently this is a static path, but it may need to be discovered dynamically
-    // or somehow injected through configuration in the future.
+#if defined(__QNXNTO__)
+    Dl_info module_info{};
+    if ((::dladdr(&kModulePathAnchor, &module_info) != 0) && (module_info.dli_fname != nullptr))
+    {
+        return module_info.dli_fname;
+    }
+#endif
     return kModulePath;
 }
 

@@ -11,56 +11,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_cc//cc:defs.bzl", "cc_binary")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
-
-cc_binary(
-    name = "routing_probe",
-    srcs = ["routing_probe.cpp"],
-    linkopts = select({
-        "@platforms//os:qnx": [
-            "-lsocket",
-            "-lfsnotify",
-        ],
-        "//conditions:default": [],
-    }),
-    deps = [
-        "//score/message_passing",
-        "//score/mw/com",
-        "//score/someip/routing_control_protocol",
-        "//score/someip/routing_module/lola_mapping",
-        "@score_baselibs//score/filesystem",
-        "@score_baselibs//score/language/futurecpp",
-    ],
-)
-
-pkg_files(
-    name = "logging_config",
-    srcs = select({
-        "@platforms//os:linux": ["linux_logging.json"],
-        "@platforms//os:qnx": ["qnx_logging.json"],
-    }),
-    renames = select({
-        "@platforms//os:linux": {
-            "linux_logging.json": "logging.json",
-        },
-        "@platforms//os:qnx": {
-            "qnx_logging.json": "logging.json",
-        },
-    }),
-)
 
 pkg_application(
     name = "routing_test_app",
     app_name = "someip_routing",
     bin = [
-        ":routing_probe",
         "//score/someip/routing_module:platform_routing_module",
+        "//score/someip/test/probe:routing_probe",
     ],
-    etc = ["mw_com_config.json"],
-    etc_deps = [":logging_config"],
+    etc = ["//score/someip/test/probe:routing_config"],
+)
+
+pkg_tar(
+    name = "routing_test_archive",
+    srcs = [":routing_test_app"],
 )
 
 RX_SCENARIOS = [
