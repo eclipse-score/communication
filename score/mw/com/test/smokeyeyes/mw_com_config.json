@@ -85,7 +85,7 @@
           "events": [
             {
               "eventName": "small_but_great",
-              "maxSamples": 1667,
+              "numberOfSampleSlots": 1667,
               "maxSubscribers": 160
             }
           ]
