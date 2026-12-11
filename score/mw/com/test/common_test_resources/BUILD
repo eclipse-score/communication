@@ -221,6 +221,7 @@ cc_unit_test(
     ],
     deps = [
         ":shared_memory_object_creator",
+        "@score_baselibs//score/mw/log",
     ],
 )
 
