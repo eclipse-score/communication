@@ -46,6 +46,7 @@ cc_build_error_test(
     name = "arithmetic_utils_addition_build_error_test",
     src = "arithmetic_utils_addition_overflow_build_error_test.cpp",
     compile_stderr = matcher.contains_extended_regex("static assertion failed|static_assert"),
+    use_default_shell_env = True,
     deps = [
         "//score/mw/com/impl/util:arithmetic_utils",
     ],
@@ -55,6 +56,7 @@ cc_build_error_test(
     name = "arithmetic_utils_multiplication_build_error_test",
     src = "arithmetic_utils_multiplication_overflow_build_error_test.cpp",
     compile_stderr = matcher.contains_extended_regex("static assertion failed|static_assert"),
+    use_default_shell_env = True,
     deps = [
         "//score/mw/com/impl/util:arithmetic_utils",
     ],
