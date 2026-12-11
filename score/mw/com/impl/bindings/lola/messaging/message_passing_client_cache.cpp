@@ -79,18 +79,24 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
 std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientCache::GetMessagePassingClient(
     const pid_t target_node_id) noexcept
 {
+    // Declared before the lock, so that an evicted client is destroyed after mutex_ is released: its destructor waits
+    // for the message passing callback thread, which may be waiting for mutex_.
+    std::shared_ptr<score::message_passing::IClientConnection> cached_client{};
     std::lock_guard<std::mutex> lck(mutex_);
 
-    const auto cached_client = UnlockedGetCachedMessagePassingClient(target_node_id);
+    cached_client = UnlockedGetCachedMessagePassingClient(target_node_id);
     if (cached_client != nullptr)
     {
         const auto state = cached_client->GetState();
-        if (state == score::message_passing::IClientConnection::State::kReady)
+        // A kStopping client stays in the map until it has stopped, as in RemoveMessagePassingClient(): destroying it
+        // waits for kStopped, which the message passing callback thread completes, and that may be this thread.
+        if ((state == score::message_passing::IClientConnection::State::kReady) ||
+            (state == score::message_passing::IClientConnection::State::kStopping))
         {
             return cached_client;
         }
-        // Evict a cached client that is not in kReady state. This covers:
-        // - kStopped/kStopping: connection was lost (e.g. peer was SIGKILL'd)
+        // Evict a cached client that is not in kReady or kStopping state. This covers:
+        // - kStopped: connection was lost (e.g. peer was SIGKILL'd)
         // - kStarting: connection was cached after CreateNewClient's 500ms timeout but never became ready
         // Note: We are not trying to Reconnect() a ClientConnection, which is in kStopped as the target_node_id is
         // ethereal. I.e. it might be re-used by a different client, so this is actually not the same connection
@@ -125,7 +131,9 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
     const bool fully_async = asil_level_ == ClientQualityType::kASIL_QMfromB;
     const score::message_passing::ServiceProtocolConfig protocol_config{
         service_identifier, kMaxSendSize, kMaxReplySize, 0U};
-    const score::message_passing::IClientFactory::ClientConfig client_config{0U, 20U, false, fully_async, false};
+    // If possible, connect on this thread: the callback thread may be this thread, or it may be waiting for mutex_.
+    const bool sync_connect = client_factory_.SupportsSyncConnectInCallback();
+    const score::message_passing::IClientFactory::ClientConfig client_config{0U, 20U, false, fully_async, sync_connect};
 
     auto new_sender_unique_p = client_factory_.Create(protocol_config, client_config);
 
@@ -140,7 +148,10 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
     new_sender->Start(score::message_passing::IClientConnection::StateCallback{},
                       score::message_passing::IClientConnection::NotifyCallback{});
     auto retry_delay = kConnectRetryDelayMin;
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
+    // After a connect on this thread there is nothing to wait for: it has either succeeded, or it is tried again later
+    // on the callback thread. So this thread never waits for both the connect and kConnectTimeout.
+    const auto deadline =
+        std::chrono::steady_clock::now() + (sync_connect ? std::chrono::milliseconds{0} : kConnectTimeout);
     for (;;)
     {
         const auto state = new_sender->GetState();
@@ -183,7 +194,7 @@ void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_no
     {
         search->second->Stop();
         // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map. The
-        // next GetMessagePassingClient() call for this node id evicts it.
+        // next GetMessagePassingClient() call for this node id evicts it once it has stopped.
         if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
         {
             return;

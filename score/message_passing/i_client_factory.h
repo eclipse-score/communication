@@ -74,6 +74,14 @@ class IClientFactory
     virtual score::cpp::pmr::unique_ptr<IClientConnection> Create(const ServiceProtocolConfig& protocol_config,
                                                                   const ClientConfig& client_config) noexcept = 0;
 
+    /// \brief Tells if ClientConfig::sync_first_connect can be used on any thread, also from within a callback.
+    /// \return true if a connection attempt needs neither the callback thread of this process nor a thread of the
+    ///         server to complete, and the time it can wait is limited.
+    virtual bool SupportsSyncConnectInCallback() const noexcept
+    {
+        return false;
+    }
+
   protected:
     ~IClientFactory() = default;
 
