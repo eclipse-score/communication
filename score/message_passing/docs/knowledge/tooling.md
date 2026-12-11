@@ -15,11 +15,13 @@
 
 Read when a schema, parser, generated report, or platform-analysis check fails.
 Scope: the repository's pinned `@score_tooling`; recheck on version updates.
-Evidence: source inspection on 2026-11-04, with older observations labeled below.
+Evidence: public API and sequence checks rerun on 2026-11-30 with tooling 3.1.0.
+Unit-analysis and pointer-qualifier checks rerun on 2026-12-01 with 3.1.0.
+Other schema and activity observations retain their dated scope.
 
 ## Resolve the Actual Dependency
 
-[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.0.2.
+[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.1.0.
 Its schema source is
 `bazel/rules/rules_score/trlc/config/score_requirements_model.rsl` inside the
 resolved `@score_tooling` repository. The rule implementations and validator
@@ -72,20 +74,29 @@ cache paths or commit generated rendering output.
 
 Preserve implementation constness rather than changing declarations to satisfy
 a checker. [The unit-design type record](issues/tooling-client-connection-unit-design-types.md#parameter-constness-and-pointer-qualifiers)
-explains lint-required parameter constness, known pointer-qualifier limitations,
-and pending upstream fixes. Keep these tooling explanations in developer
-knowledge rather than the published design artifacts.
+records lint-required parameter constness and the verified 3.1.0 qualifier
+behavior: pointer-const declarations parse, top-level parameter const is ignored,
+and meaningful pointee/member const is preserved. Qualified-name and alias
+representation findings remain separate. Keep these tooling explanations in
+developer knowledge rather than the published design artifacts.
 
 ## Sequence-Validation Boundary
 
 [The integration-validation research](integration-sequence-validation-research.md)
-record the pilot, reproducer, known gaps, and proposed upstream capabilities.
-They distinguish API-object lifelines, external actors, callable bindings,
-returns, and IPC messages from internal-unit calls.
+records the 3.1.0 baseline, UML migration, strict checks and upstream gaps.
+The full target has seven findings, all for the integration pilot's API-object
+lifelines and IPC calls. The five implementation sequences validate cleanly
+in strict mode after removing the outer-parenthesis bypasses.
 
-Its 9/37-finding observations are dated historical evidence, not an invariant
-baseline or a newly reproduced result. Rebuild and compare the findings before
-claiming a regression or improvement after a tooling/diagram change.
+UML `in`/`inout`, abstract value/result types and callback `Invoke` operations
+parse, render and generate public API records. Invalid operation names,
+interface ownership and callback direction are rejected. Argument types and
+callable registration bindings are not checked; a deliberately invalid argument
+probe is still accepted by name. API record display signatures retain the
+generator's return-type-first formatting.
+
+The older 9/37-finding observations remain historical evidence. Rebuild and
+compare findings before claiming further improvements or regressions.
 
 Do not add external applications to the certified unit tree, copy public calls
 into private interfaces, or parenthesize calls merely to suppress method

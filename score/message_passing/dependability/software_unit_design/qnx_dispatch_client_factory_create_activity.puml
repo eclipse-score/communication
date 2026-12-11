@@ -1,0 +1,30 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml qnx_dispatch_client_factory_create_activity
+title QnxDispatchClientFactory - client creation
+
+start
+:Read the memory resource from engine_->GetMemoryResource();
+:score::cpp::pmr::make_unique<detail::ClientConnection>\n(resource, engine_, protocol_config, client_config);
+:Return as PMR unique_ptr<IClientConnection>\nTransfer exclusive object ownership to the caller;
+stop
+
+legend
+    Create executes in its caller and does not call Start.
+    The connection retains shared engine ownership and begins in kStopped with kInit reason.
+    Both configuration objects are forwarded unchanged; their storage is not retained by the factory.
+    There is no factory-level null-engine check, configuration validation or error-result conversion.
+endlegend
+
+@enduml

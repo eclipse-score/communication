@@ -48,15 +48,15 @@ actor ExternalServer
 == Setup ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> qnx_dispatch_server_factory : (Create(protocol_config, server_config))
+ExternalServer -> qnx_dispatch_server_factory : Create(protocol_config, server_config)
 note over qnx_dispatch_server_factory : Creates a QnxDispatchServer sharing\nthe factory's QnxDispatchEngine
-ExternalServer -> qnx_dispatch_server : (StartListening(\n  connect_callback,\n  disconnect_callback,\n  message_callback,\n  reply_callback\n))
+ExternalServer -> qnx_dispatch_server : StartListening(\n  connect_callback,\n  disconnect_callback,\n  message_callback,\n  reply_callback\n)
 qnx_dispatch_server -> qnx_dispatch_engine : StartResourceManager(path)
 note over qnx_dispatch_server : Server now accepts\nincoming connections
 
-ExternalClient -> qnx_dispatch_client_factory : (Create(protocol_config, client_config))
+ExternalClient -> qnx_dispatch_client_factory : Create(protocol_config, client_config)
 note over client_connection : Created by the factory, sharing\nthe factory's engine
-ExternalClient -> client_connection : (Start(state_callback, notify_callback))
+ExternalClient -> client_connection : Start(state_callback, notify_callback)
 note over client_connection : Invokes state_callback(kStarting)
 note left of client_connection : State: **kStarting**
 
@@ -80,7 +80,7 @@ note left of client_connection : State: **kReady**
 == Fire-and-Forget: IClientConnection::Send() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Send(message))
+ExternalClient -> client_connection : Send(message)
 note left : Non-blocking;\nreturns immediately
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_engine : Delivers the message through the resource manager,\nwhich calls into QnxDispatchServer
@@ -90,12 +90,12 @@ note over qnx_dispatch_server : Invokes MessageCallback(connection, message)\nor
 == Synchronous Request/Reply: IClientConnection::SendWaitReply() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (SendWaitReply(message, reply_buffer))
+ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
 note left : **Blocking** — caller\nwaits until reply arrives
 activate client_connection
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
-ExternalServer -> qnx_dispatch_server : (Reply(reply))
+ExternalServer -> qnx_dispatch_server : Reply(reply)
 note over ExternalServer : Reply is triggered from\nthe reply_callback
 note over qnx_dispatch_server : Sends the reply through the resource manager
 client_connection --> ExternalClient : (return reply span)
@@ -105,11 +105,11 @@ deactivate client_connection
 == Asynchronous Request/Reply: IClientConnection::SendWithCallback() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (SendWithCallback(message, reply_callback))
+ExternalClient -> client_connection : SendWithCallback(message, reply_callback)
 note left : Non-blocking;\nreturns immediately
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
-ExternalServer -> qnx_dispatch_server : (Reply(reply))
+ExternalServer -> qnx_dispatch_server : Reply(reply)
 note over qnx_dispatch_server : Sends the reply through the resource manager
 note over client_connection : Invokes reply_callback(reply)
 
@@ -117,7 +117,7 @@ note over client_connection : Invokes reply_callback(reply)
 == Server Notification: IServerConnection::Notify() ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> qnx_dispatch_server : (Notify(message))
+ExternalServer -> qnx_dispatch_server : Notify(message)
 note over ExternalServer : Unsolicited push\nfrom server to client
 note over qnx_dispatch_server : Sends the notification through the resource manager
 note over client_connection : Invokes notify_callback(message)
@@ -126,7 +126,7 @@ note over client_connection : Invokes notify_callback(message)
 == Disconnection ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Stop())
+ExternalClient -> client_connection : Stop()
 note left : Also triggered by:\n- IServerConnection::RequestDisconnect()\n- peer disconnect / IO error
 
 note over client_connection : Invokes state_callback(kStopping)
@@ -143,7 +143,7 @@ note left of client_connection : State: **kStopped**\nSafe to destroy or Restart
 == Teardown ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> qnx_dispatch_server : (StopListening())
+ExternalServer -> qnx_dispatch_server : StopListening()
 qnx_dispatch_server -> qnx_dispatch_engine : StopResourceManager()
 note over qnx_dispatch_server : Releases callbacks;\ncloses all remaining\nserver connections
 

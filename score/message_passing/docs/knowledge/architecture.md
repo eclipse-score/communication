@@ -14,7 +14,9 @@
 # Architecture and Diagram Evidence
 
 Read when changing PlantUML, API scope, unit/component boundaries, or wiring.
-Scope: message-passing architectural design; tooling 3.0.2, inspected 2026-11-04.
+Scope: message-passing architectural design.
+Public API and sequence evidence: tooling 3.1.0, rechecked 2026-11-30.
+Other unit-design notes retain their separately dated evidence.
 
 ## Source Map
 
@@ -45,8 +47,11 @@ they do not introduce new C++ interfaces or a common server abstraction. See
 [the functionality map](functionality.md) for the actual source boundaries.
 
 The public view includes user-supplied callbacks as `<<callback>>` interfaces
-with `operator()` signatures. These represent callable type aliases, not new
-virtual classes. `IConnectionHandler` is a separate user-provided interface.
+with UML `Invoke` operations. These abstract the C++ callable type aliases'
+`operator()`, not new virtual classes. Parameters use `in`/`inout`; `Message`
+and `Result<T>` abstract spans and fallible results, with storage and ownership
+in notes. Constructor names are retained; destruction remains lifecycle behavior.
+`IConnectionHandler` is a separate user-provided interface.
 Keep required callback contracts distinct from library-provided operations.
 
 The OS is not currently a public architectural interface. Its build dependency
@@ -156,6 +161,16 @@ The [server behavior guide](qnx-dispatch-server.md) and
 [verification inventory](qnx-dispatch-server-verification.md) keep implementation
 limits, test evidence and the pending QNX comparison outside the design artifacts.
 
+The [QNX client factory](../../dependability/software_unit_design/qnx_dispatch_client_factory.rst)
+and [server factory](../../dependability/software_unit_design/qnx_dispatch_server_factory.rst)
+unit designs each provide ownership, construction/destruction and product-creation
+views, plus an operation/context inventory. They preserve the existing units:
+engine internals and created client/server behavior are referenced, not duplicated.
+Shared engine ownership does not waive the client factory's public obligation to
+outlive active connections. Scoped render targets and manual HTML contracts cover
+three views per factory. Their host wrappers still select no QNX implementation;
+see [QNX analysis readiness](issues/tooling-qnx-unit-analysis.md).
+
 ## Integration Sequences and Limitations
 
 [The asynchronous integration pilot](../../dependability/software_architectural_design/client_server_async_integration.puml)
@@ -164,10 +179,17 @@ rather than replaces, platform implementation sequences. Its `IPC:` messages
 are transport interactions, not invented C++ methods.
 
 [The validation research](integration-sequence-validation-research.md)
-explain unsupported distinctions and reproduction. Do not merge two external
+records the 3.1.0 checks and remaining unsupported distinctions. The five
+implementation sequences now use unwrapped operation labels and separate
+operation alternatives; they pass strict validation without the integration
+pilot. The full target retains seven pilot findings for API-object lifelines
+and IPC calls. Do not merge two external
 actors under a reused alias, add them as implementation units, or bypass method
-checking to make a public interaction look validated. Historical finding counts
-need a new run before being used as a baseline.
+checking to make a public interaction look validated. Method-name validation
+does not check argument types or registration-to-callback bindings.
+The [tooling proposal](issues/tooling-api-object-sequence-validation.md)
+describes the instance/type identity problem, why renaming is insufficient,
+and proposed signal validation without weakening implementation checks.
 
 Sequences help human reasoning but do not prove callback scheduling, lifetime,
 or delivery. Their lifelines do not create a root-cause assessment link; the
@@ -176,12 +198,19 @@ causes, and assessments. See [safety analysis](safety-analysis.md).
 
 ## Verification
 
+Unit render targets use explicit diagram lists in
+[the unit-design BUILD](../../dependability/software_unit_design/BUILD).
+When adding or removing a diagram, update its `unit_design` view and the render
+target's `srcs` together, and align the HTML contract with the published views.
+
 ```sh
 bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design
+bazel build //score/message_passing/dependability/software_architectural_design:message_passing_architectural_design_render
 ```
 
 Run from repository root; read the fresh `validation.log` and distinguish new
 findings from known unsupported capabilities. Development maturity means a
-successful exit is not zero findings. Also render changed diagrams with real
-PlantUML; parser acceptance and renderer acceptance are independent checks.
+successful exit is not zero findings. The separate render target checks the
+public API and all six sequences with real PlantUML; parser acceptance and
+renderer acceptance are independent checks.
 See [tooling](tooling.md) and [build and test](build-and-test.md).

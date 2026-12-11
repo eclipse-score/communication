@@ -48,15 +48,15 @@ actor ExternalServer
 == Setup ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> unix_domain_server_factory : (Create(protocol_config, server_config))
+ExternalServer -> unix_domain_server_factory : Create(protocol_config, server_config)
 note over unix_domain_server_factory : Creates a UnixDomainServer sharing\nthe factory's UnixDomainEngine
-ExternalServer -> unix_domain_server : (StartListening(\n  connect_callback,\n  disconnect_callback,\n  message_callback,\n  reply_callback\n))
+ExternalServer -> unix_domain_server : StartListening(\n  connect_callback,\n  disconnect_callback,\n  message_callback,\n  reply_callback\n)
 unix_domain_server -> unix_domain_engine : RegisterPosixEndpoint(listener_endpoint)
 note over unix_domain_server : Server now accepts\nincoming connections
 
-ExternalClient -> unix_domain_client_factory : (Create(protocol_config, client_config))
+ExternalClient -> unix_domain_client_factory : Create(protocol_config, client_config)
 note over client_connection : Created by the factory, sharing\nthe factory's engine
-ExternalClient -> client_connection : (Start(state_callback, notify_callback))
+ExternalClient -> client_connection : Start(state_callback, notify_callback)
 note over client_connection : Invokes state_callback(kStarting)
 note left of client_connection : State: **kStarting**
 
@@ -80,7 +80,7 @@ note left of client_connection : State: **kReady**
 == Fire-and-Forget: IClientConnection::Send() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Send(message))
+ExternalClient -> client_connection : Send(message)
 note left : Non-blocking;\nreturns immediately
 client_connection -> unix_domain_engine : SendProtocolMessage(fd, code, message)
 note over unix_domain_engine : Delivers the message over the connected socket
@@ -91,12 +91,12 @@ note over unix_domain_server : Invokes MessageCallback(connection, message)\nor 
 == Synchronous Request/Reply: IClientConnection::SendWaitReply() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (SendWaitReply(message, reply_buffer))
+ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
 note left : **Blocking** — caller\nwaits until reply arrives
 activate client_connection
 client_connection -> unix_domain_engine : SendProtocolMessage(fd, code, message)
 note over unix_domain_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
-ExternalServer -> unix_domain_server : (Reply(reply))
+ExternalServer -> unix_domain_server : Reply(reply)
 note over ExternalServer : Reply is triggered from\nthe reply_callback
 unix_domain_server -> unix_domain_engine : SendProtocolMessage(fd, code, reply)
 client_connection --> ExternalClient : (return reply span)
@@ -106,11 +106,11 @@ deactivate client_connection
 == Asynchronous Request/Reply: IClientConnection::SendWithCallback() ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (SendWithCallback(message, reply_callback))
+ExternalClient -> client_connection : SendWithCallback(message, reply_callback)
 note left : Non-blocking;\nreturns immediately
 client_connection -> unix_domain_engine : SendProtocolMessage(fd, code, message)
 note over unix_domain_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
-ExternalServer -> unix_domain_server : (Reply(reply))
+ExternalServer -> unix_domain_server : Reply(reply)
 unix_domain_server -> unix_domain_engine : SendProtocolMessage(fd, code, reply)
 note over client_connection : Invokes reply_callback(reply)
 
@@ -118,7 +118,7 @@ note over client_connection : Invokes reply_callback(reply)
 == Server Notification: IServerConnection::Notify() ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> unix_domain_server : (Notify(message))
+ExternalServer -> unix_domain_server : Notify(message)
 note over ExternalServer : Unsolicited push\nfrom server to client
 unix_domain_server -> unix_domain_engine : SendProtocolMessage(fd, code, notification)
 note over client_connection : Invokes notify_callback(message)
@@ -127,7 +127,7 @@ note over client_connection : Invokes notify_callback(message)
 == Disconnection ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Stop())
+ExternalClient -> client_connection : Stop()
 note left : Also triggered by:\n- IServerConnection::RequestDisconnect()\n- peer disconnect / IO error
 
 note over client_connection : Invokes state_callback(kStopping)
@@ -145,7 +145,7 @@ note left of client_connection : State: **kStopped**\nSafe to destroy or Restart
 == Teardown ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> unix_domain_server : (StopListening())
+ExternalServer -> unix_domain_server : StopListening()
 unix_domain_server -> unix_domain_engine : CleanUpOwner(owner)
 note over unix_domain_server : Releases callbacks;\ncloses all remaining\nserver connections
 
