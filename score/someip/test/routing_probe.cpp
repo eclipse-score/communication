@@ -23,6 +23,9 @@
 #include <score/bit.hpp>
 
 #include <arpa/inet.h>
+#if defined(__QNXNTO__)
+#include <dlfcn.h>
+#endif
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -53,6 +56,24 @@ constexpr std::uint16_t kEvent{0x8001U};
 constexpr std::uint16_t kLocalPort{32000U};
 constexpr std::uint16_t kSenderPort{32001U};
 constexpr std::uint16_t kOtherPort{32002U};
+int kProbePathAnchor{0};
+
+std::string RuntimeConfigurationPath()
+{
+#if defined(__QNXNTO__)
+    Dl_info executable_info{};
+    if ((::dladdr(&kProbePathAnchor, &executable_info) != 0) && (executable_info.dli_fname != nullptr))
+    {
+        const std::string_view executable_path{executable_info.dli_fname};
+        const auto bin_directory = executable_path.rfind("/bin/");
+        if (bin_directory != std::string_view::npos)
+        {
+            return std::string{executable_path.substr(0U, bin_directory)} + "/etc/mw_com_config.json";
+        }
+    }
+#endif
+    return "/opt/someip_routing/etc/mw_com_config.json";
+}
 
 void Require(const bool condition, const char* const message)
 {
@@ -537,8 +558,9 @@ void RunTransmit(score::message_passing::IClientConnection& connection, const st
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): Keep each CLI scenario's flow visible in this test probe.
 void Run(const std::string_view scenario)
 {
+    const std::string configuration_path{RuntimeConfigurationPath()};
     com::runtime::InitializeRuntime(
-        com::runtime::RuntimeConfiguration{score::filesystem::Path{"/opt/someip_routing/etc/mw_com_config.json"}});
+        com::runtime::RuntimeConfiguration{score::filesystem::Path{configuration_path}});
     score::message_passing::ClientFactory factory{};
     const score::message_passing::ServiceProtocolConfig config{
         protocol::kServiceIdentifier, protocol::kMaxMessageSize, 0U, 0U};

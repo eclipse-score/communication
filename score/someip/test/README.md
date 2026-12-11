@@ -1,0 +1,44 @@
+# SOME/IP Routing Module Integration
+
+This package builds the QNX routing module, a routing probe, and their runtime configuration as `routing_test_archive`.
+
+## Build
+
+Build the ARM64 QNX archive with:
+
+```sh
+bazel build --config=qnx_arm64 \
+  --//score/someip/flags:experimental_enable_someip_daemon \
+  //score/someip/test:routing_test_archive
+```
+
+The archive is written to `bazel-bin/score/someip/test/routing_test_archive.tar`.
+Use `--strip=never --copt=-g` when building an archive for core-dump analysis.
+
+## Target Requirements
+
+The target must provide a QNX version and architecture compatible with the module build, and an `io-sock` module loader that supports the module ABI.
+The module package includes `mw_com_config.json` entries for the services and events used by the probe, plus the logging configuration.
+The target must provide the configured `mw::com` binding, LoLa service resources, and UDP networking.
+The security policy must allow the `io-sock` process to attach the routing control endpoint and dynamically named LoLa service endpoints.
+Keep the package layout as `<install-root>/bin/` and sibling `<install-root>/etc/` directories.
+On QNX, the module and probe discover their loaded paths and locate the configuration files relative to `bin/`, so the install root can vary without source changes.
+`/opt/someip_routing` is the fallback used when loaded-path discovery is unavailable.
+
+## Run
+
+The QNX QEMU startup test mounts the module and runs the probe:
+
+```sh
+bazel test --config=qnx_x86_64 \
+  --//score/someip/flags:experimental_enable_someip_daemon \
+  //score/someip/test:qnx_startup_test
+```
+
+On a target, set the install root to the package location, then load the module and run the probe once:
+
+```sh
+ROUTING_INSTALL_ROOT=/opt/someip_routing
+mount -T io-sock "$ROUTING_INSTALL_ROOT/bin/mods-someip-routing.so"
+"$ROUTING_INSTALL_ROOT/bin/routing_probe"
+```
