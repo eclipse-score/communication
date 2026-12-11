@@ -1258,6 +1258,12 @@
       "signature": "GetEvents : EventMapView () const noexcept [[nodiscard]]"
     },
     {
+      "name": "GetFields",
+      "qualified_name": "score::mw::com::GenericSkeleton::GetFields",
+      "kind": "method",
+      "signature": "GetFields : FieldMapView () const noexcept [[nodiscard]]"
+    },
+    {
       "name": "InjectMock",
       "qualified_name": "score::mw::com::GenericSkeleton::InjectMock",
       "kind": "method",
@@ -1306,6 +1312,12 @@
       "signature": "events : score::cpp::span<const EventInfo>"
     },
     {
+      "name": "fields",
+      "qualified_name": "score::mw::com::GenericSkeletonServiceElementInfo::fields",
+      "kind": "field",
+      "signature": "fields : score::cpp::span<const FieldInfo>"
+    },
+    {
       "name": "Allocate",
       "qualified_name": "score::mw::com::GenericSkeletonEvent::Allocate",
       "kind": "method",
@@ -1328,6 +1340,12 @@
       "qualified_name": "score::mw::com::GenericSkeletonEvent::GenericSkeletonEvent",
       "kind": "constructor",
       "signature": "GenericSkeletonEvent : void (SkeletonBase &, const std::string_view, std::unique_ptr<SkeletonEventBinding>)"
+    },
+    {
+      "name": "GenericSkeletonEvent",
+      "qualified_name": "score::mw::com::GenericSkeletonEvent::GenericSkeletonEvent",
+      "kind": "constructor",
+      "signature": "GenericSkeletonEvent : void (SkeletonBase &, const std::string_view, std::unique_ptr<SkeletonEventBinding>, FieldOnlyConstructorEnabler)"
     },
     {
       "name": "GetReferenceToMoveable",
@@ -1364,6 +1382,12 @@
       "qualified_name": "score::mw::com::GenericSkeletonEvent::Send",
       "kind": "method",
       "signature": "Send : Result<void> (SampleAllocateePtr<void>)"
+    },
+    {
+      "name": "Send",
+      "qualified_name": "score::mw::com::GenericSkeletonEvent::Send",
+      "kind": "method",
+      "signature": "Send : Result<void> (const void *) [[nodiscard]]"
     },
     {
       "name": "SetReceiveHandlerRegistrationChangedHandler",
