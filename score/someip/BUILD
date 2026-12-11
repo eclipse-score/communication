@@ -34,3 +34,12 @@ unit(
     visibility = ["//score/someip/dependability:__subpackages__"],
     implementation = [],
 )
+
+cc_library(
+    name = "someip",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//score/someip/routing_control_protocol",
+        "//score/someip/routing_module:platform_routing_module",
+    ],
+)
