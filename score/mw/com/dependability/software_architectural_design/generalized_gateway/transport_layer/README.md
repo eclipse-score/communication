@@ -59,6 +59,13 @@ following capability check API shall be provided by every transport layer implem
 bool TransportLayer::IsMemorySharingSupported()
 ```
 
+> **Note:** The current gateway implementation doesn't evaluate `IsMemorySharingSupported()`. Memory sharing is
+> implemented via an inter-VM shared memory region, which `LoLa` uses directly, without the transport layer (see
+> [Memory sharing via an inter-VM shared memory region](../README.md#memory-sharing-via-an-inter-vm-shared-memory-region)).
+> So whether the shm-objects of a service instance are shared between both domains or its data is copied, is decided
+> per service instance by its deployment in the `mw_com_config.json` (`interVmSupport`, `interVmForwarded`), and both
+> can be used side by side with the same transport layer.
+
 ## API (service forwarding)
 
 These are the APIs required from the transport layer by the generalized gateway core, when forwarding a local service
@@ -86,42 +93,27 @@ The APIs provided by the `generic gateway core` to the transport layer in this c
 
 #### ProvideService related Signatures
 
-In case of memory sharing being supported (see [above](#capability-checks)), the transport layer is required to provide
-this API:
+In case of memory sharing, the transport layer provides the same `ProvideService` API as in the case of no memory
+sharing (see [below](#service-creation-in-case-of-no-memory-sharing)). Implemented in
+[transport.h](../../../../gateway/transport_layer/transport.h), it is:
 
 ```cpp
-enum class AccessRights
-{
-    ReadOnly,
-    ReadWrite
-}
-
-using Permissions = std::map<uid_t, AccessRights>;
-
-/// \brief Type representing the identifier of a shared-memory object meaningful in both domains.
-/// \details While the LoLa layer will always use a name/path representation within its domain, when creating or
-///          opening a shared memory object, which is expected to reside in the filesystem (e.g. /dev/shmem/ on QNX).
-///          This name/path representation might not be usable in the other domain, so the ShmObjectIdentifier shall
-///          contain all needed additional information to identify the shared memory object in the other domain.
-using ShmObjectIdentifier = // ToBeDefined.
-
-/// \brief API provided by the TransportLayer, to provide a service instance at the other domain in case of memory
-///        sharing being possible.
-/// \param service_instance_identifier Identifier of the service instance being provided
-/// \param data_shm_object identifier of the shared memory object for DATA
-/// \param ctrl_shm_object_qm identifier of the shared memory object for CTRL QM
-/// \param ctrl_shm_object_asil_b optional identifier of the shared memory object for CTRL ASIL-B
-/// \param consumer_permissions map of allowed consumer uids and their access rights (read-only or read-write)
-///        Note, that uids used here are already uids, which are meaningful in the other domain! I.e. we expect, that
-///        the gateway instance on the provider side has already been configured with access rights for uids in the
-///        other domain, to which the service instance is forwarded. Thus, the gateway instance on the provider side
-///        will call this API with uids meaningful in the other domain.
-/// \return Result<void> indicating success or failure of the operation
-score::Result<void> TransportLayer::ProvideService(InstanceIdentifier service_instance_identifier, ShmObjectIdentifier data_shm_object,
-                                  ShmObjectIdentifier ctrl_shm_object_qm, std::optional<ShmObjectIdentifier> ctrl_shm_object_asil_b,
-                                  Permissions consumer_permissions);
-
+/// \param service_instance_specifier instance specifier of the service to provide. It is expected, that this
+/// specifier is configured/existent in the mw_com_config.json at the destination gateway side.
+/// \param service_elements configuration of the service elements (events, fields, methods) of the service to
+/// provide. This information is needed to create the (generic) skeleton on the destination gateway side.
+/// \return result indicating success or failure.
+score::Result<void> Transport::ProvideService(score::mw::com::InstanceSpecifier service_instance_specifier,
+                                              std::vector<score::mw::com::EventInfo> service_elements);
 ```
+
+No identifiers of the shared-memory objects for `DATA` and `CTRL` are handed over: The shared-memory objects are placed
+into an inter-VM shared memory region, which both domains share (see
+[Memory sharing via an inter-VM shared memory region](../README.md#memory-sharing-via-an-inter-vm-shared-memory-region)).
+Their names are derived from the service ID and instance ID of the deployment, so they are identical in both domains, and
+every process finds them by name in the directory at the start of the region. No consumer permissions are handed over
+either, since access to the region can't be restricted per shared-memory object: Every process, which has access to the
+file of the region, can access all shared-memory objects within it.
 
 #### Expected behavior
 
@@ -133,43 +125,21 @@ gateway instance on the provider side, when the local service instance offering 
 The `ProvideService` API implementation of the transport layer within the calling provider side gateway instance
 (`Domain A` in the sequence) is expected to forward/dispatch the request to the transport layer instance on the consumer
 side (`Domain B` in the sequence). **How this gets achieved is up to the transport layer implementation.**
-Depending on the concrete design/implementation of the `ShmObjectIdentifier` type being used in the API to identify the
-shared-memory objects, the transport layer implementation on the provider side might need to do some transformations or
-extensions on the `ShmObjectIdentifier`s before forwarding. We see two potential solutions here:
 
-1. The `ShmObjectIdentifier` type is designed in a way, that it already contains all necessary information to
-   identify/open the shared memory object mapped to exactly the same physical memory in both domains. In this case, the
-   transport layer implementation on the provider side can directly forward the `ShmObjectIdentifier`s as received in
-   the API call to the transport layer instance on the consumer side.
-2. The `ShmObjectIdentifier` type is designed in a way, that it only contains information to uniquely identify a
-   shared-memory object within the domain, where an instance of it has been created. In this case, the transport layer
-   implementation on the provider side needs to extend/transform the `ShmObjectIdentifier`s before forwarding them to
-   the transport layer instance on the consumer side. The extension/transformation needs to add all necessary
-   information to identify/open the shared-memory object mapped to exactly the same physical memory segment in both
-   domains.
+The transport layer instance on the consumer side doesn't need to set up any shared memory. It calls `ProvideService` on
+the transport layer **independent** part of the gateway, which will create the local representation of the remote
+service instance in the form of a `GenericSkeleton`. This skeleton is special in a way, that it doesn't create its own
+shared-memory objects for `DATA` and `CTRL`: Its deployment in the `mw_com_config.json` of domain B has `interVmSupport`
+and `interVmForwarded`, so it opens the shared-memory objects, which the provider in domain A created within the region.
 
-Regardless of the solution chosen, it is likely, that `LoLa`s approach to shared-memory object allocation needs to be
-adapted: Currently there is some flexibility in the library (`lib/memory/shared`) abstracting shared-memory access,
-being used by `LoLa`. The API for shared-memory object creation (`SharedMemoryFactory::Create()`) allows to dispatch the
-creation request to a configurable `TypedMemoryProvider`. However, there is only one globally injected
-`TypedMemoryProvider` instance at a time. So either `LoLa` injects the needed provider during runtime before calling
-`SharedMemoryFactory::Create()` (which is error-prone with different parallel users of `SharedMemoryFactory` in the
-same process) or the API of `TypedMemoryProvider` gets extended to support handing over a list of properties, which
-the shared-memory object to be created needs to fulfill. Then we need a single `TypedMemoryProvider` implementation,
-which is able to create shared-memory objects fulfilling different property sets (e.g. being usable in different
-domains).
-
-When the `ProvideService` API call is received by the transport layer instance on the consumer side, it is expected to
-make the shared-memory objects identified by the received `ShmObjectIdentifier`s for `DATA` and `CTRL` available in its
-consumer side domain with the correct permissions/access rights. I.e. an application running in the consumer side domain
-will see the shared-memory objects under the same name/path as in the provider side domain and will be able to open
-them with the access rights as configured in the `consumer_permissions` argument of the API call.
-
-Then the transport layer instance on the consumer side calls `ProvideService` on the transport layer **independent**
-part of the gateway, which will create the local representation of the remote service instance in the form of a
-`GenericSkeleton`. This skeleton is special in a way, that it doesn't create its own shared-memory objects for `DATA`
-and `CTRL`, but uses the shared-memory objects **already made available** by the transport layer implementation in its
-domain B.
+`LoLa` accesses the region via the library abstracting shared-memory access (`score/memory/shared`). Its API for
+shared-memory object creation (`SharedMemoryFactory::Create()`) dispatches the creation request to a single, globally
+injected `TypedMemoryProvider`. So instead of injecting different providers during runtime, the region is handled by a
+separate inter-VM memory provider (`SharedMemoryFactory::SetInterVMMemoryProvider()`): The factory hands all
+shared-memory objects with the inter-VM path prefix (`/intervm-shared-shmem/`) to it, which `LoLa` uses for the
+shared-memory objects of service instances with `interVmSupport`. So shared-memory objects within the region and other
+ones are used side by side in the same process. Details are described in
+[score/memory/shared/intervm](../../../../../../memory/shared/intervm/README.md).
 
 ### Service creation in case of no memory sharing
 
@@ -488,17 +458,11 @@ score::Result<void> GatewayCore::ProvideService(InstanceIdentifier service_insta
 
 /// \brief API provided by the GatewayCore, to provide a "deputy" service instance in the local domain in case of memory
 ///        sharing being possible.
-/// \details In this case the GatewayCore creates a "special" GenericSkeleton, which opens existing shm-objects for DATA
-///          and CTRL, which have been "prepared" by the transport layer implementation.
-/// \param service_instance_identifier Identifier of the service instance being provided
-/// \param data_shm_object path of the DATA shm-object to be used.
-/// \param ctrl_shm_object_qm path of the QM CTRL shm-object to be used.
-/// \param ctrl_shm_object_asil_b optional path of the ASIL-B CTRL shm-object to be used.
-/// \param consumer_permissions map of allowed consumer uids and their access rights (read-only or read-write)
-/// \return Result<void> indicating success or failure of the operation
-score::Result<void> GatewayCore::ProvideService(InstanceIdentifier service_instance_identifier, std::string_view data_shm_object,
-                                  std::string_view ctrl_shm_object_qm, std::optional<std::string_view> ctrl_shm_object_asil_b,
-                                  Permissions consumer_permissions);
+/// \details In this case the GatewayCore creates a "special" GenericSkeleton, which opens the existing shm-objects for
+///          DATA and CTRL of the provider in the inter-VM shared memory region instead of creating them. This is
+///          selected by the deployment of the service instance in the local mw_com_config.json (interVmSupport and
+///          interVmForwarded), so no shm-object paths are needed: The implemented GatewayCore has a single
+///          ProvideService(InstanceSpecifier, std::vector<EventInfo>) for both cases.
 
 /// \brief API provided by the generalized gateway core, to offer its "deputy" service instance locally. Call originates
 ///        from the service providing domain, when OfferService happens there.

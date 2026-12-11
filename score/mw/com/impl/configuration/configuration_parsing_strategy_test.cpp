@@ -1124,6 +1124,82 @@ INSTANTIATE_TEST_SUITE_P(InvalidApplicationIdJsonOnlyTests,
                                             ::testing::Values(std::string{"application_id_too_large"},
                                                               std::string{"application_id_negative"})));
 
+TEST_P(ConfigurationParsingStrategyTest, NoInterVmSharedMemoryIsConfiguredByDefault)
+{
+    // Given a configuration without inter-VM shared memory region
+
+    // When parsing the configuration
+    const auto config = Parse(GetParam(), "process_asil_b");
+
+    // Then no inter-VM shared memory region is configured
+    EXPECT_FALSE(config.GetGlobalConfiguration().GetInterVmSharedMemory().has_value());
+}
+
+TEST_P(ConfigurationParsingStrategyTest, ParsesInterVmSharedMemory)
+{
+    // Given a configuration with an inter-VM shared memory region
+
+    // When parsing the configuration
+    const auto config = Parse(GetParam(), "inter_vm_shared_memory");
+
+    // Then the region is configured
+    const auto& inter_vm_shared_memory = config.GetGlobalConfiguration().GetInterVmSharedMemory();
+    ASSERT_TRUE(inter_vm_shared_memory.has_value());
+    EXPECT_EQ(inter_vm_shared_memory.value().region_path, "/dev/shmem/QVMSHM-lola-intervm");
+    EXPECT_EQ(inter_vm_shared_memory.value().region_offset, 4096U);
+    EXPECT_EQ(inter_vm_shared_memory.value().region_size, 134217728U);
+    EXPECT_EQ(inter_vm_shared_memory.value().vm_index, 1U);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, InterVmSharedMemoryOffsetAndVmIndexDefaultToZero)
+{
+    // Given a configuration with an inter-VM shared memory region without offset and VM index
+
+    // When parsing the configuration
+    const auto config = Parse(GetParam(), "inter_vm_shared_memory_defaults");
+
+    // Then the offset and the VM index are 0
+    const auto& inter_vm_shared_memory = config.GetGlobalConfiguration().GetInterVmSharedMemory();
+    ASSERT_TRUE(inter_vm_shared_memory.has_value());
+    EXPECT_EQ(inter_vm_shared_memory.value().region_offset, 0U);
+    EXPECT_EQ(inter_vm_shared_memory.value().vm_index, 0U);
+}
+
+class InvalidInterVmSharedMemoryFixture : public ::testing::TestWithParam<std::tuple<Strategy, std::string>>
+{
+};
+
+TEST_P(InvalidInterVmSharedMemoryFixture, DieOnInvalidInterVmSharedMemory)
+{
+    const auto& [strategy, config_name] = GetParam();
+    // Given a configuration with an invalid inter-VM shared memory region
+
+    // When parsing the configuration then it will fail with a precondition violation
+    SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(score::cpp::ignore = Configuration{Parse(strategy, config_name)});
+}
+
+INSTANTIATE_TEST_SUITE_P(InvalidInterVmSharedMemoryTests,
+                         InvalidInterVmSharedMemoryFixture,
+                         ::testing::Combine(::testing::ValuesIn(kStrategies),
+                                            ::testing::Values(std::string{"inter_vm_shared_memory_no_region_path"},
+                                                              std::string{"inter_vm_shared_memory_empty_region_path"},
+                                                              std::string{"inter_vm_shared_memory_no_region_size"},
+                                                              std::string{"inter_vm_shared_memory_region_size_zero"},
+                                                              std::string{
+                                                                  "inter_vm_shared_memory_vm_index_too_large"})));
+
+// JSON only: flatc rejects values of the wrong JSON type and negative values for unsigned types.
+INSTANTIATE_TEST_SUITE_P(
+    InvalidInterVmSharedMemoryJsonOnlyTests,
+    InvalidInterVmSharedMemoryFixture,
+    ::testing::Combine(::testing::Values(Strategy::kJson),
+                       ::testing::Values(std::string{"inter_vm_shared_memory_not_an_object"},
+                                         std::string{"inter_vm_shared_memory_region_path_not_a_string"},
+                                         std::string{"inter_vm_shared_memory_region_size_negative"},
+                                         std::string{"inter_vm_shared_memory_vm_index_negative"},
+                                         std::string{"inter_vm_shared_memory_region_offset_negative"},
+                                         std::string{"inter_vm_shared_memory_region_offset_not_a_number"})));
+
 TEST_P(ConfigurationParsingStrategyTest, OnlyQmReceiverQueueSizes)
 {
     // Given a JSON with only QM-receiver queue size being explicitly configured

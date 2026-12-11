@@ -129,6 +129,33 @@ E.g. an implementations for:
 - LoLa domains residing on different SoCs interconnected via PCIe/USB4
 - LoLa domains residing on different VMs on a hypervisor
 
+### Memory sharing via an inter-VM shared memory region
+
+In hypervisor setups, the VMs can share a shared memory region, which the hypervisor provides (e.g. a region of the QNX
+hypervisor's `vdev shmem`). Instead of having the `Transport Layer` make the shm-objects of one domain accessible in the
+other domain, `LoLa` places the shm-objects (DATA and CONTROL) of service instances configured with `interVmSupport`
+directly into this region. Every process of both domains, which is configured with `global/interVmSharedMemory`, finds
+them there by their names. So providers, consumers and gateways of both domains use the very same shm-objects:
+
+- The region starts with a directory, which maps the names of the shm-objects to their locations within the region. It
+  is managed by an inter-VM memory provider, see [score/memory/shared/intervm](../../../../../memory/shared/intervm/README.md).
+- The names of the shm-objects are derived from service ID and instance ID, so they are identical in both domains. Thus,
+  the `Source Gateway` doesn't need to hand over shm-object identifiers or permissions to the `Destination Gateway`, and
+  the `Transport Layer` doesn't need to set up any shared memory: It only transports the messages between the gateways.
+- In the destination domain, the service instance is configured with `interVmSupport` and `interVmForwarded`: The
+  `Forwarding Skeleton` opens the shm-objects of the provider instead of creating them, and never removes them.
+- Each domain keeps its own message passing and service discovery. Since PIDs and UIDs are only meaningful within one
+  VM, the shm-objects store the PID and UID of the providing skeleton per VM (`vmIndex`): Consumers in the source domain
+  address the actual provider, consumers in the destination domain the `Forwarding Skeleton`. Offers, registrations of
+  event receive handlers and update notifications are therefore still forwarded by the gateways.
+- Whether a service instance is copied or shared, is decided per service instance by its deployment in the
+  `mw_com_config.json` of both domains, not by the capabilities of the `Transport Layer`. So a gateway can copy some
+  service instances and share others.
+
+The configuration is described in the [mw::com configuration](../../../impl/configuration/README.md#intervmsharedmemory)
+and the implementation in the gateway in the
+[gateway README](../../../gateway/README.md#memory-sharing-via-an-inter-vm-shared-memory-region).
+
 ### Glossary
 
 | Term                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -137,8 +164,8 @@ E.g. an implementations for:
 | `Source Gateway`         | The gateway process instance in the LoLa domain, where a service instance is originally provided and which "forwards" this service instance to the other domain. Since a gateway process instance is typically part of bidirectional communication between two LoLa domains, it can also take over the role of a Destination Gateway for service instances, which are originally provided on the other domain. Thus, Source Gateway is rather a role than a fixed entity. |
 | `Destination Gateway`    | The gateway process instance in the LoLa domain, to which the Source Gateway "forwards" the service instance. Since a gateway process instance is typically part of bidirectional communication between two LoLa domains, it can also take over the role of a Source Gateway for service instances, which are provided in its own domain. Thus, Destination Gateway is rather a role than a fixed entity.                                                                 |
 | `Forwarding Skeleton`    | The skeleton instance created by the Destination Gateway, which acts as a substitute for the original skeleton in the source domain.                                                                                                                                                                                                                                                                                                                                      |
-| `Copying Gateway`        | A gateway implementation, which copies data between both `LoLa domains`, since the `Transport Layer` capabilities don't allow shared-memory between domains.                                                                                                                                                                                                                                                                                                              |
-| `MemorySharing Gateway`  | A gateway implementation, which relies on memory-sharing between both `LoLa domains`, since the `Transport Layer` capabilities allow shared-memory between domains.                                                                                                                                                                                                                                                                                                       |
+| `Copying Gateway`        | Forwarding of a service instance, whose shm-objects are **not** shared between both `LoLa domains`: the gateway copies its data between both domains via the `Transport Layer`. Configured per service instance (no `interVmSupport` in the source domain).                                                                                                                                                                                                               |
+| `MemorySharing Gateway`  | Forwarding of a service instance, whose shm-objects are shared between both `LoLa domains` via an inter-VM shared memory region: the gateways only forward notifications, no data. Configured per service instance (`interVmSupport`, plus `interVmForwarded` in the destination domain).                                                                                                                                                                                 |
 
 ### Consumer and Provider Roles
 
@@ -176,10 +203,10 @@ going to consume!
 
 Note, that the statement above, that the gateway transfers "byte arrays" via the transport layer, is **not** always
 true.
-In setups, where shared memory regions are available between both domains, the gateway might just share the shared
-memory objects between both domains and avoid data copying. This depends on the capabilities the concrete implementation
-of the [Transport Layer](#transport-layer-abstraction) provides. Details about this are described in the
-[Transport Layer Abstraction API](./transport_layer/README.md#capability-checks).
+In hypervisor setups, where both domains share a shared memory region, the shm-objects of a service instance can be
+placed into this region, so that both domains use the very same shm-objects and no data has to be copied. Whether a
+service instance is shared this way or copied, is configured per service instance in its deployment. Details are
+described in [Memory sharing via an inter-VM shared memory region](#memory-sharing-via-an-inter-vm-shared-memory-region).
 
 The following sequence diagram shows this `mw::com` proxy instantiation, which the gateway does in the role of a
 consumer
@@ -196,39 +223,35 @@ the [Transport Layer Abstraction API](./transport_layer/README.md).
 
 ### Destroying a proxy
 
-Whether/when a `Source Gateway` instance destroys a `GenericProxy` instance again, depends on the `Transport Layer`
-capabilities.
+Whether/when a `Source Gateway` instance destroys a `GenericProxy` instance again, depends on whether the service
+instance is copied or shared between both domains (see [Glossary](#glossary)).
 
 In case of a `Copying Gateway`:
 
 - the STOP-OFFER for the service instance is detected by the `Source Gateway` and forwarded to the `Destination Gateway`
   via `TransportLayerAPI`.
-- the `Source Gateway` **destroys its corresponding proxy instance**.
+- the `Source Gateway` may **destroy its corresponding proxy instance**. The current implementation keeps it and reuses
+  it, when the service instance is offered again.
 - the `Destination Gateway` does a STOP-OFFER on its `Forwarding Skeleton`.
 - the `Destination Gateway` destroys its `Forwarding Skeleton` (shared-memory objects on the destination side may
   persist or not depending on whether proxies are connected or not)
 
-In case of a `MemorySharing Gateway`:
+In case of a `MemorySharing Gateway` (shm-objects within an
+[inter-VM shared memory region](#memory-sharing-via-an-inter-vm-shared-memory-region)):
 
 - the STOP-OFFER for the service instance is detected by the `Source Gateway` and forwarded to the `Destination Gateway`
   via `TransportLayerAPI`.
-- the `Source Gateway` **only destroys its corresponding proxy instance, when it knows, that there are NO proxies on the
-  destination domain**, which currently use the service instance (access its shm-objects).
-  Reason: The proxy instance of the `Source Gateway` hinders shm-object unlinking via service-usage-marker-file! It is
-  also doing this job for the shm-objects users in the destination domain! This is essential!
-- the `Destination Gateway` does a STOP-OFFER on its `Forwarding Skeleton`
-- the `Destination Gateway` destroys its `Forwarding Skeleton` (shared-memory objects on the destination side are **not**
-  controlled by this skeleton, i.e. whether they still exist or not after destruction only depends on the decision taken
-  on the `Source Gateway` with regard to its proxy instance.)
+- the `Source Gateway` keeps its proxy instance and reuses it, when the service instance is offered again. The proxy
+  isn't needed to keep the shm-objects alive for the users in the destination domain: shm-objects within the region are
+  never unlinked. On STOP-OFFER, a skeleton, which created its shm-objects within the region, only removes its
+  service_usage_marker_file, since proxies in the other domain can't lock this file anyway. When it offers again, it
+  reuses its existing shm-objects within the region.
+- the `Destination Gateway` does a STOP-OFFER on its `Forwarding Skeleton`, but keeps it and offers it again, when the
+  service instance is provided again. The `Forwarding Skeleton` never creates nor removes the shm-objects, it only
+  removes its own service_usage_marker_file.
 
-How the `Source Gateway` can decide whether there are proxies on the destination domain, which currently use the service
-instance, is explained here:
-
-- currently a `lola::Skeleton` does not remove its service_usage_marker_file from the filesystem, when it is destroyed.
-- we need to change this: When a `lola::Skeleton` is destroyed, it removes its service_usage_marker_file, in case it is
-  able to lock it exclusively (i.e. no other process holds a lock on it).
-- the `Destination Gateway` shall report back, whether after destruction of its `Forwarding Skeleton`, the service_usage_marker_file
-  could be removed or not.
+Thus, the `Source Gateway` doesn't need to know, whether there are proxies in the destination domain, which currently use
+the service instance.
 
 ### Instantiating a skeleton
 
@@ -240,18 +263,20 @@ This instantiation happens in the context of a notification from the transport l
 is now available on the other domain, which shall be provided locally. Upon receiving such a notification, the gateway
 instantiates a skeleton for this service instance.
 
-The type/functionality of the skeleton being instantiated, depends heavily on the transport layer capabilities!
+The type/functionality of the skeleton being instantiated, depends on whether the service instance is copied or shared
+between both domains!
 
-If the transport layer implementation **doesn't** allow to share shared memory regions between both domains, the
-skeleton, being created in the local domain as a substitute, creates its own shared memory objects for DATA and CTRL.
+If the service instance is copied (`Copying Gateway`), the skeleton, being created in the local domain as a substitute,
+creates its own shared memory objects for DATA and CTRL.
 Then later, when the skeleton receives event data or field updates via the transport layer from the other domain,
 it writes the data into its own shared memory objects.
 
-If the transport layer implementation **does** allow to share shared memory regions between both domains, the
-skeleton, being created in the local domain as a substitute, creates **no** shared memory objects for DATA and CTRL at
-all!
-It expects, that the `Transport Layer` has made the shared memory objects created by the "real" skeleton on the other
-domain available in the local domain. So the created skeleton instance just uses/references these shared memory objects.
+If the service instance is shared (`MemorySharing Gateway`), the skeleton, being created in the local domain as a
+substitute, creates **no** shared memory objects for DATA and CTRL at all!
+It opens the shared memory objects, which the "real" skeleton on the other domain created within the inter-VM shared
+memory region, by their names (see
+[Memory sharing via an inter-VM shared memory region](#memory-sharing-via-an-inter-vm-shared-memory-region)). So the
+created skeleton instance just uses/references these shared memory objects.
 
 Unlike on the consuming side, where we can build upon the existing `mw::com::GenericProxy` for this use case, there is
 `not yet` a corresponding `mw::com::GenericSkeleton`. But since we have the same requirement here, that we do not want
@@ -259,9 +284,11 @@ to recompile the gateway codebase, when we introduce a new service type, which t
 technically need such a `mw::com::GenericSkeleton`.
 According to the explanation above, we need also a distinction between the skeleton creating shared memory objects and
 the skeleton using existing shared memory objects. Since this is a decision on the binding level
-(`score::mw::com::impl::<binding>>`) this will be handled on deployment/configuration level. I.e. the `InstanceSpecifier`
-used to instantiate the skeleton will point to a deployment element in the configuration, which specifies, whether a
-`lola::Skeleton` shall be created with its own shared memory objects or referencing existing ones.
+(`score::mw::com::impl::<binding>>`) this is handled on deployment/configuration level. I.e. the `InstanceSpecifier`
+used to instantiate the skeleton points to a deployment element in the configuration, which specifies, whether a
+`lola::Skeleton` shall be created with its own shared memory objects or referencing existing ones: the `interVmSupport`
+and `interVmForwarded` flags of the `LoLa` deployment of the service instance (see the
+[mw::com configuration](../../../impl/configuration/README.md#instances)).
 
 #### Extending mw::com with GenericSkeleton class
 
@@ -324,17 +351,19 @@ When the destroyal of a `Forwarding Skeleton` happens, can be seen in the [proxy
 ### Communicating event-sends and field-updates
 
 The level of involvement of the gateway in forwarding event-sends and field-updates between both domains depends heavily
-on the capabilities of the `Transport Layer` implementation.
-If the `Transport Layer` implementation allows to share shared memory regions between both domains, the gateway
-is not involved at all in forwarding event-sends and field-updates. Since the shared memory objects are
-shared between both domains, event-sends and field-updates done on one domain are directly visible on the other domain.
+on whether the service instance is copied or shared between both domains.
+If the shm-objects of the service instance are shared between both domains (`MemorySharing Gateway`), the gateway is not
+involved at all in forwarding the data of event-sends and field-updates. Since the shared memory objects are shared
+between both domains, event-sends and field-updates done on one domain are directly visible on the other domain. Only
+the update notifications have to be forwarded (see the chapter about communicating event/field update notifications
+below).
 
-However, if the `Transport Layer` implementation does **not** allow to share shared memory regions between both
-domains, the gateway needs to be actively involved in forwarding event-sends and field-updates between both domains as
-it has in this case to trigger specific copy-API calls in the `Transport Layer Abstraction`.
+However, if the shm-objects of the service instance are **not** shared between both domains (`Copying Gateway`), the
+gateway needs to be actively involved in forwarding event-sends and field-updates between both domains as it has in this
+case to trigger specific copy-API calls in the `Transport Layer Abstraction`.
 
-**So the following sections describe the data forwarding logic in the case, where the `Transport Layer` implementation
-does not allow to share shared memory objects between both domains.**
+**So the following sections describe the data forwarding logic in the case, where the shm-objects of the service
+instance are not shared between both domains.**
 
 There are conceptually two approaches, when data updates, being done by the original service instance provider, are
 forwarded via the `Transport Layer Abstraction`:

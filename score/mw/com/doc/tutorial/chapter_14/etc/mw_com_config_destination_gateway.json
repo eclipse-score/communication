@@ -107,5 +107,13 @@
         }
       ]
     }
-  ]
+  ],
+  "global": {
+    "applicationID": 5002,
+    "interVmSharedMemory": {
+      "regionPath": "/dev/lola-intervm",
+      "regionSize": 4194304,
+      "vmIndex": 1
+    }
+  }
 }

@@ -191,7 +191,7 @@ The anchor/root element (i.e. the location, where `SharedMemoryResource::Control
 placed into the `SharedMemoryResource` for **Data** is an instance of `lola::ServiceDataStorage`. It gets created by a
 `LoLa` skeleton instance during `lola::Skeleton::PrepareOffer()` within the initialization callback of the
 newly created shared-memory object.
-This anchor element of the `SharedMemoryResource` contains two members:
+This anchor element of the `SharedMemoryResource` contains these members:
 * `events_`: a fixed-capacity, associative container (`lola::LinearSearchMap`) for the data storage (slots) of every
   event the service provides.
   Note, that the storage slots, which are effectively vectors of `SampleType`s:
@@ -205,7 +205,15 @@ This anchor element of the `SharedMemoryResource` contains two members:
 
 * `events_metainfo_`: a fixed-capacity, associative container (`lola::LinearSearchMap`) for meta information of every
   event the service provides
-* `skeleton_pid_`: PID of the provider/skeleton process.
+* `skeleton_pids_` and `skeleton_uids_`: PID and UID of the provider/skeleton process, one entry per VM (indexed by
+  `InterVmSharedMemoryConfiguration::vm_index`, at most `InterVmSharedMemoryConfiguration::kMaxNumberOfVms`). PIDs and
+  UIDs are only meaningful within one VM: The shm-objects of a service instance with `interVmSupport` can be placed
+  into a shared memory region shared between VMs (see `global/interVmSharedMemory` in the
+  [configuration](../../../../configuration/README.md#intervmsharedmemory)), where on each VM a skeleton owns them: the
+  actual provider on one VM and the forwarding skeleton of a gateway on the other. Each one stores its PID and UID in
+  the entry of its own VM (`lola::IRuntime::GetVmIndex()`), and proxies read the entry of their own VM. Without such a
+  region, all processes use the entry of VM index `0`. The entries are atomics, since a skeleton updates them after a
+  restart, while proxies may read them.
 
 > **Note on container choice / shared-memory sizing:** `ServiceDataStorage` deliberately does **not** use dynamically
 > allocating map-types (like `std::map` / `boost::interprocess::map`) anymore. Instead it uses `lola::LinearSearchMap`,

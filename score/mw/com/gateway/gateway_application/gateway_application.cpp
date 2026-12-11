@@ -17,14 +17,20 @@
 
 #include "score/mw/com/gateway/gateway_application/gateway_error.h"
 #include "score/mw/com/gateway/transport_layer/transport_factory.h"
+#include "score/mw/com/impl/configuration/lola_service_instance_deployment.h"
+#include "score/mw/com/impl/instance_identifier.h"
+#include "score/mw/com/impl/runtime.h"
 #include "score/mw/log/logging.h"
 #include <score/assert.hpp>
 
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace score::mw::com::gateway
@@ -32,11 +38,40 @@ namespace score::mw::com::gateway
 
 namespace
 {
-// Subscribe with 1 sample — the gateway just needs notification that data changed,
-// actual data is read directly from shared memory by the consumer.
+// Subscribe with 1 sample: the gateway needs the notification that data changed, and for copied instances the newest
+// sample (see GetInterVmFlags()). For shared instances, the consumers read the data directly from shared memory.
 constexpr std::size_t kGatewaySubscribeSamples = 1U;
 
 }  // namespace
+
+GatewayApplication::InterVmFlags GatewayApplication::GetInterVmFlags(const std::string& specifier_str)
+{
+    std::lock_guard<std::mutex> lock(inter_vm_flags_mutex_);
+    const auto cached_it = inter_vm_flags_.find(specifier_str);
+    if (cached_it != inter_vm_flags_.cend())
+    {
+        return cached_it->second;
+    }
+
+    InterVmFlags flags{};
+    const auto specifier_result = score::mw::com::InstanceSpecifier::Create(std::string{specifier_str});
+    if (specifier_result.has_value())
+    {
+        for (const auto& identifier : impl::Runtime::getInstance().resolve(specifier_result.value()))
+        {
+            const auto& binding_info =
+                impl::InstanceIdentifierView{identifier}.GetServiceInstanceDeployment().bindingInfo_;
+            const auto* const lola_deployment = std::get_if<impl::LolaServiceInstanceDeployment>(&binding_info);
+            if (lola_deployment != nullptr)
+            {
+                flags = InterVmFlags{lola_deployment->inter_vm_support_, lola_deployment->inter_vm_forwarded_};
+                break;
+            }
+        }
+    }
+    std::ignore = inter_vm_flags_.emplace(specifier_str, flags);
+    return flags;
+}
 
 GatewayApplication::~GatewayApplication()
 {
@@ -134,6 +169,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
     if (handles.empty())
     {
         score::mw::log::LogInfo() << "GatewayApplication: Service disappeared: " << specifier_str;
+        available_services_.erase(specifier_str);
         OnServiceUnavailable(specifier_str);
         return;
     }
@@ -143,6 +179,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
         // Proxy kept alive from a previous cycle (see OnServiceUnavailable). Re-propagate so
         // the remote gateway recreates its skeleton.
         score::mw::log::LogInfo() << "GatewayApplication: Service re-found, re-propagating: " << specifier_str;
+        available_services_.insert(specifier_str);
         PropagateService(specifier_str);
         return;
     }
@@ -157,6 +194,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
     }
 
     proxies_.emplace(specifier_str, std::move(proxy_result).value());
+    available_services_.insert(specifier_str);
     PropagateService(specifier_str);
 }
 
@@ -211,15 +249,41 @@ void GatewayApplication::PropagateService(const std::string& specifier_str)
     auto provide_result = transport_layer_->ProvideService(std::move(specifier_result).value(), std::move(elements));
     if (!provide_result.has_value())
     {
+        // The proxy is kept, so that PropagateService gets retried, when the remote gateway (re-)connects (see
+        // OnRemoteGatewayConnected()) or when the service instance gets found again.
         score::mw::log::LogError() << "GatewayApplication: ProvideService failed for " << specifier_str
-                                   << ", will retry on next discovery";
-        // Next time the service instance gets found again, proxy will get recreated and PropagateService
-        // will be retried.
-        proxies_.erase(specifier_str);
+                                   << ", will retry on reconnect or next discovery";
         return;
     }
 
     score::mw::log::LogInfo() << "GatewayApplication: Propagated service " << specifier_str;
+}
+
+void GatewayApplication::OnRemoteGatewayConnected()
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    // The service discovery doesn't report unchanged local services again, so they are re-propagated here.
+    for (const auto& specifier_str : available_services_)
+    {
+        score::mw::log::LogInfo() << "GatewayApplication: Remote gateway connected, re-propagating: " << specifier_str;
+        PropagateService(specifier_str);
+    }
+}
+
+void GatewayApplication::OnRemoteGatewayDisconnected()
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    // Only skeletons with interVmForwarded are stop-offered (and kept). Skeletons with shm-objects of their own stay
+    // offered, since offering the same object again could terminate the gateway (see StopOfferService()).
+    for (auto& [specifier_str, skeleton] : skeletons_)
+    {
+        if (!GetInterVmFlags(specifier_str).inter_vm_forwarded)
+        {
+            continue;
+        }
+        score::mw::log::LogInfo() << "GatewayApplication: Remote gateway disconnected, stop offering " << specifier_str;
+        skeleton.StopOfferService();
+    }
 }
 
 void GatewayApplication::RegisterEventReceiveHandlerCallback(score::mw::com::GenericSkeleton& skeleton,
@@ -357,13 +421,11 @@ score::Result<void> GatewayApplication::ProvideService(score::mw::com::InstanceS
     auto existing_it = skeletons_.find(service_instance_specifier_str);
     if (existing_it != skeletons_.end())
     {
-        // NOTE: This part of code never gets executed, it left here for future reference!
-
-        // A skeleton for this specifier is already offered (this is a re-discovery/re-propagation, not a
-        // restart — StopOfferService() below always erases the skeleton, so if it had been stopped this
-        // branch would not be reached). Reuse it: creating a new one here would do placement-new on the
-        // SHM EventSubscriptionControl while the still-offered skeleton's local consumer proxy holds an
-        // active subscription — a fatal Unsubscribe assertion crash at shutdown. Re-register event
+        // A kept skeleton may be stop-offered (see StopOfferService() and OnRemoteGatewayDisconnected()).
+        // Reuse the existing skeleton. Creating a new one would do placement-new on the SHM
+        // EventSubscriptionControl, zeroing it while the local consumer proxy still holds an
+        // active subscription — causing a fatal Unsubscribe assertion crash at shutdown.
+        // Re-offer (if stopped by HandleStopOfferServiceRequest) and re-register event
         // subscriptions so the (re-started) source gateway knows which events have active consumers.
         score::mw::log::LogInfo() << "GatewayApplication: Reusing existing skeleton for " << service_instance_specifier;
 
@@ -427,10 +489,19 @@ void GatewayApplication::StopOfferService(score::mw::com::InstanceSpecifier serv
 
     it->second.StopOfferService();
 
-    // Always tear the skeleton down completely here, regardless of whether a local consumer still looks
-    // subscribed. This is not just "mirrors a real provider restart" — it is required for correctness:
-    // if StopOfferService() above could not exclusively lock the usage marker file (a proxy is still
-    // attached), lola::Skeleton::PrepareStopOffer() takes an early return and never calls
+    // A skeleton with interVmForwarded uses the provider's shm-objects, which it never creates nor removes. So stop
+    // offering but keep the skeleton: the source side may decide to re-offer anytime, then we need our skeleton anyhow.
+    if (GetInterVmFlags(service_instance_specifier_str).inter_vm_forwarded)
+    {
+        score::mw::log::LogInfo() << "GatewayApplication: Stopped offering " << service_instance_specifier
+                                  << " (skeleton kept for reuse)";
+        return;
+    }
+
+    // A skeleton with shm-objects of its own (TCP data transfer) is always torn down completely here, regardless of
+    // whether a local consumer still looks subscribed. This is not just "mirrors a real provider restart" — it is
+    // required for correctness: if StopOfferService() above could not exclusively lock the usage marker file (a proxy
+    // is still attached), lola::Skeleton::PrepareStopOffer() takes an early return and never calls
     // memory_manager_.Reset() (score/mw/com/impl/bindings/lola/skeleton.cpp ~line 485-489, 519). If we
     // later called OfferService() again on this SAME C++ object, PrepareOffer() would eventually pick
     // kRecreateShm (once the proxy is actually gone) and call RemoveStaleSharedMemoryArtefacts(), which
@@ -504,15 +575,58 @@ score::Result<void> GatewayApplication::RegisterUpdateNotification(
         return MakeUnexpected(GatewayErrorc::kSubscriptionFailed);
     }
 
+    // The samples of an instance with interVmSupport are shared via the inter-VM shared memory region, so only the
+    // notification is forwarded. Otherwise each new sample is copied into the notification (see GetInterVmFlags()).
+    const bool copy_samples = !GetInterVmFlags(specifier_str).inter_vm_support;
+
     using ReceiveCallback = safecpp::MoveOnlyScopedFunction<void()>;
     auto scoped_handler = std::make_shared<ReceiveCallback>(
-        scope_, [this, spec = specifier_str, elem_name = std::string(element_name), elem_type = element_type]() {
+        scope_,
+        [this, spec = specifier_str, elem_name = std::string(element_name), elem_type = element_type, copy_samples]() {
             std::lock_guard<std::recursive_mutex> lock(mutex_);
+            score::mw::log::LogDebug() << "GatewayApplication: scoped_handler for " << spec << " element " << elem_name;
+
+            std::vector<std::uint8_t> sample_data{};
+            if (copy_samples)
+            {
+                const auto proxy_it = proxies_.find(spec);
+                if (proxy_it == proxies_.cend())
+                {
+                    score::mw::log::LogError()
+                        << "GatewayApplication: No proxy found for " << spec << " in update receive handler";
+                    return;
+                }
+
+                auto proxy_event_map = proxy_it->second.GetEvents();
+                const auto proxy_event_it = proxy_event_map.find(elem_name);
+                if (proxy_event_it == proxy_event_map.cend())
+                {
+                    score::mw::log::LogError() << "GatewayApplication: Event " << elem_name
+                                               << " not found in proxy for " << spec << " in update receive handler";
+                    return;
+                }
+
+                auto& source_proxy_event = proxy_event_it->second;
+                const auto data_size = source_proxy_event.GetDataTypeSizeInfo().Size();
+
+                const auto get_samples_result = source_proxy_event.GetNewSamples(
+                    [&sample_data, data_size](auto sample) {
+                        sample_data.resize(data_size);
+                        std::memcpy(sample_data.data(), sample.get(), data_size);
+                    },
+                    kGatewaySubscribeSamples);
+                if (!get_samples_result.has_value())
+                {
+                    score::mw::log::LogError()
+                        << "GatewayApplication: Failed to read new samples for " << elem_name << " of " << spec;
+                }
+            }
+
             auto specifier_result = score::mw::com::InstanceSpecifier::Create(std::string{spec});
             if (specifier_result.has_value())
             {
                 const auto notify_update_result = transport_layer_->NotifyUpdate(
-                    std::move(specifier_result).value(), elem_type, std::string{elem_name});
+                    std::move(specifier_result).value(), elem_type, std::string{elem_name}, std::move(sample_data));
                 if (!notify_update_result.has_value())
                 {
                     score::mw::log::LogError() << "GatewayApplication: Failed to notify update for " << elem_name;
@@ -568,7 +682,8 @@ score::Result<void> GatewayApplication::UnregisterUpdateNotification(
 
 score::Result<void> GatewayApplication::NotifyUpdate(score::mw::com::InstanceSpecifier service_instance_specifier,
                                                      impl::ServiceElementType updated_element_type,
-                                                     std::string updated_element_name)
+                                                     std::string updated_element_name,
+                                                     std::vector<std::uint8_t> updated_element_data)
 {
     auto specifier_str = std::string(service_instance_specifier.ToString());
 
@@ -591,11 +706,73 @@ score::Result<void> GatewayApplication::NotifyUpdate(score::mw::com::InstanceSpe
         return MakeUnexpected(GatewayErrorc::kUnknownServiceElement);
     }
 
-    const auto notify_result = event_it->second.Notify();
-    if (!notify_result.has_value())
+    auto& skeleton_event = event_it->second;
+    const bool inter_vm_forwarded = GetInterVmFlags(specifier_str).inter_vm_forwarded;
+
+    // A forwarding skeleton with interVmForwarded uses the shm-objects of the actual provider in the inter-VM shared
+    // memory region, so it must not allocate samples of its own: it only notifies (see GetInterVmFlags()).
+    if (!updated_element_data.empty() && inter_vm_forwarded)
     {
-        score::mw::log::LogError() << "GatewayApplication: Failed to notify update for event " << updated_element_name;
+        score::mw::log::LogWarn() << "GatewayApplication: Ignoring the data in the update notification for "
+                                  << updated_element_name << " of " << specifier_str
+                                  << ", since its forwarding skeleton is interVmForwarded. The source gateway's "
+                                     "instance should have interVmSupport.";
+        updated_element_data.clear();
+    }
+
+    // A forwarding skeleton with shm-objects of its own only gets new samples via the data of update notifications.
+    // Without data, its consumers would be notified without any new sample.
+    if (updated_element_data.empty() && !inter_vm_forwarded)
+    {
+        score::mw::log::LogError() << "GatewayApplication: No data in the update notification for "
+                                   << updated_element_name << " of " << specifier_str
+                                   << ", although its forwarding skeleton isn't interVmForwarded. Either the source "
+                                      "gateway's instance shouldn't have interVmSupport, or this one should have "
+                                      "interVmForwarded.";
         return MakeUnexpected(GatewayErrorc::kNotificationFailed);
+    }
+
+    if (!updated_element_data.empty())
+    {
+        // The data comes from the remote gateway, so it isn't trusted to fit into a sample of this event.
+        const auto sample_size = skeleton_event.GetSizeInfo().size;
+        if (updated_element_data.size() != sample_size)
+        {
+            score::mw::log::LogError() << "GatewayApplication: Size " << updated_element_data.size()
+                                       << " of the data in the update notification for " << updated_element_name
+                                       << " doesn't match the sample size " << sample_size;
+            return MakeUnexpected(GatewayErrorc::kNotificationFailed);
+        }
+
+        auto allocate_result = skeleton_event.Allocate();
+        if (!allocate_result.has_value())
+        {
+            score::mw::log::LogError() << "GatewayApplication: Failed to allocate sample for update notification of "
+                                       << updated_element_name;
+            return MakeUnexpected(GatewayErrorc::kNotificationFailed);
+        }
+
+        auto sample = std::move(allocate_result).value();
+        std::memcpy(sample.Get(), updated_element_data.data(), updated_element_data.size());
+
+        const auto send_result = skeleton_event.Send(std::move(sample));
+        if (!send_result.has_value())
+        {
+            score::mw::log::LogError() << "GatewayApplication: Failed to send update notification data for "
+                                       << updated_element_name;
+            return MakeUnexpected(GatewayErrorc::kNotificationFailed);
+        }
+        return {};
+    }
+    else
+    {
+        const auto notify_result = skeleton_event.Notify();
+        if (!notify_result.has_value())
+        {
+            score::mw::log::LogError() << "GatewayApplication: Failed to notify update for event "
+                                       << updated_element_name;
+            return MakeUnexpected(GatewayErrorc::kNotificationFailed);
+        }
     }
     return {};
 }
