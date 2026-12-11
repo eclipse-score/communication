@@ -179,8 +179,6 @@ class ServiceVersionTypeView
     {
         return service_version_type_.minor_;
     };
-    // FP: only one statement in this line
-    // coverity[autosar_cpp14_a7_1_7_violation]
     constexpr static std::uint32_t GetSerializationVersion()
     {
         return ServiceVersionType::serializationVersion;

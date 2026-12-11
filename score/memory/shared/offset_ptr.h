@@ -196,20 +196,14 @@ class OffsetPtr
 
     // Enabled if PointedType is not void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_not_void<T, PointedType>>
-    // Suppress "AUTOSAR C++14 A7-1-8", The rule states: "A non-type specifier shall be placed before a type specifier
-    // in a declaration.".
-    // Rationale: False positive: all non-type specifiers are before any type specifiers.
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE]
     static OffsetPtr pointer_to(std::add_lvalue_reference_t<T> ref) noexcept;
 
     // Enabled if PointedType is void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_void<T, PointedType>>
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE] See rationale for autosar_cpp14_a7_1_8_violation above
     static OffsetPtr pointer_to(void* const r) noexcept;
 
     // Enabled if PointedType is void
     template <class T = PointedType, class = detail_offset_ptr::enable_if_type_is_void<T, PointedType>>
-    // coverity[autosar_cpp14_a7_1_8_violation : FALSE] See rationale for autosar_cpp14_a7_1_8_violation above
     static OffsetPtr pointer_to(const void* const r) noexcept;
 
     reference operator*() const;
@@ -284,10 +278,6 @@ class OffsetPtr
 
   private:
     template <typename OtherPointedType>
-    // Suppress "AUTOSAR C++14 A0-1-3" rule finding. This rule states: "Every function defined in an anonymous
-    // namespace, or static function with internal linkage, or private member function shall be used.".
-    // Rationale: False-positive, this function is used in this file.
-    // coverity[autosar_cpp14_a0_1_3_violation : FALSE]
     static std::pair<difference_type, MemoryRegionBounds> CopyFrom(const OffsetPtr<OtherPointedType>& source_offset_ptr,
                                                                    OffsetPtr<PointedType>& target_offset_ptr);
 
