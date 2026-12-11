@@ -178,9 +178,8 @@ bool waitForFreeLockFile(const std::string& lock_file_path)
     return !lockFileExists;  // we want to return true if lock file does no longer exist, otherwise false.
 }
 
-score::os::IAccessControlList::UserIdentifier GetCreatorUidFromTypedmemd(
-    std::string_view path,
-    const score::memory::shared::TypedMemory& typed_memory_ptr) noexcept
+uid_t GetCreatorUidFromTypedmemd(std::string_view path,
+                                 const score::memory::shared::TypedMemory& typed_memory_ptr) noexcept
 {
     const auto result = typed_memory_ptr.GetCreatorUid(path);
     if (!result.has_value())
@@ -220,7 +219,7 @@ ShmObjectStatInfo GetShmObjectStatInfo(const ISharedMemoryResource::FileDescript
             is_shm_in_typed_memory = true;
             score::mw::log::LogInfo("shm")
                 << "Named-shm is in TypedMemory. Querying typedmemd for shm object creator UID.";
-            stat_buffer.st_uid = GetCreatorUidFromTypedmemd(*path, *typed_memory_ptr);
+            stat_buffer.st_uid = static_cast<std::int64_t>(GetCreatorUidFromTypedmemd(*path, *typed_memory_ptr));
         }
     }
     // Suppress "AUTOSAR C++14 A0-1-1", The rule states: "A project shall not contain instances of non-volatile
