@@ -85,12 +85,15 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
     if (cached_client != nullptr)
     {
         const auto state = cached_client->GetState();
-        if (state == score::message_passing::IClientConnection::State::kReady)
+        // A kStopping client stays in the map until it has stopped, as in RemoveMessagePassingClient(): destroying it
+        // waits for kStopped, which the message passing callback thread completes, and that may be this thread.
+        if ((state == score::message_passing::IClientConnection::State::kReady) ||
+            (state == score::message_passing::IClientConnection::State::kStopping))
         {
             return cached_client;
         }
-        // Evict a cached client that is not in kReady state. This covers:
-        // - kStopped/kStopping: connection was lost (e.g. peer was SIGKILL'd)
+        // Evict a cached client that is not in kReady or kStopping state. This covers:
+        // - kStopped: connection was lost (e.g. peer was SIGKILL'd)
         // - kStarting: connection was cached after CreateNewClient's 500ms timeout but never became ready
         // Note: We are not trying to Reconnect() a ClientConnection, which is in kStopped as the target_node_id is
         // ethereal. I.e. it might be re-used by a different client, so this is actually not the same connection
@@ -183,7 +186,7 @@ void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_no
     {
         search->second->Stop();
         // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map. The
-        // next GetMessagePassingClient() call for this node id evicts it.
+        // next GetMessagePassingClient() call for this node id evicts it once it has stopped.
         if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
         {
             return;
