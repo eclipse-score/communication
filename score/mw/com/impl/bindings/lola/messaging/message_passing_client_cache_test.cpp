@@ -402,5 +402,59 @@ TEST_P(MessagePassingClientCacheTest, GetCachedMessagePassingClientReturnsExisti
     EXPECT_EQ(client1, client2);
 }
 
+class SyncConnectClientFactoryMock : public ClientFactoryMock
+{
+  public:
+    bool SupportsSyncConnectInCallback() const noexcept override
+    {
+        return true;
+    }
+};
+
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientConnectsOnCallbackThreadByDefault)
+{
+    RecordProperty("Description",
+                   "Checks that a connection is not established on the calling thread if the factory does not support "
+                   "that in a callback.");
+    RecordProperty("TestType", "Unit Test");
+
+    // Given a factory that does not support a synchronous connect in a callback
+    // Expect that the connection is created without it
+    EXPECT_CALL(client_factory_mock_,
+                Create(::testing::_, ::testing::Field(&IClientFactory::ClientConfig::sync_first_connect, false)))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
+
+    // When GetMessagePassingClient is called
+    score::cpp::ignore = client_cache_.GetMessagePassingClient(pid_);
+}
+
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientDoesNotWaitAfterSyncConnect)
+{
+    RecordProperty("Description",
+                   "Checks that a connection is established on the calling thread if the factory supports that in a "
+                   "callback, and that the cache then does not wait for a connection that is tried again later.");
+    RecordProperty("TestType", "Unit Test");
+
+    // Given a factory that supports a synchronous connect in a callback
+    SyncConnectClientFactoryMock client_factory_mock{};
+    MessagePassingClientCache client_cache{GetParam(), client_factory_mock};
+
+    // and a connection that is still in kStarting after Start(), as its first attempt has failed
+    // Expect that its state is checked only once
+    EXPECT_CALL(*client_connection_mock_, GetState())
+        .Times(1)
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStarting));
+    auto* const client_connection_ptr = client_connection_mock_.get();
+    EXPECT_CALL(client_factory_mock,
+                Create(::testing::_, ::testing::Field(&IClientFactory::ClientConfig::sync_first_connect, true)))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
+
+    // When GetMessagePassingClient is called
+    const auto client = client_cache.GetMessagePassingClient(pid_);
+
+    // Then the connection is returned
+    EXPECT_EQ(client.get(), client_connection_ptr);
+}
+
 }  // namespace
 }  // namespace score::mw::com::impl::lola

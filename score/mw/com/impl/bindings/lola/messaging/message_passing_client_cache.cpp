@@ -131,7 +131,9 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
     const bool fully_async = asil_level_ == ClientQualityType::kASIL_QMfromB;
     const score::message_passing::ServiceProtocolConfig protocol_config{
         service_identifier, kMaxSendSize, kMaxReplySize, 0U};
-    const score::message_passing::IClientFactory::ClientConfig client_config{0U, 20U, false, fully_async, false};
+    // If possible, connect on this thread: the callback thread may be this thread, or it may be waiting for mutex_.
+    const bool sync_connect = client_factory_.SupportsSyncConnectInCallback();
+    const score::message_passing::IClientFactory::ClientConfig client_config{0U, 20U, false, fully_async, sync_connect};
 
     auto new_sender_unique_p = client_factory_.Create(protocol_config, client_config);
 
@@ -146,7 +148,10 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
     new_sender->Start(score::message_passing::IClientConnection::StateCallback{},
                       score::message_passing::IClientConnection::NotifyCallback{});
     auto retry_delay = kConnectRetryDelayMin;
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
+    // After a connect on this thread there is nothing to wait for: it has either succeeded, or it is tried again later
+    // on the callback thread. So this thread never waits for both the connect and kConnectTimeout.
+    const auto deadline =
+        std::chrono::steady_clock::now() + (sync_connect ? std::chrono::milliseconds{0} : kConnectTimeout);
     for (;;)
     {
         const auto state = new_sender->GetState();
