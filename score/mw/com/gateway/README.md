@@ -132,6 +132,11 @@ gateway application around `GatewayApplication`, including a complete example ap
 both sides, is covered in
 [chapter 14 of the mw::com tutorial](../doc/tutorial/chapter_14/README.rst).
 
+For the common case, `//score/mw/com/gateway/gateway_application:gateway_application_runner` provides
+`RunGatewayApplication()`, which parses the gateway configuration, sets up and starts the `GatewayApplication` and
+blocks until a shutdown is requested via `SignalHandler()`. A gateway application then only needs its own `main()`
+(runtime initialization, signal registration and any platform specific integration such as lifecycle reporting).
+
 ## Detailed Sequences
 
 ---

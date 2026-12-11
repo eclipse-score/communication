@@ -89,6 +89,7 @@ sphinx_module(
         "//:contributing_md",
         "//score/mw/com:readme_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
+        "//score/mw/com/gateway/gateway_application:gateway_application_runner_cpp_doc",
         "//score/mw/com/gateway/transport_layer:transport_h_doc",
     ] + if_someip_daemon_enabled([
         "//score/someip/dependability:someip_rst",

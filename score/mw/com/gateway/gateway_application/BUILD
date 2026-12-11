@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 
 package(
@@ -29,7 +30,6 @@ cc_library(
         "@score_baselibs//score/mw/log",
     ],
     visibility = [
-        "//score/mw/com/doc/tutorial/chapter_14:__pkg__",
         "//score/mw/com/gateway:__subpackages__",
     ],
     deps = [
@@ -118,4 +118,33 @@ cc_library(
         ":gateway_core",
         "@googletest//:gtest",
     ],
+)
+
+# Ready-to-use main loop of a gateway application: parses the gateway configuration, sets up and starts the
+# GatewayApplication and blocks until a shutdown is requested. Public, so that integrators can build their own gateway
+# binary (with their own main(), e.g. for lifecycle reporting) on top of it. Used by the tutorial's example gateway
+# (//score/mw/com/doc/tutorial/chapter_14).
+cc_library(
+    name = "gateway_application_runner",
+    srcs = ["gateway_application_runner.cpp"],
+    hdrs = ["gateway_application_runner.h"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":gateway_application",
+        "//score/mw/com/gateway/gateway_application/configuration:gateway_config_parser",
+        "@score_baselibs//score/mw/log",
+    ],
+)
+
+# gateway_application_runner.cpp is literalincluded by the tutorial (chapter 14).
+exports_files(
+    ["gateway_application_runner.cpp"],
+    visibility = ["//score/mw/com/doc/tutorial:__pkg__"],
+)
+
+sphinx_docs_library(
+    name = "gateway_application_runner_cpp_doc",
+    srcs = ["gateway_application_runner.cpp"],
+    prefix = "score/mw/com/gateway/gateway_application/",
+    visibility = ["//docs/sphinx:__pkg__"],
 )

@@ -11,22 +11,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@score_baselibs//score/language/safecpp:toolchain_features.bzl", "COMPILER_WARNING_FEATURES")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
-
-cc_library(
-    name = "gateway_application_runner",
-    srcs = ["gateway_application_runner.cpp"],
-    hdrs = ["gateway_application_runner.h"],
-    features = COMPILER_WARNING_FEATURES,
-    deps = [
-        "//score/mw/com/gateway/gateway_application",
-        "//score/mw/com/gateway/gateway_application/configuration:gateway_config_parser",
-        "@score_baselibs//score/mw/log",
-    ],
-)
 
 cc_binary(
     name = "gateway_application_bin",
@@ -37,9 +25,9 @@ cc_binary(
     env = {"MW_LOG_CONFIG_FILE": "$(rootpath logging.json)"},
     features = COMPILER_WARNING_FEATURES,
     deps = [
-        ":gateway_application_runner",
         "//score/mw/com:runtime",
         "//score/mw/com:runtime_configuration",
+        "//score/mw/com/gateway/gateway_application:gateway_application_runner",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/mw/log",
     ],
@@ -107,7 +95,6 @@ filegroup(
     srcs = glob([
         "**/*.rst",
         "**/*.cpp",
-        "**/*.h",
         "**/*.json",
     ]),
     visibility = ["//score/mw/com/doc/tutorial:__pkg__"],

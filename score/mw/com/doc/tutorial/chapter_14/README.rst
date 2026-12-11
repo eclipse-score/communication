@@ -44,8 +44,10 @@ and contains the following files:
      - Bazel targets: the gateway binary and one deployable package per gateway role (source and destination).
    * - `gateway_application_main.cpp <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/gateway_application_main.cpp>`__
      - ``main()``: command line parsing, signal handlers and `score::mw::com` runtime initialization.
-   * - `gateway_application_runner.h <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/gateway_application_runner.h>`__ / `.cpp <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/gateway_application_runner.cpp>`__
-     - ``RunGatewayApplication()``: creates, sets up and starts the gateway, then waits for shutdown.
+   * - `gateway_application/gateway_application_runner.h <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/gateway_application/gateway_application_runner.h>`__ / `.cpp <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/gateway_application/gateway_application_runner.cpp>`__
+     - ``RunGatewayApplication()``: creates, sets up and starts the gateway, then waits for shutdown. Part of the
+       gateway library (``//score/mw/com/gateway/gateway_application:gateway_application_runner``), so it can be reused
+       by other gateway applications.
    * - `etc/mw_com_config_source_gateway.json <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/etc/mw_com_config_source_gateway.json>`__ / `etc/mw_com_config_destination_gateway.json <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/etc/mw_com_config_destination_gateway.json>`__
      - Regular `score::mw::com` configuration of each gateway.
    * - `etc/mw_com_gateway_config_source_gateway.json <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/etc/mw_com_gateway_config_source_gateway.json>`__ / `etc/mw_com_gateway_config_destination_gateway.json <https://github.com/eclipse-score/communication/blob/main/score/mw/com/doc/tutorial/chapter_14/etc/mw_com_gateway_config_destination_gateway.json>`__
@@ -213,11 +215,11 @@ RunGatewayApplication()
 ``RunGatewayApplication()`` first parses the gateway configuration and creates the ``GatewayApplication`` from it.
 ``ParseGatewayConfig()`` terminates the process if the file is missing or invalid:
 
-.. literalinclude:: gateway_application_runner.cpp
+.. literalinclude:: ../../../gateway/gateway_application/gateway_application_runner.cpp
    :language: cpp
    :start-after: [gateway-runner-create-start]
    :end-before: [gateway-runner-create-end]
-   :caption: gateway_application_runner.cpp
+   :caption: score/mw/com/gateway/gateway_application/gateway_application_runner.cpp
 
 
 Starting the gateway takes two calls, and their order matters:
@@ -230,27 +232,27 @@ Starting the gateway takes two calls, and their order matters:
   instances appears or disappears, the gateway informs the other side through the transport. For a gateway that
   only receives services, the list is empty and ``Start()`` does nothing.
 
-.. literalinclude:: gateway_application_runner.cpp
+.. literalinclude:: ../../../gateway/gateway_application/gateway_application_runner.cpp
    :language: cpp
    :start-after: [gateway-runner-setup-and-start-start]
    :end-before: [gateway-runner-setup-and-start-end]
-   :caption: gateway_application_runner.cpp
+   :caption: score/mw/com/gateway/gateway_application/gateway_application_runner.cpp
 
 
 All further work happens in callbacks from service discovery and from the transport, so the calling thread only
 waits until the signal handler requests a shutdown:
 
-.. literalinclude:: gateway_application_runner.cpp
+.. literalinclude:: ../../../gateway/gateway_application/gateway_application_runner.cpp
    :language: cpp
    :start-after: [gateway-runner-shutdown-signal-start]
    :end-before: [gateway-runner-shutdown-signal-end]
-   :caption: gateway_application_runner.cpp
+   :caption: score/mw/com/gateway/gateway_application/gateway_application_runner.cpp
 
-.. literalinclude:: gateway_application_runner.cpp
+.. literalinclude:: ../../../gateway/gateway_application/gateway_application_runner.cpp
    :language: cpp
    :start-after: [gateway-runner-wait-start]
    :end-before: [gateway-runner-wait-end]
-   :caption: gateway_application_runner.cpp
+   :caption: score/mw/com/gateway/gateway_application/gateway_application_runner.cpp
 
 
 When ``RunGatewayApplication()`` returns, ``gateway_app`` is destroyed. Its destructor first shuts down the transport,
