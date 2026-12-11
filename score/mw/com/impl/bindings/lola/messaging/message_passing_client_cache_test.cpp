@@ -15,8 +15,12 @@
 #include "score/message_passing/mock/client_connection_mock.h"
 #include "score/message_passing/mock/client_factory_mock.h"
 
+#include <score/utility.hpp>
+
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <future>
 #include <memory>
 
 namespace score::mw::com::impl::lola
@@ -338,6 +342,40 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStartingClien
     // Then the returned client is the new one, not the stuck one
     EXPECT_NE(client1, client2);
     EXPECT_EQ(client2.get(), fresh_connection_ptr);
+}
+
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientDestroysEvictedClientWithoutBlockingOtherCacheUsers)
+{
+    RecordProperty("Description",
+                   "Checks that an evicted connection is destroyed after the cache lock is released. Its destructor "
+                   "can wait for the message passing callback thread, which may itself be waiting for that lock.");
+    RecordProperty("TestType", "Unit Test");
+
+    // Given a cached client connection that is stuck in kStarting state
+    EXPECT_CALL(*client_connection_mock_, GetState())
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStarting));
+
+    // and whose destructor waits until another thread has used the cache (the timeout only guards against a hang)
+    std::future<void> other_cache_user{};
+    std::future_status other_cache_user_status{std::future_status::deferred};
+    EXPECT_CALL(*client_connection_mock_, Destruct()).WillOnce([this, &other_cache_user, &other_cache_user_status]() {
+        other_cache_user = std::async(std::launch::async, [this]() {
+            score::cpp::ignore = client_cache_.GetCachedMessagePassingClient(pid2_);
+        });
+        other_cache_user_status = other_cache_user.wait_for(std::chrono::seconds{3});
+    });
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))))
+        .WillOnce(
+            ::testing::Return(::testing::ByMove(score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMock>>(
+                score::cpp::pmr::new_delete_resource()))));
+    score::cpp::ignore = client_cache_.GetMessagePassingClient(pid_);
+
+    // When GetMessagePassingClient is called again for the same node_id and evicts that connection
+    score::cpp::ignore = client_cache_.GetMessagePassingClient(pid_);
+
+    // Then the other thread could use the cache while the evicted connection was being destroyed
+    EXPECT_EQ(other_cache_user_status, std::future_status::ready);
 }
 
 TEST_P(MessagePassingClientCacheTest, GetCachedMessagePassingClientReturnsNullWhenNoClientExists)
