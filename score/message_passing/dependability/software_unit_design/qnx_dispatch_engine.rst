@@ -82,14 +82,29 @@ engine attaches the path with its connect/I/O tables and the server as the
 native handle. An attachment failure returns its OS error. Success records
 the attachment ID, then initializes the native attributes with
 ``S_IFNAM | 0666``. ``Stop`` forwards to ``StopServer``; a non-``-1`` attachment
-is detached under the same mutex with ``_RESMGR_DETACH_CLOSE``, and the ID is
-reset without checking the detach result. The base destructor has no implicit
-``Stop`` call. ``ProcessConnect`` is supplied by the concrete server.
+is detached under the same mutex with ``_RESMGR_DETACH_CLOSE``. A detach failure
+logs a fatal error and terminates; the ID is reset only after success.
+The base destructor has no implicit ``Stop`` call.
+``ProcessConnect`` is supplied by the concrete server.
+
+Successful native detach waits for connection callouts such as ``io_open``,
+but outstanding I/O can defer native OCB closure beyond that return.
+After releasing the attachment mutex, ``StopServer`` waits for this
+listener's ``connection_count_`` to reach zero under ``connections_mutex_``
+and ``connections_closed_``. The wait also applies to repeated stopping after
+the attachment ID has already been reset. It does not hold an attribute lock
+or join the shared engine's worker.
 
 ``ResourceManagerConnection`` privately embeds ``iofunc_ocb_t`` and initializes
 its receive ID and select/ping events to zero. ``AttachConnection`` forwards
-the supplied connection OCB and server attributes to ``iofunc_ocb_attach``;
-it does not allocate a concrete connection. ``GetServer`` follows the native
+the supplied connection OCB and server attributes to ``iofunc_ocb_attach``.
+It reserves a listener connection count before native publication and rolls
+that reservation back on attachment failure. ``io_close_ocb`` releases a count
+only after ``ProcessDisconnect`` completes, including concrete destruction and
+application disconnect delivery. Notification occurs while the count mutex
+is held; releasing that mutex is the close handler's last server access.
+This counts OCB lifetimes rather than file descriptors or individual I/O calls.
+The engine does not allocate a concrete connection. ``GetServer`` follows the native
 OCB attribute binding through ``OcbToServer``, rather than retaining another
 shared engine pointer. ``OcbToConnection`` and ``ResmgrHandleToServer`` recover
 the other corresponding adapters at native callback entry points.
@@ -218,8 +233,9 @@ workspace, not ``posix_receive_buffer_``.
      - Propagate ``iofunc_write_verify`` errors; reject unsupported xtype
        with ``ENOSYS``, an absent protocol-code byte with ``EBADMSG``, and a
        payload exceeding the received message portion with ``EMSGSIZE``.
-       Pass the code and borrowed payload to ``ProcessInput``. Its boolean
-       result is ignored; the handler acknowledges the byte count with ``EOK``.
+       Pass the code and borrowed payload to ``ProcessInput`` without releasing
+       native attributes. Its boolean result is ignored; the handler
+       acknowledges the byte count with ``EOK``.
    * - ``io_funcs_.read`` / ``io_read``
      - Propagate ``iofunc_read_verify`` errors and reject unsupported xtype
        with ``ENOSYS``. A zero-byte request returns zero read bytes and
@@ -233,13 +249,29 @@ workspace, not ``posix_receive_buffer_``.
        ``HasSomethingToRead`` reports pending data. Delivery is unchecked.
    * - ``io_funcs_.close_ocb`` / ``io_close_ocb``
      - Attempt a select-event delivery, lock attributes, detach the OCB,
-       unlock, and call ``ProcessDisconnect`` before returning ``EOK``.
+       unlock, and call ``ProcessDisconnect``. Release the listener's connection
+       count and notify closure waiters under its mutex before returning ``EOK``.
        Event delivery, attribute-lock/unlock, and detach results are unchecked.
 
 The open/close activity elaborates connection dispatch. The other three
 handlers' guards and delegation are described in the table rather than
 separate activities. An engine-level callback return does not imply a new
 application delivery or disconnection guarantee.
+
+Native Lifetime and Listener Shutdown
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On the tested SDP 8.0.4 library, native OCB references retain established
+connections through active I/O. Native close can execute on the external
+detachment caller, not only the server worker. The listener counter covers
+deferred native cleanup and concrete disconnect hooks after successful
+detachment; the attribute lock is not that lifetime counter.
+
+The engine retains one server runner and does not release native attributes
+around input callbacks. Listener closure waiting does not add an engine-wide
+callback mutex or a finite stopping deadline. Native references do not track
+arbitrary application calls through externally retained connection pointers;
+those uses still require caller-managed lifetime.
 
 .. _qnx-dispatch-engine-endpoint-registration:
 
@@ -453,7 +485,11 @@ Execution Context and Lock Boundaries
        throughout the dispatch loop.
    * - Server runner mutex
      - Also guards ``StartServer``/``StopServer`` attachment operations for
-       the QNX dispatch attachment thread-safety workaround.
+       the QNX dispatch attachment thread-safety workaround. Released before
+       waiting for the target listener's connection count.
+   * - Listener connection count
+     - Protected by ``connections_mutex_``. Stopping waits through native cleanup
+       and completed disconnect hooks; close notifies before its last server use.
    * - Endpoint indexes and client receive buffer
      - Not protected by the timed queue's mutex. Their calling-context and
        cross-thread interleavings need separate review.
@@ -504,10 +540,12 @@ Operation Inventory and Deliberate Limits
    * - ``StartServer``, ``StopServer``, ``AttachConnection``, resource-manager
        server/connection adapters and conversion helpers
      - Adapter class view, initialization, attachment/detachment, shared-engine
-       ownership, native OCB binding, and concrete-server delegation described.
+       ownership, native OCB binding, listener closure waiting and
+       concrete-server delegation described.
    * - ``io_open``, ``io_write``, ``io_read``, ``io_msg``, ``io_close_ocb``
      - Native callback routing and guard table; open/close activity on the
-       server worker. Read/write/private-message paths have prose coverage.
+       server worker or detachment caller. Read/write/private-message paths
+       have prose coverage.
 
 The inventory describes implemented control flow and resource boundaries.
 It does not add thread serialization, callback-lifetime permissions, transport

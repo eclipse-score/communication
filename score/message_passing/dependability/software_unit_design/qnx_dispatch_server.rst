@@ -92,9 +92,12 @@ result by this method. The method returns the engine's attachment result;
 there is no additional listening-state flag or callback-validation branch.
 
 ``StopListening`` delegates to the base's ``Stop``. The server destructor also
-calls that base procedure directly, before member destruction. Neither path
-explicitly resets callback members; they are replaced by another start or
-destroyed with the server object.
+calls that base procedure directly, before member destruction. Native
+detachment is followed by waiting for this listener's tracked connections to
+finish their disconnect hooks, without joining the shared engine. A native
+detach error is logged and terminates rather than allowing a live attachment
+to outlast the concrete server. Neither path explicitly resets callback members;
+they are replaced by another start or destroyed with the server object.
 
 The public ``IServer`` contract requires referenced callback state to remain
 valid until stopping or destruction returns. It permits stopping to block and
@@ -261,6 +264,8 @@ implementation path does not strengthen the public thread contract.
      - Implemented boundary
    * - Listening calls and server destruction
      - Execute in their caller and delegate native attachment/detachment.
+       Stopping also waits for listener-scoped native closure and disconnect
+       completion.
    * - Ordinary native open/input/read dispatch
      - Engine server-worker path; application callbacks execute inline where
        the selected handler or callable is invoked.

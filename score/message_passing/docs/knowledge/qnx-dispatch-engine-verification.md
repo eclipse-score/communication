@@ -65,6 +65,30 @@ bazel test --config=qnx //score/message_passing:qnx_dispatch_test //score/messag
 Public forwarding targets build the guest image and launch the VM. Inspect the
 guest log and XML, not just the number of Bazel test targets.
 
+## Single-Worker Listener Shutdown (2026-12-12)
+
+A fresh native `qnx_dispatch_test` run passed all **72 cases** on QNX OS 8.0,
+x86_64, using the pinned SDP 8.0.4. The public native `message_passing` library
+also built. The engine still has one server runner and retains native attributes
+around input callbacks.
+
+The six additional cases cover logged termination on detach failure, attachment
+reservation rollback, and native retained-open/retained-input tests for both
+stopping and destruction. The input cases observe successful native detach
+before releasing input, require completed disconnect hooks before stop returns,
+and allow another listener's attachment lifecycle while the target is waiting.
+The mocked fixture now closes its bound OCB on successful detach; it is not
+native lifetime evidence.
+
+These cases establish the tested closure boundary, not the exact upstream
+#1618 pure-virtual interleaving, a finite deadline or arbitrary external
+connection-pointer lifetime.
+
+The owning engine/server unit and render targets built, and both manual
+HTML/SVG tests passed. Their fresh unit validation logs still report
+`SKIPPED` because required implementation inputs are absent. Rendering and
+runtime execution do not establish QNX C++ unit analysis.
+
 ## Documentation and Implementation Checks Are Separate
 
 ```sh

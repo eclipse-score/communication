@@ -18,7 +18,8 @@ or engine/server callback boundaries.
 Scope: `QnxDispatchEngine` and `DispatchThreadRunner`; observed implementation,
 not an additional API contract or safety argument.
 Evidence: native/runner source inspection on 2026-11-18; client endpoint and
-transport paths rechecked on 2026-11-19.
+transport paths rechecked on 2026-11-19. Single-worker listener closure was
+tested on 2026-12-12.
 
 ## Source Map
 
@@ -118,19 +119,27 @@ or transport interruption is added by these wrappers.
 `ResourceManagerServer` privately embeds native extended attributes, retains
 shared engine ownership and tracks its attachment ID. Its `Start`/`Stop`
 delegate to engine attachment operations under the server runner mutex.
+Detach failure logs and terminates rather than forgetting a live attachment.
+After successful detach, stopping releases that mutex and waits for this
+listener's tracked native connections to finish their disconnect hooks.
 The base destructor does not call `Stop`. Concrete `QnxDispatchServer` supplies
 `ProcessConnect`; it is not an invented common server abstraction.
 
 The attachment mutex is not held around `dispatch_handler`, and shared engine
 ownership does not keep a concrete server alive. The
 [listener-stop quiescence record](issues/functionality-qnx-server-stop-quiescence.md)
-tracks the reported shutdown crash, native contract boundary and proposed
-per-server completion across multiple server workers.
+records the reproduced I/O shutdown gap on main, the native connection-callout
+guarantee and the implemented listener-scoped closure wait. It does not
+establish the reported `ProcessConnect` pure-virtual interleaving.
 
 `ResourceManagerConnection` privately embeds the native OCB and stores the
 receive ID plus select/ping events. `AttachConnection` binds a supplied OCB
 to server attributes; allocation and application policy belong to the concrete
-server. `GetServer` follows the native attribute binding, not another stored
+server. The engine reserves a connection count before native attachment and
+rolls it back on failure. Native close releases it only after
+`ProcessDisconnect`, including concrete destruction, finishes. Counting OCB
+lifetimes covers deferred I/O cleanup without adding a callback-execution mutex.
+`GetServer` follows the native attribute binding, not another stored
 shared engine pointer.
 
 The engine is the adapters' friend and dispatches their virtual hooks:
@@ -151,15 +160,35 @@ entries. The table follows native request dispatch through the server worker's
 | Callback | Boundary to preserve |
 | --- | --- |
 | `io_open` | Native open verification and attribute locking precede concrete `ProcessConnect`; unlock before returning either result. |
-| `io_write` | Validate the native request and received payload extent, then pass a borrowed code/payload to `ProcessInput`; its boolean result is currently ignored. |
+| `io_write` | Validate the native request and received payload extent, then pass a borrowed code/payload to `ProcessInput` without releasing native attributes; its boolean result is currently ignored. |
 | `io_read` | Verify access/xtype, special-case zero bytes, otherwise return `ProcessReadRequest`'s result. |
 | `io_msg` | Check the private manager ID, fetch the select/ping registration, store its events and notify already-pending data. |
-| `io_close_ocb` | Attempt a select wakeup, detach under attribute locking, then invoke `ProcessDisconnect`. |
+| `io_close_ocb` | Attempt a select wakeup, detach under attribute locking, invoke `ProcessDisconnect`, then release the listener's connection count and notify closure waiters under its mutex. |
 
 Do not infer connection-closing behavior from `ProcessInput` returning false:
 the engine currently discards that result. Event delivery and several teardown
 results are unchecked. The design records those paths without inventing error
 recovery or delivery guarantees.
+
+## Native Lifetime and Listener Closure
+
+On the tested SDP 8.0.4 library, successful external close-mode detachment
+waits for connection callouts, including open, but established-connection I/O
+can defer OCB cleanup beyond its return. Native references retain the OCB;
+the listener count additionally keeps the concrete server and callback captures
+alive until native cleanup and disconnect hooks finish.
+
+The count is reserved before OCB publication, rolled back on attachment failure
+and released after the disconnect hook. Close notifies while holding the
+count mutex, then unlocks as its final server access. Notifying after that
+unlock could race with destruction of the waiting server's condition variable.
+Stopping waits outside the runner's attachment mutex, including repeated stops
+after the attachment ID is reset.
+
+The engine still has one server worker and retains its native attribute-lock
+policy. Neither listener counting nor shared engine ownership protects arbitrary
+externally retained connection pointers. No stopping deadline, transport
+interruption or permission to stop from a server callback is introduced.
 
 ## Verification and Scope
 

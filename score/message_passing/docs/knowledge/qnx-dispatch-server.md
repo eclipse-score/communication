@@ -17,6 +17,7 @@ Read when changing listening, connection admission, UserData routing,
 reply/notification queues or native connection destruction.
 Scope: `detail::QnxDispatchServer` and its nested implementation classes.
 Evidence: implementation/contracts and existing native-test inspection on 2026-11-19.
+Single-worker listener stopping/destruction was tested on 2026-12-12.
 This is developer orientation, not a new public contract or safety argument.
 
 ## Source Map
@@ -45,9 +46,11 @@ server callbacks and the callback-capture lifetime through stop/destruction
 return. Native request dispatch and caller-side listening are different paths.
 
 The [listener-stop quiescence record](issues/functionality-qnx-server-stop-quiescence.md)
-tracks upstream #1618, the native detach contract and a proposed multi-worker
-completion protocol. The current stopping path is not qualification of the
-public callback-lifetime guarantee at return.
+records upstream #1618, the native detach contract and the implemented
+listener-scoped closure wait. Native OCB retirement now fences stopping and
+destruction through completed disconnect hooks, without joining the shared
+engine or changing its single server worker. The exact upstream pure-virtual
+interleaving remains unestablished.
 
 ## Admission Is Not Yet Native Binding
 

@@ -83,6 +83,7 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
         WithEngineRunningAndServerAttached(std::move(logger));
         ExpectConnectionOpen();
         ExpectConnectionAccepted();
+        EXPECT_CALL(connection_, ProcessDisconnect).Times(1);
         EXPECT_CALL(*server_, ProcessConnect)
             .Times(1)
             .WillOnce([this](resmgr_context_t* const ctp, io_open_t* const msg) {
@@ -103,6 +104,17 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
 };
 
 using QnxDispatchEngineDeathTest = QnxDispatchEngineTestFixture;
+
+TEST_F(QnxDispatchEngineDeathTest, ServerStop_DetachFailure)
+{
+    EXPECT_DEATH(
+        {
+            WithEngineRunningAndServerAttached(GetCerrLogger());
+            EXPECT_CALL(*dispatch_, resmgr_detach).WillOnce(Return(kFakeOsError));
+            server_->Stop();
+        },
+        "QnxDispatchEngine: resmgr_detach failed");
+}
 
 TEST_F(QnxDispatchEngineDeathTest, EngineCreation_AttachTimerPulse)
 {
@@ -291,7 +303,7 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     WithEngineRunningAndServerAttached();
 
     ExpectConnectionOpen();
-    EXPECT_CALL(*iofunc_, iofunc_ocb_attach).Times(1);
+    ExpectConnectionAccepted();
 
     StrictMock<ResourceManagerConnectionMock> connection;
 
@@ -306,6 +318,24 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     server_helper_.HelperInsertIoOpen(score::cpp::blank{});
     EXPECT_EQ(server_helper_.promises_.open.get_future().get(), EOK);
     EXPECT_FALSE(server_helper_.HelperIsLocked());
+
+    EXPECT_CALL(connection, ProcessDisconnect).Times(1);
+    ExpectServerDetached();
+    server_->Stop();
+    server_.reset();
+}
+
+TEST_F(QnxDispatchEngineTestFixture, ServerOpenConnectionAttachmentFailure)
+{
+    WithEngineRunningAndServerAttached();
+    ExpectConnectionOpen();
+    EXPECT_CALL(*iofunc_, iofunc_ocb_attach).WillOnce(Return(score::cpp::unexpected{ENOMEM}));
+    EXPECT_CALL(*server_, ProcessConnect).WillOnce([this](resmgr_context_t* const ctp, io_open_t* const msg) {
+        return engine_->AttachConnection(ctp, msg, *server_, connection_).error();
+    });
+
+    server_helper_.HelperInsertIoOpen(score::cpp::blank{});
+    EXPECT_EQ(server_helper_.promises_.open.get_future().get(), ENOMEM);
 }
 
 TEST_F(QnxDispatchEngineTestFixture, ServerWriteChecksFailure)

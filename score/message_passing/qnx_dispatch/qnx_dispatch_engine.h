@@ -33,6 +33,7 @@
 #include "score/os/utils/signal_impl.h"
 
 #include <condition_variable>
+#include <cstddef>
 #include <mutex>
 #include <thread>
 
@@ -126,6 +127,9 @@ class QnxDispatchEngine final : public ISharedResourceEngine
 
       private:
         std::int32_t resmgr_id_;
+        std::mutex connections_mutex_;
+        std::condition_variable connections_closed_;
+        std::size_t connection_count_{0U};
     };
 
     // NOLINTNEXTLINE(score-struct-usage-compliance): controlled downcasting from a reference to plain C API datatype

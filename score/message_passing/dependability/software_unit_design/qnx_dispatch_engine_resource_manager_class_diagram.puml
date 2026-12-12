@@ -25,6 +25,9 @@ namespace score::message_passing {
         --
         # engine_ : std::shared_ptr<QnxDispatchEngine>
         - resmgr_id_ : std::int32_t
+        - connections_mutex_ : std::mutex
+        - connections_closed_ : std::condition_variable
+        - connection_count_ : std::size_t
         --
         # {abstract} ProcessConnect(ctp : resmgr_context_t*, msg : io_open_t*) noexcept : std::int32_t
     }
@@ -48,6 +51,8 @@ Server --> Engine : retains shared engine_
 note bottom of Server
     Private extended_dev_attr_t base embeds native server attributes.
     Start/Stop delegate attachment to the engine.
+    Stop waits for tracked native connections after successful detach.
+    Native close releases the count after the concrete disconnect hook.
     The concrete QnxDispatchServer supplies ProcessConnect.
 end note
 
