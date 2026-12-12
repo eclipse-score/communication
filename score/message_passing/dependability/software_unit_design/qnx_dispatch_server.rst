@@ -173,8 +173,9 @@ Reply Admission
 ``Reply`` recovers the server through native binding and rejects a payload
 above ``max_reply_size_`` with ``EMSGSIZE``. It copies into the embedded reply
 buffer before acquiring ``send_mutex_``. Under the mutex it appends that reply
-element to the FIFO and attempts select-event delivery, without checking the
-event's active state or the delivery result.
+element to the FIFO, then takes inherited ``events_mutex_`` through select-event
+delivery, without checking the event's active state or the delivery result.
+This protects the receive ID/event, not the preceding payload copy.
 
 There is one reply element, not a reply pool or per-request record allocation.
 This method adds no already-linked check before appending it. Success reports
@@ -191,13 +192,20 @@ Notification Admission
 ``Notify`` rejects an oversized payload with ``EMSGSIZE``, then takes
 ``send_mutex_``. An empty payload with an active ping event attempts direct
 ping delivery and returns success without consuming a notification element.
-This path bypasses the outgoing FIFO.
+This path bypasses the outgoing FIFO. Event-active inspection and delivery hold
+inherited ``events_mutex_`` inside the send-mutex scope.
 
 Otherwise the method returns ``ENOBUFS`` when the pool is empty. With a free
 record, it removes that record from the pool, copies the payload and appends
 it to the FIFO. An active select event triggers an unchecked delivery attempt;
 without one, the record simply remains queued. The engine's later event
 registration can announce already-queued data through ``HasSomethingToRead``.
+Select inspection and delivery also hold the inherited event mutex.
+
+Registration publishes events before checking the FIFO and releases its event
+mutex before that check. This preserves the producer's send-then-event order
+without losing a notification queued before publication. External producers
+can overlap registration even with the unchanged single server worker.
 
 Thus a notification, including an empty one, can queue before OCB/event
 registration when storage is available. If no record is available and no

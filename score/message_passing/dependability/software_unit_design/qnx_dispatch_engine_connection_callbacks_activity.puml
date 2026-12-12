@@ -40,7 +40,9 @@ else (io_close_ocb)
     :OcbToServer and OcbToConnection\nRecover the bound adapters and engine;
 endif
 
+:Lock connection.events_mutex_;
 :Attempt to deliver the stored select event;
+:Unlock events_mutex_ before native attribute locking;
 :Lock the OCB's server attributes;
 :iofunc_ocb_detach(ctp, ocb);
 :Unlock server attributes;
@@ -55,6 +57,7 @@ legend
     Open runs on the server worker. Native close can run on the detach caller.
     Same-OCB native references defer close while established I/O is active.
     Stopping waits for all tracked connections after successful detach.
+    The event mutex protects stored receive ID and events through delivery.
     Attribute-lock/unlock, event-delivery and detach results are unchecked.
     Other I/O callbacks and their guards are described in the callback table.
     Connection allocation and application policy belong to the server unit.

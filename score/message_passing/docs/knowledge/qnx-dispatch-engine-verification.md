@@ -89,6 +89,25 @@ HTML/SVG tests passed. Their fresh unit validation logs still report
 `SKIPPED` because required implementation inputs are absent. Rendering and
 runtime execution do not establish QNX C++ unit analysis.
 
+## Single-Worker Event Publication (2026-12-12)
+
+The native external-reply regression first failed without event synchronization:
+its registered event buffer changed while delivery borrowed it and the single
+server worker fetched a replacement registration. The other 72 cases passed.
+
+After protecting receive ID/select/ping publication and delivery, all **73 cases**
+passed in each of three fresh native runs (**219 case executions**), and the
+public native library built. The test retains its descriptor/server until the
+external reply finishes; it does not establish arbitrary external-pointer
+lifetime during concurrent destruction.
+
+No multiple-server-worker configuration, attribute-lock relaxation, command-queue
+driver or shared client/server lifetime abstraction is included in this correction.
+
+The final owning unit/render targets built and both manual HTML/SVG tests
+passed. Fresh engine/server unit validation logs remain `SKIPPED` for absent
+implementation inputs; runtime and documentation checks do not clear that gap.
+
 ## Documentation and Implementation Checks Are Separate
 
 ```sh

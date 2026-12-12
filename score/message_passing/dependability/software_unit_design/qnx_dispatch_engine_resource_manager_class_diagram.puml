@@ -38,6 +38,7 @@ namespace score::message_passing {
         # rcvid_ : rcvid_t
         # select_event_ : sigevent
         # ping_event_ : sigevent
+        # events_mutex_ : std::mutex
         --
         - {abstract} ProcessInput(code : std::uint8_t, message : score::cpp::span<const std::uint8_t>) noexcept : bool
         - {abstract} ProcessDisconnect() noexcept : void
@@ -59,6 +60,7 @@ end note
 note bottom of Connection
     Private iofunc_ocb_t base provides the native OCB binding.
     GetServer follows that binding, without another shared engine pointer.
+    events_mutex_ protects receive ID and select/ping publication and delivery.
     Concrete ServerConnection supplies the private virtual callbacks.
     It owns reply/notification storage outside the engine unit.
 end note

@@ -144,6 +144,10 @@ returns, and permit another listener's attachment lifecycle during the wait.
 See the [engine verification inventory](../qnx-dispatch-engine-verification.md)
 and [server inventory](../qnx-dispatch-server-verification.md).
 
+The independent event-publication correction adds one native external-reply
+case. The final **73-case** aggregate passed in each of three fresh runs,
+as recorded in those inventories.
+
 The exact #1618 pure-virtual/open interleaving remains unestablished. This is
 not a universal resolution of that report, complete native scheduling
 qualification, QNX C++ unit analysis or safety acceptance.

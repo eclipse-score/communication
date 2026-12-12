@@ -25,7 +25,9 @@ else (within bound)
 endif
 :Lock send_mutex_;
 :Append the embedded reply_message_ to send_queue_;
+:Lock inherited events_mutex_;
 :MsgDeliverEvent(rcvid_, select_event_)\nIgnore the result;
+:Unlock events_mutex_;
 :Unlock and return success;
 stop
 
@@ -33,6 +35,7 @@ legend
     One embedded reply record is reused; no notification-pool slot is consumed.
     There is no local already-linked reply check or event-active check.
     Queue admission does not prove event delivery or client receipt.
+    Producer lock order is send mutex then event mutex.
     The lock order shown does not make the preceding payload copy mutex-protected.
 endlegend
 

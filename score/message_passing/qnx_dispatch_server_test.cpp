@@ -18,13 +18,17 @@
 #include "score/message_passing/i_server_connection.h"
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_engine.h"
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
+#include "score/os/mocklib/qnx/mock_channel.h"
 #include "score/os/mocklib/qnx/mock_dispatch.h"
+
+#include <score/utility.hpp>
 
 #include <fcntl.h>
 
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <future>
 #include <utility>
 
@@ -361,6 +365,178 @@ TEST_P(QnxDispatchServerShutdownTest, StopWaitsForInFlightInputAndDisconnect)
 }
 
 INSTANTIATE_TEST_SUITE_P(StopOrDestruction, QnxDispatchServerShutdownTest, Bool());
+
+class QnxDispatchEventPublicationTest : public QnxDispatchNativeTestFixture
+{
+  protected:
+    void SetUp() override
+    {
+        auto* const memory_resource = score::cpp::pmr::get_default_resource();
+        auto resources = QnxDispatchEngine::GetDefaultOsResources(memory_resource);
+        native_channel_ = std::move(resources.channel);
+        auto channel = score::cpp::pmr::make_unique<NiceMock<score::os::MockChannel>>(memory_resource);
+        channel_ = channel.get();
+        ON_CALL(*channel_, MsgSendPulse)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::MsgSendPulse));
+        ON_CALL(*channel_, ConnectDetach)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::ConnectDetach));
+        ON_CALL(*channel_, ConnectClientInfo)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::ConnectClientInfo));
+        ON_CALL(*channel_, ConnectServerInfo)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::ConnectServerInfo));
+        ON_CALL(*channel_, MsgRegisterEvent)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::MsgRegisterEvent));
+        ON_CALL(*channel_, MsgUnregisterEvent)
+            .WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::MsgUnregisterEvent));
+        ON_CALL(*channel_, MsgSend).WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::MsgSend));
+        ON_CALL(*channel_, MsgReplyv).WillByDefault(Invoke(native_channel_.get(), &score::os::Channel::MsgReplyv));
+        EXPECT_CALL(*channel_, MsgDeliverEvent)
+            .Times(AnyNumber())
+            .WillRepeatedly(Invoke(native_channel_.get(), &score::os::Channel::MsgDeliverEvent));
+        resources.channel = std::move(channel);
+        WithNativeEngine(std::move(resources));
+    }
+
+    void RegisterEndpoint(const std::size_t index, const std::int32_t fd)
+    {
+        auto& endpoint = endpoints_[index];
+        endpoint.fd = fd;
+        endpoint.max_receive_size = 1U;
+        endpoint.input = []() {};
+        endpoint.ping = []() {};
+        endpoint.disconnect = []() {};
+        engine_->EnqueueCommand(
+            registration_entries_[index],
+            ISharedResourceEngine::TimePoint{},
+            [this, index](auto) {
+                engine_->RegisterPosixEndpoint(endpoints_[index]);
+                registered_[index] = true;
+                registration_done_[index].set_value();
+            },
+            this);
+    }
+
+    void CleanUpEndpoints()
+    {
+        if (engine_ && !cleanup_scheduled_)
+        {
+            cleanup_scheduled_ = true;
+            engine_->EnqueueCommand(
+                cleanup_entry_,
+                ISharedResourceEngine::TimePoint{},
+                [this](auto) {
+                    for (std::size_t i = 0U; i < endpoints_.size(); ++i)
+                    {
+                        if (registered_[i])
+                        {
+                            engine_->UnregisterPosixEndpoint(endpoints_[i]);
+                            registered_[i] = false;
+                        }
+                    }
+                    cleanup_done_.set_value();
+                },
+                this);
+            EXPECT_EQ(cleanup_done_.get_future().wait_for(kTimeout), std::future_status::ready);
+        }
+    }
+
+    void TearDown() override
+    {
+        CleanUpEndpoints();
+        QnxDispatchNativeTestFixture::TearDown();
+    }
+
+    score::cpp::pmr::unique_ptr<score::os::Channel> native_channel_;
+    score::os::MockChannel* channel_{nullptr};
+    std::array<ISharedResourceEngine::PosixEndpointEntry, 2U> endpoints_;
+    std::array<ISharedResourceEngine::CommandQueueEntry, 2U> registration_entries_;
+    std::array<std::promise<void>, 2U> registration_done_;
+    std::array<bool, 2U> registered_{};
+    ISharedResourceEngine::CommandQueueEntry cleanup_entry_;
+    std::promise<void> cleanup_done_;
+    bool cleanup_scheduled_{false};
+    std::promise<void> delivery_entered_;
+    std::promise<void> release_delivery_;
+    std::shared_future<void> delivery_release_{release_delivery_.get_future()};
+    std::promise<void> registration_read_;
+};
+
+TEST_F(QnxDispatchEventPublicationTest, RegistrationCannotMutateAnEventDuringExternalReply)
+{
+    // Given a real registered reply event delivered outside the single server worker.
+    std::atomic<IServerConnection*> connected{nullptr};
+    QnxDispatchServerFactory factory{engine_};
+    const auto identifier = MakeIdentifier();
+    const ServiceProtocolConfig protocol_config{identifier, 1U, 1U, 1U};
+    auto server = factory.Create(protocol_config, IServerFactory::ServerConfig{});
+    ASSERT_TRUE(server);
+    ASSERT_TRUE(server
+                    ->StartListening(
+                        [&connected](IServerConnection& connection) -> std::uintptr_t {
+                            connected = &connection;
+                            return 0U;
+                        },
+                        [](IServerConnection&) {},
+                        {},
+                        [](IServerConnection&, score::cpp::span<const std::uint8_t>) -> score::cpp::blank {
+                            return {};
+                        })
+                    .has_value());
+    const detail::QnxResourcePath path{identifier};
+    const auto fd = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
+    ASSERT_NE(fd, -1);
+    auto* const connection = connected.load();
+    ASSERT_NE(connection, nullptr);
+    RegisterEndpoint(0U, fd);
+    EXPECT_EQ(registration_done_[0U].get_future().wait_for(kTimeout), std::future_status::ready);
+    const std::array<std::uint8_t, 2U> request{score::cpp::to_underlying(detail::ClientToServer::REQUEST), 1U};
+    ASSERT_EQ(::write(fd, request.data(), request.size()), static_cast<ssize_t>(request.size()));
+
+    EXPECT_CALL(*channel_, MsgDeliverEvent)
+        .WillOnce([this](const rcvid_t rcvid, const sigevent* const event) {
+            std::array<std::uint8_t, sizeof(sigevent)> before{};
+            std::memcpy(before.data(), event, before.size());
+            delivery_entered_.set_value();
+            EXPECT_EQ(delivery_release_.wait_for(kTimeout), std::future_status::ready);
+            std::array<std::uint8_t, sizeof(sigevent)> after{};
+            std::memcpy(after.data(), event, after.size());
+            EXPECT_EQ(before, after);
+            const auto result = native_channel_->MsgDeliverEvent(rcvid, event);
+            EXPECT_TRUE(result.has_value());
+            return result;
+        })
+        .RetiresOnSaturation();
+    auto reply = std::async(std::launch::async, [connection]() {
+        const auto result = connection->Reply({});
+        EXPECT_TRUE(result.has_value()) << "OS error: "
+                                        << (result.has_value() ? 0 : result.error().GetOsDependentErrorCode());
+    });
+    EXPECT_EQ(delivery_entered_.get_future().wait_for(kTimeout), std::future_status::ready);
+
+    // When the server reads replacement events, the borrowed delivery buffer stays immutable.
+    EXPECT_CALL(*dispatch_, resmgr_msgget)
+        .WillOnce(
+            [this](resmgr_context_t* const ctp, void* const buffer, const std::size_t size, const std::size_t offset) {
+                const auto result = native_dispatch_->resmgr_msgget(ctp, buffer, size, offset);
+                EXPECT_TRUE(result.has_value());
+                registration_read_.set_value();
+                return result;
+            })
+        .RetiresOnSaturation();
+    RegisterEndpoint(1U, fd);
+    EXPECT_EQ(registration_read_.get_future().wait_for(kTimeout), std::future_status::ready);
+    auto registered = registration_done_[1U].get_future();
+    EXPECT_EQ(registered.wait_for(kObservationWindow), std::future_status::timeout);
+    release_delivery_.set_value();
+
+    // Then delivery and re-registration finish without extending external pointer lifetime.
+    reply.get();
+    EXPECT_EQ(registered.wait_for(kTimeout), std::future_status::ready);
+    CleanUpEndpoints();
+    server->StopListening();
+    EXPECT_EQ(::close(fd), -1);
+    EXPECT_EQ(errno, EBADF);
+}
 
 }  // namespace
 }  // namespace score::message_passing

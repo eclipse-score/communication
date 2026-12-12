@@ -829,11 +829,17 @@ std::int32_t QnxDispatchEngine::io_msg(resmgr_context_t* const ctp,
         return EBADMSG;
     }
 
-    connection.rcvid_ = ctp->rcvid;
-    connection.select_event_ = select_msg.select_event;
-    connection.ping_event_ = select_msg.ping_event;
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        connection.rcvid_ = ctp->rcvid;
+        connection.select_event_ = select_msg.select_event;
+        connection.ping_event_ = select_msg.ping_event;
+    }
+    // Publish first so producers either deliver through the new events or are seen by this FIFO check.
+    // Do not hold the event mutex while HasSomethingToRead takes the concrete connection's send mutex.
     if (connection.HasSomethingToRead())
     {
+        std::lock_guard lock(connection.events_mutex_);
         score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
     }
     return EOK;
@@ -851,7 +857,10 @@ std::int32_t QnxDispatchEngine::io_close_ocb(resmgr_context_t* const ctp,
 
     ResourceManagerConnection& connection = OcbToConnection(ocb);
 
-    score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    }
 
     score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
     score::cpp::ignore = iofunc->iofunc_ocb_detach(ctp, ocb);

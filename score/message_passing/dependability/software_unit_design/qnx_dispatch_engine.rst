@@ -109,6 +109,10 @@ OCB attribute binding through ``OcbToServer``, rather than retaining another
 shared engine pointer. ``OcbToConnection`` and ``ResmgrHandleToServer`` recover
 the other corresponding adapters at native callback entry points.
 
+The inherited ``events_mutex_`` protects ``rcvid_``, ``select_event_`` and
+``ping_event_`` through publication and each native event-delivery call.
+It is separate from the concrete connection's outgoing FIFO mutex.
+
 The concrete server connection supplies ``ProcessInput``,
 ``ProcessReadRequest``, ``HasSomethingToRead``, and ``ProcessDisconnect``.
 The engine calls these private virtual hooks as the adapter's friend;
@@ -244,13 +248,15 @@ workspace, not ``posix_receive_buffer_``.
    * - ``io_funcs_.msg`` / ``io_msg``
      - Accept only the private sticky-select manager ID, otherwise ``ENOSYS``.
        Fetch the event-registration message with ``resmgr_msgget``; log and
-       return a fetch error or ``EBADMSG`` for a short message. Store receive
-       ID and select/ping events, then deliver the select event if
-       ``HasSomethingToRead`` reports pending data. Delivery is unchecked.
+       return a fetch error or ``EBADMSG`` for a short message. Publish receive
+       ID and select/ping events under ``events_mutex_``. Release it before
+       ``HasSomethingToRead`` queries the FIFO, then hold it through any
+       pending-data delivery. Delivery is unchecked.
    * - ``io_funcs_.close_ocb`` / ``io_close_ocb``
-     - Attempt a select-event delivery, lock attributes, detach the OCB,
-       unlock, and call ``ProcessDisconnect``. Release the listener's connection
-       count and notify closure waiters under its mutex before returning ``EOK``.
+     - Attempt select-event delivery under ``events_mutex_``, release it before
+       locking attributes, detach the OCB, unlock, and call ``ProcessDisconnect``.
+       Release the listener's connection count and notify closure waiters under
+       its mutex before returning ``EOK``.
        Event delivery, attribute-lock/unlock, and detach results are unchecked.
 
 The open/close activity elaborates connection dispatch. The other three
@@ -272,6 +278,13 @@ around input callbacks. Listener closure waiting does not add an engine-wide
 callback mutex or a finite stopping deadline. Native references do not track
 arbitrary application calls through externally retained connection pointers;
 those uses still require caller-managed lifetime.
+
+External ``Reply`` and ``Notify`` callers can overlap event registration even
+with one server worker. Producers take the send mutex before the event mutex.
+Registration publishes first, releases the event mutex before the FIFO query,
+and reacquires it only for delivery. Thus producers either see the new events
+or the FIFO query sees their queued record, without send/event lock inversion.
+The event mutex protects data, not lifetime of arbitrary retained pointers.
 
 .. _qnx-dispatch-engine-endpoint-registration:
 
@@ -490,6 +503,10 @@ Execution Context and Lock Boundaries
    * - Listener connection count
      - Protected by ``connections_mutex_``. Stopping waits through native cleanup
        and completed disconnect hooks; close notifies before its last server use.
+   * - Connection receive ID and select/ping events
+     - Protected by ``events_mutex_`` through publication and native delivery.
+       Producers take send then event; registration releases event before querying
+       the concrete FIFO.
    * - Endpoint indexes and client receive buffer
      - Not protected by the timed queue's mutex. Their calling-context and
        cross-thread interleavings need separate review.

@@ -19,7 +19,8 @@ Scope: `QnxDispatchEngine` and `DispatchThreadRunner`; observed implementation,
 not an additional API contract or safety argument.
 Evidence: native/runner source inspection on 2026-11-18; client endpoint and
 transport paths rechecked on 2026-11-19. Single-worker listener closure was
-tested on 2026-12-12.
+tested on 2026-12-12. Single-worker external event delivery and re-registration
+were also tested on 2026-12-12.
 
 ## Source Map
 
@@ -162,8 +163,8 @@ entries. The table follows native request dispatch through the server worker's
 | `io_open` | Native open verification and attribute locking precede concrete `ProcessConnect`; unlock before returning either result. |
 | `io_write` | Validate the native request and received payload extent, then pass a borrowed code/payload to `ProcessInput` without releasing native attributes; its boolean result is currently ignored. |
 | `io_read` | Verify access/xtype, special-case zero bytes, otherwise return `ProcessReadRequest`'s result. |
-| `io_msg` | Check the private manager ID, fetch the select/ping registration, store its events and notify already-pending data. |
-| `io_close_ocb` | Attempt a select wakeup, detach under attribute locking, invoke `ProcessDisconnect`, then release the listener's connection count and notify closure waiters under its mutex. |
+| `io_msg` | Check the private manager ID and fetch registration. Publish receive ID/select/ping under `events_mutex_`, release it before the FIFO query, then hold it through any pending-data delivery. |
+| `io_close_ocb` | Attempt a select wakeup under `events_mutex_`, release it before native attribute locking, detach the OCB, invoke `ProcessDisconnect`, then release the listener's connection count and notify closure waiters under its mutex. |
 
 Do not infer connection-closing behavior from `ProcessInput` returning false:
 the engine currently discards that result. Event delivery and several teardown
@@ -189,6 +190,26 @@ The engine still has one server worker and retains its native attribute-lock
 policy. Neither listener counting nor shared engine ownership protects arbitrary
 externally retained connection pointers. No stopping deadline, transport
 interruption or permission to stop from a server callback is introduced.
+
+## Connection Event Synchronization
+
+External `Reply`/`Notify` calls can overlap the single server worker's
+registration handler. A native regression retained a real registered event
+during external reply delivery while the worker fetched replacement events.
+Without event protection, the borrowed event representation changed.
+
+`ResourceManagerConnection::events_mutex_` protects `rcvid_`,
+`select_event_` and `ping_event_` through publication and delivery in
+registration, close, `Reply` and `Notify`. Producers hold `send_mutex_` before
+taking the event mutex. Registration publishes under the event mutex, releases
+it before querying the FIFO, and reacquires it only for delivery. Publishing
+first ensures either the producer sees the new registration or the FIFO query
+sees the queued record; releasing before the query prevents lock inversion.
+
+Close releases the event mutex before native attribute locking and disconnect.
+This protects library state, not object lifetime for arbitrary external pointers.
+The independent reply payload/membership problem remains recorded in the
+[reply serialization review](issues/functionality-qnx-server-reply-serialization.md).
 
 ## Verification and Scope
 

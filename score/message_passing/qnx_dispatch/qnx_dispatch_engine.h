@@ -136,7 +136,9 @@ class QnxDispatchEngine final : public ISharedResourceEngine
     class ResourceManagerConnection : private iofunc_ocb_t
     {
       public:
-        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{} {}
+        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{}, events_mutex_{}
+        {
+        }
 
         virtual ~ResourceManagerConnection() = default;
 
@@ -154,6 +156,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         rcvid_t rcvid_;
         sigevent select_event_;
         sigevent ping_event_;
+        std::mutex events_mutex_;
 
       private:
         // Suppress "AUTOSAR C++14 A11-3-1" rule finding: "Friend declarations shall not be used."
