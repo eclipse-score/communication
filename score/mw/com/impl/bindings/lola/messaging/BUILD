@@ -335,6 +335,42 @@ cc_unit_test(
 )
 
 cc_unit_test(
+    name = "message_passing_client_cache_sync_connect_test",
+    srcs = ["message_passing_client_cache_sync_connect_test.cpp"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":message_passing_client_cache",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_communication//score/message_passing:message_passing_unix_domain",
+        "@score_communication//score/message_passing:message_passing_unix_domain_engine",
+    ],
+)
+
+cc_unit_test(
+    name = "message_passing_client_cache_qnx_test",
+    srcs = ["message_passing_client_cache_qnx_test.cpp"],
+    target_compatible_with = ["@platforms//os:qnx"],
+    deps = [
+        ":message_passing_client_cache",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_communication//score/message_passing:message_passing_qnx_dispatch",
+    ],
+)
+
+cc_unit_test(
+    name = "message_passing_service_instance_first_notify_test",
+    srcs = ["message_passing_service_instance_first_notify_test.cpp"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":message_passing_service_instance",
+        "@score_baselibs//score/concurrency:executor_mock",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_communication//score/message_passing:message_passing_unix_domain",
+        "@score_communication//score/message_passing:message_passing_unix_domain_engine",
+    ],
+)
+
+cc_unit_test(
     name = "message_passing_service_instance_test",
     srcs = ["message_passing_service_instance_test.cpp"],
     visibility = [

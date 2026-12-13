@@ -42,6 +42,7 @@ namespace score::message_passing {
 
     interface IClientFactory {
         +Create(in protocol_config : ServiceProtocolConfig, in client_config : ClientConfig) : IClientConnection
+        +SupportsSyncConnectInCallback() : bool
     }
 
     class ClientFactory {

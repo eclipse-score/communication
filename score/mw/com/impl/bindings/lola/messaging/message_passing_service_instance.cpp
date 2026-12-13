@@ -88,6 +88,14 @@ using MethodReplyPayload = ErrorSerializer<MethodErrc>::SerializedErrorType;
 constexpr std::uint32_t kMaxSendSize{32U};
 constexpr std::uint32_t kMaxReplySize{32U};
 
+// A client of the cache may connect inside a receive handler. Its receive size then must not exceed what the server of
+// this instance receives, so that registering it cannot grow the engine's receive buffer while a message is read from
+// it.
+static_assert(MessagePassingClientCache::kMaxReplySize <= kMaxSendSize,
+              "client receive size above server receive size");
+static_assert(MessagePassingClientCache::kMaxSendSize <= kMaxSendSize,
+              "client messages larger than the server accepts");
+
 // TODO: make proper serialization
 template <typename T>
 bool DeserializeFromPayload(const score::cpp::span<const std::uint8_t> payload, T& t) noexcept

@@ -58,7 +58,8 @@ class IClientFactory
                            ///< for IPC (requires nonzero max_queued_sends)
         // coverity[autosar_cpp14_a9_6_1_violation : FALSE]
         bool sync_first_connect;  ///< true if the first attempt uses the thread on which Start() or Restart() is called
-                                  ///< (can lead to deadlocks if the connection is established from within a callback)
+                                  ///< (can lead to deadlocks if the connection is established from within a callback,
+                                  ///< see SupportsSyncConnectInCallback())
     };
 
     /// \brief Creates an implementation instance of IClientConnection.
@@ -73,6 +74,16 @@ class IClientFactory
     /// \return a platform specific implementation of an IClientConnection.
     virtual score::cpp::pmr::unique_ptr<IClientConnection> Create(const ServiceProtocolConfig& protocol_config,
                                                                   const ClientConfig& client_config) noexcept = 0;
+
+    /// \brief Tells if ClientConfig::sync_first_connect can be used on any thread, also from within a callback.
+    /// \return true if a connection attempt needs neither the callback thread of this process nor a thread of the
+    ///         server to complete, and the time it can wait is limited.
+    /// \note A connection established within a message callback can invalidate the message passed to that callback, if
+    ///       its maximum reply or notification size is larger than all message sizes used with the same engine so far.
+    virtual bool SupportsSyncConnectInCallback() const noexcept
+    {
+        return false;
+    }
 
   protected:
     ~IClientFactory() = default;
