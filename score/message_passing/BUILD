@@ -452,11 +452,13 @@ cc_unit_test(
 cc_unit_test(
     name = "unix_domain_test",
     srcs = [
+        "unix_domain_engine_test.cpp",
         "unix_domain_server_test.cpp",
         "unix_domain_server_to_client_test.cpp",
     ],
     deps = [
         ":message_passing_unix_domain",
+        "@score_baselibs//score/os/mocklib:socket_mock",
     ],
 )
 

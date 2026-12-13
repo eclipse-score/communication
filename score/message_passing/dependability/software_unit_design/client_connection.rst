@@ -121,7 +121,8 @@ engine-scheduled invocations, not a blocking retry loop inside ``TryConnect``.
   stored delay is left unchanged; it is not clamped to 5,000 ms. This bounds
   the requested retry delay, not the retry count, total connection time, or
   engine scheduling latency. There is no overall connection deadline in this
-  method.
+  method. The Unix domain engine limits each attempt: if the listen queue of the
+  server is full, the attempt waits at most 500 ms and then returns ``EAGAIN``.
 * ``EACCES`` selects ``kPermission``. Every other non-retry open error selects
   ``kIoError``. If ``TrySetStopReason`` accepts the reason, the method publishes
   ``kStopping`` and dispatches finalization like ``Stop``: ``SwitchToStopState``
