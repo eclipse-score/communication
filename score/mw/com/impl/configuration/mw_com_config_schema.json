@@ -344,11 +344,6 @@
                                                 "title": "Event name",
                                                 "description": "Mandatory Short name of the event within the serviceType (not FQN)"
                                             },
-                                            "maxSamples": {
-                                                "type": "integer",
-                                                "title": "Maximum samples",
-                                                "description": "DEPRECATED! Use <numberOfSampleSlots> instead. Mandatory LoLa specific provider/skeleton side setting, how many sample slots shall be allocated. Value needs to be between 1 and 65535!"
-                                            },
                                             "numberOfSampleSlots": {
                                                 "type": "integer",
                                                 "title": "Number of sample slots",
