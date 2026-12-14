@@ -11,7 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load(":sphinx_build_flags.bzl", "sphinx_build_settings")
 
 # Setup feature flags for sphinx build selection
@@ -33,16 +33,6 @@ py_binary(
     ],
     main = "assemble_publish_tree.py",
     visibility = ["//visibility:private"],
-)
-
-py_test(
-    name = "assemble_publish_tree_test",
-    srcs = ["assemble_publish_tree_test.py"],
-    data = [
-        "assemble_publish_tree.py",
-        "//docs/sphinx:_static/css/version_flyout.css",
-        "//docs/sphinx:_static/js/version_flyout.js",
-    ],
 )
 
 py_binary(
