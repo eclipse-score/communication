@@ -17,6 +17,7 @@ load("@aspect_rules_lint//lint:clang_tidy.bzl", "lint_clang_tidy_aspect")
 load("@aspect_rules_lint//lint:lint_test.bzl", "lint_test")
 load("@aspect_rules_lint//lint:ruff.bzl", "lint_ruff_aspect")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@buildifier_prebuilt//:rules.bzl", "buildifier")
 
 visibility(["//..."])
 
@@ -120,3 +121,26 @@ def use_ruff_targets(fix_name = "ruff.fix", check_name = "ruff.check"):
         'echo "=== ruff check: ${TARGETS} ==="',
         "bazel test --config=ruff ${TARGETS}",
     ])
+
+# Directories skipped by buildifier_prebuilt's `find`-based file discovery.
+# `find` does not follow the bazel-* symlinks and .git holds no Starlark, but
+# CLion generates (gitignored) .bzl files in .clwb that would fail local runs.
+BUILDIFIER_EXCLUDE_PATTERNS = [
+    "./.clwb/*",
+]
+
+def use_buildifier_targets(fix_name = "buildifier.fix", check_name = "buildifier.check"):
+    """Declare buildifier check and fix targets for the whole repository.
+
+    Args:
+      fix_name: Name of the fix target.
+      check_name: Name of the check target.
+    """
+    for name, mode, lint_mode in ((fix_name, "fix", "fix"), (check_name, "check", "warn")):
+        buildifier(
+            name = name,
+            exclude_patterns = BUILDIFIER_EXCLUDE_PATTERNS,
+            lint_mode = lint_mode,
+            mode = mode,
+            target_compatible_with = ["@platforms//os:linux"],
+        )
