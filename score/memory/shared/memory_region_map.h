@@ -122,10 +122,6 @@ class MemoryRegionMapImpl final
     static constexpr const RegionVersionRefCountType INVALID_REF_COUNT_INTERVAL_START{INVALID_REF_COUNT_INTERVAL_END /
                                                                                       2U};
     static constexpr const RegionVersionRefCountType INITIAL_REF_COUNT_VALUE{INVALID_REF_COUNT_INTERVAL_START};
-    // Suppress "AUTOSAR C++14 A0-1-1" rule finding: "A project shall not contain instances of non-volatile variables
-    // being given values that are not subsequently used.".
-    // Rationale: False positive - variable is used below.
-    // coverity[autosar_cpp14_a0_1_1_violation : FALSE]
     static constexpr const std::uint32_t VERSION_COUNT{10U};
     // VERSION_COUNT is deliberately a uint32_t (not uint8_t) to avoid implicit integral promotion to int in the
     // version index arithmetic (MISRA RULE-7-0-5). Indices are stored as uint8_t, so it must still fit into that.

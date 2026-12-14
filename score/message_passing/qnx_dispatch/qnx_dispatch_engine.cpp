@@ -43,9 +43,6 @@ constexpr std::uint32_t kSignalNewData = 0U;  // new protocol message to read
 constexpr std::uint32_t kSignalPing = 1U;     // ping to react on
 
 template <typename T>
-// Suppress "AUTOSAR C++14 A9-5-1" rule finding: "Unions shall not be used.".
-// coverity[autosar_cpp14_a9_5_1_violation: FALSE]. False positive: no any union in the following line. (Ticket-219101)
-// coverity[autosar_cpp14_m7_3_1_violation] false-positive: namespace-scoped function, not a global (Ticket-234468)
 auto ValueOrTerminate(const score::cpp::expected<T, score::os::Error> expected, const std::string_view error_text) -> T
 {
     if (!expected.has_value())
@@ -461,10 +458,6 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::SendProtocolMess
     std::uint8_t code,
     const score::cpp::span<const std::uint8_t> message) noexcept
 {
-    // Suppress AUTOSAR C++14 Rule A0-1-1 rule finding: "A project shall not contain instances
-    // of non-volatile variables being given values that are not subsequently used."
-    // False positive: the variable is used immediately after its declaration.
-    // coverity[autosar_cpp14_a0_1_1_violation: FALSE] Ticket-219101
     constexpr auto kVectorCount = 2UL;
     std::array<iov_t, kVectorCount> io{};
     // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access) C API
