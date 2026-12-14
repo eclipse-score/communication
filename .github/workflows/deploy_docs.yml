@@ -45,20 +45,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-docs:
+  determine-version:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       is_tag: ${{ steps.version.outputs.is_tag }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Bazel
-        uses: ./.github/actions/00_infrastructure/prepare_bazel_environment
-        with:
-          disk-cache: build_docs
-
       - name: Determine version
         id: version
         run: |
@@ -80,59 +72,59 @@ jobs:
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build and package Sphinx documentation
-        uses: ./.github/actions/10_docs/build_sphinx_package
-        with:
-          docs-version: ${{ steps.version.outputs.version }}
-          docs-base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          lobster-source-root: https://github.com/${{ github.repository }}/blob/main/
-          repository-name: ${{ github.event.repository.name }}
-          output-dir: docs_output
-          archive-name: docs-${{ steps.version.outputs.version }}.tar.gz
-
-      - name: Upload standard documentation
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docs-standard
-          path: docs_output/
-          include-hidden-files: true
-          if-no-files-found: error
-
-  build-experimental-docs:
+  build-docs:
+    name: Build documentation (${{ matrix.variant }})
+    needs: determine-version
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: standard
+            version: ${{ needs.determine-version.outputs.version }}
+            ref: ${{ github.sha }}
+            experimental-features: "false"
+            disk-cache: build_docs
+            archive-name: docs-${{ needs.determine-version.outputs.version }}.tar.gz
+          - variant: experimental
+            version: experimental
+            ref: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && github.sha || 'main' }}
+            experimental-features: "true"
+            disk-cache: build_docs_experimental
+            archive-name: ""
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && github.sha || 'main' }}
+          ref: ${{ matrix.ref }}
 
       - name: Set up Bazel
         uses: ./.github/actions/00_infrastructure/prepare_bazel_environment
         with:
-          disk-cache: build_docs_experimental
+          disk-cache: ${{ matrix.disk-cache }}
 
-      - name: Build experimental Sphinx documentation
+      - name: Build and package Sphinx documentation
         uses: ./.github/actions/10_docs/build_sphinx_package
         with:
-          docs-version: experimental
+          docs-version: ${{ matrix.version }}
           docs-base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
           lobster-source-root: https://github.com/${{ github.repository }}/blob/main/
           repository-name: ${{ github.event.repository.name }}
-          experimental-features: "true"
-          output-dir: docs_experimental
+          experimental-features: ${{ matrix.experimental-features }}
+          output-dir: docs_output
+          archive-name: ${{ matrix.archive-name }}
 
-      - name: Upload experimental documentation
+      - name: Upload documentation
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docs-experimental
-          path: docs_experimental/
+          name: docs-${{ matrix.variant }}
+          path: docs_output/
           include-hidden-files: true
           if-no-files-found: error
 
   publish-docs:
-    needs: [build-docs, build-experimental-docs]
+    needs: [determine-version, build-docs]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
@@ -163,7 +155,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${{ needs.build-docs.outputs.version }}"
+          VERSION="${{ needs.determine-version.outputs.version }}"
           mkdir -p publish
           for tag in $(gh api "repos/${{ github.repository }}/releases" --paginate --jq '.[].tag_name' | grep '^v'); do
             if [ "${tag}" = "${VERSION}" ]; then
@@ -182,8 +174,8 @@ jobs:
       - name: Assemble publish tree
         run: |
           bazel run --config=ci //docs/sphinx/utils:assemble_publish_tree -- \
-            --version     "${{ needs.build-docs.outputs.version }}" \
-            --is-tag      "${{ needs.build-docs.outputs.is_tag }}" \
+            --version     "${{ needs.determine-version.outputs.version }}" \
+            --is-tag      "${{ needs.determine-version.outputs.is_tag }}" \
             --docs-output docs_output \
             --publish-dir publish \
             --repo-url    "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}" \
@@ -206,7 +198,7 @@ jobs:
       - name: Print preview URL
         run: |
           REPO_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
-          echo "::notice::Documentation deployed to: ${REPO_URL}/${{ needs.build-docs.outputs.version }}/"
+          echo "::notice::Documentation deployed to: ${REPO_URL}/${{ needs.determine-version.outputs.version }}/"
           echo "::notice::Experimental documentation deployed to: ${REPO_URL}/experimental/"
 
   deploy-pages:
