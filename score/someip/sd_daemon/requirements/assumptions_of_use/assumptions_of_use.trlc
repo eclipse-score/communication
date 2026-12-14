@@ -1,0 +1,49 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package SomeipSdDaemon
+
+import ScoreReq
+
+ScoreReq.AoU AoU_SdDaemon_SingleInstance {
+    description = "The integrator shall run at most one SD daemon per ECU."
+    safety = ScoreReq.Asil.QM
+    note = "The routing module accepts a single controller, and the SD port can only be bound once per address."
+    version = 1
+}
+
+ScoreReq.AoU AoU_SdDaemon_StartupOrder {
+    description = "The integrator shall start the routing module before the SD daemon."
+    safety = ScoreReq.Asil.QM
+    note = "Routing commands are dropped while the routing module is not connected, see SomeipSdDaemon.CR_SdDaemon_RoutingModuleUnavailable."
+    version = 1
+}
+
+ScoreReq.AoU AoU_SdDaemon_RoutingModuleRestart {
+    description = "The integrator shall restart the SD daemon whenever the routing module restarts."
+    safety = ScoreReq.Asil.QM
+    note = "The SD daemon does not resend its routing state to a restarted routing module."
+    version = 1
+}
+
+ScoreReq.AoU AoU_SdDaemon_NetworkConfiguration {
+    description = "The integrator shall configure the SD daemon with the SD port and the SD multicast group used by the remote nodes on the same network."
+    safety = ScoreReq.Asil.QM
+    version = 1
+}
+
+ScoreReq.AoU AoU_SdDaemon_ConsistentDeployment {
+    description = "The integrator shall configure the SD daemon with the same service instances, events and UDP ports as the deployment of the routing module."
+    safety = ScoreReq.Asil.QM
+    note = "The routing commands carry the events and ports from the SD daemon's configuration."
+    version = 1
+}

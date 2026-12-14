@@ -34,6 +34,7 @@ feature_requirements(
     target_compatible_with = ["@platforms//os:linux"],
     visibility = [
         "//score/someip/dependability:__subpackages__",
+        "//score/someip/sd_control_protocol:__subpackages__",
         "//score/someip/sd_daemon:__subpackages__",
     ],
     deps = ["//score/dependability/assumed_system:assumed_system_requirements"],

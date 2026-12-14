@@ -34,3 +34,4 @@ unit(
     visibility = ["//score/someip/dependability:__subpackages__"],
     implementation = [],
 )
+# The SOME/IP dependable element is assembled in //score/someip/dependability.

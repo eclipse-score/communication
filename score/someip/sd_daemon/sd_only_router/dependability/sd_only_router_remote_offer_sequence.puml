@@ -1,0 +1,62 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml sd_only_router_remote_offer_sequence
+
+participant ExternalEndpoint
+participant SdOnlyRouter
+participant RebootDetector
+participant RoutingControlClient
+
+note over ExternalEndpoint, SdOnlyRouter
+  multiplexer thread: an SD UDP endpoint received a datagram.
+  SdOnlyRouter drops it unless it is a well-formed SOME/IP-SD message
+  sent from the SD port by another node.
+end note
+
+ExternalEndpoint -> SdOnlyRouter : on_message(endpoint, message, message_length)
+activate SdOnlyRouter
+SdOnlyRouter -> RebootDetector : Update(sender_ip, receiver_ip, reboot_flag, session)
+activate RebootDetector
+RebootDetector --> SdOnlyRouter : bool
+deactivate RebootDetector
+note right of SdOnlyRouter
+  passes the message and the reboot result to the
+  ServiceManager (on_external_message)
+end note
+SdOnlyRouter --> ExternalEndpoint
+deactivate SdOnlyRouter
+
+note over ExternalEndpoint, SdOnlyRouter
+  ServiceManager worker thread: the remote offer is new,
+  the ServiceManager adds its route.
+end note
+
+ExternalEndpoint -> SdOnlyRouter : add_route(service_id, instance_id, app_id)
+activate SdOnlyRouter
+note right of SdOnlyRouter
+  app_id 0: remote service with IPv4 UDP endpoint,
+  configured events in ascending order
+end note
+SdOnlyRouter -> RoutingControlClient : Send(command)
+activate RoutingControlClient
+note right of RoutingControlClient
+  kAddRemoteService, dropped and logged if the
+  routing module is not connected
+end note
+RoutingControlClient --> SdOnlyRouter : bool
+deactivate RoutingControlClient
+SdOnlyRouter --> ExternalEndpoint : true
+deactivate SdOnlyRouter
+
+@enduml
