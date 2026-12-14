@@ -11,15 +11,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
 load("@rules_python//python:defs.bzl", "py_test")
+load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
 load(
     "@score_tooling//bazel/rules/rules_score:rules_score.bzl",
     "filter_execpath",
     "sphinx_module",
 )
-load("//bazel/rules:generate_quality_links.bzl", "generate_quality_links")
 load("//bazel/rules:expand_template.bzl", "expand_template")
+load("//bazel/rules:generate_quality_links.bzl", "generate_quality_links")
 load("//docs/sphinx/utils:defs.bzl", "generate_api_rst")
 load("//score/someip/flags:flags.bzl", "if_someip_daemon_enabled")
 
@@ -107,13 +107,13 @@ sphinx_module(
     testonly = True,
     srcs =
         [
-            ":index_rst",
             "lola.rst",
             "memory_shared.rst",
             "message_passing.rst",
             "quality_reports.rst",
             ":doxygen_xml",
             ":generate_api_rst",
+            ":index_rst",
             ":quality_links",
             ":static_assets",
         ] + if_someip_daemon_enabled(["someip.rst"]),
