@@ -19,6 +19,7 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <memory>
@@ -248,7 +249,7 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStoppedClient
         ;
     EXPECT_CALL(*client_connection_mock_, GetStopReason())
         .WillOnce(::testing::Return(IClientConnection::StopReason::kIoError));
-    EXPECT_CALL(*client_connection_mock_, Stop()).Times(1);
+    EXPECT_CALL(*client_connection_mock_, Stop()).Times(0);
 
     EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
@@ -314,15 +315,25 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientDoesNotEvictReadyCl
     EXPECT_EQ(client1, client2);
 }
 
-TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStartingClient)
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientStopsStartingClientAndReplacesItOnceStopped)
 {
+    RecordProperty("Description",
+                   "Checks that a cached connection stuck in kStarting is stopped, kept until it has stopped, and then "
+                   "replaced, so that the cache never destroys a connection that has not stopped.");
+    RecordProperty("TestType", "Unit Test");
+
     // Given a cached client connection that is stuck in kStarting state
     // (CreateNewClient returned a client that was still connecting)
-    EXPECT_CALL(*client_connection_mock_, GetState())
-        .WillRepeatedly(::testing::Return(IClientConnection::State::kStarting));
+    std::atomic<IClientConnection::State> state{IClientConnection::State::kStarting};
+    EXPECT_CALL(*client_connection_mock_, GetState()).WillRepeatedly([&state]() {
+        return state.load();
+    });
     EXPECT_CALL(*client_connection_mock_, GetStopReason())
         .WillRepeatedly(::testing::Return(IClientConnection::StopReason::kNone));
-    EXPECT_CALL(*client_connection_mock_, Stop()).Times(1);
+    // Stop() moves it to kStopping
+    EXPECT_CALL(*client_connection_mock_, Stop()).WillOnce([&state]() {
+        state = IClientConnection::State::kStopping;
+    });
 
     EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))));
@@ -330,16 +341,54 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientEvictsStartingClien
     auto client1 = client_cache_.GetMessagePassingClient(pid_);
 
     // When GetMessagePassingClient is called again for the same node_id
-    // Expect the factory to be called again (stuck client was evicted)
+    auto client2 = client_cache_.GetMessagePassingClient(pid_);
+
+    // Then the stuck client is stopped but returned, not destroyed
+    EXPECT_EQ(client1, client2);
+
+    // and once it has stopped, the next call replaces it
+    state = IClientConnection::State::kStopped;
     auto fresh_connection =
         score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMock>>(score::cpp::pmr::new_delete_resource());
     auto* fresh_connection_ptr = fresh_connection.get();
     EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(::testing::ByMove(std::move(fresh_connection))));
 
+    auto client3 = client_cache_.GetMessagePassingClient(pid_);
+
+    EXPECT_NE(client1, client3);
+    EXPECT_EQ(client3.get(), fresh_connection_ptr);
+}
+
+TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientReplacesStartingClientAtOnceWhenItsStopCompletes)
+{
+    RecordProperty("Description",
+                   "Checks that a cached connection stuck in kStarting, whose Stop() completes on the calling thread "
+                   "(the message passing client thread), is replaced in the same lookup, so no send is lost.");
+    RecordProperty("TestType", "Unit Test");
+
+    // Given a cached client connection that is stuck in kStarting state, and whose Stop() completes at once
+    std::atomic<IClientConnection::State> state{IClientConnection::State::kStarting};
+    EXPECT_CALL(*client_connection_mock_, GetState()).WillRepeatedly([&state]() {
+        return state.load();
+    });
+    EXPECT_CALL(*client_connection_mock_, GetStopReason())
+        .WillRepeatedly(::testing::Return(IClientConnection::StopReason::kUserRequested));
+    EXPECT_CALL(*client_connection_mock_, Stop()).WillOnce([&state]() {
+        state = IClientConnection::State::kStopped;
+    });
+    auto fresh_connection =
+        score::cpp::pmr::make_unique<::testing::NiceMock<ClientConnectionMock>>(score::cpp::pmr::new_delete_resource());
+    auto* fresh_connection_ptr = fresh_connection.get();
+    EXPECT_CALL(client_factory_mock_, Create(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(client_connection_mock_))))
+        .WillOnce(::testing::Return(::testing::ByMove(std::move(fresh_connection))));
+    auto client1 = client_cache_.GetMessagePassingClient(pid_);
+
+    // When GetMessagePassingClient is called again for the same node_id
     auto client2 = client_cache_.GetMessagePassingClient(pid_);
 
-    // Then the returned client is the new one, not the stuck one
+    // Then the stopped client is replaced in the same lookup
     EXPECT_NE(client1, client2);
     EXPECT_EQ(client2.get(), fresh_connection_ptr);
 }
@@ -351,9 +400,9 @@ TEST_P(MessagePassingClientCacheTest, GetMessagePassingClientDestroysEvictedClie
                    "can wait for the message passing callback thread, which may itself be waiting for that lock.");
     RecordProperty("TestType", "Unit Test");
 
-    // Given a cached client connection that is stuck in kStarting state
+    // Given a cached client connection that has stopped
     EXPECT_CALL(*client_connection_mock_, GetState())
-        .WillRepeatedly(::testing::Return(IClientConnection::State::kStarting));
+        .WillRepeatedly(::testing::Return(IClientConnection::State::kStopped));
 
     // and whose destructor waits until another thread has used the cache (the timeout only guards against a hang)
     std::future<void> other_cache_user{};

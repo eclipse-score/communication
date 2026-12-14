@@ -76,25 +76,32 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
 std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientCache::GetMessagePassingClient(
     const pid_t target_node_id) noexcept
 {
-    // Declared before the lock, so that an evicted client is destroyed after mutex_ is released: its destructor waits
-    // for the message passing callback thread, which may be waiting for mutex_.
+    // Declared before the lock, so that an evicted client is destroyed after mutex_ is released: no destructor runs
+    // under mutex_, as a destructor may wait for the message passing callback thread, which may be waiting for mutex_.
     std::shared_ptr<score::message_passing::IClientConnection> cached_client{};
     std::lock_guard<std::mutex> lck(mutex_);
 
     cached_client = UnlockedGetCachedMessagePassingClient(target_node_id);
     if (cached_client != nullptr)
     {
-        const auto state = cached_client->GetState();
-        // A kStopping client stays in the map until it has stopped, as in RemoveMessagePassingClient(): destroying it
-        // waits for kStopped, which the message passing callback thread completes, and that may be this thread.
-        if ((state == score::message_passing::IClientConnection::State::kReady) ||
-            (state == score::message_passing::IClientConnection::State::kStopping))
+        auto state = cached_client->GetState();
+        // A client stays in the map until it has stopped, as in RemoveMessagePassingClient(): destroying it waits for
+        // kStopped, which the message passing client thread completes. That thread may be this thread, or wait for
+        // another process whose server thread waits for this one. A kStarting client, not ready when it was cached, is
+        // stopped here. If the stop completes at once, it is replaced below; otherwise this lookup returns it, sends on
+        // it fail, and a later lookup replaces it.
+        if (state == score::message_passing::IClientConnection::State::kStarting)
+        {
+            score::mw::log::LogWarn("lola")
+                << "MessagePassingClientCache: Stopping non-ready client for node " << target_node_id;
+            cached_client->Stop();
+            state = cached_client->GetState();
+        }
+        if (state != score::message_passing::IClientConnection::State::kStopped)
         {
             return cached_client;
         }
-        // Evict a cached client that is not in kReady or kStopping state. This covers:
-        // - kStopped: connection was lost (e.g. peer was SIGKILL'd)
-        // - kStarting: connection was not ready when it was cached and has not become ready since
+        // Evict a stopped client: the connection was lost (e.g. peer was SIGKILL'd) or a non-ready client was stopped.
         // Note: We are not trying to Reconnect() a ClientConnection, which is in kStopped as the target_node_id is
         // ethereal. I.e. it might be re-used by a different client, so this is actually not the same connection
         // anymore.
@@ -105,7 +112,6 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
                                         << static_cast<std::uint32_t>(
                                                score::cpp::to_underlying(cached_client->GetStopReason()))
                                         << ")";
-        cached_client->Stop();
         score::cpp::ignore = clients_.erase(target_node_id);
         // Fall through to create a new client below
     }
