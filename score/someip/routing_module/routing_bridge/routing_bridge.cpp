@@ -98,12 +98,4 @@ void RoutingBridge::RemoveAll() noexcept
     tx_handler_.RemoveAll();
 }
 
-std::string ModuleConfigDirectory(const std::string_view module_path)
-{
-    const auto separator = module_path.rfind('/');
-    const std::string_view module_directory =
-        (separator == std::string_view::npos) ? std::string_view{"."} : module_path.substr(0U, separator);
-    return std::string{module_directory} + "/../etc";
-}
-
 }  // namespace score::someip::routing_module

@@ -13,6 +13,7 @@
 #include "score/someip/routing_module/routing_bridge/routing_bridge.h"
 
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
+#include "score/someip/routing_module/routing_bridge/module_config_directory.h"
 #include "score/someip/routing_module/udp_transport/log.h"
 #include "score/someip/routing_module/udp_transport/udp_transport.h"
 
@@ -29,6 +30,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#if defined(__QNXNTO__)
+#include <dlfcn.h>
+#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -425,7 +429,10 @@ TEST(PayloadReleaseDispatcherTest, CallsTheRoutingOwnedReleaseHandler)
 TEST(ModuleConfigDirectoryTest, IsTheEtcDirectoryNextToTheModuleDirectory)
 {
     EXPECT_EQ(ModuleConfigDirectory("/opt/someip/bin/mods-someip-routing.so"), "/opt/someip/bin/../etc");
+    EXPECT_EQ(ModuleConfigDirectory("/opt/someip/bin/routing_probe"), "/opt/someip/bin/../etc");
+    EXPECT_EQ(ModuleConfigDirectory("bin/routing_probe"), "bin/../etc");
     EXPECT_EQ(ModuleConfigDirectory("mods-someip-routing.so"), "./../etc");
+    EXPECT_EQ(ModuleConfigDirectory("routing_probe"), "./../etc");
 }
 
 TEST(RoutingBridgeEntryTest, RejectsStartupWhenLoLaConfigurationIsMissing)
@@ -479,7 +486,21 @@ TEST_F(RoutingBridgeTest, ReturnsAddressInUseWhenControlServerIsAlreadyActive)
 }
 #endif
 
-TEST(RoutingBridgeEntryTest, PreparesLoggingFromTheFixedModulePath)
+std::string ExpectedModuleLoggingConfig()
+{
+#if defined(__QNXNTO__)
+    Dl_info module_info{};
+    // The entry point lives in the same shared object as the module's path anchor.
+    if ((::dladdr(reinterpret_cast<void*>(&someip_routing_prepare_logging), &module_info) != 0) &&
+        (module_info.dli_fname != nullptr))
+    {
+        return ModuleConfigDirectory(module_info.dli_fname) + "/logging.json";
+    }
+#endif
+    return "/opt/someip_routing/bin/../etc/logging.json";
+}
+
+TEST(RoutingBridgeEntryTest, PreparesLoggingFromTheModuleConfigDirectory)
 {
     const char* const current_config = std::getenv("MW_LOG_CONFIG_FILE");
     const std::optional<std::string> previous_config =
@@ -494,7 +515,7 @@ TEST(RoutingBridgeEntryTest, PreparesLoggingFromTheFixedModulePath)
                                                            : ::unsetenv("MW_LOG_CONFIG_FILE");
 
     EXPECT_EQ(restore_result, 0);
-    EXPECT_EQ(configured_config, "/opt/someip_routing/bin/../etc/logging.json");
+    EXPECT_EQ(configured_config, ExpectedModuleLoggingConfig());
 }
 
 TEST(RoutingLoggingTest, FormatsAndMapsCLogSeveritiesToMwLog)

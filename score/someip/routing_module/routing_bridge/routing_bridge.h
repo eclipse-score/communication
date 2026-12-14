@@ -74,9 +74,6 @@ class RoutingBridge final : public IRoutingCommandHandler
     RoutingManager routing_manager_;
 };
 
-/// Directory of the configuration files of the module at module_path: <prefix>/etc for <prefix>/bin/<module>.
-[[nodiscard]] std::string ModuleConfigDirectory(std::string_view module_path);
-
 namespace detail
 {
 

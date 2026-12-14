@@ -13,6 +13,7 @@
 
 #include "score/someip/routing_control_protocol/routing_control_protocol.h"
 #include "score/someip/routing_module/lola_mapping/lola_mapping.h"
+#include "score/someip/routing_module/routing_bridge/module_config_directory.h"
 
 #include "score/filesystem/path.h"
 #include "score/message_passing/client_factory.h"
@@ -23,6 +24,9 @@
 #include <score/bit.hpp>
 
 #include <arpa/inet.h>
+#if defined(__QNXNTO__)
+#include <dlfcn.h>
+#endif
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -53,6 +57,21 @@ constexpr std::uint16_t kEvent{0x8001U};
 constexpr std::uint16_t kLocalPort{32000U};
 constexpr std::uint16_t kSenderPort{32001U};
 constexpr std::uint16_t kOtherPort{32002U};
+#if defined(__QNXNTO__)
+int kProbePathAnchor{0};
+#endif
+
+std::string RuntimeConfigurationPath()
+{
+#if defined(__QNXNTO__)
+    Dl_info executable_info{};
+    if ((::dladdr(&kProbePathAnchor, &executable_info) != 0) && (executable_info.dli_fname != nullptr))
+    {
+        return score::someip::routing_module::ModuleConfigDirectory(executable_info.dli_fname) + "/mw_com_config.json";
+    }
+#endif
+    return "/opt/someip_routing/etc/mw_com_config.json";
+}
 
 void Require(const bool condition, const char* const message)
 {
@@ -537,8 +556,8 @@ void RunTransmit(score::message_passing::IClientConnection& connection, const st
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): Keep each CLI scenario's flow visible in this test probe.
 void Run(const std::string_view scenario)
 {
-    com::runtime::InitializeRuntime(
-        com::runtime::RuntimeConfiguration{score::filesystem::Path{"/opt/someip_routing/etc/mw_com_config.json"}});
+    const std::string configuration_path{RuntimeConfigurationPath()};
+    com::runtime::InitializeRuntime(com::runtime::RuntimeConfiguration{score::filesystem::Path{configuration_path}});
     score::message_passing::ClientFactory factory{};
     const score::message_passing::ServiceProtocolConfig config{
         protocol::kServiceIdentifier, protocol::kMaxMessageSize, 0U, 0U};

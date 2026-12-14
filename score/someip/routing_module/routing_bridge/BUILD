@@ -17,6 +17,13 @@ load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
+    name = "module_config_directory",
+    srcs = ["module_config_directory.cpp"],
+    hdrs = ["module_config_directory.h"],
+    visibility = ["//score/someip/test/probe:__pkg__"],
+)
+
+cc_library(
     name = "routing_log_adapter",
     srcs = ["routing_log_adapter.cpp"],
     deps = [
@@ -49,6 +56,7 @@ cc_library(
     srcs = ["routing_bridge_entry.cpp"],
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
+        ":module_config_directory",
         ":routing_bridge",
         ":routing_log_adapter",
         "//score/message_passing",
@@ -82,6 +90,7 @@ cc_unit_test(
     ],
     tags = ["exclusive"],
     deps = [
+        ":module_config_directory",
         ":routing_bridge",
         ":routing_bridge_entry",
         ":routing_log_adapter",
