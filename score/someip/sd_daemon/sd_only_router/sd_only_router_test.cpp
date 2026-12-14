@@ -58,6 +58,7 @@ constexpr auto kConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config
 constexpr auto kIpv6ConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_ipv6.json"};
 constexpr auto kManyEventsConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_many_events.json"};
 constexpr auto kUnknownAddressConfigPath{"score/someip/sd_daemon/testing/sd_daemon_test_config_unknown_address.json"};
+constexpr auto kSdMulticastAddress{"224.244.224.245"};
 constexpr std::uint16_t kSdPort{30491U};
 constexpr std::uint16_t kClientId{0x0101U};
 
@@ -685,11 +686,11 @@ TEST_F(SdOnlyRouterTest, InitFailsWithoutNetworkDeviceOfTheConfiguredUnicastAddr
 TEST_F(SdOnlyRouterTest, InitFailsWhenTheSdMulticastSocketCannotBeBound)
 {
     Trace("SomeipSdDaemon.CR_SdDaemon_ErrorHandling",
-          "an SD only router and an SD port that is already in use on all addresses",
+          "an SD only router and an SD port that is already in use on the SD multicast address",
           "the router is initialized",
           "initialization fails and the router stays uninitialized");
 
-    const UdpPortBlocker blocker{"0.0.0.0", kSdPort};
+    const UdpPortBlocker blocker{kSdMulticastAddress, kSdPort};
     if (!blocker.IsBound())
     {
         GTEST_SKIP() << "The SD port is in use in this environment";
