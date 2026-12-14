@@ -1,0 +1,40 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml someip_lola_configuration_sources
+!theme plain
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+package "Configuration sources" {
+  package "ECU Model" {
+    file "ecu_model.fidl\n- version { major minor }\n- broadcast / attribute" as fidl
+    file "ecu_model.cdepl\n- SomeIpServiceID\n- SomeIpEventID / SomeIpNotifierID\n- SomeIpInstanceID (provide)\n- RequiredSomeIpInstanceID (require)\n- application UID" as cdepl
+  }
+  file "someip_config.h\n- kAppMaxSamples = 1\n- kRoutingModuleMaxSamples = 3\n- kAsilLevel = QM\n- kEnforceMaxSamples = true\n- kRoutingModuleUid = 33\n- kBaseServiceId = 0xFFFF" as cfg
+}
+
+component "LoLa configuration generator" as gen
+
+package "Generated artifacts" {
+  file "RoutingModule config\nmw_com_config.json\n- provider: events received from the network\n- consumer: events sent to the network" as rm
+  file "App config (one per application)\nsomeip_lola_config_json.h\nsomeip_lola_config_json_base.json\n(SOME/IP-only applications)" as app
+}
+
+fidl --> gen
+cdepl --> gen
+cfg --> gen
+gen --> rm
+gen --> app
+@enduml

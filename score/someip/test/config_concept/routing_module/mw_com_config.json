@@ -1,0 +1,40 @@
+{
+  "serviceTypes": [{
+    "serviceTypeName": "/someip/1001",
+    "version": {"major": 1, "minor": 0},
+    "bindings": [{
+      "binding": "SHM",
+      "serviceId": 4097,
+      "events": [{"eventName": "event_8001", "eventId": 1}]
+    }]
+  }, {
+    "serviceTypeName": "/someip/2002",
+    "version": {"major": 1, "minor": 0},
+    "bindings": [{
+      "binding": "SHM",
+      "serviceId": 8194,
+      "events": [{"eventName": "event_8002", "eventId": 1}]
+    }]
+  }],
+  "serviceInstances": [{
+    "instanceSpecifier": "someip/1001/0001",
+    "serviceTypeName": "/someip/1001",
+    "version": {"major": 1, "minor": 0},
+    "instances": [{
+      "instanceId": 1,
+      "asil-level": "QM",
+      "binding": "SHM",
+      "events": [{"eventName": "event_8001"}]
+    }]
+  }, {
+    "instanceSpecifier": "someip/2002/0001",
+    "serviceTypeName": "/someip/2002",
+    "version": {"major": 1, "minor": 0},
+    "instances": [{
+      "instanceId": 1,
+      "asil-level": "QM",
+      "binding": "SHM",
+      "events": [{"eventName": "event_8002", "numberOfSampleSlots": 3, "maxSubscribers": 2, "enforceMaxSamples": true}]
+    }]
+  }]
+}

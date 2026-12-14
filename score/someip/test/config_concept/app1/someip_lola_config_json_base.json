@@ -1,0 +1,9 @@
+{
+  "serviceTypes": [{
+    "serviceTypeName": "/someip/base",
+    "version": {"major": 1, "minor": 0},
+    "bindings": [{"binding": "SHM", "serviceId": 65535, "events": []}]
+  }],
+  "serviceInstances": [],
+  "global": {"asil-level": "QM"}
+}
