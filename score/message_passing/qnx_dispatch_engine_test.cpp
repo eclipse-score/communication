@@ -12,10 +12,19 @@
  ********************************************************************************/
 #include <gtest/gtest.h>
 
+#include "score/message_passing/client_connection.h"
 #include "score/message_passing/resource_manager_fixture_base.h"
 
+#include <score/assert.hpp>
+
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <future>
+#include <iostream>
 #include <limits>
+#include <optional>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -742,6 +751,341 @@ TEST_F(QnxDispatchEngineTestFixture, CleanupNonOwner)
     // purposedly cleans nothing on a callback thread
     engine_->CleanUpOwner(this);
 }
+
+void stderr_handler(const score::cpp::handler_parameters& param)
+{
+    std::cerr << "In " << param.file << ":" << param.line << " " << param.function << " condition " << param.condition
+              << " >> " << param.message << std::endl;
+}
+
+// the message of a select request with a ping event, as the server handlers below receive it
+struct SelectMessage
+{
+    _io_msg hdr;
+    sigevent select_event;
+    sigevent ping_event;
+};
+
+TEST_F(QnxDispatchEngineTestFixture, ClientStopOnServerThreadDuringCoidDeathPulseKeepsEndpointForClientThread)
+{
+    ::testing::Test::RecordProperty("lobster-tracing", "MessagePassing.OsIpcFaultHandling");
+    ::testing::Test::RecordProperty(
+        "given",
+        "a ready client connection and a death pulse for its server, handled by the client thread and held just before "
+        "the endpoint's input callback");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine stops the client connection");
+    ::testing::Test::RecordProperty(
+        "then",
+        "the endpoint stays registered until the client thread has used it, and the connection reaches kStopped");
+
+    // The client thread logs "crash pulse" after it has found the endpoint and before it calls its input callback.
+    // There it waits until the server thread has returned from Stop().
+    std::promise<void> in_window{};
+    std::promise<void> stop_returned{};
+    auto stop_returned_future = stop_returned.get_future();
+    std::atomic<bool> client_thread_in_window{false};
+    LoggingCallback logger = [&in_window, &stop_returned_future, &client_thread_in_window](LogSeverity severity,
+                                                                                           LogItems items) -> void {
+        if ((severity == LogSeverity::kDebug) && (!items.empty()) &&
+            std::holds_alternative<std::string_view>(items[0]) &&
+            (std::get<std::string_view>(items[0]).find("crash pulse") != std::string_view::npos))
+        {
+            client_thread_in_window = true;
+            in_window.set_value();
+            stop_returned_future.wait();
+            client_thread_in_window = false;
+        }
+    };
+    WithEngineRunningAndServerAttachedAndConnectionAccepted(std::move(logger));
+
+    // Given a ready client connection, whose endpoint the client thread has registered
+    EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
+    EXPECT_CALL(*channel_, MsgRegisterEvent).Times(2);
+    EXPECT_CALL(*channel_, MsgSend).Times(1);
+    EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(2).WillRepeatedly([&client_thread_in_window](auto) {
+        EXPECT_FALSE(client_thread_in_window) << "endpoint unregistered while the client thread is about to use it";
+        return score::cpp::expected_blank<score::os::Error>{};
+    });
+    EXPECT_CALL(*unistd_, read).Times(AtMost(1)).WillRepeatedly(Return(0));
+    EXPECT_CALL(*unistd_, close(kTestCoid)).Times(1);
+
+    std::promise<void> ready{};
+    std::promise<void> stopped{};
+    detail::ClientConnection connection{engine_,
+                                        ServiceProtocolConfig{"fake_client_path", 8U, 8U, 8U},
+                                        IClientFactory::ClientConfig{0U, 0U, false, false, false}};
+    connection.Start(
+        [&ready, &stopped](IClientConnection::State state) noexcept {
+            if (state == IClientConnection::State::kReady)
+            {
+                ready.set_value();
+            }
+            if (state == IClientConnection::State::kStopped)
+            {
+                stopped.set_value();
+            }
+        },
+        IClientConnection::NotifyCallback{});
+    ready.get_future().wait();
+
+    // and a death pulse for its server, held by the client thread just before the endpoint's input callback
+    EXPECT_CALL(*channel_, ConnectServerInfo).WillOnce(Return(kTestCoid + 1));
+    helpers_[kClientIndex].HelperInsertPulse(_PULSE_CODE_COIDDEATH, kTestCoid);
+    ASSERT_EQ(in_window.get_future().wait_for(std::chrono::seconds{5}), std::future_status::ready)
+        << "the client thread did not reach the death pulse handler";
+
+    // When a server handler of the same engine stops the client connection
+    EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
+    EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &stop_returned]() {
+        connection.Stop();
+        stop_returned.set_value();
+        return false;
+    });
+    server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
+    EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
+
+    // Then the client thread has used the endpoint, and the connection is stopped
+    stopped.get_future().wait();
+    EXPECT_EQ(connection.GetState(), IClientConnection::State::kStopped);
+}
+
+TEST_F(QnxDispatchEngineDeathTest, CleanUpOwnerOnServerThreadIsRefused)
+{
+    ::testing::Test::RecordProperty("given", "a running engine with an accepted server connection");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine cleans up an owner");
+    ::testing::Test::RecordProperty("then",
+                                    "the engine refuses: the server thread must not wait for the client thread");
+    EXPECT_DEATH(
+        {
+            // installed in the death test's child only, so that it does not change other tests in this binary
+            score::cpp::set_assertion_handler(stderr_handler);
+            WithEngineRunningAndServerAttachedAndConnectionAccepted();
+            std::int32_t owner{0};
+            EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
+            EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&engine = *engine_, &owner]() {
+                engine.CleanUpOwner(&owner);
+                return false;
+            });
+            server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
+            score::cpp::ignore = server_helper_.promises_.msg.get_future().get();
+        },
+        "server_runner_\\.IsMyThread");
+}
+
+TEST_F(QnxDispatchEngineTestFixture, ClientStartOnServerThreadRegistersEndpointOnClientThread)
+{
+    // The QNX client factory does not offer a synchronous connect in callbacks (SupportsSyncConnectInCallback() is
+    // false); this test only proves that the endpoint registration is routed to the client thread.
+    ::testing::Test::RecordProperty("given", "a client connection configured for a synchronous first connect");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine starts it");
+    ::testing::Test::RecordProperty("then", "the client thread registers its POSIX endpoint, not the server thread");
+    WithEngineRunningAndServerAttachedAndConnectionAccepted();
+
+    // the client thread's id
+    struct Probe
+    {
+        std::thread::id thread;
+        std::promise<void> done;
+    } probe{};
+    ISharedResourceEngine::CommandQueueEntry command;
+    engine_->EnqueueCommand(
+        command,
+        ISharedResourceEngine::TimePoint{},
+        [&probe](auto) noexcept {
+            probe.thread = std::this_thread::get_id();
+            probe.done.set_value();
+        },
+        this);
+    probe.done.get_future().wait();
+
+    struct Registrations
+    {
+        std::vector<std::thread::id> threads;
+        std::promise<void> done;
+    } registrations{};
+    EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
+    EXPECT_CALL(*channel_, MsgRegisterEvent).Times(2).WillRepeatedly([&registrations](auto&&...) {
+        registrations.threads.push_back(std::this_thread::get_id());
+        if (registrations.threads.size() == 2U)
+        {
+            registrations.done.set_value();
+        }
+        return score::cpp::expected_blank<score::os::Error>{};
+    });
+    EXPECT_CALL(*channel_, MsgSend).Times(1);
+    EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(2);
+    EXPECT_CALL(*unistd_, close(kTestCoid)).Times(1);
+
+    // Given a client connection configured for a synchronous first connect
+    std::promise<void> stopped{};
+    detail::ClientConnection connection{engine_,
+                                        ServiceProtocolConfig{"fake_client_path", 8U, 8U, 8U},
+                                        IClientFactory::ClientConfig{0U, 0U, false, false, true}};
+
+    // When a server handler of the same engine starts it
+    EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
+    EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &stopped]() {
+        connection.Start(
+            [&stopped](IClientConnection::State state) noexcept {
+                if (state == IClientConnection::State::kStopped)
+                {
+                    stopped.set_value();
+                }
+            },
+            IClientConnection::NotifyCallback{});
+        return false;
+    });
+    server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
+    EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
+
+    // Then the client thread registers the endpoint
+    registrations.done.get_future().wait();
+    EXPECT_EQ(registrations.threads[0], probe.thread);
+    EXPECT_EQ(registrations.threads[1], probe.thread);
+
+    connection.Stop();
+    stopped.get_future().wait();
+}
+
+TEST_F(QnxDispatchEngineTestFixture, ClientSendWaitReplyOnServerThreadIsRefused)
+{
+    ::testing::Test::RecordProperty("given", "a ready client connection on an engine with a server");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine calls ``SendWaitReply``");
+    ::testing::Test::RecordProperty("then", "the call returns ``EAGAIN`` without sending, so no engine thread waits");
+    WithEngineRunningAndServerAttachedAndConnectionAccepted();
+
+    EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
+    EXPECT_CALL(*channel_, MsgRegisterEvent).Times(2);
+    EXPECT_CALL(*channel_, MsgSend).Times(1);
+    EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(2);
+    EXPECT_CALL(*unistd_, close(kTestCoid)).Times(1);
+    // a send would fail at once, so that a wrong answer cannot wait for a reply
+    EXPECT_CALL(*sysuio_, writev).Times(0);
+    ON_CALL(*sysuio_, writev).WillByDefault(Return(kFakeOsError));
+
+    // Given a ready client connection
+    std::promise<void> ready{};
+    std::promise<void> stopped{};
+    detail::ClientConnection connection{engine_,
+                                        ServiceProtocolConfig{"fake_client_path", 8U, 8U, 8U},
+                                        IClientFactory::ClientConfig{0U, 0U, false, false, false}};
+    connection.Start(
+        [&ready, &stopped](IClientConnection::State state) noexcept {
+            if (state == IClientConnection::State::kReady)
+            {
+                ready.set_value();
+            }
+            if (state == IClientConnection::State::kStopped)
+            {
+                stopped.set_value();
+            }
+        },
+        IClientConnection::NotifyCallback{});
+    ready.get_future().wait();
+
+    // When a server handler of the same engine calls SendWaitReply
+    std::int32_t error_code{0};
+    EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
+    EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &error_code]() {
+        std::array<std::uint8_t, 1U> message{};
+        std::array<std::uint8_t, 8U> reply{};
+        const auto result = connection.SendWaitReply(message, reply);
+        error_code = result.has_value() ? 0 : result.error().GetOsDependentErrorCode();
+        return false;
+    });
+    server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
+    EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
+
+    // Then the call is refused with EAGAIN
+    EXPECT_EQ(error_code, EAGAIN);
+
+    connection.Stop();
+    stopped.get_future().wait();
+}
+
+// Destroying a connection that has not stopped is a contract violation: only a connection in kStopped "can be safely
+// destructed" (IClientConnection::State). These tests check how the destructor diagnoses it on the server thread.
+class ClientDestroyedOnServerThreadFixture : public QnxDispatchEngineTestFixture
+{
+  protected:
+    // starts a client connection, waits until it is ready, then destroys it in a server handler of the same engine
+    void DestroyReadyClientOnServerThread(bool& on_server_thread, bool& destroyed)
+    {
+        EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
+        EXPECT_CALL(*channel_, MsgRegisterEvent).Times(2);
+        EXPECT_CALL(*channel_, MsgSend).Times(1);
+        EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(2);
+        EXPECT_CALL(*unistd_, close(kTestCoid)).Times(1);
+        std::promise<void> ready{};
+        std::optional<detail::ClientConnection> connection{std::in_place,
+                                                           engine_,
+                                                           ServiceProtocolConfig{"fake_client_path", 8U, 8U, 8U},
+                                                           IClientFactory::ClientConfig{0U, 0U, false, false, false}};
+        connection->Start(
+            [&ready](IClientConnection::State state) noexcept {
+                if (state == IClientConnection::State::kReady)
+                {
+                    ready.set_value();
+                }
+            },
+            IClientConnection::NotifyCallback{});
+        ready.get_future().wait();
+
+        EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
+        EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([this, &connection, &on_server_thread, &destroyed]() {
+            on_server_thread = engine_->IsOnCallbackThread() && !engine_->IsOnClientThread();
+            connection.reset();
+            destroyed = true;
+            return false;
+        });
+        server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
+        EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
+    }
+};
+
+#if defined(SCORE_LANGUAGE_FUTURECPP_ASSERT_LEVEL_DEBUG)
+using ClientDestroyedOnServerThreadDeathTest = ClientDestroyedOnServerThreadFixture;
+
+TEST_F(ClientDestroyedOnServerThreadDeathTest, DestructorAssertsInDebugBuilds)
+{
+    ::testing::Test::RecordProperty("given", "a ready client connection and a free client thread");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine destroys it before it has stopped");
+    ::testing::Test::RecordProperty("then", "the destructor's debug assertion stops the process");
+    EXPECT_DEATH(
+        {
+            // installed in the death test's child only, so that it does not change other tests in this binary
+            score::cpp::set_assertion_handler(stderr_handler);
+            WithEngineRunningAndServerAttachedAndConnectionAccepted();
+            // not read here: the assertion message "on_other_engine_thread" already shows the server-thread case
+            bool on_server_thread{false};
+            bool destroyed{false};
+            DestroyReadyClientOnServerThread(on_server_thread, destroyed);
+        },
+        "on_other_engine_thread");
+}
+#else
+TEST_F(ClientDestroyedOnServerThreadFixture, DestructorLogsAnErrorWithoutDebugAssertions)
+{
+    ::testing::Test::RecordProperty("given", "a ready client connection and a free client thread");
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine destroys it before it has stopped");
+    ::testing::Test::RecordProperty("then", "the destructor completes on the server thread and logs an error");
+    std::atomic<bool> error_logged{false};
+    WithEngineRunningAndServerAttachedAndConnectionAccepted([&error_logged](LogSeverity severity, LogItems items) {
+        if ((severity == LogSeverity::kError) && (!items.empty()) &&
+            std::holds_alternative<std::string_view>(items[0]) &&
+            (std::get<std::string_view>(items[0]).find("~ClientConnection waits") != std::string_view::npos))
+        {
+            error_logged = true;
+        }
+    });
+    bool on_server_thread{false};
+    bool destroyed{false};
+    DestroyReadyClientOnServerThread(on_server_thread, destroyed);
+    EXPECT_TRUE(on_server_thread);
+    EXPECT_TRUE(destroyed);
+    EXPECT_TRUE(error_logged);
+}
+#endif
 
 }  // namespace
 }  // namespace score::message_passing

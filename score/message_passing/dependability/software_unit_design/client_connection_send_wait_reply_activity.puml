@@ -3,7 +3,7 @@ title ClientConnection - sending and waiting for a reply
 
 start
 :SendWaitReply(message, reply);
-if (IsInCallback()?) then (yes)
+if (engine IsOnCallbackThread()?) then (yes)
     :Return EAGAIN without blocking the engine callback thread;
     stop
 else (no)

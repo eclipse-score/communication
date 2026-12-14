@@ -80,6 +80,14 @@ ClientConnection::~ClientConnection() noexcept
     }
     else
     {
+        // Destroying a client that has not stopped waits for the client thread. On another engine thread that wait can
+        // close a cycle across processes, so only stopped clients may be destroyed there.
+        const bool on_other_engine_thread = engine_->IsOnCallbackThread() && !engine_->IsOnClientThread();
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(!on_other_engine_thread);
+        if (on_other_engine_thread)
+        {
+            LogError(engine_->GetLogger(), "~ClientConnection waits on an engine thread for ", identifier_);
+        }
         ClientConnection::Stop();
         while (state_ != State::kStopped)
         {
@@ -99,7 +107,8 @@ score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> Cli
     score::cpp::span<const std::uint8_t> message,
     score::cpp::span<std::uint8_t> reply) noexcept
 {
-    if (IsInCallback())
+    // No engine thread may wait for a reply, which another engine thread may have to receive.
+    if (engine_->IsOnCallbackThread())
     {
         return score::cpp::make_unexpected(score::os::Error::createFromErrno(EAGAIN));
     }

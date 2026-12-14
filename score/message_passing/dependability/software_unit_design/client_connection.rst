@@ -136,7 +136,8 @@ engine-scheduled invocations, not a blocking retry loop inside ``TryConnect``.
   distinct from automatic retry.
 * A successful open stores the descriptor and initializes the embedded endpoint
   with its owner, receive-size bound, and callbacks. Registration is immediate
-  on the engine callback thread; otherwise registration itself is queued using
+  on the engine's client thread (``IsOnClientThread``); otherwise, including on
+  a QNX server thread, registration itself is queued using
   ``connection_timer_``. The method then publishes ``kReady`` if the state is
   still ``kStarting``; a stop that came first is not overwritten. In the queued
   case, publishing readiness does not mean that the registration command has
@@ -538,8 +539,9 @@ that can be stopped even before a descriptor is acquired. Initial or previously
 stopped instances retain a non-``kNone`` reason until the next accepted start.
 
 The winning caller publishes ``kStopping`` before dispatching cleanup. On the
-engine callback thread it calls ``SwitchToStopState`` directly. Other callers
-enqueue ``disconnection_command_`` at ``TimePoint{}``, with owner ``this``.
+engine's client thread it calls ``SwitchToStopState`` directly. Other callers,
+including a QNX server thread, enqueue ``disconnection_command_`` at
+``TimePoint{}``, with owner ``this``.
 ``Stop`` therefore requests cleanup rather than waiting for completion.
 
 The endpoint input callback follows the corresponding engine-triggered path:
@@ -670,11 +672,11 @@ state and dispatches cleanup. While the stop reason remains non-``kNone``,
 additional ``Stop`` calls do neither. ``Restart`` resets that reason for a new
 connection cycle; the selection argument must not be extended across restart.
 
-When the ready-state callback runs on the engine callback thread and calls
+When the ready-state callback runs on the engine's client thread and calls
 ``Stop``, cleanup executes inline. Stopping and stopped callbacks can therefore
 be nested within the ready callback, rather than deferred until it returns.
-This inline path does not apply to a ready callback running outside engine
-callback context.
+This inline path does not apply to a ready callback running on any other
+thread, including a QNX server thread.
 
 ``Restart`` from a stopped-state callback enters ``kStarting`` and clears the
 stop reason before that callback returns.
@@ -739,8 +741,8 @@ reply callbacks also run outside this mutex. Admission and stop-reason selection
 share the mutex; atomic state observations remain independent of that compound
 admission transaction. :ref:`client-connection-send-retirement` describes the
 counter, slot owner, and finalization boundary. ``SendWaitReply`` uses the same mutex and
-``reply_condition_`` with ``NonAllocatingFuture``; it rejects invocation from the
-engine callback thread with ``EAGAIN`` rather than blocking that thread.
+``reply_condition_`` with ``NonAllocatingFuture``; it rejects invocation from any
+engine callback thread (``IsOnCallbackThread``) with ``EAGAIN`` rather than blocking that thread.
 
 ``CallbackContext`` keeps the state needed during stopped-state callback
 invocation alive even if that callback destroys ``ClientConnection``.
@@ -759,13 +761,19 @@ the separate reference-counted object.
 
 Destruction synchronizes with finalization through the same mutex. Its recursive
 nature permits the destructor to take it from inside the stopped-state callback
-without deadlocking on the dispatcher's existing lock.
+without deadlocking on the dispatcher's existing lock. Without a state callback,
+publishing ``kStopped`` is the client thread's last access to the connection, so
+a thread that observes ``kStopped`` (such as the LoLa client cache on the server
+thread) can destroy it without waiting.
 
 The public lifetime preconditions still apply: destruction is only supported
 in ``kStopped``, and destruction from a callback is only supported from the
 stopped-state callback. The destructor's stop-and-wait fallback is observed
 cleanup behavior, not permission to violate those preconditions. Referenced
-callback captures must remain valid until stopping has completed.
+callback captures must remain valid until stopping has completed. On an engine
+thread other than the client thread, the fallback's wait can close a cycle
+across processes; the destructor asserts against it in debug builds and logs
+an error before it waits.
 
 The starting-state callback executes synchronously during ``Start`` or
 ``Restart``. Other callback contexts follow ``IClientConnection``; this design
@@ -833,7 +841,7 @@ coverage percentage.
    * - ``ProcessInputEvent``
      - :ref:`client-connection-input-processing`: receive classification and reply/notification dispatch.
    * - ``IsInCallback``
-     - Delegate to ``engine_->IsOnCallbackThread()``; this helper does not create a thread or change connection state.
+     - Delegate to ``engine_->IsOnClientThread()``, the thread that owns the client-side endpoint state; this helper does not create a thread or change connection state.
    * - ``GetState``
      - Return one atomic ``state_`` load; no engine work or explicit mutex acquisition.
    * - ``GetStopReason``
@@ -893,7 +901,10 @@ Execution Context and Lock Boundaries
 
 API methods execute in their calling thread. Engine-scheduled command and
 endpoint delivery are engine-owned boundaries; the common interface exposes
-``IsOnCallbackThread`` rather than establishing a universal thread guarantee.
+``IsOnCallbackThread`` and ``IsOnClientThread`` rather than establishing a
+universal thread guarantee. Stop-state cleanup (``SwitchToStopState``) and
+engine-delivered transitions run on the client thread; an API caller may
+publish ``kStopping`` from its own thread.
 The contexts below describe local invocation and locks acquired by this code,
 not every lock or frame inherited through a reentrant caller.
 

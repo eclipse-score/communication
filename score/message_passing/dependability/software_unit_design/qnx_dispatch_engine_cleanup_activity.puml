@@ -39,13 +39,14 @@ if (owner is nullptr?) then (yes)
     :Return without touching endpoints or commands;
     stop
 else (non-null)
-    :Determine IsOnCallbackThread();
+    :Determine IsOnClientThread();
 endif
-if (Caller is on either engine dispatch thread?) then (yes)
+if (Caller is on the client dispatch thread?) then (yes)
     :Invoke the ProcessCleanup(owner) procedure inline;
     :Return to the callback-thread caller;
     stop
 else (other thread)
+    :Assert the caller is not the server dispatch thread;
     :Create a stack cleanup entry and NonAllocatingFuture\nusing the client runner mutex and cleanup_ready_condition_;
 endif
 :RegisterImmediateEntry with TimePoint{} and this owner\nContinuation calls ProcessCleanup(owner), then future.MarkReady();

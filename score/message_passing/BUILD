@@ -475,6 +475,7 @@ cc_unit_test(
     target_compatible_with = ["@platforms//os:qnx"],
     visibility = ["//score/message_passing/dependability:__pkg__"],
     deps = [
+        ":message_passing_client_connection",
         ":message_passing_qnx_dispatch",
         "@score_baselibs//score/concurrency",
         "@score_baselibs//score/os/mocklib:fcntl_mock",

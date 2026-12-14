@@ -32,7 +32,7 @@ stop
 
 legend
     This view records the winning explicit Stop() path.
-    On the engine callback thread, cleanup can finish inline.
+    On the engine's client thread, cleanup can finish inline.
     Stop() from the ready-state callback can therefore invoke
     stopping and stopped callbacks before the ready callback returns.
     The view does not qualify Stop() during connection establishment.

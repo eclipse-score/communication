@@ -27,6 +27,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace score::mw::com::impl::lola
 {
@@ -186,7 +187,26 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
 
 void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_node_id) noexcept
 {
+    // Declared before the lock, so that removed clients are destroyed after mutex_ is released, as in
+    // GetMessagePassingClient().
+    std::vector<std::shared_ptr<score::message_passing::IClientConnection>> removed_clients{};
     std::lock_guard<std::mutex> lck(mutex_);
+
+    // A client left in kStopping by an earlier call stops later, on the message passing client thread. Nothing else
+    // looks up its node id again, so remove every other client that has stopped since.
+    for (auto it = clients_.begin(); it != clients_.end();)
+    {
+        if ((it->first != target_node_id) &&
+            (it->second->GetState() == score::message_passing::IClientConnection::State::kStopped))
+        {
+            removed_clients.push_back(std::move(it->second));
+            it = clients_.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 
     auto search = clients_.find(target_node_id);
     if (search == clients_.end())
@@ -197,13 +217,15 @@ void MessagePassingClientCache::RemoveMessagePassingClient(const pid_t target_no
     if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
     {
         search->second->Stop();
-        // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map. The
-        // next GetMessagePassingClient() call for this node id evicts it once it has stopped.
+        // The connection might need some time to reach kStopped. If it is not there yet, we leave it in the map.
+        // A later RemoveMessagePassingClient() call, or the next GetMessagePassingClient() call for this node id,
+        // removes it once it has stopped.
         if (search->second->GetState() != score::message_passing::IClientConnection::State::kStopped)
         {
             return;
         }
     }
+    removed_clients.push_back(std::move(search->second));
     score::cpp::ignore = clients_.erase(search);
 }
 
