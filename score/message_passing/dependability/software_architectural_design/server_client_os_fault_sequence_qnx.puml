@@ -46,7 +46,7 @@ note across : Companion to server_client_sequence_qnx.puml (happy path) and\nser
 == Connection Refused: Insufficient Permissions (StopReason::kPermission) ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Start(\n  state_callback,\n  notify_callback\n))
+ExternalClient -> client_connection : Start(\n  state_callback,\n  notify_callback\n)
 note over client_connection : Invokes state_callback(kStarting)
 client_connection -> qnx_dispatch_engine : TryOpenClientConnection(identifier)
 note over qnx_dispatch_engine : Returns score::os::Error (EACCES-equivalent)
@@ -57,7 +57,7 @@ note left : GetStopReason() == StopReason::kPermission\nPer i_client_connection.
 == Server Bind/Startup Failure ==
 ' -----------------------------------------------------------------
 
-ExternalServer -> qnx_dispatch_server : (StartListening(...))
+ExternalServer -> qnx_dispatch_server : StartListening(...)
 note over qnx_dispatch_server : Returns score::cpp::expected_blank<Error> (error)
 note right : IServer::StartListening() reports the startup error;\nthe server does not start accepting connections.
 
@@ -79,7 +79,13 @@ note over qnx_dispatch_server : Detected independently on the server side once t
 == Communication Error Prevents Continuation (StopReason::kIoError) ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Send(message) / SendWaitReply(...) / SendWithCallback(...))
+alt One-way send
+    ExternalClient -> client_connection : Send(message)
+else Blocking request/reply
+    ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
+else Callback request/reply
+    ExternalClient -> client_connection : SendWithCallback(message, reply_callback)
+end
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_engine : Returns score::os::Error\n(e.g. corrupted framing, unexpected errno)
 note over client_connection : Invokes state_callback(kStopping),\nthen state_callback(kStopped)
@@ -89,7 +95,7 @@ note left : GetStopReason() == StopReason::kIoError
 == SendWithCallback: Reply Lost Because Peer Disconnects Mid-Flight ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (SendWithCallback(message, reply_callback))
+ExternalClient -> client_connection : SendWithCallback(message, reply_callback)
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_engine : Delivers the message through the resource manager
 note over qnx_dispatch_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
@@ -101,16 +107,22 @@ note left : Per i_client_connection.h: "if the server receives\nthe message but 
 == System-Wide Memory Exhaustion (ENOMEM) ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Start(...) / Send(...))
-client_connection -> qnx_dispatch_engine : TryOpenClientConnection(identifier)
-note over qnx_dispatch_engine : Or SendProtocolMessage(); returns ENOMEM (system memory\nallocation limit reached)
+alt Connection establishment
+    ExternalClient -> client_connection : Start(state_callback, notify_callback)
+    client_connection -> qnx_dispatch_engine : TryOpenClientConnection(identifier)
+else Message transmission
+    ExternalClient -> client_connection : Send(message)
+    client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
+end
+note over qnx_dispatch_engine : Returns ENOMEM (system memory allocation limit reached)
 note left : OS allocation limits are outside the supplied C++\nmemory resource. ENOMEM follows the transport/open\nerror path (kIoError or a Send()/SendWaitReply() error).
 
 ' -----------------------------------------------------------------
 == Server-Side Incoming Backpressure Delegated to the OS ==
 ' -----------------------------------------------------------------
 
-ExternalClient -> client_connection : (Send(message) [rapid, repeated])
+ExternalClient -> client_connection : Send(message)
+note left : Rapid, repeated sends
 client_connection -> qnx_dispatch_engine : SendProtocolMessage(fd, code, message)
 note over qnx_dispatch_server : Incoming Send/REQUEST backpressure uses OS channel\nbuffering, not a library ring buffer sized by\nServerConfig::max_queued_sends. Transport calls can\nblock or report OS errors; this is distinct from\nlibrary-side capacity rejection.
 
