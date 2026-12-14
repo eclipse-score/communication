@@ -244,3 +244,17 @@ def test_service_removal_then_controller_reconnect(loaded_module, record_propert
             f"timeout -s TERM 20 /opt/someip_routing/bin/routing_probe {scenario}"
         )
         assert exit_code == 0, output.decode(errors="replace")
+
+
+def test_application_requests_its_configuration(loaded_module, record_property):
+    record_property("given", "a routing module with its build-time mw::com configuration and an SD daemon stand-in")
+    record_property(
+        "when",
+        "an application with a service-free base configuration requests an unknown and then its own application ID",
+    )
+    record_property(
+        "then",
+        "the unknown ID is rejected, the own service deployments are merged and notifications reach the application",
+    )
+    exit_code, output = loaded_module.execute("timeout -s TERM 20 /opt/someip_routing/bin/routing_probe app-config")
+    assert exit_code == 0, output.decode(errors="replace")
