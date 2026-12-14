@@ -149,7 +149,7 @@ cc_shared_library(
     testonly = True,
     additional_linker_inputs = ["test_serializer_exports.lds"],
     shared_lib_name = "libmwcom_serializer_test.so",
-    user_link_flags = ["-Wl,--version-script=$(location :test_serializer_exports.lds)"],
+    user_link_flags = ["-Wl,--version-script=$(execpath :test_serializer_exports.lds)"],
     deps = [
         ":serializer_errc",
         ":test_serializer_library",

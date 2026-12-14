@@ -59,7 +59,7 @@ cc_shared_library(
     name = "mwcom_serializer_someip",
     additional_linker_inputs = ["serializer_exports.lds"],
     shared_lib_name = "libmwcom_serializer_someip.so",
-    user_link_flags = ["-Wl,--version-script=$(location :serializer_exports.lds)"],
+    user_link_flags = ["-Wl,--version-script=$(execpath :serializer_exports.lds)"],
     deps = [
         ":speed_rpm_serializer",
         "//score/mw/com/impl/serialization:serializer_errc",
