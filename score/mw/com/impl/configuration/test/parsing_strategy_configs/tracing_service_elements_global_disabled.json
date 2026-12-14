@@ -67,7 +67,7 @@
                     "events": [
                         {
                             "eventName": "CurrentPressureFrontLeft",
-                            "maxSamples": 50,
+                            "numberOfSampleSlots": 50,
                             "maxSubscribers": 5,
                             "numberOfIpcTracingSlots": 0
                         }
@@ -98,7 +98,7 @@
                     "events": [
                         {
                             "eventName": "CurrentTemperatureFrontLeft",
-                            "maxSamples": 50,
+                            "numberOfSampleSlots": 50,
                             "maxSubscribers": 5,
                             "numberOfIpcTracingSlots": 1
                         }

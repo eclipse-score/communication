@@ -72,7 +72,7 @@
             },
             {
               "eventName": "dummy_data_stamped",
-              "maxSamples": 10,
+              "numberOfSampleSlots": 10,
               "maxSubscribers": 3
             }
           ]

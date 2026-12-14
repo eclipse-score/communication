@@ -84,12 +84,12 @@
           "events": [
             {
               "eventName": "event_1",
-              "maxSamples": 10,
+              "numberOfSampleSlots": 10,
               "maxSubscribers": 3
             },
             {
               "eventName": "event_2",
-              "maxSamples": 10,
+              "numberOfSampleSlots": 10,
               "maxSubscribers": 3
             }
           ],

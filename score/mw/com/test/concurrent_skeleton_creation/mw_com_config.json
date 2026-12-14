@@ -61,12 +61,12 @@
             "events": [
               {
                 "eventName": "map_api_lanes_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               },
               {
                 "eventName": "dummy_data_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               }
             ]
@@ -94,12 +94,12 @@
             "events": [
               {
                 "eventName": "map_api_lanes_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               },
               {
                 "eventName": "dummy_data_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               }
             ]
@@ -127,12 +127,12 @@
             "events": [
               {
                 "eventName": "map_api_lanes_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               },
               {
                 "eventName": "dummy_data_stamped",
-                "maxSamples": 10,
+                "numberOfSampleSlots": 10,
                 "maxSubscribers": 3
               }
             ]
