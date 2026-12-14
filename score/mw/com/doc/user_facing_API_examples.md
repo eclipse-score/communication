@@ -215,11 +215,6 @@ int main(int argc, char* argv[]) {
 }
 ```
 
-**Key Points**:
-- Must be called once before using any mw::com functions
-- Accepts `argc, argv` from main function for configuration
-- Enables runtime initialization from command line arguments
-- Simple one-line setup for basic usage
 </details>
 
 #### RuntimeConfiguration Overload
