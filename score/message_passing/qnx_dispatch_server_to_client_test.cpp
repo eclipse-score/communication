@@ -19,7 +19,10 @@
 #include "score/message_passing/i_server_connection.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <future>
+#include <memory>
 #include <vector>
 
 namespace score::message_passing
@@ -132,6 +135,16 @@ class ServerToClientQnxFixture : public ::testing::Test, public testing::WithPar
         auto connect_callback = [](IServerConnection&) {
             std::cout << "RefusingConnectCallback" << std::endl;
             return score::cpp::make_unexpected(score::os::Error::createUnspecifiedError());
+        };
+        ASSERT_TRUE(server_->StartListening(connect_callback).has_value());
+    }
+
+    void WhenConnectOnlyServerStartsListening()
+    {
+        // the other callbacks are the defaults of StartListening (empty), and the UserData is plain
+        auto connect_callback = [](IServerConnection& connection) -> std::uintptr_t {
+            std::cout << "ConnectOnlyConnectCallback " << &connection << std::endl;
+            return std::uintptr_t{0U};
         };
         ASSERT_TRUE(server_->StartListening(connect_callback).has_value());
     }
@@ -654,6 +667,45 @@ TEST_P(ServerToClientQnxFixture, EchoServerClientRestart)
 
     WhenClientSendsMessageItReceivesEchoReply();
 
+    client_->Stop();
+    WaitClientStoppedExpectStatusStopped();
+}
+
+TEST_P(ServerToClientQnxFixture, ConnectOnlyServerRefusesMessages)
+{
+    WhenServerAndClientFactoriesConstructed(true, GetParam());
+    WhenServerCreated();
+    WhenConnectOnlyServerStartsListening();
+    WhenClientStarted();
+    WaitClientConnected();
+
+    // a refused one-way message: the native write is acknowledged and the message is dropped
+    const std::array<std::uint8_t, 3U> message{1U, 2U, 3U};
+    EXPECT_TRUE(client_->Send(message).has_value());
+
+    // a refused request gets no reply; its callback gets an error at the latest when the client stops
+    // shared, so that a reply after a failed assertion (at TearDown) does not use a destroyed promise
+    const auto replied = std::make_shared<std::promise<bool>>();
+    auto reply_future = replied->get_future();
+    ASSERT_TRUE(client_
+                    ->SendWithCallback(message,
+                                       [replied](score::cpp::expected<score::cpp::span<const std::uint8_t>,
+                                                                      score::os::Error> reply_expected) noexcept {
+                                           replied->set_value(reply_expected.has_value());
+                                       })
+                    .has_value());
+    const bool pending = reply_future.wait_for(std::chrono::milliseconds{100}) == std::future_status::timeout;
+    // the current QNX behaviour, see docs/knowledge/issues/functionality-qnx-server-disconnection-policy.md
+    EXPECT_TRUE(pending);
+    client_->Stop();
+    WaitClientStoppedExpectStatusStopped();
+    ASSERT_EQ(reply_future.wait_for(kFutureWaitTimeout), std::future_status::ready);
+    EXPECT_FALSE(reply_future.get());
+
+    // the server still serves: a new client connects
+    SetupClientPromises();
+    WhenClientStarted();
+    WaitClientConnected();
     client_->Stop();
     WaitClientStoppedExpectStatusStopped();
 }

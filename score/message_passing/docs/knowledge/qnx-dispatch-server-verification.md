@@ -87,8 +87,8 @@ Ordinary passing cases do not establish:
   sequences. The reply payload copy precedes its queue mutex, and the single
   reply element has no local duplicate-membership guard.
 - [Empty-callback/null-handler behavior](issues/functionality-qnx-server-optional-callbacks.md).
-  The API has empty defaults for three
-  callback arguments, but actual invocation paths do not add empty checks.
+  The `DefaultCallbacks` tests cover omitted callbacks on close, one-way and
+  request input; null handler pointers remain unverified.
 - [Configured size and native read-count boundaries](issues/functionality-server-resource-configuration.md#qnx-request-and-native-read-count-bounds).
   The factory forwards configuration;
   it does not supply the validation claimed by the read-count narrowing comment.

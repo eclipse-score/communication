@@ -27,6 +27,25 @@
 namespace score::message_passing::detail
 {
 
+namespace
+{
+
+// The message callbacks are optional (IServer::StartListening defaults them to empty): a message without a
+// callback is refused like a message whose callback fails.
+score::cpp::expected_blank<score::os::Error> CallOptionalMessageCallback(
+    MessageCallback& callback,
+    IServerConnection& connection,
+    const score::cpp::span<const std::uint8_t> message)
+{
+    if (callback.empty())
+    {
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOSYS));
+    }
+    return callback(connection, message);
+}
+
+}  // namespace
+
 QnxDispatchServer::ServerConnection::ServerConnection(ClientIdentity client_identity,
                                                       const QnxDispatchServer& server) noexcept
     : IServerConnection{},
@@ -158,7 +177,7 @@ bool QnxDispatchServer::ServerConnection::ProcessInput(const std::uint8_t code,
             }
             else
             {
-                response_result = server.sent_with_reply_callback_(*this, message);
+                response_result = CallOptionalMessageCallback(server.sent_with_reply_callback_, *this, message);
             }
             result = response_result.has_value();
             break;
@@ -173,7 +192,7 @@ bool QnxDispatchServer::ServerConnection::ProcessInput(const std::uint8_t code,
             }
             else
             {
-                send_result = server.sent_callback_(*this, message);
+                send_result = CallOptionalMessageCallback(server.sent_callback_, *this, message);
             }
             result = send_result.has_value();
             break;
@@ -278,8 +297,9 @@ QnxDispatchServer::ServerConnection::~ServerConnection() noexcept
         {
             (*handler)->OnDisconnect(*this);
         }
-        else
+        else if (!server.disconnect_callback_.empty())
         {
+            // the DisconnectCallback is optional (IServer::StartListening defaults it to empty)
             server.disconnect_callback_(*this);
         }
     }
