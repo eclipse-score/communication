@@ -21,14 +21,17 @@
 #include "score/memory/shared/memory_resource_registry.h"
 #include "score/memory/shared/user_permission.h"
 
+#if !defined(__ANDROID__)
 #include "score/os/acl.h"
 #include "score/os/utils/acl/i_access_control_list.h"
+#endif
 
 #include <score/callback.hpp>
 #include <score/span.hpp>
 #include <sys/types.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,10 +57,16 @@ class ISharedMemoryResource : public ManagedMemoryResource
         std::max(score::cpp::callback<void()>::alignment_t::value, sizeof(std::unique_ptr<void>))};
     using InitializeCallback = score::cpp::callback<void(std::shared_ptr<ISharedMemoryResource>), kCallbackSize>;
 
+#if defined(__ANDROID__)
+    using FileDescriptor = std::int32_t;
+    // ACL is not supported on Android: the factory is a no-op and never creates an ACL object.
+    using AccessControlListFactory = score::cpp::callback<void(FileDescriptor)>;
+#else
     using FileDescriptor = os::Acl::FileDescriptor;
 
     using AccessControlListFactory =
         score::cpp::callback<std::unique_ptr<score::os::IAccessControlList>(FileDescriptor)>;
+#endif
 
     class AccessControl
     {

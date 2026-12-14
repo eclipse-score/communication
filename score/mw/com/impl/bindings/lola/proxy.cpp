@@ -51,7 +51,9 @@
 #include "score/memory/shared/lock_file.h"
 #include "score/memory/shared/shared_memory_factory.h"
 #include "score/mw/log/logging.h"
+#if !defined(__ANDROID__)
 #include "score/os/acl.h"
+#endif
 #include "score/os/errno_logging.h"
 #include "score/result/result.h"
 
@@ -761,7 +763,8 @@ memory::shared::SharedMemoryFactory::UserPermissions Proxy::GetSkeletonShmPermis
     const auto skeleton_uid = service_data_storage.GetSkeletonUid();
 
     const memory::shared::SharedMemoryFactory::UserPermissionsMap permissions_map{
-        {os::Acl::Permission::kRead, {skeleton_uid}}, {os::Acl::Permission::kWrite, {skeleton_uid}}};
+        {memory::shared::permission::Permission::kRead, {skeleton_uid}},
+        {memory::shared::permission::Permission::kWrite, {skeleton_uid}}};
     return {permissions_map};
 }
 
