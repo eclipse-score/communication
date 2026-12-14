@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Backport of bazelbuild/rules_rust#4591 onto rules_rust 0.75.0.
+# Source: https://github.com/bazelbuild/rules_rust/commit/d1cbd9aa0662df1c01fb17b434eb45d4ee56967c
+# Upstream files are also Apache-2.0 licensed; their copyright notices are unchanged.
+
+diff --git a/rust/private/clippy.bzl b/rust/private/clippy.bzl
+index 55de8495..e73bd68b 100644
+--- a/rust/private/clippy.bzl
++++ b/rust/private/clippy.bzl
+@@ -188,6 +188,7 @@ def rust_clippy_action(ctx, clippy_executable, process_wrapper, crate_info, conf
+         build_flags_files = build_flags_files,
+         emit = ["dep-info", "metadata"],
+         skip_expanding_rustc_env = True,
++        force_param_file = bool(process_wrapper),
+         use_json_output = bool(clippy_diagnostics_file),
+         error_format = error_format,
+     )
+diff --git a/rust/private/rustc.bzl b/rust/private/rustc.bzl
+index 72d776f9..c8ce258b 100644
+--- a/rust/private/rustc.bzl
++++ b/rust/private/rustc.bzl
+@@ -1052,11 +1052,15 @@ def construct_arguments(
+         error_format = None,
+         allowed_unstable_rust_features = None,
+         link_std_dylib = False,
+-        bin_link_flags = None):
++        bin_link_flags = None,
++        force_param_file = None):
+     """Builds an Args object containing common rustc flags
+ 
+     Args:
+         ctx (ctx): The rule's context object
++        force_param_file (bool, optional): Whether to always use a rustc parameter file.
++            Defaults to whether the rule declares a process wrapper. Aspects passing
++            their own wrapper can set this explicitly without declaring `_process_wrapper`.
+         attr (struct): The attributes for the target. These may be different from ctx.attr in an aspect context.
+         file (struct): A struct containing files defined in label type attributes marked as `allow_single_file`.
+         toolchain (rust_toolchain): The current target's `rust_toolchain`
+@@ -1266,7 +1270,9 @@ def construct_arguments(
+     # Rustc arguments
+     rustc_flags = ctx.actions.args()
+     rustc_flags.set_param_file_format("multiline")
+-    rustc_flags.use_param_file("@%s", use_always = bool(ctx.executable._process_wrapper))
++    if force_param_file == None:
++        force_param_file = bool(ctx.executable._process_wrapper)
++    rustc_flags.use_param_file("@%s", use_always = force_param_file)
+     rustc_flags.add_all([(crate_info.root, crate_info.root_path)], map_each = _get_crate_root_path)
+     rustc_flags.add(crate_info.name, format = "--crate-name=%s")
+     rustc_flags.add(crate_info.type, format = "--crate-type=%s")

@@ -44,22 +44,32 @@ bazel_dep(name = "score_bazel_platforms", version = "1.3.0")
 bazel_dep(name = "score_cpp_policies", version = "0.1.3")
 bazel_dep(name = "score_crates", version = "0.0.15", repo_name = "score_communication_crate_index")
 
+# Remove these backports after a release includes bazelbuild/rules_rust#4590 and #4591.
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = [
+        "//third_party/rules_rust:platforms_label.patch",
+        "//third_party/rules_rust:clippy_process_wrapper.patch",
+    ],
+)
+
 # Temporary PoC pins; replace with released modules before merging.
 git_override(
     module_name = "score_bazel_platforms",
-    commit = "dce6b79a9b0ca114fe59106ab103c71e4d37e139",
+    commit = "7f84776d9b8497b32a016c355e1f4528739afa21",
     remote = "https://github.com/eclipse-score/bazel_platforms.git",
 )
 
 git_override(
     module_name = "score_crates",
-    commit = "6c23655a53a46786ed460aa27b3559bba9cf661c",
+    commit = "ce22ed9fce994c95700a500c738e5dc33071f54e",
     remote = "https://github.com/eclipse-score/score-crates.git",
 )
 
 git_override(
     module_name = "score_toolchains_rust",
-    commit = "9b2cb38265518896331794d44ec3694408162090",
+    commit = "d7314d32ddd32bf27cd98c0bb2f1446157f8acd1",
     remote = "https://github.com/eclipse-score/toolchains_rust.git",
 )
 
