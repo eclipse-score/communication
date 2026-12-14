@@ -619,15 +619,16 @@ retirement requires zero operations, so the descriptor cannot be closed or
 replaced while an admitted actor or its continuation still uses it. The
 operation, not the integer descriptor argument, is the lifetime protection.
 
-``reply_slot_owner_`` identifies a live local ``ReplySlotToken`` while its sender
-can still process a transport result. Its identity is independent of callback
-moves; it is not an owned callback or a dereferenced stack pointer. Input and
-stop cancellation clear it when taking the callback. A sender may reset only
-its own slot; when a callback outlives a successful direct or queued send, the
-temporary owner is cleared before that local token leaves scope. Blocking
-requests keep the token alive through their reply wait. Empty ordered-send
-markers use the same ownership rule, while scheduled drain markers have no
-active sender owner.
+``reply_slot_owner_`` stores a numeric ``ReplySlotId`` while its sender can still
+process a transport result. The alias is ``std::uint64_t``;
+``last_reply_slot_id_`` supplies the next local marker, and zero denotes no active
+sender owner. Identity is independent of callback moves and does not retain a
+callback or stack pointer. Input and stop cancellation clear the owner when
+taking the callback. A sender may reset only its own slot; when a callback
+outlives a successful direct or queued send, the temporary owner is cleared.
+Blocking requests retain their local ID through the reply wait. Empty
+ordered-send markers use the same ownership rule, while scheduled drain markers
+have no active sender owner.
 
 ``ClientConnectionLifetime::Operation::~Operation`` decrements the counter under the held mutex.
 The last operation schedules the embedded disconnection command only if the

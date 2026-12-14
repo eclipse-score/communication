@@ -40,7 +40,8 @@ namespace score::message_passing {
             - pool_ : score::containers::intrusive_list<SendCommand>
             - queue_ : score::containers::intrusive_list<SendCommand>
             - waiting_for_reply_ : std::optional<ReplyCallback>
-            - reply_slot_owner_ : const ReplySlotToken*
+            - reply_slot_owner_ : ReplySlotId
+            - last_reply_slot_id_ : ReplySlotId
         }
 
         struct "ClientConnection::CallbackContext" as CallbackContext {
@@ -67,6 +68,8 @@ note bottom of Sends
     Owns FIFO/pool storage, ordering, reply reservations, and queued waiting.
     Admission and queue reservation share the lifetime mutex.
     IPC and user callbacks execute outside that mutex.
+    ReplySlotId is a uint64_t sender marker; zero denotes no active owner.
+    last_reply_slot_id_ supplies the next marker independently of callback moves.
 end note
 
 note right of SharedEngine

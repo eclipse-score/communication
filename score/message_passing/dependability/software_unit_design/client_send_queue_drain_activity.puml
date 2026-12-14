@@ -18,7 +18,7 @@ else (no)
 endif
 while (queue_ is non-empty and lifetime_.IsAccepting()?) is (yes)
     :Take the front command and remove it from queue_;
-    :Create a live local ReplySlotToken for this dispatch;
+    :Take the next numeric ReplySlotId by incrementing last_reply_slot_id_;
     :Move command.callback into a local ReplyCallback;
     if (local callback is non-empty?) then (yes)
         :Move the callback into waiting_for_reply_ and record this sender;
@@ -73,7 +73,7 @@ legend
     The active operation covers transport, recycling, and error callback return.
     Every transport helper releases lifetime_.mutex_ for IPC and relocks afterward.
     The request callback moves into waiting_for_reply_ before transport.
-    Sender identity uses a live local token, independent of callback moves.
+    Sender identity uses a local numeric slot ID, independent of callback moves.
     After transport returns, the SendCommand is recycled into pool_.
     Its message storage can be reused independently of the pending callback.
     A still-pending callback keeps the reply slot engaged and pauses queue dispatch.
