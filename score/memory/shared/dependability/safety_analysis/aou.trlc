@@ -15,7 +15,6 @@ package MemoryShared
 import ScoreReq
 
 ScoreReq.AoU AccessToSharedMemoryObjectsAlwaysViaLibrary {
-    // mitigates = "TooMuchMemoryAllocated"
     description = "The user shall access shared memory objects and their creation lock files only via the shared memory library; no software element shall create, open or remove them directly via operating system calls."
     safety = ScoreReq.Asil.B
     note = "The library synchronizes creating and opening via the creation lock files and applies the requested permissions to the shared memory objects. Direct access via the operating system bypasses both, e.g. removing a creation lock file lets other processes access a shared memory object before its creator has completed it."
