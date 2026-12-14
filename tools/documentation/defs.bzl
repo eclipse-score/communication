@@ -80,9 +80,9 @@ def html_integrity_test(name, site, expectations, **kwargs):
         data = [site, expectations],
         args = [
             "--site",
-            "$(location %s)" % site,
+            "$(rootpath %s)" % site,
             "--expectations",
-            "$(location %s)" % expectations,
+            "$(rootpath %s)" % expectations,
         ],
         **kwargs
     )
