@@ -43,8 +43,8 @@ config_setting(
 filegroup(
     name = "default_qnx_sdp_target",
     srcs = select({
-        ":qnx_x86_64": ["@score_qcc_x86_64_toolchain_pkg//:target_dir"],
-        ":qnx_aarch64": ["@score_qcc_aarch64_toolchain_pkg//:target_dir"],
+        ":qnx_x86_64": ["@qnx_sdp_8_0_5_pkg//:target_dir"],
+        ":qnx_aarch64": ["@qnx_sdp_8_0_5_pkg//:target_dir"],
         "//conditions:default": [],
     }),
     visibility = ["//score/someip/flags:__pkg__"],

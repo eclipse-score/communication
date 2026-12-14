@@ -131,6 +131,15 @@ common --downloader_config=user.downloader_config
 bazel shutdown
 ```
 
+### Building for QNX
+
+QNX builds use the QNX SDP version set in [`MODULE.bazel`](MODULE.bazel). Bazel downloads it from the private repository `eclipse-score/qnx_sdp_pkg`, see [Authenticate QNX package downloads](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/consumers/qnx_authentication.md). The QNX license setup is described in the QNX section of [`.bazelrc`](.bazelrc).
+
+Without access to that repository, build your own SDP and point Bazel to it:
+
+1. Build the SDP in a checkout of [`qnx_sdp`](https://github.com/eclipse-score/qnx_sdp), see [Build an SDP and use the output](https://github.com/eclipse-score/qnx_sdp/blob/main/docs/build.md). The build writes to `~/.eclipse` and `~/.qnx`: create both directories and add `--sandbox_writable_path=$HOME/.eclipse --sandbox_writable_path=$HOME/.qnx` to the `bazel build` command given there.
+2. Use the built SDP in this repository, see [Use your own SDP](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/consumers/qnx_integration.md#use-your-own-sdp). In addition, add an empty `REPO.bazel` file to the copied SDP directory and prefix the repository name in the override with `score_bazel_cpp_toolchains++gcc+`.
+
 ### Linting Instructions
 
 For Linting the Code following solutions are available:
