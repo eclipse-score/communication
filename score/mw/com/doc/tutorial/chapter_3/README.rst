@@ -177,7 +177,7 @@ consumer now uses the **asynchronous** `StartFindService()` API in `consumer.cpp
 .. note::
 
    Note on configuration loading: In chapter 2 the consumer used the **explicit** configuration loading (calling
-   `score::mw::com::runtime::InitializeRuntime(argc, argv)` and passing `--service_instance_manifest`). In this chapter we
+   `score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))` and passing `--service_instance_manifest`). In this chapter we
    go back to the **preferred, implicit** approach (see chapter 2's "Loading of configurations" section): the consumer
    ships its config as `./etc/mw_com_config.json` and no longer calls `InitializeRuntime()` nor takes any command line
    arguments. `main()` is therefore simply `int main()`.

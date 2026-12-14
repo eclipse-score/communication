@@ -24,7 +24,7 @@ This document contains examples of each mw::com user facing API.
 | [`ComErrorDomain.MessageFor()`](#example-2-using-comerrordommessagefor-for-error-messages) |
 | **Runtime & Configuration** |
 | [`ResolveInstanceIDs()`](#example-1-using-resolveinstanceids-for-instance-identifier-resolution) |
-| [`InitializeRuntime(argc, argv)`](#command-line-arguments-overload) |
+| [`InitializeRuntime(command_line_arguments)`](#command-line-arguments-overload) |
 | [`InitializeRuntime(RuntimeConfiguration)`](#runtimeconfiguration-overload) |
 | [`RuntimeConfiguration(argc, argv)`](#example-3-using-runtimeconfiguration-for-configuration-management) |
 | [`RuntimeConfiguration(Path)`](#example-3-using-runtimeconfiguration-for-configuration-management) |
@@ -202,10 +202,11 @@ It provides the simplest setup method when configuration comes from program star
 
 ```cpp
 #include "score/mw/com/runtime.h"
+#include "score/string_manipulation/arguments/arguments.h"
 
 int main(int argc, char* argv[]) {
     // Initialize mw::com runtime with command line arguments
-    score::mw::com::runtime::InitializeRuntime(argc, argv);
+    score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv));
 
     // Now you can use other mw::com functions
     // Runtime is initialized and ready to use
