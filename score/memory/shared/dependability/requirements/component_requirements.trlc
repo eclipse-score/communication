@@ -64,7 +64,7 @@ ScoreReq.CompReq CreateObjectOfRequestedName {
     description = """When Create is called for a name that is not contained in the process-local registry, the shared memory library shall create
     the shared memory object of exactly that name."""
     safety = ScoreReq.Asil.B
-    derived_from = [MemoryShared.FEAT_OpenSharedMemoryObject@1]
+    derived_from = [MemoryShared.FEAT_CreateSharedMemoryObject@1]
     version = 1
 }
 
@@ -208,6 +208,23 @@ ScoreReq.CompReq AllocatorReturnsOffsetPtr {
     and return the allocated memory as an OffsetPtr."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_OffsetPointerAllocator@1, MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
+    version = 1
+}
+
+ScoreReq.CompReq AllocatorRequestsSizeAndAlignmentOfType {
+    description = """When a PolymorphicOffsetPtrAllocator constructed with a memory resource allocates memory for a number of elements, the shared memory library
+    shall request the number of elements times the element size, with the alignment of the element type, from that memory resource,
+    and shall terminate the process if this size overflows."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OffsetPointerAllocator@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
+    version = 1
+}
+
+ScoreReq.CompReq MemoryResourceRegistryReturnsResourceOfIdentifier {
+    description = """For a registered memory resource identifier, the memory resource registry shall return the memory resource registered with it,
+    and for an identifier that is not registered, it shall return no memory resource."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
     version = 1
 }
 
@@ -371,7 +388,7 @@ ScoreReq.CompReq OffsetPtrChecksTargetWithinObject {
 
 ScoreReq.CompReq OffsetPtrCopyKeepsBounds {
     description = """For an OffsetPtr residing outside any shared memory object, that was copied from another OffsetPtr residing within a
-    shared memory object while bounds checking was disabled, the following verification has to be done, when dereferencing it or retrieving
+    shared memory object while bounds checking was enabled, the following verification has to be done, when dereferencing it or retrieving
     a raw pointer from it: The complete target location lies within the bounds of the shared memory object from which the OffsetPtr was
     originally copied from."""
     safety = ScoreReq.Asil.B
@@ -392,6 +409,39 @@ ScoreReq.CompReq TerminateOnTargetAddressOverflow {
     overflows the address range."""
     safety = ScoreReq.Asil.B
     derived_from = [MemoryShared.FEAT_OffsetPointers@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
+    version = 1
+}
+
+ScoreReq.CompReq OffsetPtrArithmeticLikeRawPointer {
+    description = """The shared memory library shall make incrementing, decrementing, adding an integer to and subtracting an integer from an OffsetPtr
+    result in an OffsetPtr to the same target as the equivalent operation on a raw pointer, and the difference of two OffsetPtrs equal to the difference
+    of the equivalent raw pointers."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OffsetPointers@1]
+    version = 1
+}
+
+ScoreReq.CompReq TerminateOnOffsetPtrArithmeticOverflow {
+    description = """The shared memory library shall terminate the process if incrementing, decrementing, adding an integer to or subtracting an integer
+    from an OffsetPtr overflows the range of the offset, or if the difference of two OffsetPtrs is not a multiple of the element size."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OffsetPointers@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
+    version = 1
+}
+
+ScoreReq.CompReq OffsetPtrReportsNullState {
+    description = """The shared memory library shall report an OffsetPtr that was set to null as null and an OffsetPtr that was set to a target as not null,
+    and shall terminate the process if an OffsetPtr is set to the address directly after its own start address, which is reserved for the null representation."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_OffsetPointers@1, MemoryShared.FEAT_SafeSilentOnUnrecoverableError@1]
+    version = 1
+}
+
+ScoreReq.CompReq EnableOffsetPtrBoundsCheckingSetsState {
+    description = """When EnableOffsetPtrBoundsChecking is called, the shared memory library shall set the process-wide state of the OffsetPtr bounds checks
+    to the requested state and return the state before the call."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_PointerBoundsChecking@1]
     version = 1
 }
 

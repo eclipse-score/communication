@@ -15,11 +15,11 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("OffsetPtr<T> is indicated as valid although it is not pointing to a valid object T", "MemoryShared.OffsetPtrIsValidReturnsTrueForInvalidPointer")
+$FailureMode("OffsetPtr reports a wrong null state", "MemoryShared.OffsetPtrIsValidReturnsTrueForInvalidPointer")
 
 $OrGate("Gate1", "MemoryShared.OffsetPtrIsValidReturnsTrueForInvalidPointer")
-
-$RootCause("User provided raw-pointer was invalid", "MemoryShared.RC_UserProvidedRawPointerWasInvalid", "Gate1")
-$RootCause("Construction of OffsetPtr from nullptr is broken", "MemoryShared.RC_ConstructionOfOffsetPtrFromNullptrIsBroken", "Gate1")
+$RootCause("memory_shared compares the offset with a value other than the null representation", "OffsetPtrNullStateDeterminedIncorrectly", "Gate1")
+$RootCause("memory_shared stores an offset other than the null representation for null, or the null representation for a target", "RC_ConstructionOfOffsetPtrFromNullptrIsBroken", "Gate1")
+$RootCause("Offset stored in an OffsetPtr in the shm-object is overwritten by a software element with write access", "OffsetPtrStoredOffsetOverwritten", "Gate1")
 
 @enduml

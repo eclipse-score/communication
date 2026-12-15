@@ -15,14 +15,12 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Allocator allocates from wrong memory resource", "MemoryShared.AllocatorAllocatesFromWrongMemoryResource")
+$FailureMode("Allocator allocates from a memory resource other than its own", "MemoryShared.AllocatorAllocatesFromWrongMemoryResource")
 
-$IntermediateEvent("MemoryResource lookup via Memory resource identifier returned wrong result", "MemoryShared.IC_LookupReturnedWrongResult", "MemoryShared.AllocatorAllocatesFromWrongMemoryResource")
-
-$OrGate("Gate1", "MemoryShared.IC_LookupReturnedWrongResult")
-
-$RootCause("MemoryResource identifier incorrectly stored or used in lookup.", "MemoryShared.RC_InvalidMemoryResourceIdentifierUsed", "Gate1")
-$RootCause("MemoryResource identifier corrupted by other process", "MemoryShared.RC_MemoryResourceIdentifierCorrupted", "Gate1")
-$RootCause("Lookup Mechanism failure", "MemoryShared.RC_MemoryResourceRegistryBroken", "Gate1")
+$OrGate("Gate1", "MemoryShared.AllocatorAllocatesFromWrongMemoryResource")
+$TransferInGate("MemoryShared.SharedMemoryResourceProvidesProxyOfOtherResource", "Gate1")
+$RootCause("memory_shared allocates via a memory resource proxy other than the one the allocator was constructed with", "AllocatorUsesWrongProxy", "Gate1")
+$RootCause("MemoryResourceRegistry returns a memory resource other than the one registered for the identifier", "RC_MemoryResourceRegistryBroken", "Gate1")
+$RootCause("User allocates data for the shm-object with a default-constructed allocator, which uses the process heap", "AllocatorWithoutMemoryResourceUsesHeap", "Gate1")
 
 @enduml

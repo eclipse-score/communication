@@ -15,12 +15,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Allocator allocates more memory than requested", "MemoryShared.AllocatorAllocatesMoreMemory")
+$FailureMode("OffsetPtr terminates the process for a target within the shm-object", "MemoryShared.OffsetPtrRejectsValidTarget")
 
-$OrGate("Gate1", "MemoryShared.AllocatorAllocatesMoreMemory")
-
-$RootCause("Allocator does incorrectly forward the requested size to the resource", "MemoryShared.AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
-
-$TransferInGate("MemoryShared.SharedMemoryResourceAllocatesMoreMemory", "Gate1")
+$OrGate("Gate1", "MemoryShared.OffsetPtrRejectsValidTarget")
+$RootCause("memory_shared considers a target within the bounds of the shm-object to be outside", "OffsetPtrValidTargetRejected", "Gate1")
 
 @enduml
