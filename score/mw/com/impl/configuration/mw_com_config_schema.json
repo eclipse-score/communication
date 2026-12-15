@@ -344,11 +344,6 @@
                                                 "title": "Event name",
                                                 "description": "Mandatory Short name of the event within the serviceType (not FQN)"
                                             },
-                                            "maxSamples": {
-                                                "type": "integer",
-                                                "title": "Maximum samples",
-                                                "description": "DEPRECATED! Use <numberOfSampleSlots> instead. Mandatory LoLa specific provider/skeleton side setting, how many sample slots shall be allocated. Value needs to be between 1 and 65535!"
-                                            },
                                             "numberOfSampleSlots": {
                                                 "type": "integer",
                                                 "title": "Number of sample slots",
@@ -364,7 +359,7 @@
                                             "enforceMaxSamples": {
                                                 "type": "boolean",
                                                 "title": "Enforce maximum samples",
-                                                "description": "Optional flag, which describes, whether the value configured in <maxSamples> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <maxSamples> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <maxSamples>, will be rejected.",
+                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected.",
                                                 "default": true
                                             },
                                             "numberOfIpcTracingSlots": {
@@ -411,7 +406,7 @@
                                             "enforceMaxSamples": {
                                                 "type": "boolean",
                                                 "title": "Enforce maximum samples",
-                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> (or deprecated <maxSamples>) is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected."
+                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected."
                                             },
                                             "numberOfIpcTracingSlots": {
                                                 "type": "integer",

@@ -261,20 +261,7 @@ auto ParseEventNumberOfSampleSlots(const fbs::InstanceEvent& event) -> std::opti
 {
     const auto number_of_sample_slots = ToOptional(event.numberOfSampleSlots());
 
-    // deprecation check "for max_samples"
-    const auto max_samples = ToOptional(event.maxSamples());
-    if (!max_samples.has_value())
-    {
-        return NarrowOrFatal<SampleSlotCountType>(number_of_sample_slots, "numberOfSampleSlots");
-    }
-
-    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(!number_of_sample_slots.has_value(),
-                                                      "Configuration corrupted, check with json schema");
-
-    score::mw::log::LogWarn("lola")
-        << "<maxSamples> property for event is DEPRECATED! use <numberOfSampleSlots> property for event ";
-
-    return NarrowOrFatal<SampleSlotCountType>(max_samples, "maxSamples");
+    return NarrowOrFatal<SampleSlotCountType>(number_of_sample_slots, "numberOfSampleSlots");
 }
 
 auto ParseLolaEventInstanceDeployment(const fbs::ServiceInstanceBinding& deployment,

@@ -86,7 +86,6 @@ constexpr auto kMethodEnabledDefaultValue = true;
 constexpr auto kUseGetIfAvailableDefaultValue = true;
 constexpr auto kUseSetIfAvailableDefaultValue = true;
 constexpr auto kEventNumberOfSampleSlotsKey = "numberOfSampleSlots"sv;
-constexpr auto kEventMaxSamplesKey = "maxSamples"sv;
 constexpr auto kEventMaxSubscribersKey = "maxSubscribers"sv;
 constexpr auto kEventEnforceMaxSamplesKey = "enforceMaxSamples"sv;
 constexpr auto kEventMaxConcurrentAllocationsKey = "maxConcurrentAllocations"sv;
@@ -366,20 +365,7 @@ class ServiceElementInstanceDeploymentParser
     {
         const auto& number_of_sample_slots_it = json_object_.find(kEventNumberOfSampleSlotsKey);
 
-        // deprecation check "for max_samples"
-        const auto& max_samples_it = json_object_.find(kEventMaxSamplesKey);
-        if (max_samples_it == json_object_.cend())
-        {
-            return RetrieveJsonElement<SampleSlotCountType>(number_of_sample_slots_it);
-        }
-
-        SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(number_of_sample_slots_it == json_object_.cend(),
-                                                          "Configuration corrupted, check with json schema");
-
-        score::mw::log::LogWarn("lola")
-            << "<maxSamples> property for event is DEPRECATED! use <numberOfSampleSlots> property for event ";
-
-        return RetrieveJsonElement<SampleSlotCountType>(max_samples_it);
+        return RetrieveJsonElement<SampleSlotCountType>(number_of_sample_slots_it);
     }
 
   private:

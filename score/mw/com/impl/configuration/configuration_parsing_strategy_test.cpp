@@ -719,15 +719,6 @@ TEST_F(ConfigurationJsonOnlyParsingTest, LolaIncorrectFieldNameCausesTermination
     SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(ParseJson("instance_field_unknown_name_key"));
 }
 
-TEST_P(ConfigurationParsingStrategyTest, LolaEventMaxSamplesAndNumberOfSampleSlotsCausesTermination)
-{
-    // Given a JSON where a LoLa event has both properties configured maxSamples (deprecated) and numberOfSampleSlots
-    // When parsing the JSON
-    // That the application will terminate
-    SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(
-        Parse(GetParam(), "event_max_samples_and_number_of_sample_slots"));
-}
-
 TEST_P(ConfigurationParsingStrategyTest, NoEventMaxSubscribersLeavesValueOptional)
 {
     // Given a JSON where a LoLa event has no configured max-subscribers
@@ -784,20 +775,6 @@ TEST_F(ConfigurationJsonOnlyParsingTest, LolaEventOptionalMaxConcurrentAllocatio
     // When parsing such a configuration
     // Fail and abort
     EXPECT_EXIT(ParseJson("event_max_concurrent_allocations"), ::testing::KilledBySignal(SIGABRT), ".*");
-}
-
-TEST_P(ConfigurationParsingStrategyTest, LolaEventDeprecatedMaxSamplesGetsRecognized)
-{
-    // Given a JSON with an event with deprecated maxSamples property is still recognized
-    const auto config = Parse(GetParam(), "event_deprecated_max_samples");
-
-    const auto& deployment =
-        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
-            .value()
-            .get();
-
-    const auto deploymentInfo = std::get<LolaServiceInstanceDeployment>(deployment.bindingInfo_);
-    EXPECT_EQ(deploymentInfo.events_.at("CurrentPressureFrontLeft").GetNumberOfSampleSlots().value(), 50);
 }
 
 // JSON only: flatc rejects this configuration.
