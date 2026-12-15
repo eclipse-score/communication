@@ -37,16 +37,11 @@ namespace score::mw::com::impl
 {
 
 /**
- * \brief Runtime/entry point to our ara::com implementation.
+ * \brief Runtime/entry point to our mw::com implementation.
  *
- * This is a singleton class, which cares for initialization of the entire ara::com subsystem.
+ * This is a singleton class, which cares for initialization of the entire mw::com subsystem.
  * Initialization is done based on configuration files (manifests), which have been handed over via cmdline to
  * the application.
- *
- * AUTOSAR AP currently does <b>not</b> demand the existence of a Runtime class or singleton, but already hints on it
- * being a maybe future extension. (SWS Communication Management 20-11 chapter 7.1.2 Design decisions).
- *
- * It only demands a static method/func within namespace score::mw::com::runtime
  *
  * \details The singleton implementation is based on a Meyers singleton, which gets returned by getInstanceInternal().
  *          This singleton instance needs to get initialized with a Configuration object.
@@ -69,7 +64,7 @@ class Runtime final : public IRuntime
     friend class RuntimeAttorney;
 
   public:
-    /// \brief static initializer for the runtime. Must be called once per process, which intends to use ara::com
+    /// \brief static initializer for the runtime. Must be called once per process, which intends to use mw::com
     ///        functionality.
     /// \attention Multiple calls to one of the Initialize() overloads shall be avoided. They may have no effect after
     ///            once our Runtime singleton has been created via getInstance()/getInstanceInternal()
