@@ -16,15 +16,14 @@ load(
     "assumptions_of_use",
     "dependability_analysis",
     "failure_modes",
-    "fault_trees",
     "safety_analysis",
 )
 
 filegroup(
     name = "fta_files",
     srcs = [
-        "FTA_Allocator_AllocateFromWrongMemoryResource.puml",
         "FTA_Allocator_AllocatesAlreadyAllocatedMemory.puml",
+        "FTA_Allocator_AllocatesFromWrongMemoryResource.puml",
         "FTA_Allocator_AllocatesMemoryOutsideObject.puml",
         "FTA_Allocator_AllocatesUnalignedMemory.puml",
         "FTA_Allocator_DeallocatesMemory.puml",
@@ -38,12 +37,12 @@ filegroup(
         "FTA_CreateShmObject_WrongCreatorUid.puml",
         "FTA_CreateShmObject_WrongPath.puml",
         "FTA_CreateShmObject_WrongPermissions.puml",
-        "FTA_DoPointerTargetAccess_MissingBoundscheck.puml",
+        "FTA_OffsetPtr_AccessesTargetOutsideObject.puml",
         "FTA_OffsetPtr_AccessesWrongTarget.puml",
-        "FTA_OffsetPtr_EnableBoundsCheckDoesNotEnable.puml",
-        "FTA_OffsetPtr_EnableBoundsCheckReturnsWrongState.puml",
-        "FTA_OffsetPtr_IsValid_ReturnsTrueForInvalidPointer.puml",
+        "FTA_OffsetPtr_BoundsCheckingNotEnabled.puml",
+        "FTA_OffsetPtr_BoundsCheckingReturnsWrongPreviousState.puml",
         "FTA_OffsetPtr_RejectsValidTarget.puml",
+        "FTA_OffsetPtr_ReportsWrongNullState.puml",
         "FTA_OpenShmObject_OfNotAllowedProvider.puml",
         "FTA_OpenShmObject_RejectsValidRequest.puml",
         "FTA_OpenShmObject_WrongAccessMode.puml",
@@ -70,14 +69,6 @@ failure_modes(
     deps = ["//score/memory/shared/dependability/architectural_design:software_architectural_design"],
 )
 
-fault_trees(
-    name = "memory_shared_fault_trees",
-    srcs = [":fta_files"],
-    fta_package = "memory_shared_fta",
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [":memory_shared_failure_modes"],
-)
-
 assumptions_of_use(
     name = "memory_shared_aous",
     srcs = ["aou.trlc"],
@@ -86,9 +77,10 @@ assumptions_of_use(
 
 safety_analysis(
     name = "memory_shared_safety_analysis",
+    srcs = [":fta_files"],
     assessments = ["assessments.trlc"],
     failure_modes = [":memory_shared_failure_modes"],
-    fault_trees = ":memory_shared_fault_trees",
+    fta_package = "memory_shared_fta",
     maturity = "development",
     safety_measures = [
         ":memory_shared_aous",

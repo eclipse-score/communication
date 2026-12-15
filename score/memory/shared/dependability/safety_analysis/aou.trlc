@@ -21,7 +21,7 @@ ScoreReq.AoU AccessToSharedMemoryObjectsAlwaysViaLibrary {
     version = 1
 }
 
-ScoreReq.AoU AoU_RemoveWhileResourceHeld {
+ScoreReq.AoU RemoveWhileResourceHeld {
     description = """The user shall call SharedMemoryFactory::Remove for a shared memory object only in a process that has created or opened it
     and still holds a SharedMemoryResource of it."""
     safety = ScoreReq.Asil.B
