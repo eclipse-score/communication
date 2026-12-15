@@ -83,7 +83,8 @@ jobs:
 
       - name: Fetch dependencies (--nobuild)
         if: inputs.fetch-only == 'true'
-        run: bazel build --config=ci --nobuild //...
+        # The shared CodeQL target is tagged manual and is not included in //...
+        run: bazel build --config=ci --nobuild //... //quality/static_analysis:codeql_lint
 
       - name: Run CodeQL analysis (Linux)
         if: inputs.fetch-only != 'true'
@@ -93,7 +94,7 @@ jobs:
 
           bazel run --config=ci //quality/static_analysis:codeql_lint -- \
             --output-dir /tmp/codeql-results/linux \
-            --output-prefix codeql-nightly \
+            --analysis-name codeql-nightly \
             --target //score/message_passing //score/mw/com
 
       - name: Upload Linux SARIF (intermediate)
@@ -109,6 +110,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codeql-misra-reports
+          # The whole directory: besides the Markdown reports in codeql-nightly/
+          # it holds codeql-nightly.extraction.json, the extraction diagnostics
+          # that are written even when the analysis stops before the reports.
           path: /tmp/codeql-results/linux/analysis_reports/
           retention-days: 30
           if-no-files-found: warn
@@ -148,7 +152,7 @@ jobs:
           bazel run --config=ci //quality/static_analysis:codeql_lint -- \
             --build-config qnx \
             --output-dir /tmp/codeql-results/qnx \
-            --output-prefix codeql-nightly-qnx \
+            --analysis-name codeql-nightly \
             --target //score/message_passing //score/mw/com
 
       - name: Upload QNX SARIF (intermediate)
@@ -156,7 +160,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codeql-sarif-qnx
-          path: /tmp/codeql-results/qnx/codeql-nightly-qnx.sarif
+          path: /tmp/codeql-results/qnx/codeql-nightly.sarif
           retention-days: 1
 
   # All merging/deduplication happens on the SARIF documents. The Microsoft
@@ -212,8 +216,8 @@ jobs:
           set -euo pipefail
 
           sarif_inputs=(/tmp/codeql-results/linux/codeql-nightly.sarif)
-          if [[ -f /tmp/codeql-results/qnx/codeql-nightly-qnx.sarif ]]; then
-            sarif_inputs+=(/tmp/codeql-results/qnx/codeql-nightly-qnx.sarif)
+          if [[ -f /tmp/codeql-results/qnx/codeql-nightly.sarif ]]; then
+            sarif_inputs+=(/tmp/codeql-results/qnx/codeql-nightly.sarif)
           fi
 
           mkdir -p /tmp/codeql-results/publish

@@ -30,7 +30,7 @@ the pitfalls. Use it when:
 ## The pipeline in one picture
 `bazel run //quality/static_analysis:codeql_lint -- --target //score/message_passing //score/mw/com`
 
-`codeql_lint.py` does two phases (see `--phase create-database|analyze-database|all`):
+The shared `score_tools` analyzer does two phases (see `--phase create-database|analyze-database|all`):
 
 1. **create-database** — `codeql database init --begin-tracing`, then a **traced**
    `bazel build --config=codeql --stamp --action_env=CODEQL_SEED_FORCE_RECOMPILE=<timestamp>`,
@@ -38,9 +38,9 @@ the pitfalls. Use it when:
    `CppCompile` action's environment, so `--nouse_action_cache` + the seed force a full
    recompile-and-trace every time (no TU is skipped).
 2. **analyze-database** — runs the **vendored pre-compiled** MISRA pack
-   (`@codeql_coding_standards_compiled//:pack`, referenced as `<name>@<version>:codeql-suites/misra-cpp-default.qls`
+   (`@score_tools` pins the pack, referenced as `<name>@<version>:codeql-suites/misra-cpp-default.qls`
    via `--search-path`). `--query-spec` overrides this to run a single query from the
-   vendored **source** pack (`@codeql_coding_standards`).
+   vendored **source** pack.
 
 CI (`.github/workflows/_codeql.yml`, invoked by `nightly_quality.yml`, cron `0 0 * * *`) runs
 this command for the **Linux** config, and — automatically, whenever the `SCORE_QNX_LICENSE`
@@ -49,40 +49,33 @@ deduplicates on SARIF into a single union (Recipe C). For a single-config run th
 **identical** to the local one, so any local-vs-CI difference in the Linux number is NOT in
 the command.
 
-## Key pins (MODULE.bazel)
-- `codeql_bundle` — the CodeQL CLI + extractors. **URL-pinned**, e.g. `codeql-bundle-v2.21.4`.
-  Bundle version strongly affects control-/data-flow rules (dead-code / unreachable-statement
-  detection). It is the single biggest lever on finding counts.
-- `CODING_STANDARDS_VERSION` (e.g. `2.61.0`) — drives BOTH `@codeql_coding_standards` (source +
-  report scripts) and `@codeql_coding_standards_compiled` (pre-compiled query pack). Keep them
-  in lock-step; the bundle and coding-standards versions must be compatible
-  (see the checkout's `supported_codeql_configs.json`).
+## Pins and extraction
+`MODULE.bazel` pins `score_tools` to a commit on its `main` branch. That
+commit pins the CodeQL bundle and the coding-standards sources and
+precompiled packs together. Update the shared tool pin to update them.
 
-## Hard-won facts (do not relearn these)
+The pinned CodeQL CLI (2.25.6) is newer than the 2.23.9 that coding-standards
+2.63.0 lists as supported: `score_tools` needs it to extract current Clang system
+headers. The database integrity report therefore states "unsupported CodeQL
+version"; finding counts can change with a CLI update alone.
 
-### 1. The database MUST live under `/var/tmp`
-`quality/static_analysis/static_analysis.bazelrc` sets `--sandbox_writable_path=/var/tmp`, and
-`codeql_lint.py` uses `TMP_PATH_FOR_DATABASES = /var/tmp/codeql_databases`. During the traced
-build, clang runs **inside the bazel linux-sandbox**; the CodeQL tracer must write TRAP files to
-`CODEQL_EXTRACTOR_CPP_TRAP_DIR` (inside the DB dir). The sandbox makes everything **outside**
-`/var/tmp` read-only, so a DB anywhere else (e.g. `/tmp/...`) yields **silent empty extraction**:
-`src.zip` has ~2 files, relations ≈ 900 B, and analysis returns **0 findings** with no error.
-→ Always pass `--database-path /var/tmp/codeql_databases/<name>`.
+The analyzer checks the extracted compilations against Bazel build events and
+fails if a successful C/C++ compile is missing or its extraction aborted.
+Check `<output-dir>/analysis_reports/<analysis-name>.extraction.json` for the
+compilers and any missing compilations, and the database integrity report for
+extraction errors. It checks files, not each different compilation of a file.
 
-### 2. Verify a database is complete before trusting counts
-`create-database` can occasionally produce an under-populated call-graph DB (whole-program rules
-like RULE-8-2-10 collapse) even though per-file coverage looks normal. Sanity gate on a
-**complete** DB (score/message_passing + score/mw/com):
-- `src.zip` ≈ 3.7 MiB, relations ≈ 37 MiB.
-- Release pack total ≈ **2717**, and **RULE-8-2-10 ≈ 106** (NOT ~1).
-If RULE-8-2-10 is ~1, the DB is incomplete — rebuild it (a fresh `--phase create-database` fixed it).
+The temporary database is placed in Bazel's output base. To reuse a database,
+pass `--database /var/tmp/codeql_databases/<name>`; the analyzer makes it
+writable inside the sandbox. Do not place the database under `/tmp`, which Bazel
+can mount separately in the sandbox.
 
-### 3. Reuse the database; it is independent of the query pack
+### Reuse the database; it is independent of the query pack
 Extraction (the 5–6 min traced build) does not depend on which queries you run. Build the DB
 **once**, then analyze it many times with different packs. `--phase all` builds the DB in a
-`TemporaryDirectory` and deletes it — use `--phase create-database --database-path ...` to keep it.
+`TemporaryDirectory` and deletes it — use `--phase create-database --database ...` to keep it.
 
-### 4. Diagnosing local-vs-CI divergence: check the published number's provenance FIRST
+### Diagnosing local-vs-CI divergence: check the published number's provenance FIRST
 CI publishes its results to GitHub Pages (no auth needed):
 `https://eclipse-score.github.io/communication/latest/quality/codeql_findings.sarif` (full SARIF) and
 `.../latest/quality/index.html` (dashboard KPI + "Generated: <UTC>").
@@ -96,18 +89,17 @@ git merge-base --is-ancestor <pipeline-fix-commit> <run_headSha> && echo present
 A pipeline/bundle change merged **after** the last nightly means the dashboard reflects the OLD
 pipeline. This is the usual explanation for "CI has 5000+, local has 2700" — not a hermeticity leak.
 
-### 5. Rule fingerprint tells you what kind of change happened
+### Rule fingerprint tells you what kind of change happened
 When comparing two result sets, split by rule ID (`grep -oE '(RULE|DIR)-[0-9]+-[0-9]+-[0-9]+'`):
 - **Syntactic/AST rules identical, control-flow rules diverge** (RULE-0-0-1 unreachable
-  statements, RULE-0-1-1, RULE-0-0-2, RULE-15-0-1) ⇒ **bundle/query-pack version change**, not a
-  compiler/build/host difference.
-- Compiler version (clang 19 vs 22) and `--jobs` do NOT change counts. Confirmed hermetic.
+  statements, RULE-0-1-1, RULE-0-0-2, RULE-15-0-1) can point to a bundle or query-pack change.
+- Compiler and toolchain changes can alter the code extracted and its findings.
 
 ## Recipe A — Reproduce CI locally / get a trustworthy count
 ```bash
 cd <repo>
 bazel run //quality/static_analysis:codeql_lint -- \
-  --output-dir /tmp/codeql-results --output-prefix codeql-nightly \
+  --output-dir /tmp/codeql-results --analysis-name codeql-nightly \
   --target //score/message_passing //score/mw/com
 # codeql_lint only produces SARIF. Dedupe (even for a single input) via the
 # pinned Sarif.Multitool CLI directly (no custom wrapper script):
@@ -116,20 +108,21 @@ bazel run @sarif_multitool//:sarif_multitool_cli -- \
   --output-file /tmp/codeql-results/codeql-nightly-final.sarif
 jq '[.runs[].results[]] | length' /tmp/codeql-results/codeql-nightly-final.sarif
 ```
-~8–12 min. Deterministic (~2717 on a complete DB at time of writing). Compare against the
+Compare against the
 **provenance-checked** CI SARIF from GitHub Pages, not a remembered figure.
 
 ## Recipe B — Test an out-of-tree codeql-coding-standards checkout (mainline / dev)
 Use this to verify upstream query fixes (e.g. false-positive reductions) before they are pinned.
 Assume the checkout is at `$CS` (e.g. `/home/jan/00_workspace/codeql-coding-standards`).
 
-**B0. Compatibility:** check `$CS/supported_codeql_configs.json` `codeql_cli` matches the pinned
-bundle version. If not, bump the bundle or check out a compatible branch.
+**B0. Compatibility:** check `$CS/supported_codeql_configs.json` `codeql_cli` against the CLI
+version that `score_tools` pins (`codeql_bundle` in its `MODULE.bazel`). If they differ, pin a
+`score_tools` commit with a matching CLI or check out a compatible `$CS` branch.
 
-**B1. Build ONE complete DB** (Recipe from §1/§2):
+**B1. Build one database:**
 ```bash
 bazel run //quality/static_analysis:codeql_lint -- \
-  --phase create-database --database-path /var/tmp/codeql_databases/db_fresh \
+  --phase create-database --database /var/tmp/codeql_databases/db_fresh \
   --target //score/message_passing //score/mw/com
 ```
 
@@ -160,8 +153,8 @@ reruns are ~2 min.
 **B4. Baseline on the SAME DB** and diff by rule:
 ```bash
 bazel run //quality/static_analysis:codeql_lint -- \
-  --phase analyze-database --database-path /var/tmp/codeql_databases/db_fresh \
-  --output-dir /tmp/relpack --output-prefix rel \
+  --phase analyze-database --database /var/tmp/codeql_databases/db_fresh \
+  --output-dir /tmp/relpack --analysis-name rel \
   --target //score/message_passing //score/mw/com
 # codeql_lint only emits SARIF; dedupe (even for a single input) via the pinned
 # Sarif.Multitool CLI directly (no custom wrapper script), then compare rule
@@ -194,20 +187,20 @@ parallel (both gated only on a tiny `determine-qnx` job that resolves secret ava
 
 **C0. Prerequisites** (same as any QNX build): a qnx.com account, an assigned QNX 8 license under
 `/opt/score_qnx/license/licenses`, and `~/.netrc` credentials (see the QNX section in `//.bazelrc`).
-`codeql_lint.py` runs `bazel build` with the ambient environment, so the QNX credential helper
+The analyzer runs `bazel build` with the ambient environment, so the QNX credential helper
 picks up `SCORE_QNX_USER` / `SCORE_QNX_PASSWORD` if exported (that is how CI passes them).
 
-**C1. Build + analyze each config into a distinct output dir** (distinct `/var/tmp` DBs; §1 still
-applies to both). Each run only produces SARIF (no CSV):
+**C1. Build + analyze each config into a distinct output dir.** Each run
+produces SARIF (no CSV):
 ```bash
 # Linux (unchanged)
 bazel run //quality/static_analysis:codeql_lint -- \
-  --output-dir /tmp/codeql-results/linux --output-prefix codeql-nightly \
+  --output-dir /tmp/codeql-results/linux --analysis-name codeql-nightly \
   --target //score/message_passing //score/mw/com
 # QNX: layer --config=qnx onto the traced build via --build-config (repeatable)
 bazel run //quality/static_analysis:codeql_lint -- \
   --build-config qnx \
-  --output-dir /tmp/codeql-results/qnx --output-prefix codeql-nightly-qnx \
+  --output-dir /tmp/codeql-results/qnx --analysis-name codeql-nightly \
   --target //score/message_passing //score/mw/com
 ```
 `--build-config qnx` ⇒ `bazel build --config=codeql --config=qnx`. The configs layer additively:
@@ -215,22 +208,20 @@ QCC matches the QNX platform, and the base `codeql` config's llvm-linux toolchai
 selected for QNX-platform targets. If a real flag conflict ever appears, split the shared hermetic
 flags in `static_analysis.bazelrc` into a `codeql_common` base and add a dedicated `codeql_qnx`.
 
-**Verify the QNX DB is complete before trusting counts** (§2 applies to QCC extraction too — a
-traced QCC build that silently under-populates the DB collapses whole-program rules just like the
-Linux case).
+**Check the QNX extraction report and database integrity report** before trusting counts.
 
 **C2. Merge / deduplicate on SARIF — invoked directly** (no custom wrapper script):
 ```bash
 bazel run @sarif_multitool//:sarif_multitool_cli -- \
   merge /tmp/codeql-results/linux/codeql-nightly.sarif \
-        /tmp/codeql-results/qnx/codeql-nightly-qnx.sarif \
+        /tmp/codeql-results/qnx/codeql-nightly.sarif \
   --merge-empty-logs \
   --output-file /tmp/codeql-results/codeql-nightly.sarif
 ```
 All deduplication happens on the two SARIF documents via `Sarif.Multitool merge` (the
 same tool used by `merge_sarif_reports`/action.yml for rules_lint — no hand-rolled dedup key); the
 binary is a pinned, sha256-verified Bazel dependency (`@sarif_multitool` in `MODULE.bazel`, fetched by
-URL like `@codeql_bundle` — not via `npx`/npm at runtime, so no network access is needed). The
+URL, not via `npx`/npm at runtime, so no network access is needed). The
 resulting union SARIF is published as-is and consumed directly by the quality dashboard
 (`quality/dashboard/generate_dashboard.py`), the same way clang-tidy/clippy SARIF already is —
 no CSV is ever generated. Writes a single `codeql-nightly.sarif` — the deduplicated union
@@ -239,20 +230,7 @@ sanity-check: `union <= linux + qnx` (equality only if there is no overlap). CI 
 union under Code Scanning category `codeql-nightly`; the union SARIF feeds the dashboard KPI
 (there is no QNX-only delta category, artifact, or dashboard column anymore).
 
-## Worked example (2026-07, for calibration)
-- Bundle `2.21.4`, pinned pack `2.61.0`, checkout branch on `2.62.0-dev`.
-- Same complete DB: release pack **2717**, mainline checkout **2559** (−158).
-- Two rules changed, both upstream FP fixes:
-  - RULE-8-2-10 (recursion; callers of recursive fns) 106 → 1 — PR #1141 / 882c472.
-  - RULE-6-9-2 (std integer type names; `auto`-deduced types) 55 → 3 — PR #1147 / 4ca4133a.
-- Separately, a "CI 5716 vs local 2717" scare was a **stale nightly**: the published dashboard
-  came from a run whose `headSha` predated the bundle-downgrade + vendored-pack rewrite (bundle
-  had been `2.26.0`, which inflated RULE-0-0-1 unreachable-statement findings to ~2593).
-
-## Gotcha checklist (fast triage)
-- 0 findings / empty `src.zip` → DB not under `/var/tmp` (§1).
-- Checkout changes have "no effect" → cached pack shadowing (§B2) and/or missing `--rerun` (§B3).
-- RULE-8-2-10 ≈ 1 with the release pack → incomplete DB, rebuild (§2).
-- "CI has way more findings" → check the published number's `headSha` provenance before assuming a
-  leak (§4); most likely a stale nightly or a bundle/pack version delta (§5).
-- Compiler version / `--jobs` are NOT the cause — do not chase them.
+## Gotcha checklist
+- A failed extraction check lists missing or aborted compilations in the JSON report.
+- Checkout query changes have no effect: check cached-pack shadowing and `--rerun` (§B2–B3).
+- A CI count differs: check the published run's `headSha`, tool versions and platform.

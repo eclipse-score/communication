@@ -30,7 +30,7 @@ Run, reproduce, and debug the repository's CodeQL / MISRA static analysis
 
 ## What it covers
 - How the two-phase pipeline works (`create-database` traced build → `analyze-database`).
-- The `/var/tmp` sandbox-writable requirement (else silent empty databases).
+- The sandbox-writable database path and the extraction completeness check.
 - How to build one database and reuse it across query packs.
 - Recipe A: reproduce CI locally.
 - Recipe B: analyze a mainline/dev `codeql-coding-standards` checkout — including the two
@@ -42,7 +42,7 @@ Run, reproduce, and debug the repository's CodeQL / MISRA static analysis
   provenance, and the rule-fingerprint method for classifying a difference.
 
 ## Key facts (see SKILL.md for detail)
-- Databases MUST live under `/var/tmp` (`--sandbox_writable_path=/var/tmp`).
-- Verify DB completeness: release pack ≈ 2717 total, RULE-8-2-10 ≈ 106 (not ~1).
+- Temporary databases are kept under the Bazel output base; persistent databases should be outside `/tmp`.
+- Check the extraction report and database integrity report before trusting findings.
 - CI's published number can be stale — always check the nightly's `headSha`.
-- Compiler version and `--jobs` do NOT change counts; bundle/pack version does.
+- Compiler, platform and bundle/pack versions can change findings.
