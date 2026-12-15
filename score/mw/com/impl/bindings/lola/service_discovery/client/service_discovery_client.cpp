@@ -113,22 +113,11 @@ ServiceDiscoveryClient::ServiceDiscoveryClient(concurrency::Executor& long_runni
     // By design, if `long_running_threads_.Submit()` ever fails, we expect program termination.
     // coverity[autosar_cpp14_a15_4_2_violation]
     worker_thread_result_ = long_running_threads_.Submit([this](const auto stop_token) {
-        // Suppress "AUTOSAR C++14 M0-1-3" and "AUTOSAR C++14 M0-1-9" rule violations. The rule states
-        // "A project shall not contain unused variables." and "There shall be no dead code.", respectively.
-        // Tolerated, this is a stop callback.
-        // score::cpp::stop_callback is an RAII class which registers a callback with stop_token on construction
-        // and deregisters it on destruction. Therefore, it is used again when it goes out of scope.
-        // coverity[autosar_cpp14_m0_1_9_violation : FALSE]
-        // coverity[autosar_cpp14_m0_1_3_violation : FALSE]
         score::cpp::stop_callback i_notify_close_guard{stop_token, [this]() noexcept {
                                                            i_notify_->Close();
                                                        }};
         while (!stop_token.stop_requested())
         {
-            // Suppress "AUTOSAR C++14 A18-5-8" rule finding. This rule states: "Objects that do not outlive a function
-            // shall have automatic storage duration".
-            // This is a false positive, the returned vector here is a static compile time vector.
-            // coverity[autosar_cpp14_a18_5_8_violation : FALSE]
             const auto expected_events = i_notify_->Read();
             HandleEvents(expected_events);
         }
@@ -157,10 +146,6 @@ auto ServiceDiscoveryClient::OfferService(const InstanceIdentifier instance_iden
     auto offer_disambiguator = offer_disambiguator_.fetch_add(1);
 
     {
-        // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced
-        // initialization.
-        // This is a false positive, we don't use auto here.
-        // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
         std::lock_guard lock{flag_files_mutex_};
         if (flag_files_.find(instance_identifier) != flag_files_.cend())
         {
@@ -212,10 +197,6 @@ auto ServiceDiscoveryClient::OfferService(const InstanceIdentifier instance_iden
     }
 
     {
-        // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced
-        // initialization.
-        // This is a false positive, we don't use auto here.
-        // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
         std::lock_guard lock{flag_files_mutex_};
         score::cpp::ignore =
             flag_files_.emplace(enriched_instance_identifier.GetInstanceIdentifier(), std::move(flag_files));
@@ -234,10 +215,6 @@ auto ServiceDiscoveryClient::StopOfferService(const InstanceIdentifier instance_
         "Instance identifier must have instance id for service offer stop");
 
     {
-        // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced
-        // initialization.
-        // This is a false positive, we don't use auto here.
-        // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
         std::lock_guard lock{flag_files_mutex_};
         const auto flag_file_iterator = flag_files_.find(enriched_instance_identifier.GetInstanceIdentifier());
         if (flag_file_iterator == flag_files_.cend())
@@ -269,10 +246,6 @@ auto ServiceDiscoveryClient::StopOfferService(const InstanceIdentifier instance_
 auto ServiceDiscoveryClient::StopFindService(const FindServiceHandle find_service_handle) -> Result<void>
 {
     {
-        // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced
-        // initialization.
-        // This is a false positive, we don't use auto here.
-        // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
         std::lock_guard lock{worker_mutex_};
         score::cpp::ignore = obsolete_search_requests_.emplace(find_service_handle);
     }
@@ -379,9 +352,6 @@ auto ServiceDiscoveryClient::HandleEvents(
     const score::cpp::expected<score::cpp::static_vector<os::InotifyEvent, os::InotifyInstance::max_events>, os::Error>&
         expected_events) -> void
 {
-    // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced initialization.
-    // This is a false positive, we don't use auto here.
-    // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
     std::lock_guard lock{worker_mutex_};
     TransferSearchRequests();
 
@@ -754,9 +724,6 @@ Result<void> ServiceDiscoveryClient::StartFindService(const FindServiceHandle fi
                                                       FindServiceHandler<HandleType> handler,
                                                       const EnrichedInstanceIdentifier enriched_instance_identifier)
 {
-    // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced initialization.
-    // This is a false positive, we don't use auto here
-    // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
     const std::lock_guard worker_lock{worker_mutex_};
 
     mw::log::LogDebug("lola") << "LoLa SD: Starting service discovery for"
@@ -974,9 +941,6 @@ void ServiceDiscoveryClient::OnInstanceFlagFileRemoved(const WatchesContainer::i
 Result<ServiceHandleContainer<HandleType>> ServiceDiscoveryClient::FindService(
     const EnrichedInstanceIdentifier enriched_instance_identifier)
 {
-    // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced initialization.
-    // This is a false positive, we don't use auto here
-    // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
     std::lock_guard worker_lock{worker_mutex_};
 
     mw::log::LogDebug("lola") << "LoLa SD: find service for"

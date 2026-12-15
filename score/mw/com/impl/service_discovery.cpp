@@ -235,9 +235,6 @@ void ServiceDiscovery::RemoveUnusedInstanceIdentifiers(
     last_used_iterator++;
     const auto unused_identifiers = std::make_pair(last_used_iterator, container_end);
 
-    // Suppress Autosar C++14 A8-5-3 states that "auto variables shall not be initialized using braced initialization".
-    // This is a false positive, we don't use auto here.
-    // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
     const std::lock_guard lock_guard{container_mutex_};
     for (auto unused_identifier_it = unused_identifiers.first; unused_identifier_it != unused_identifiers.second;
          ++unused_identifier_it)

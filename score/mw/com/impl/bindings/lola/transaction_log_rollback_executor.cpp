@@ -26,12 +26,6 @@ namespace score::mw::com::impl::lola
 namespace
 {
 
-// Suppress "AUTOSAR C++14 A15-5-3" rule findings.
-// This rule states: "The std::terminate() function shall not be called implicitly".
-// The coverity tool reports: "fun_call_w_exception: Called function throws an exception of type
-// std::bad_optional_access." and points on statement `for (auto& element : service_data_control.event_controls_)`.
-// This is a false positive; no optional is involved in this statement.
-// coverity[autosar_cpp14_a15_5_3_violation : FALSE]
 void MarkTransactionLogsNeedRollback(ServiceDataControl& service_data_control,
                                      const TransactionLogId transaction_log_id) noexcept
 {
@@ -69,9 +63,7 @@ Result<void> TransactionLogRollbackExecutor::RollbackTransactionLogs() noexcept
     auto& rollback_synchronization = lola_runtime.GetRollbackSynchronization();
 
     auto& synchronization_entry = rollback_synchronization.GetEntry(skeleton_instance_identifier_);
-    // Suppress Autosar C++14 A8-5-3 states that auto variables shall not be initialized using braced initialization.
-    // This is a false positive, we don't use auto here
-    // coverity[autosar_cpp14_a8_5_3_violation : FALSE]
+
     std::lock_guard map_lock{synchronization_entry.mutex};
 
     // If another Proxy instance has already prepared the rollback for the given service_data_control_ (the special case
