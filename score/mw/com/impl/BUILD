@@ -1467,6 +1467,21 @@ cc_unit_test(
 )
 
 cc_unit_test(
+    name = "generic_skeleton_method_test",
+    srcs = [
+        "generic_skeleton_method_test.cpp",
+    ],
+    deps = [
+        ":generic_skeleton",
+        ":generic_skeleton_method",
+        "//score/mw/com/impl/bindings/mock_binding",
+        "//score/mw/com/impl/test:binding_factory_resources",
+        "//score/mw/com/impl/test:dummy_instance_identifier_builder",
+        "//score/mw/com/impl/test:runtime_mock_guard",
+    ],
+)
+
+cc_unit_test(
     name = "traits_test",
     srcs = [
         "traits_test.cpp",

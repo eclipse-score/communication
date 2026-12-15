@@ -45,7 +45,7 @@ Result<void> GenericSkeletonMethod::RegisterHandler(Callable callable)
     return RegisterHandlerWithQuality(
             [cb = std::move(callable)](QualityType,
                                                     std::optional<score::cpp::span<std::byte>> in_args,
-                                                    std::optional<score::cpp::span<std::byte>> ret){
+                                                    std::optional<score::cpp::span<std::byte>> ret) mutable {
                 cb(in_args, ret);
             });
 }
