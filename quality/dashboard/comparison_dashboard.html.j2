@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quality Configuration Comparison</title>
+<style>
+  :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; padding:2rem; }
+  h1 { font-size:1.6rem; margin-bottom:.25rem; }
+  h2 { font-size:1.1rem; color:var(--muted); margin:2rem 0 .75rem; }
+  .meta, .muted { color:var(--muted); }
+  .meta { font-size:.85rem; margin-bottom:1.5rem; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { padding:.65rem .8rem; border-bottom:1px solid var(--border); text-align:left; }
+  th { background:var(--surface); color:var(--muted); }
+  .cards { display:flex; gap:.75rem; flex-wrap:wrap; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; min-width:150px; }
+  .num { font-size:1.7rem; font-weight:700; }
+  .label { color:var(--muted); font-size:.78rem; margin-top:.25rem; }
+  a { color:var(--accent); }
+  li { margin:.4rem 0 0 1.5rem; }
+</style>
+</head>
+<body>
+<h1>Quality Configuration Comparison</h1>
+<p class="meta">Generated: {{ timestamp }}. Both configurations are analyzed at the same commit.</p>
+
+<table>
+  <thead><tr><th>Metric</th><th>Standard configuration</th><th>Experimental configuration</th></tr></thead>
+  <tbody>
+    <tr><td>Line coverage</td><td>{% if standard.coverage %}{{ '%.1f'|format(standard.coverage.line_pct) }}% ({{ standard.coverage.lines }}){% else %}N/A{% endif %}</td><td>{% if experimental.coverage %}{{ '%.1f'|format(experimental.coverage.line_pct) }}% ({{ experimental.coverage.lines }}){% else %}N/A{% endif %}</td></tr>
+    <tr><td>Function coverage</td><td>{% if standard.coverage %}{{ '%.1f'|format(standard.coverage.func_pct) }}% ({{ standard.coverage.funcs }}){% else %}N/A{% endif %}</td><td>{% if experimental.coverage %}{{ '%.1f'|format(experimental.coverage.func_pct) }}% ({{ experimental.coverage.funcs }}){% else %}N/A{% endif %}</td></tr>
+    <tr><td>Branch coverage</td><td>{% if standard.coverage %}{{ '%.1f'|format(standard.coverage.branch_pct) }}% ({{ standard.coverage.branches }}){% else %}N/A{% endif %}</td><td>{% if experimental.coverage %}{{ '%.1f'|format(experimental.coverage.branch_pct) }}% ({{ experimental.coverage.branches }}){% else %}N/A{% endif %}</td></tr>
+    {% for tool, label in [('clang_tidy', 'Clang-Tidy'), ('clippy', 'Clippy'), ('ruff', 'Ruff')] %}
+    <tr><td>{{ label }} errors / warnings / total</td><td>{% if standard[tool] %}{{ standard[tool].errors }} / {{ standard[tool].warnings }} / {{ standard[tool].total }}{% else %}N/A{% endif %}</td><td>{% if experimental[tool] %}{{ experimental[tool].errors }} / {{ experimental[tool].warnings }} / {{ experimental[tool].total }}{% else %}N/A{% endif %}</td></tr>
+    {% endfor %}
+    <tr><td>CodeQL errors / warnings / recommendations / total</td><td>{% if standard.codeql %}{{ standard.codeql.errors }} / {{ standard.codeql.warnings }} / {{ standard.codeql.recommendations }} / {{ standard.codeql.total }}{% else %}N/A{% endif %}</td><td>{% if experimental.codeql %}{{ experimental.codeql.errors }} / {{ experimental.codeql.warnings }} / {{ experimental.codeql.recommendations }} / {{ experimental.codeql.total }}{% else %}N/A{% endif %}</td></tr>
+  </tbody>
+</table>
+
+<h2 id="codeql-finding-comparison">CodeQL finding comparison</h2>
+{% if codeql_comparison %}
+<div class="cards">
+  <div class="card"><div class="num">{{ codeql_comparison.shared }}</div><div class="label">Shared findings</div></div>
+  <div class="card"><div class="num">{{ codeql_comparison.standard_only }}</div><div class="label">Standard-only CodeQL findings</div></div>
+  <div class="card"><div class="num">{{ codeql_comparison.experimental_only }}</div><div class="label">Experimental-only CodeQL findings</div></div>
+</div>
+<p class="muted" style="margin-top:.8rem">“Experimental-only” means observed only in that analysis configuration, not proof that experimental code caused the finding.</p>
+{% for title, findings in [('Standard-only findings', codeql_comparison.standard_only_findings), ('Experimental-only findings', codeql_comparison.experimental_only_findings)] %}
+{% if findings %}
+<h2>{{ title }}</h2>
+<ul>{% for finding in findings %}<li><code>{{ finding.rule }}</code> — {{ finding.path }}{% if finding.line %}:{{ finding.line }}{% endif %}: {{ finding.message }}</li>{% endfor %}</ul>
+{% endif %}
+{% endfor %}
+{% else %}
+<p class="muted">CodeQL comparison unavailable because one or both SARIF reports are missing or unreadable.</p>
+{% endif %}
+
+<h2>Detailed reports</h2>
+<p><a href="standard/index.html">Standard dashboard</a> · <a href="experimental/index.html">Experimental dashboard</a></p>
+</body>
+</html>

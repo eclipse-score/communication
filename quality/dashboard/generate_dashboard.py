@@ -13,17 +13,8 @@
 # *******************************************************************************
 """Quality KPI dashboard.
 
-Reads LCOV coverage data plus static-analysis findings, then renders a dark-themed HTML summary
-page via the dashboard.html.j2 Jinja2 template.
-
-Usage (CI, called from nightly_quality.yml):
-    bazel run //quality/dashboard:generate_dashboard -- \
-        --lcov           /tmp/coverage_zip/extracted/artifacts/coverage_report.dat \
-        --clang-tidy     /tmp/clang_tidy/clang-tidy.sarif \
-        --clippy         /tmp/clippy/clippy.sarif \
-        --codeql         /tmp/codeql/codeql-nightly.sarif \
-        --html           _quality/index.html \
-        --github-summary
+Reads LCOV coverage data plus static-analysis findings and renders a dark-themed
+HTML dashboard for one configuration or a side-by-side configuration comparison.
 
 The linter inputs accept SARIF reports and fall back to the previous plain-text findings
 format. --codeql expects the merged (deduplicated Linux ∪ QNX union) CodeQL SARIF produced
@@ -274,6 +265,88 @@ def load_codeql_sarif(path: pathlib.Path) -> dict | None:
     }
 
 
+def _codeql_findings(path: pathlib.Path) -> list[dict] | None:
+    if not path or not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (json.JSONDecodeError, OSError):
+        return None
+
+    findings = []
+    for run in data.get("runs") or []:
+        if not isinstance(run, dict):
+            continue
+        for result in run.get("results") or []:
+            if not isinstance(result, dict):
+                continue
+            rule_id = result.get("ruleId") or (result.get("rule") or {}).get("id") or ""
+            first_location = ((result.get("locations") or [{}])[0]) or {}
+            physical_location = first_location.get("physicalLocation") or {}
+            artifact_location = physical_location.get("artifactLocation") or {}
+            region = physical_location.get("region") or {}
+            path_value = (artifact_location.get("uri") or "").replace("\\", "/").removeprefix("./")
+            fingerprints = result.get("partialFingerprints") or result.get("fingerprints") or {}
+            if fingerprints:
+                identity = (rule_id, "fingerprints", json.dumps(fingerprints, sort_keys=True))
+            else:
+                identity = (
+                    rule_id,
+                    "location",
+                    path_value,
+                    region.get("startLine"),
+                    region.get("startColumn"),
+                    (result.get("message") or {}).get("text") or "",
+                )
+            findings.append(
+                {
+                    "identity": identity,
+                    "rule": rule_id,
+                    "path": path_value,
+                    "line": region.get("startLine") or "",
+                    "message": (result.get("message") or {}).get("text") or "",
+                }
+            )
+    return findings
+
+
+def compare_codeql_findings(standard_path: pathlib.Path, experimental_path: pathlib.Path) -> dict | None:
+    """Classify CodeQL findings by stable SARIF fingerprints, falling back to source location."""
+    standard = _codeql_findings(standard_path)
+    experimental = _codeql_findings(experimental_path)
+    if standard is None or experimental is None:
+        return None
+
+    standard_groups: dict[tuple, list[dict]] = {}
+    experimental_groups: dict[tuple, list[dict]] = {}
+    for finding in standard:
+        standard_groups.setdefault(finding["identity"], []).append(finding)
+    for finding in experimental:
+        experimental_groups.setdefault(finding["identity"], []).append(finding)
+
+    shared_findings = []
+    standard_only_findings = []
+    experimental_only_findings = []
+    for identity in standard_groups.keys() | experimental_groups.keys():
+        standard_matches = standard_groups.get(identity, [])
+        experimental_matches = experimental_groups.get(identity, [])
+        shared_count = min(len(standard_matches), len(experimental_matches))
+        shared_findings.extend(standard_matches[:shared_count])
+        standard_only_findings.extend(standard_matches[shared_count:])
+        experimental_only_findings.extend(experimental_matches[shared_count:])
+
+    return {
+        "shared": len(shared_findings),
+        "standard_only": len(standard_only_findings),
+        "experimental_only": len(experimental_only_findings),
+        "total_standard": len(standard),
+        "total_experimental": len(experimental),
+        "shared_findings": shared_findings,
+        "standard_only_findings": standard_only_findings,
+        "experimental_only_findings": experimental_only_findings,
+    }
+
+
 def load_history(path: pathlib.Path) -> list[dict]:
     if not path or not path.exists():
         return []
@@ -293,7 +366,7 @@ def save_history(path: pathlib.Path, history: list[dict]) -> None:
 # ── HTML rendering ────────────────────────────────────────────────────────────
 
 
-def render_dashboard(cov_summary, cov_files, clang_tidy, clippy, codeql, history, timestamp) -> str:
+def render_dashboard(cov_summary, cov_files, clang_tidy, clippy, ruff, codeql, history, timestamp, variant="Standard") -> str:
     env = Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
     env.globals["cov_colour"] = _cov_colour
     env.globals["delta"] = _delta_badge
@@ -302,20 +375,32 @@ def render_dashboard(cov_summary, cov_files, clang_tidy, clippy, codeql, history
     tmpl = env.get_template("dashboard.html.j2")
     return tmpl.render(
         timestamp=timestamp,
+        variant=variant,
         cov=cov_summary or None,
         cov_files=cov_files,
         clang_tidy=clang_tidy,
         clippy=clippy,
+        ruff=ruff,
         codeql=codeql,
         history=history,
         prev=history[-2] if len(history) >= 2 else None,
     )
 
 
+def render_comparison_dashboard(standard, experimental, codeql_comparison, timestamp) -> str:
+    env = Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
+    return env.get_template("comparison_dashboard.html.j2").render(
+        standard=standard,
+        experimental=experimental,
+        codeql_comparison=codeql_comparison,
+        timestamp=timestamp,
+    )
+
+
 # ── GitHub Actions step summary ───────────────────────────────────────────────
 
 
-def write_github_summary(cov_summary, clang_tidy, clippy, codeql, history, summary_path) -> None:
+def write_github_summary(cov_summary, clang_tidy, clippy, ruff, codeql, history, summary_path) -> None:
     lines = ["## Quality Dashboard\n"]
 
     lines.append("### Coverage\n")
@@ -356,6 +441,19 @@ def write_github_summary(cov_summary, clang_tidy, clippy, codeql, history, summa
     else:
         lines.append("Clippy data not available.\n")
 
+    lines.append("\n### Ruff\n")
+    if ruff:
+        err_icon = ":x:" if ruff["errors"] > 0 else ":white_check_mark:"
+        lines += [
+            "| Metric | Count |",
+            "|--------|------:|",
+            f"| {err_icon} Errors   | **{ruff['errors']}** |",
+            f"| :warning: Warnings | **{ruff['warnings']}** |",
+            f"| Total              | **{ruff['total']}** |",
+        ]
+    else:
+        lines.append("Ruff data not available.\n")
+
     lines.append("\n### CodeQL (MISRA C++)\n")
     if codeql:
         err_icon = ":x:" if codeql["errors"] > 0 else ":white_check_mark:"
@@ -387,6 +485,9 @@ def write_github_summary(cov_summary, clang_tidy, clippy, codeql, history, summa
             ("Clippy errors", "clippy_errors", False),
             ("Clippy warnings", "clippy_warnings", False),
             ("Clippy total", "clippy_total", False),
+            ("Ruff errors", "ruff_errors", False),
+            ("Ruff warnings", "ruff_warnings", False),
+            ("Ruff total", "ruff_total", False),
             ("CodeQL errors", "codeql_errors", False),
             ("CodeQL warnings", "codeql_warnings", False),
             ("CodeQL total", "codeql_total", False),
@@ -409,6 +510,14 @@ def write_github_summary(cov_summary, clang_tidy, clippy, codeql, history, summa
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate quality dashboard")
+    parser.add_argument("--comparison", action="store_true", help="Generate the two-configuration comparison page")
+    parser.add_argument("--variant", default="standard", help="Configuration label for an individual dashboard")
+    for variant in ("standard", "experimental"):
+        parser.add_argument(f"--{variant}-lcov", default="", help=f"Path to {variant} LCOV coverage data")
+        parser.add_argument(f"--{variant}-clang-tidy", default="", help=f"Path to {variant} clang-tidy SARIF")
+        parser.add_argument(f"--{variant}-clippy", default="", help=f"Path to {variant} clippy SARIF")
+        parser.add_argument(f"--{variant}-ruff", default="", help=f"Path to {variant} Ruff SARIF")
+        parser.add_argument(f"--{variant}-codeql", default="", help=f"Path to {variant} merged CodeQL SARIF")
     parser.add_argument(
         "--lcov",
         default="",
@@ -425,6 +534,7 @@ def main() -> int:
         default="",
         help="Path to clippy SARIF report (or legacy findings text file)",
     )
+    parser.add_argument("--ruff", default="", help="Path to Ruff SARIF report")
     parser.add_argument(
         "--codeql",
         default="",
@@ -448,11 +558,58 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    html_path = pathlib.Path(args.html)
+    if args.comparison:
+        timestamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        variants = {}
+        for name, label in (("standard", "Standard"), ("experimental", "Experimental")):
+            lcov_path = pathlib.Path(getattr(args, f"{name}_lcov")) if getattr(args, f"{name}_lcov") else pathlib.Path("")
+            variants[name] = {
+                "label": label,
+                "coverage": load_lcov(lcov_path)[0],
+                "clang_tidy": load_linter_findings(
+                    pathlib.Path(getattr(args, f"{name}_clang_tidy"))
+                    if getattr(args, f"{name}_clang_tidy")
+                    else pathlib.Path("")
+                ),
+                "clippy": load_linter_findings(
+                    pathlib.Path(getattr(args, f"{name}_clippy"))
+                    if getattr(args, f"{name}_clippy")
+                    else pathlib.Path("")
+                ),
+                "ruff": load_linter_findings(
+                    pathlib.Path(getattr(args, f"{name}_ruff"))
+                    if getattr(args, f"{name}_ruff")
+                    else pathlib.Path("")
+                ),
+                "codeql": load_codeql_sarif(
+                    pathlib.Path(getattr(args, f"{name}_codeql"))
+                    if getattr(args, f"{name}_codeql")
+                    else pathlib.Path("")
+                ),
+            }
+        codeql_comparison = compare_codeql_findings(
+            pathlib.Path(args.standard_codeql) if args.standard_codeql else pathlib.Path(""),
+            pathlib.Path(args.experimental_codeql) if args.experimental_codeql else pathlib.Path(""),
+        )
+        html_path.parent.mkdir(parents=True, exist_ok=True)
+        html_path.write_text(
+            render_comparison_dashboard(
+                variants["standard"],
+                variants["experimental"],
+                codeql_comparison,
+                timestamp,
+            ),
+            encoding="utf-8",
+        )
+        print(f"Comparison dashboard written: {html_path}")
+        return 0
+
     lcov_path = pathlib.Path(args.lcov) if args.lcov else pathlib.Path("")
     ct_path = pathlib.Path(args.clang_tidy) if args.clang_tidy else pathlib.Path("")
     clippy_path = pathlib.Path(args.clippy) if args.clippy else pathlib.Path("")
+    ruff_path = pathlib.Path(args.ruff) if args.ruff else pathlib.Path("")
     codeql_path = pathlib.Path(args.codeql) if args.codeql else pathlib.Path("")
-    html_path = pathlib.Path(args.html)
     hist_path = pathlib.Path(args.history) if args.history else None
 
     html_path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,6 +617,7 @@ def main() -> int:
     cov_summary, cov_files = load_lcov(lcov_path)
     clang_tidy = load_linter_findings(ct_path)
     clippy = load_linter_findings(clippy_path)
+    ruff = load_linter_findings(ruff_path)
     codeql = load_codeql_sarif(codeql_path)
     timestamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -475,6 +633,9 @@ def main() -> int:
             "clippy_errors": clippy["errors"] if clippy else None,
             "clippy_warnings": clippy["warnings"] if clippy else None,
             "clippy_total": clippy["total"] if clippy else None,
+            "ruff_errors": ruff["errors"] if ruff else None,
+            "ruff_warnings": ruff["warnings"] if ruff else None,
+            "ruff_total": ruff["total"] if ruff else None,
             "codeql_errors": codeql["errors"] if codeql else None,
             "codeql_warnings": codeql["warnings"] if codeql else None,
             "codeql_recommendations": codeql["recommendations"] if codeql else None,
@@ -485,7 +646,17 @@ def main() -> int:
         save_history(hist_path, history)
 
     html_path.write_text(
-        render_dashboard(cov_summary, cov_files, clang_tidy, clippy, codeql, history, timestamp),
+        render_dashboard(
+            cov_summary,
+            cov_files,
+            clang_tidy,
+            clippy,
+            ruff,
+            codeql,
+            history,
+            timestamp,
+            args.variant.capitalize(),
+        ),
         encoding="utf-8",
     )
 
@@ -504,6 +675,10 @@ def main() -> int:
         print(f"  Clippy errors: {clippy['errors']}  warnings: {clippy['warnings']}")
     else:
         print("  Clippy: N/A")
+    if ruff:
+        print(f"  Ruff errors: {ruff['errors']}  warnings: {ruff['warnings']}")
+    else:
+        print("  Ruff: N/A")
     if codeql:
         print(
             f"  CodeQL errors: {codeql['errors']}  warnings: {codeql['warnings']}  recommendations: {codeql['recommendations']}"
@@ -516,6 +691,7 @@ def main() -> int:
             cov_summary,
             clang_tidy,
             clippy,
+            ruff,
             codeql,
             history,
             os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"),

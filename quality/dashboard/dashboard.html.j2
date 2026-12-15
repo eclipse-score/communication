@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Quality Dashboard</title>
+<title>{{ variant }} Quality Dashboard</title>
 <style>
   :root { --bg:#0d1117; --surface:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -36,7 +36,7 @@
 </style>
 </head>
 <body>
-<h1>Quality Dashboard</h1>
+<h1>{{ variant }} Quality Dashboard</h1>
 <p class="meta">Generated: {{ timestamp }}</p>
 
 {# ── Summary cards ── #}
@@ -99,6 +99,27 @@
 </div>
 {% else %}
 <p class="muted" style="margin-bottom:1.5rem">No clippy data available.</p>
+{% endif %}
+
+{# ── Ruff summary cards ── #}
+<h2>Ruff</h2>
+{% if ruff %}
+<div class="cards">
+  <div class="card">
+    <div class="num" style="color:{% if ruff.errors == 0 %}#27ae60{% else %}#e74c3c{% endif %}">{{ ruff.errors }}</div>
+    <div class="label">Errors</div>
+  </div>
+  <div class="card">
+    <div class="num" style="color:{% if ruff.warnings == 0 %}#27ae60{% else %}#e67e22{% endif %}">{{ ruff.warnings }}</div>
+    <div class="label">Warnings</div>
+  </div>
+  <div class="card">
+    <div class="num" style="color:var(--muted)">{{ ruff.total }}</div>
+    <div class="label">Total Findings</div>
+  </div>
+</div>
+{% else %}
+<p class="muted" style="margin-bottom:1.5rem">No Ruff data available.</p>
 {% endif %}
 
 {# ── CodeQL summary cards ── #}

@@ -14,22 +14,19 @@
 # Workflow: Run nightly quality jobs and publish results to GitHub Pages.
 #
 # Runs every night at midnight UTC:
-#   - Coverage  : full C++ test suite with llvm-cov → HTML report
-#   - Clang-Tidy: static analysis across all C++ targets → SARIF findings
-#   - Clippy    : static analysis across all Rust targets → SARIF findings
-#   - CodeQL    : MISRA C++ compliance analysis → CSV findings
+#   - Coverage  : full C++ test suite and HTML report for standard and experimental configs
+#   - Linters   : Clang-Tidy, Clippy, and Ruff findings for both configs
+#   - CodeQL    : MISRA C++ compliance analysis for both configs
 #
 # After all jobs complete, deploy-quality-reports:
-#   1. Downloads the coverage HTML artifact, clang-tidy/clippy SARIF findings, and CodeQL CSV
-#   2. Runs `bazel run //quality/dashboard:generate_dashboard` to produce the KPI dashboard
+#   1. Downloads each configuration's coverage and SARIF artifacts
+#   2. Produces per-configuration dashboards and a comparison landing page
 #   3. Uploads everything as nightly-quality-reports artifact for docs.yml to deploy
 #
 # Deployed URL structure:
-#   https://eclipse-score.github.io/communication/latest/quality/index.html               ← dashboard
-#   https://eclipse-score.github.io/communication/latest/quality/coverage/index.html      ← lcov HTML
-#   https://eclipse-score.github.io/communication/latest/quality/clang-tidy.sarif          ← clang-tidy SARIF
-#   https://eclipse-score.github.io/communication/latest/quality/clippy.sarif              ← clippy SARIF
-#   https://eclipse-score.github.io/communication/latest/quality/codeql/index.html       ← CodeQL report
+#   https://eclipse-score.github.io/communication/latest/quality/index.html               ← comparison dashboard
+#   https://eclipse-score.github.io/communication/latest/quality/standard/index.html      ← standard dashboard
+#   https://eclipse-score.github.io/communication/latest/quality/experimental/index.html  ← experimental dashboard
 
 name: Nightly Quality Jobs
 
@@ -59,7 +56,13 @@ jobs:
   # Quality job 1: Coverage
   # --------------------------------------------------------------------
   run-coverage:
+    strategy:
+      fail-fast: false
+      matrix:
+        quality-variant: [standard, experimental]
     uses: ./.github/workflows/_coverage_report.yml
+    with:
+      quality-variant: ${{ matrix.quality-variant }}
     permissions:
       contents: read
       actions: write
@@ -69,6 +72,8 @@ jobs:
   # --------------------------------------------------------------------
   run-linters:
     uses: ./.github/workflows/_linter.yml
+    with:
+      quality-variants: '["standard","experimental"]'
     permissions:
       contents: read
       actions: write
@@ -78,9 +83,14 @@ jobs:
   # Quality job 3: CodeQL
   # --------------------------------------------------------------------
   run-codeql:
+    strategy:
+      fail-fast: false
+      matrix:
+        quality-variant: [standard, experimental]
     uses: ./.github/workflows/_codeql.yml
     with:
-      upload-code-scanning: "true"
+      upload-code-scanning: true
+      quality-variant: ${{ matrix.quality-variant }}
     permissions:
       contents: read
       actions: write
@@ -117,122 +127,194 @@ jobs:
         uses: eclipse-score/cicd-actions/unblock-user-namespace-for-linux-sandbox@f89865691445b60e9229c36adb1c37b675e1ca85
 
       # ------------------------------------------------------------------
-      # Download Coverage artifacts (only if the upstream job succeeded)
+      # Download both coverage artifacts independently so one failed variant
+      # does not hide the report from the other.
       # ------------------------------------------------------------------
-      - name: Download coverage artifact
-        id: download-coverage
-        if: needs.run-coverage.result == 'success'
+      - name: Download standard coverage artifact
+        id: download-standard-coverage
+        if: ${{ !cancelled() }}
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}
-          path: /tmp/coverage_zip
+          path: /tmp/coverage_zip/standard
 
-      # ------------------------------------------------------------------
-      # Extract coverage artifact to a known location for the dashboard generator
-      # ------------------------------------------------------------------
-      - name: Extract coverage HTML report
-        if: needs.run-coverage.result == 'success' && steps.download-coverage.outcome == 'success'
+      - name: Download experimental coverage artifact
+        id: download-experimental-coverage
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}_experimental
+          path: /tmp/coverage_zip/experimental
+
+      - name: Extract standard coverage report
+        if: ${{ !cancelled() && steps.download-standard-coverage.outcome == 'success' }}
         run: |
           bash quality/scripts/extract_coverage_artifact.sh \
-            /tmp/coverage_zip \
-            "${GITHUB_WORKSPACE}/_quality/coverage"
+            /tmp/coverage_zip/standard \
+            "${GITHUB_WORKSPACE}/_quality/standard/coverage"
+
+      - name: Extract experimental coverage report
+        if: ${{ !cancelled() && steps.download-experimental-coverage.outcome == 'success' }}
+        run: |
+          bash quality/scripts/extract_coverage_artifact.sh \
+            /tmp/coverage_zip/experimental \
+            "${GITHUB_WORKSPACE}/_quality/experimental/coverage"
 
       # ------------------------------------------------------------------
-      # Download clang-tidy findings artifact
+      # Download static-analysis and CodeQL artifacts for each configuration.
       # ------------------------------------------------------------------
-      - name: Download clang-tidy findings
+      - name: Download standard clang-tidy findings
         if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: clang-tidy-findings
-          path: /tmp/clang_tidy
+          path: /tmp/findings/standard/clang-tidy
 
-      - name: Copy clang-tidy SARIF into quality output
+      - name: Download experimental clang-tidy findings
         if: ${{ !cancelled() }}
-        run: |
-          mkdir -p "${GITHUB_WORKSPACE}/_quality"
-          if [[ -f /tmp/clang_tidy/clang-tidy.sarif ]]; then
-            cp /tmp/clang_tidy/clang-tidy.sarif \
-               "${GITHUB_WORKSPACE}/_quality/clang-tidy.sarif"
-          else
-            echo "::warning::clang-tidy.sarif not found in downloaded artifact; skipping copy."
-          fi
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clang-tidy-experimental-findings
+          path: /tmp/findings/experimental/clang-tidy
 
-      # ------------------------------------------------------------------
-      # Download clippy findings artifact
-      # ------------------------------------------------------------------
-      - name: Download clippy findings
+      - name: Download standard clippy findings
         if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: clippy-findings
-          path: /tmp/clippy
+          path: /tmp/findings/standard/clippy
 
-      - name: Copy clippy SARIF into quality output
+      - name: Download experimental clippy findings
         if: ${{ !cancelled() }}
-        run: |
-          mkdir -p "${GITHUB_WORKSPACE}/_quality"
-          if [[ -f /tmp/clippy/clippy.sarif ]]; then
-            cp /tmp/clippy/clippy.sarif \
-               "${GITHUB_WORKSPACE}/_quality/clippy.sarif"
-          else
-            echo "::warning::clippy.sarif not found in downloaded artifact; skipping copy."
-          fi
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clippy-experimental-findings
+          path: /tmp/findings/experimental/clippy
 
-      # ------------------------------------------------------------------
-      # Download CodeQL SARIF artifact
-      # ------------------------------------------------------------------
-      - name: Download CodeQL SARIF artifact
+      - name: Download standard Ruff findings
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ruff-findings
+          path: /tmp/findings/standard/ruff
+
+      - name: Download experimental Ruff findings
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ruff-experimental-findings
+          path: /tmp/findings/experimental/ruff
+
+      - name: Download standard CodeQL SARIF
         if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: codeql-sarif-results
-          path: /tmp/codeql
+          path: /tmp/findings/standard/codeql
 
-      - name: Copy CodeQL SARIF into quality output
+      - name: Download experimental CodeQL SARIF
         if: ${{ !cancelled() }}
-        run: |
-          mkdir -p "${GITHUB_WORKSPACE}/_quality"
-          if [[ -f /tmp/codeql/codeql-nightly.sarif ]]; then
-            cp /tmp/codeql/codeql-nightly.sarif \
-               "${GITHUB_WORKSPACE}/_quality/codeql_findings.sarif"
-          fi
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codeql-sarif-results-experimental
+          path: /tmp/findings/experimental/codeql
 
-      # ------------------------------------------------------------------
-      # Download CodeQL MISRA compliance reports artifact
-      # ------------------------------------------------------------------
-      - name: Download CodeQL MISRA reports artifact
+      - name: Download standard CodeQL MISRA reports
         if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: codeql-misra-reports
-          path: /tmp/codeql_reports
+          path: /tmp/findings/standard/codeql_reports
 
-      - name: Copy CodeQL MISRA reports into quality output
+      - name: Download experimental CodeQL MISRA reports
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codeql-misra-reports-experimental
+          path: /tmp/findings/experimental/codeql_reports
+
+      - name: Assemble quality report inputs
         if: ${{ !cancelled() }}
         run: |
-          mkdir -p "${GITHUB_WORKSPACE}/_quality/codeql"
-          find /tmp/codeql_reports -name '*.md' -type f -exec cp {} "${GITHUB_WORKSPACE}/_quality/codeql/" \;
+          for variant in standard experimental; do
+            mkdir -p "${GITHUB_WORKSPACE}/_quality/${variant}/codeql"
+            if [[ -f "/tmp/findings/${variant}/clang-tidy/clang-tidy.sarif" ]]; then
+              cp "/tmp/findings/${variant}/clang-tidy/clang-tidy.sarif" \
+                "${GITHUB_WORKSPACE}/_quality/${variant}/clang-tidy.sarif"
+            fi
+            if [[ -f "/tmp/findings/${variant}/clippy/clippy.sarif" ]]; then
+              cp "/tmp/findings/${variant}/clippy/clippy.sarif" \
+                "${GITHUB_WORKSPACE}/_quality/${variant}/clippy.sarif"
+            fi
+            if [[ -f "/tmp/findings/${variant}/ruff/ruff.sarif" ]]; then
+              cp "/tmp/findings/${variant}/ruff/ruff.sarif" \
+                "${GITHUB_WORKSPACE}/_quality/${variant}/ruff.sarif"
+            fi
+            if [[ -f "/tmp/findings/${variant}/codeql/codeql-nightly.sarif" ]]; then
+              cp "/tmp/findings/${variant}/codeql/codeql-nightly.sarif" \
+                "${GITHUB_WORKSPACE}/_quality/${variant}/codeql_findings.sarif"
+            fi
+            if [[ -d "/tmp/findings/${variant}/codeql_reports" ]]; then
+              find "/tmp/findings/${variant}/codeql_reports" -name '*.md' -type f \
+                -exec cp {} "${GITHUB_WORKSPACE}/_quality/${variant}/codeql/" \;
+            fi
+          done
 
       # ------------------------------------------------------------------
-      # Generate coverage KPI dashboard via generate_dashboard py_binary
+      # Generate a detailed dashboard per configuration and a comparison page.
       # ------------------------------------------------------------------
-      - name: Generate quality dashboard
+      - name: Generate standard quality dashboard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
-          # Pass LCOV data and SARIF findings; generate_dashboard handles
-          # absent files gracefully (shows N/A for that metric).
           bazel run --config=ci //quality/dashboard:generate_dashboard -- \
-            --lcov     /tmp/coverage_zip/extracted/artifacts/coverage_report.dat \
-            --clang-tidy /tmp/clang_tidy/clang-tidy.sarif \
-            --clippy /tmp/clippy/clippy.sarif \
-            --codeql "${GITHUB_WORKSPACE}/_quality/codeql_findings.sarif" \
-            --html     "${GITHUB_WORKSPACE}/_quality/index.html" \
-            --github-summary
+            --variant standard \
+            --lcov /tmp/coverage_zip/standard/extracted/artifacts/coverage_report.dat \
+            --clang-tidy /tmp/findings/standard/clang-tidy/clang-tidy.sarif \
+            --clippy /tmp/findings/standard/clippy/clippy.sarif \
+            --ruff /tmp/findings/standard/ruff/ruff.sarif \
+            --codeql "${GITHUB_WORKSPACE}/_quality/standard/codeql_findings.sarif" \
+            --html "${GITHUB_WORKSPACE}/_quality/standard/index.html"
+
+      - name: Generate experimental quality dashboard
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          bazel run --config=ci //quality/dashboard:generate_dashboard -- \
+            --variant experimental \
+            --lcov /tmp/coverage_zip/experimental/extracted/artifacts/coverage_report.dat \
+            --clang-tidy /tmp/findings/experimental/clang-tidy/clang-tidy.sarif \
+            --clippy /tmp/findings/experimental/clippy/clippy.sarif \
+            --ruff /tmp/findings/experimental/ruff/ruff.sarif \
+            --codeql "${GITHUB_WORKSPACE}/_quality/experimental/codeql_findings.sarif" \
+            --html "${GITHUB_WORKSPACE}/_quality/experimental/index.html"
+
+      - name: Generate quality comparison dashboard
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          bazel run --config=ci //quality/dashboard:generate_dashboard -- \
+            --comparison \
+            --standard-lcov /tmp/coverage_zip/standard/extracted/artifacts/coverage_report.dat \
+            --standard-clang-tidy /tmp/findings/standard/clang-tidy/clang-tidy.sarif \
+            --standard-clippy /tmp/findings/standard/clippy/clippy.sarif \
+            --standard-ruff /tmp/findings/standard/ruff/ruff.sarif \
+            --standard-codeql "${GITHUB_WORKSPACE}/_quality/standard/codeql_findings.sarif" \
+            --experimental-lcov /tmp/coverage_zip/experimental/extracted/artifacts/coverage_report.dat \
+            --experimental-clang-tidy /tmp/findings/experimental/clang-tidy/clang-tidy.sarif \
+            --experimental-clippy /tmp/findings/experimental/clippy/clippy.sarif \
+            --experimental-ruff /tmp/findings/experimental/ruff/ruff.sarif \
+            --experimental-codeql "${GITHUB_WORKSPACE}/_quality/experimental/codeql_findings.sarif" \
+            --html "${GITHUB_WORKSPACE}/_quality/index.html"
 
       # ------------------------------------------------------------------
       # Upload all quality reports as a single artifact for docs.yml to
