@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -13,9 +11,6 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-' *******************************************************************************
-
-
 @startuml
 
 !include fta_metamodel.puml
@@ -26,11 +21,5 @@ $OrGate("Gate1", "MemoryShared.OffsetPtrIsValidReturnsTrueForInvalidPointer")
 
 $RootCause("User provided raw-pointer was invalid", "MemoryShared.RC_UserProvidedRawPointerWasInvalid", "Gate1")
 $RootCause("Construction of OffsetPtr from nullptr is broken", "MemoryShared.RC_ConstructionOfOffsetPtrFromNullptrIsBroken", "Gate1")
-
-
-@enduml
-
-
-
 
 @enduml

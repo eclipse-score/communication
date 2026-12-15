@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -13,9 +11,6 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-' *******************************************************************************
-
-
 @startuml
 
 !include fta_metamodel.puml
@@ -23,11 +18,5 @@
 $FailureMode("Allocator allocates already allocated memory", "MemoryShared.AllocatorAllocatesAlreadyAllocatedMemory")
 
 $TransferInGate("MemoryShared.SharedMemoryResourceAllocatesAlreadyAllocatedMemory", "MemoryShared.AllocatorAllocatesAlreadyAllocatedMemory")
-
-
-@enduml
-
-
-
 
 @enduml
