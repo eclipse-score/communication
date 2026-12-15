@@ -51,7 +51,7 @@ onto LoLa services.""",
 py_test(
     name = "someip_documentation_test",
     srcs = ["someip_documentation_test.py"],
-    args = ["$(location :sphinx_doc)"] + select({
+    args = ["$(rootpath :sphinx_doc)"] + select({
         "//score/someip/flags:someip_daemon_enabled": ["enabled"],
         "//conditions:default": ["disabled"],
     }),
