@@ -703,12 +703,6 @@
       "name": "InitializeRuntime",
       "qualified_name": "score::mw::com::runtime::IRuntime::InitializeRuntime",
       "kind": "method",
-      "signature": "InitializeRuntime : void (const std::int32_t, score::cpp::span<const char *>) [[deprecated]]"
-    },
-    {
-      "name": "InitializeRuntime",
-      "qualified_name": "score::mw::com::runtime::IRuntime::InitializeRuntime",
-      "kind": "method",
       "signature": "InitializeRuntime : void (const cpp::span<const safecpp::zstring_view>)"
     },
     {

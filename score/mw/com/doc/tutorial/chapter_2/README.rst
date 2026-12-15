@@ -149,11 +149,11 @@ In the HelloWorld example of chapter 1, we did exactly that. We provided a singl
 `mw_com_config.json` in the `./etc` path relative to the current working directory of the provider and consumer app.
 Same we did in chapter 2 for the provider app. But for the consumer app, we now provide a specific configuration file
 named `consumer_config.json` in the `./etc` path relative to the current working directory of the consumer app. This is
-why we need to explicitly call `score::mw::com::runtime::InitializeRuntime(argc, argv)` in the consumer app, to load this
-specific configuration file.
+why we need to explicitly call `score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))`
+in the consumer app, to load this specific configuration file.
 
-If you commented out the `score::mw::com::runtime::InitializeRuntime(argc, argv)` call in the consumer app, you would 
-run into an error like this, when starting the consumer app:
+If you commented out the `score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))`
+call in the consumer app, you would run into an error like this, when starting the consumer app:
 
 .. code-block:: text
 
@@ -168,8 +168,8 @@ So here are some best practices regarding configuration files for `score::mw::co
   relative to the current working directory of the application.
 - if you have a strong reason to have a different configuration file name or path, then go for the explicit approach:
 
-  - either call `score::mw::com::runtime::InitializeRuntime(argc, argv)` in your application and provide the path to the
-    configuration file via the `--service_instance_manifest` command line argument.
+  - either call `score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))` in your application
+    and provide the path to the configuration file via the `--service_instance_manifest` command line argument.
   - or - for the real "power-user" - call `score::mw::com::runtime::InitializeRuntime(const RuntimeConfiguration& runtime_configuration)`,
     where you can provide a `RuntimeConfiguration` object, which allows you to set the path to the configuration file programmatically.
 - when you decide to go for the explicit approach, you should do the loading of the configuration as early as possible in
@@ -266,5 +266,5 @@ A short summary of what we have learned in this chapter:
 - When possible: Use the default/implicit configuration loading approach, which expects a configuration file named
   `mw_com_config.json` in the `./etc` path relative to the current working directory of the application.
 - If you need to use a different configuration file name or path, do the explicit loading/initialization right at the
-  beginning of your application (e.g. via `score::mw::com::runtime::InitializeRuntime(argc, argv)`) before any other
-  `score::mw::com` API is called.
+  beginning of your application (e.g. via `score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))`)
+  before any other `score::mw::com` API is called.
