@@ -44,7 +44,7 @@ struct ConsumerParameters
 ///        from controller and send notifications to controller about reached check-point or error)
 /// \param test_stop_token stop-token connected to the overall test connected to the signal-handler set up in main().
 ///        I.e. this stop-token gets a stop-request sent, when the test infrastructure kills the test.
-/// \param argc handed over by the test/main() in case the test has been started with "-service_instance_manifest", so
+/// \param argc handed over by the test/main() in case the test has been started with "--service_instance_manifest", so
 ///        that argc/argv can be used to initialize the lola/mw_com runtime with the cmdline.
 /// \param argv see argc
 /// \param test_params parameters for sequence execution.

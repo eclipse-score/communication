@@ -26,7 +26,7 @@ If these rules are followed, the configuration is automatically detected and loa
 
 If you want to deviate from default name/default path, you can do so, but then you have to explicitly load your configuration
 by a call to `mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv))`, where `argv` needs to contain
-`-service_instance_manifest /path/to/mw_com_config.json`.
+`--service_instance_manifest /path/to/mw_com_config.json`.
 
 ### Useful example
 
