@@ -14,10 +14,7 @@
 
 visibility("private")
 
-_SDP_TARGET_DIRS = {
-    "aarch64": "@score_qcc_aarch64_toolchain_pkg//:target_dir",
-    "x86_64": "@score_qcc_x86_64_toolchain_pkg//:target_dir",
-}
+_SDP_TARGET_DIR = "//score/someip/flags:qnx_sdp_target"
 
 _QNX_KERNEL_FLAGS = [
     "-D__FreeBSD__",
@@ -50,13 +47,13 @@ def qnx_sdp_inputs(qnx_x86_64, qnx_aarch64):
       select() with the label of the SDP target directory.
     """
     return select({
-        qnx_x86_64: [_SDP_TARGET_DIRS["x86_64"]],
-        qnx_aarch64: [_SDP_TARGET_DIRS["aarch64"]],
+        qnx_x86_64: [_SDP_TARGET_DIR],
+        qnx_aarch64: [_SDP_TARGET_DIR],
         "//conditions:default": [],
     })
 
 def _copts(cpu):
-    devs = "$(execpath {})/usr/include/devs".format(_SDP_TARGET_DIRS[cpu])
+    devs = "$(execpath {})/usr/include/devs".format(_SDP_TARGET_DIR)
     includes = []
     for subdir in _DEVS_SUBDIRS + ["/include_" + cpu]:
         includes += ["-isystem", devs + subdir]

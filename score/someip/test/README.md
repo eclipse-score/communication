@@ -39,6 +39,18 @@ Downstream modules can build the components from source and package them with th
 The `probe` package loads only non-dev dependencies, unlike this package.
 Set `--@score_communication//score/someip/flags:experimental_enable_someip_daemon` when building the routing module.
 
+## QNX SDK Configuration
+
+The QNX routing module uses the target directory of the QNX SDP for its io-sock kernel headers.
+Standalone builds select the SDK matching the target architecture by default.
+Downstream builds can override this with a label that provides one directory artifact containing `usr/include/devs`:
+
+```sh
+--@score_communication//score/someip/flags:qnx_sdp_target=//path/to:qnx_sdp_target
+```
+
+The SDK must match the target architecture and the QNX toolchain used for the build.
+
 ## Target Requirements
 
 The target must provide a QNX version and architecture compatible with the module build, and an `io-sock` module loader that supports the module ABI.

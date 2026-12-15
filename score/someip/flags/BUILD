@@ -7,6 +7,12 @@ bool_flag(
     visibility = ["//score/someip:__subpackages__"],
 )
 
+label_flag(
+    name = "qnx_sdp_target",
+    build_setting_default = "//score/someip/routing_module/udp_transport:default_qnx_sdp_target",
+    visibility = ["//visibility:public"],
+)
+
 config_setting(
     name = "someip_daemon_enabled",
     flag_values = {
