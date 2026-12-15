@@ -45,9 +45,9 @@ layers are:
 3. Route and subscription creation in ``SdOnlyRouter``, before routing state
    is recorded or commands are forwarded.
 
-**Delivery model**: The SD Daemon core owns the ``IPolicyEnforcedSdFacade``
+**Delivery model**: The SD Daemon core owns the ``PolicyEnforcedSdFacade``
 interface, enforcement hooks, and an allow-all
-``DefaultPolicyEnforcedSdFacade``, which is active by default. An optional
+``DefaultPolicyEnforcedSdFacadeImpl``, which is active by default. An optional
 OEM-specific static library provides a policy implementation that replaces
 the default when explicitly registered during initialization. The SD Daemon
 remains independent of that library; linking it alone does not enable its
@@ -58,7 +58,7 @@ policy checks.
 
 
 An optional PEM static library supplies the OEM-specific implementation of
-``IPolicyEnforcedSdFacade``. The SD Daemon provides service ID, instance ID,
+``PolicyEnforcedSdFacade``. The SD Daemon provides service ID, instance ID,
 remote IP address where available, and operation context to that interface.
 Allowed interactions proceed; denied interactions are dropped and reported.
 
@@ -77,7 +77,7 @@ Default behavior without the PEM static library
 
 When the optional OEM-specific PEM static library is not linked, the SD Daemon
 builds and runs independently using the SD Daemon-owned
-``DefaultPolicyEnforcedSdFacade``. Its ``AuthorizeClientMessage``,
+``DefaultPolicyEnforcedSdFacadeImpl``. Its ``AuthorizeClientMessage``,
 ``AuthorizeNetworkMessage``, and ``AuthorizeRoute`` methods all return allow.
 No ACL file is required or loaded, and no ACL-based filtering is performed.
 Local requests, network ingress/egress, and routing commands retain their
@@ -137,7 +137,7 @@ Components and responsibilities
    }
 
    component "Routing module" as routing
-   component "IPolicyEnforcedSdFacade\nallow-all default or registered OEM implementation" as policy
+   component "PolicyEnforcedSdFacade\nallow-all default or registered OEM implementation" as policy
 
    app --> facade : SD control requests
    facade --> adapter : posted client requests
@@ -320,7 +320,7 @@ the existing successful SD message parsing (pseudocode):
    update reboot tracking and pass the authorized message to the stack
 
 
-``policy_`` is the injected ``IPolicyEnforcedSdFacade`` reference.
+``policy_`` is the injected ``PolicyEnforcedSdFacade`` reference.
 ``MakeIngressCheckContext`` is a proposed SD Daemon-side helper that extracts
 the ingress direction, observed sender IP, entry type, service/instance,
 TTL, and advertised endpoints from the entry's associated options. It
@@ -468,7 +468,7 @@ Policy interface
 ~~~~~~~~~~~~~~~~
 
 
-This document defines ``IPolicyEnforcedSdFacade`` as the SD Daemon-side policy
+This document defines ``PolicyEnforcedSdFacade`` as the SD Daemon-side policy
 contract. The interface belongs to the
 SD Daemon core and is declared in namespace ``score::someip::sd_daemon``.
 “Facade” is part of its name: it is **not** a base class, replacement, or
@@ -509,7 +509,7 @@ Default implementation and initialization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-The SD Daemon core provides ``DefaultPolicyEnforcedSdFacade`` as the allow-all
+The SD Daemon core provides ``DefaultPolicyEnforcedSdFacadeImpl`` as the allow-all
 implementation. Its ingress and egress authorization calls return allow
 without checking senders, endpoints, or OEM-specific policy. This preserves
 existing behavior when no OEM implementation is selected.
@@ -533,7 +533,7 @@ Optional OEM-specific static library
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-The SD Daemon owns the ``IPolicyEnforcedSdFacade`` contract, its allow-all default,
+The SD Daemon owns the ``PolicyEnforcedSdFacade`` contract, its allow-all default,
 and the enforcement hooks. The OEM supplies an optional static library that
 implements the contract; this concept does not prescribe that library's
 internal structure or policy logic.
