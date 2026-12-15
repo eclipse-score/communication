@@ -314,7 +314,6 @@ QnxDispatchServer::~QnxDispatchServer() noexcept
     QnxDispatchEngine::ResourceManagerServer::Stop();
 }
 
-// NOLINTNEXTLINE(google-default-arguments) TODO:
 score::cpp::expected_blank<score::os::Error> QnxDispatchServer::StartListening(
     ConnectCallback connect_callback,
     DisconnectCallback disconnect_callback,
