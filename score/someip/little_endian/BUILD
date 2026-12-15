@@ -12,10 +12,12 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "little_endian",
     hdrs = ["little_endian.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip:__subpackages__"],
     deps = ["@score_baselibs//score/language/futurecpp"],
 )

@@ -14,10 +14,12 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "wire_format",
     hdrs = ["wire_format.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//visibility:private"],
 )
 
@@ -25,7 +27,11 @@ cc_library(
     name = "routing_control_protocol",
     srcs = ["routing_control_protocol.cpp"],
     hdrs = ["routing_control_protocol.h"],
-    visibility = ["//score/someip:__subpackages__"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
+    visibility = [
+        "//score/someip:__pkg__",
+        "//score/someip:__subpackages__",
+    ],
     deps = [
         ":wire_format",
         "//score/someip/little_endian",
@@ -36,6 +42,7 @@ cc_library(
 cc_unit_test(
     name = "routing_control_protocol_test",
     srcs = ["routing_control_protocol_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip:__subpackages__"],
     deps = [
         ":routing_control_protocol",

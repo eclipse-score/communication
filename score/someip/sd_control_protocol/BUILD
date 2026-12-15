@@ -14,11 +14,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "sd_control_protocol",
     srcs = ["sd_control_protocol.cpp"],
     hdrs = ["sd_control_protocol.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip:__subpackages__"],
     deps = [
         "//score/someip/little_endian",
@@ -29,6 +31,7 @@ cc_library(
 cc_unit_test(
     name = "sd_control_protocol_test",
     srcs = ["sd_control_protocol_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip:__subpackages__"],
     deps = [":sd_control_protocol"],
 )

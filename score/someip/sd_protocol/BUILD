@@ -12,10 +12,12 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "sd_protocol",
     hdrs = ["sd_protocol.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = [
         "//score/mw/com/impl/bindings/someip/test:__pkg__",
         "//score/someip:__subpackages__",

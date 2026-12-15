@@ -48,5 +48,8 @@ alias(
         "@platforms//os:linux": "//score/someip/routing_module/udp_transport:linux_routing_module",
         "@platforms//os:qnx": "//score/someip/routing_module/routing_bridge:mods_someip_routing",
     }),
-    visibility = ["//score/someip:__subpackages__"],
+    visibility = [
+        "//score/someip:__pkg__",
+        "//score/someip:__subpackages__",
+    ],
 )

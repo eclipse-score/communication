@@ -13,11 +13,13 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "sd_client",
     srcs = ["sd_client.cpp"],
     hdrs = ["sd_client.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = [
         "//score/mw/com/impl/bindings/someip:__pkg__",
         "//score/mw/com/impl/bindings/someip/test:__pkg__",
@@ -32,6 +34,7 @@ cc_library(
 cc_unit_test(
     name = "sd_client_test",
     srcs = ["sd_client_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":sd_client",
         "//score/message_passing:mock",

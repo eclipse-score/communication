@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 # Test doubles and test data shared by the unit tests of the SD daemon.
 
@@ -30,6 +31,7 @@ cc_library(
     testonly = True,
     srcs = ["fake_service_router.cpp"],
     hdrs = ["fake_service_router.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = ["//score/someip/sd_daemon/service_manager:lg_someip"],
 )

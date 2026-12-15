@@ -14,11 +14,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "tx_handler",
     srcs = ["tx_handler.cpp"],
     hdrs = ["tx_handler.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         "//score/mw/com",
@@ -35,6 +37,7 @@ cc_unit_test(
     name = "tx_handler_test",
     srcs = ["tx_handler_test.cpp"],
     tags = ["exclusive"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":tx_handler",
         "//score/mw/com",

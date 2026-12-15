@@ -15,11 +15,12 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_binary(
     name = "sd_daemon_probe",
     srcs = ["sd_daemon_probe.cpp"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         "//score/message_passing",
         "//score/mw/com",
@@ -38,11 +39,13 @@ pkg_application(
         "//score/someip/test/probe:routing_probe",
     ],
     etc = ["//score/someip/test/probe:routing_config"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
 )
 
 pkg_tar(
     name = "routing_test_archive",
     srcs = [":routing_test_app"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
 )
 
 RX_SCENARIOS = [
@@ -91,7 +94,7 @@ SUPPORTED_PLATFORMS = [
         data = ["routing_scenarios.py"],
         filesystem = ":routing_test_app",
         tags = ["exclusive"],
-        target_compatible_with = ["@platforms//os:" + platform],
+        target_compatible_with = ["@platforms//os:" + platform] + SOMEIP_DAEMON_ENABLED_ONLY,
         visibility = ["//score/someip/routing_module:__pkg__"] if name.startswith("tx_") else [],
     )
     for platform in SUPPORTED_PLATFORMS
@@ -101,6 +104,7 @@ SUPPORTED_PLATFORMS = [
 [
     test_suite(
         name = platform + "_rx_test",
+        target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
         tests = [":" + platform + "_" + name for name, _ in RX_SCENARIOS],
     )
     for platform in SUPPORTED_PLATFORMS
@@ -109,6 +113,7 @@ SUPPORTED_PLATFORMS = [
 [
     test_suite(
         name = platform + "_tx_test",
+        target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
         tests = [":" + platform + "_" + name for name, _ in TX_SCENARIOS],
     )
     for platform in SUPPORTED_PLATFORMS
@@ -129,6 +134,7 @@ pkg_application(
         "sd_daemon_config.json",
         "//score/someip/test/probe:routing_config",
     ],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
 )
 
 SD_DAEMON_SCENARIOS = [
@@ -148,7 +154,7 @@ SD_DAEMON_SCENARIOS = [
         ],
         filesystem = ":sd_daemon_test_app",
         tags = ["exclusive"],
-        target_compatible_with = ["@platforms//os:linux"],
+        target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
         visibility = ["//score/someip/sd_daemon:__pkg__"],
     )
     for name, test_case in SD_DAEMON_SCENARIOS
@@ -156,5 +162,6 @@ SD_DAEMON_SCENARIOS = [
 
 test_suite(
     name = "linux_sd_daemon_test",
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     tests = [":linux_" + name for name, _ in SD_DAEMON_SCENARIOS],
 )

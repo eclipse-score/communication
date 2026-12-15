@@ -88,4 +88,5 @@
 //score/someip/dependability:someip_doc_needs
 //score/someip/dependability:someip_index
 //score/someip/dependability:someip_rst
+//score/someip/flags:someip_daemon_enabled
 //score/someip:someip

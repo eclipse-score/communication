@@ -14,11 +14,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "someip_message_header",
     srcs = ["someip_message_header.cpp"],
     hdrs = ["someip_message_header.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = ["@score_baselibs//score/language/futurecpp"],
 )
@@ -26,6 +28,7 @@ cc_library(
 cc_unit_test(
     name = "someip_message_header_test",
     srcs = ["someip_message_header_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [":someip_message_header"],
 )
 
