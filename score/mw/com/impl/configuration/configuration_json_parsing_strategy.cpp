@@ -1426,8 +1426,7 @@ auto ParseTracingProperties(const score::json::Object& top_level_object) -> Trac
         tracing_configuration.SetApplicationInstanceID(std::move(tracing_application_instance_id));
 
         auto tracing_filter_config_path = ParseTracingTraceFilterConfigPath(tracing_properties_map);
-        tracing_configuration.SetTracingTraceFilterConfigPath(
-            std::string{tracing_filter_config_path.data(), tracing_filter_config_path.size()});
+        tracing_configuration.SetTracingTraceFilterConfigPath(std::string{tracing_filter_config_path});
     }
     return tracing_configuration;
 }
