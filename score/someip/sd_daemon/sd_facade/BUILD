@@ -14,11 +14,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "sd_facade",
     srcs = ["sd_facade.cpp"],
     hdrs = ["sd_facade.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         "//score/message_passing",
@@ -35,6 +37,7 @@ cc_library(
 cc_unit_test(
     name = "sd_facade_test",
     srcs = ["sd_facade_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         ":sd_facade",

@@ -20,12 +20,14 @@ cc_library(
     name = "module_config_directory",
     srcs = ["module_config_directory.cpp"],
     hdrs = ["module_config_directory.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/test/probe:__pkg__"],
 )
 
 cc_library(
     name = "routing_log_adapter",
     srcs = ["routing_log_adapter.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         "//score/someip/routing_module/udp_transport:log",
         "@score_baselibs//score/mw/log",
@@ -37,6 +39,7 @@ cc_library(
     name = "routing_bridge",
     srcs = ["routing_bridge.cpp"],
     hdrs = ["routing_bridge.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         "//score/message_passing",
         "//score/someip/routing_module/routing_manager",
@@ -54,6 +57,7 @@ cc_library(
 cc_library(
     name = "routing_bridge_entry",
     srcs = ["routing_bridge_entry.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":module_config_directory",
@@ -73,6 +77,7 @@ cc_shared_library(
     target_compatible_with = ["@platforms//os:qnx"] + SOMEIP_DAEMON_ENABLED_ONLY,
     user_link_flags = ["-lfsnotify"],
     visibility = [
+        "//score/someip:__pkg__",
         "//score/someip/routing_module:__subpackages__",
         "//score/someip/test:__pkg__",
     ],
@@ -89,6 +94,7 @@ cc_unit_test(
         "routing_log_adapter_test_helper.c",
     ],
     tags = ["exclusive"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":module_config_directory",
         ":routing_bridge",
@@ -108,7 +114,7 @@ cc_unit_test(
     name = "linux_bridge_test",
     srcs = ["linux_bridge_test.cpp"],
     tags = ["exclusive"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":routing_bridge",
         ":routing_log_adapter",

@@ -17,6 +17,6 @@ cc_binary(
     srcs = ["main.cpp"],
     deps = [
         "@score_communication//score/mw/com",
-        "@score_communication//score/someip/routing_module:platform_routing_module",
+        "@score_communication//score/someip",
     ],
 )

@@ -43,6 +43,7 @@ config_setting(
 cc_library(
     name = "udp_transport_api",
     hdrs = ["udp_transport.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
 )
 
@@ -51,6 +52,7 @@ cc_library(
     srcs = ["log.c"],
     hdrs = ["log.h"],
     defines = ["_QNX_SOURCE"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
 )
 
@@ -59,13 +61,14 @@ cc_library(
     srcs = ["qnx/wakeup_signal.c"],
     hdrs = ["qnx/wakeup_signal.h"],
     local_defines = ["_QNX_SOURCE"],
-    target_compatible_with = _QNX_ONLY,
+    target_compatible_with = _QNX_ONLY + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [":udp_transport_api"],
 )
 
 cc_library(
     name = "qnx_page_fragments",
     hdrs = ["qnx/page_fragments.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
 )
 
@@ -75,7 +78,7 @@ cc_library(
     hdrs = ["qnx/transport.h"],
     copts = qnx_copts(":qnx_x86_64", ":qnx_aarch64"),
     data = qnx_sdp_inputs(":qnx_x86_64", ":qnx_aarch64"),
-    target_compatible_with = _QNX_ONLY,
+    target_compatible_with = _QNX_ONLY + SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":log",
@@ -90,7 +93,7 @@ cc_library(
     srcs = ["qnx/module.c"],
     copts = qnx_copts(":qnx_x86_64", ":qnx_aarch64"),
     data = qnx_sdp_inputs(":qnx_x86_64", ":qnx_aarch64"),
-    target_compatible_with = _QNX_ONLY,
+    target_compatible_with = _QNX_ONLY + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":log",
         ":qnx_transport",
@@ -104,6 +107,7 @@ cc_library(
     name = "udp_packet_reader",
     srcs = ["udp_packet_reader.cpp"],
     hdrs = ["udp_packet_reader.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":udp_transport_api",
@@ -116,7 +120,7 @@ cc_library(
     srcs = ["linux/transport.c"],
     hdrs = ["linux/transport.h"],
     local_defines = ["_GNU_SOURCE"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":log",
@@ -127,7 +131,7 @@ cc_library(
 cc_library(
     name = "linux_module",
     srcs = ["linux/module.c"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":linux_transport",
         ":log",
@@ -166,7 +170,7 @@ cc_unit_test(
         "-Wl,--wrap=sendmsg",
     ],
     linkstatic = True,
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:linux"] + SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":linux_transport",
         ":log",
@@ -177,6 +181,7 @@ cc_unit_test(
 cc_unit_test(
     name = "udp_packet_reader_test",
     srcs = ["udp_packet_reader_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [":udp_packet_reader"],
 )
 
@@ -185,6 +190,7 @@ cc_library(
     testonly = True,
     srcs = ["test/fake_udp_transport.cpp"],
     hdrs = ["test/fake_udp_transport.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [":udp_transport_api"],
 )
@@ -192,6 +198,7 @@ cc_library(
 cc_unit_test(
     name = "udp_transport_send_contract_test",
     srcs = ["udp_transport_send_contract_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [
         ":fake_udp_transport",
         ":udp_transport_api",
@@ -201,6 +208,7 @@ cc_unit_test(
 cc_unit_test(
     name = "qnx_page_fragments_test",
     srcs = ["qnx_page_fragments_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     deps = [":qnx_page_fragments"],
 )
 

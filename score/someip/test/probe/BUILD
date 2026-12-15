@@ -13,6 +13,7 @@
 
 # Loads only non-dev dependencies so that downstream modules can deploy the probe.
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_binary(
     name = "routing_probe",
@@ -24,6 +25,7 @@ cc_binary(
         ],
         "//conditions:default": [],
     }),
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/test:__subpackages__"],
     deps = [
         "//score/message_passing",

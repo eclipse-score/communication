@@ -13,6 +13,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 # SOME/IP service discovery daemon: lg-someip's ServiceManager with the SD only router, serving local clients
 # via the SD control protocol and controlling the routing module via the routing control protocol.
@@ -23,8 +24,11 @@ cc_binary(
         "@platforms//os:linux": [],
         "@platforms//os:qnx": [],
         "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    visibility = ["//visibility:public"],
+    }) + SOMEIP_DAEMON_ENABLED_ONLY,
+    visibility = [
+        "//score/someip:__pkg__",
+        "//score/someip/test:__pkg__",
+    ],
     deps = [
         "//score/message_passing",
         "//score/someip/sd_daemon/sd_facade",

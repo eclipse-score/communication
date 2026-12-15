@@ -14,10 +14,12 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 cc_library(
     name = "i_routing_command_handler",
     hdrs = ["i_routing_command_handler.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = ["//score/someip/routing_control_protocol"],
 )
@@ -26,6 +28,7 @@ cc_library(
     name = "routing_command_handler_mock",
     testonly = True,
     hdrs = ["routing_command_handler_mock.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":i_routing_command_handler",
@@ -37,6 +40,7 @@ cc_library(
     name = "routing_manager",
     srcs = ["routing_manager.cpp"],
     hdrs = ["routing_manager.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":i_routing_command_handler",
@@ -52,6 +56,7 @@ cc_library(
 cc_unit_test(
     name = "routing_manager_test",
     srcs = ["routing_manager_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":routing_command_handler_mock",
@@ -63,6 +68,7 @@ cc_unit_test(
 cc_unit_test(
     name = "routing_manager_message_passing_test",
     srcs = ["routing_manager_message_passing_test.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         ":routing_command_handler_mock",

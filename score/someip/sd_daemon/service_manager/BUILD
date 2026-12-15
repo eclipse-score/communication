@@ -14,11 +14,13 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
+load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
 # lg-someip's ServiceManager and SD message types, see //third_party/lg_someip.
 cc_library(
     name = "lg_someip",
     hdrs = ["lg_someip_system_headers.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = ["@lg_someip//:daemon_core"],
 )
@@ -26,6 +28,7 @@ cc_library(
 cc_library(
     name = "i_service_manager",
     hdrs = ["i_service_manager.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [":lg_someip"],
 )
@@ -34,6 +37,7 @@ cc_library(
     name = "service_manager_mock",
     testonly = True,
     hdrs = ["service_manager_mock.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         ":i_service_manager",
@@ -45,6 +49,7 @@ cc_library(
     name = "service_manager_adapter",
     srcs = ["service_manager_adapter.cpp"],
     hdrs = ["service_manager_adapter.h"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         ":i_service_manager",
@@ -56,6 +61,7 @@ cc_unit_test(
     name = "service_manager_adapter_test",
     srcs = ["service_manager_adapter_test.cpp"],
     data = ["//score/someip/sd_daemon/testing:sd_daemon_test_config.json"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/sd_daemon:__subpackages__"],
     deps = [
         ":service_manager_adapter",
