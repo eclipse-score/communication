@@ -1,0 +1,6 @@
+{
+    "appId": "SDE2",
+    "appDesc": "SOME/IP service discovery end-to-end test",
+    "logLevel": "kInfo",
+    "logMode": "kConsole"
+}

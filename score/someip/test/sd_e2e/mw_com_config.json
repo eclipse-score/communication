@@ -1,0 +1,118 @@
+{
+    "serviceTypes": [
+        {
+            "serviceTypeName": "/someip/service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "bindings": [
+                {
+                    "binding": "SHM",
+                    "serviceId": 4660,
+                    "events": [
+                        {
+                            "eventName": "event_8001",
+                            "eventId": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "serviceTypeName": "/sd_e2e/remote_service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "bindings": [
+                {
+                    "binding": "SOMEIP",
+                    "serviceId": 4660,
+                    "events": [
+                        {
+                            "eventName": "event_8001",
+                            "eventId": 32769
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "serviceTypeName": "/sd_e2e/local_service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "bindings": [
+                {
+                    "binding": "SOMEIP",
+                    "serviceId": 22136,
+                    "events": []
+                }
+            ]
+        }
+    ],
+    "serviceInstances": [
+        {
+            "instanceSpecifier": "someip/1234/0001",
+            "serviceTypeName": "/someip/service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "instances": [
+                {
+                    "instanceId": 1,
+                    "asil-level": "QM",
+                    "binding": "SHM",
+                    "events": [
+                        {
+                            "eventName": "event_8001",
+                            "numberOfSampleSlots": 4,
+                            "maxSubscribers": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "instanceSpecifier": "sd_e2e/remote_service",
+            "serviceTypeName": "/sd_e2e/remote_service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "instances": [
+                {
+                    "instanceId": 1,
+                    "asil-level": "QM",
+                    "binding": "SOMEIP",
+                    "events": [
+                        {
+                            "eventName": "event_8001",
+                            "numberOfSampleSlots": 4,
+                            "maxSubscribers": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "instanceSpecifier": "sd_e2e/local_service",
+            "serviceTypeName": "/sd_e2e/local_service",
+            "version": {
+                "major": 1,
+                "minor": 0
+            },
+            "instances": [
+                {
+                    "instanceId": 1,
+                    "asil-level": "QM",
+                    "binding": "SOMEIP",
+                    "events": []
+                }
+            ]
+        }
+    ]
+}

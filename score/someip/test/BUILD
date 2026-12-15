@@ -12,8 +12,11 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("//bazel/tools:json_schema_validator.bzl", "validate_json_schema_test")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
+load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
 load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
@@ -165,3 +168,97 @@ test_suite(
     target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     tests = [":linux_" + name for name, _ in SD_DAEMON_SCENARIOS],
 )
+
+# End-to-end service discovery with mw::com: an application finds and offers service instances with the SOME/IP
+# binding through the SD daemon, plays the remote SOME/IP-SD node over UDP and finds the LoLa service instances, which
+# the routing module offers for discovered remote service instances.
+validate_json_schema_test(
+    name = "validate_sd_e2e_mw_com_config_schema",
+    json = "sd_e2e/mw_com_config.json",
+    schema = "//score/mw/com:config_schema",
+    tags = ["lint"],
+)
+
+cc_binary(
+    name = "sd_e2e_app",
+    srcs = ["sd_e2e_app.cpp"],
+    linkopts = select({
+        "@platforms//os:qnx": ["-lsocket"],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
+    deps = [
+        "//score/mw/com",
+        "@score_baselibs//score/filesystem",
+    ],
+)
+
+pkg_application(
+    name = "sd_e2e_app_pkg",
+    app_name = "someip_sd_e2e",
+    bin = [":sd_e2e_app"],
+    etc = [
+        "sd_e2e/logging.json",
+        "sd_e2e/mw_com_config.json",
+    ],
+)
+
+pkg_application(
+    name = "sd_e2e_routing_app",
+    app_name = "someip_routing",
+    bin = [
+        "//score/someip/routing_module:platform_routing_module",
+        "//score/someip/sd_daemon:someip_sd_daemon",
+    ],
+    etc = [
+        "sd_daemon_config.json",
+        "//score/someip/test/probe:routing_config",
+    ],
+)
+
+pkg_filegroup(
+    name = "sd_e2e_filesystem",
+    srcs = [
+        ":sd_e2e_app_pkg",
+        ":sd_e2e_routing_app",
+    ],
+)
+
+SD_E2E_SCENARIOS = [
+    ("sd_e2e_search_then_remote_offer_test", "test_search_then_remote_offer"),
+    ("sd_e2e_remote_offer_then_search_test", "test_remote_offer_then_search"),
+    ("sd_e2e_remote_offer_ttl_expiry_test", "test_remote_offer_ttl_expiry"),
+    ("sd_e2e_local_offer_test", "test_local_offer"),
+    ("sd_e2e_local_provider_crash_test", "test_local_provider_crash"),
+]
+
+[
+    integration_test(
+        name = platform + "_" + name,
+        timeout = "moderate",
+        srcs = select({
+            "@platforms//os:linux": ["linux_sd_e2e_test.py"],
+            "@platforms//os:qnx": ["qnx_sd_e2e_test.py"],
+            "//conditions:default": [],
+        }),
+        args = [
+            "-k",
+            test_case,
+        ],
+        data = ["sd_e2e_scenarios.py"],
+        filesystem = ":sd_e2e_filesystem",
+        tags = ["exclusive"],
+        target_compatible_with = ["@platforms//os:" + platform],
+        visibility = ["//score/someip/sd_daemon:__pkg__"] if platform == "linux" else [],
+    )
+    for platform in SUPPORTED_PLATFORMS
+    for name, test_case in SD_E2E_SCENARIOS
+]
+
+[
+    test_suite(
+        name = platform + "_sd_e2e_test",
+        tests = [":" + platform + "_" + name for name, _ in SD_E2E_SCENARIOS],
+    )
+    for platform in SUPPORTED_PLATFORMS
+]
