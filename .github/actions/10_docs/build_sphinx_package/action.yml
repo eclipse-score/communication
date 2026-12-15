@@ -41,14 +41,25 @@ inputs:
     description: Whether to inject version flyout CSS/JS tags into HTML files.
     required: false
     default: "true"
+  experimental-features:
+    description: Build documentation with all experimental features enabled.
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
   steps:
     - name: Build Sphinx documentation
       shell: bash
+      env:
+        EXPERIMENTAL_FEATURES: ${{ inputs.experimental-features }}
       run: |
-        bazel build //docs/sphinx:sphinx_doc \
+        case "${EXPERIMENTAL_FEATURES}" in
+          true) config=(--config=activate_all_experimental_features) ;;
+          false) config=() ;;
+          *) echo "::error::experimental-features must be true or false"; exit 1 ;;
+        esac
+        bazel build "${config[@]}" //docs/sphinx:sphinx_doc \
           --define=DOCS_VERSION="${{ inputs.docs-version }}" \
           --define=DOCS_BASE_URL="${{ inputs.docs-base-url }}" \
           --define=LOBSTER_SOURCE_ROOT="${{ inputs.lobster-source-root }}"

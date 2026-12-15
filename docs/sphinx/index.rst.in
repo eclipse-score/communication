@@ -32,18 +32,16 @@ in the data path.
 provides the shared-memory-safe pointer and allocator abstractions
 (``OffsetPtr``, ``ManagedMemoryResource``) that back LoLa's event/field data.
 
-**SOME/IP** connects mw:com enabled applications to SOME/IP networks. A service discovery daemon
-handles SOME/IP-SD and a routing module maps SOME/IP event notifications
-onto LoLa services.
+@SOMEIP_OVERVIEW@
 
 .. list-table::
-   :widths: 25 25 25 25
+   :widths: @TABLE_WIDTHS@
    :header-rows: 0
 
    * - :doc:`LoLa / mw::com <lola>`
      - :doc:`Message Passing <message_passing>`
      - :doc:`Shared Memory <memory_shared>`
-     - :doc:`SOME/IP <score/someip/doc/index>`
+@SOMEIP_TABLE_HEADER@
    * - High-level AUTOSAR-aligned middleware.
        Zero-copy shared-memory transport.
        Service discovery, events, fields, methods.
@@ -52,8 +50,7 @@ onto LoLa services.
        Foundation for LoLa.
      - Shared-memory-safe pointers and allocators.
        Zero-copy data foundation for LoLa.
-     - SOME/IP service discovery and routing.
-       Bridges SOME/IP networks to LoLa.
+@SOMEIP_TABLE_BODY@
 
 .. toctree::
    :hidden:
@@ -61,7 +58,7 @@ onto LoLa services.
    lola
    message_passing
    memory_shared
-   score/someip/doc/index
+@SOMEIP_TOCTREE@
    quality_reports
    CONTRIBUTING
 
