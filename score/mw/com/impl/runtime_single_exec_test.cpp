@@ -79,7 +79,6 @@ class RuntimeSingleTestPerProcessFixture : public singleton::test::SingleTestPer
         std::ifstream file(default_path);
         if (file.is_open())
         {
-            file.close();
             return default_path;
         }
         else
