@@ -15,9 +15,7 @@
 #include "score/memory/shared/typedshm/utils/typed_memory_utils.h"
 #include "score/mw/log/logging.h"
 #include "score/os/errno_logging.h"
-#if !defined(__ANDROID__)
 #include "score/os/utils/acl/access_control_list.h"
-#endif
 
 #include "score/os/mman.h"
 #include "score/os/unistd.h"
@@ -61,16 +59,11 @@ bool IsInterVmShmPath(const std::string& path) noexcept
     return path.find(kInterVmSharedShmPrefix) == 0U;
 }
 
-#if defined(__ANDROID__)
-// ACL is not supported on Android: this factory is a no-op and never creates an ACL object.
-void CreateAccessControlList(ISharedMemoryResource::FileDescriptor /*file_descriptor*/) {}
-#else
 std::unique_ptr<score::os::IAccessControlList> CreateAccessControlList(
     ISharedMemoryResource::FileDescriptor file_descriptor)
 {
     return std::make_unique<score::os::AccessControlList>(file_descriptor);
 }
-#endif
 
 bool checkUidMatch(const uid_t providerUid, const score::cpp::span<const uid_t> allowedProviders) noexcept
 {

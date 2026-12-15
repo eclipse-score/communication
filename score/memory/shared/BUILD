@@ -39,10 +39,8 @@ cc_library(
         ":memory_resource_registry",
         ":user_permission",
         "@score_baselibs//score/language/futurecpp",
-    ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": ["@score_baselibs//score/os/utils/acl"],
-    }),
+        "@score_baselibs//score/os/utils/acl",
+    ],
 )
 
 cc_library(
@@ -87,10 +85,8 @@ cc_library(
         "@score_baselibs//score/mw/log",
         "@score_baselibs//score/os:errno_logging",
         "@score_baselibs//score/os:unistd",
-    ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": ["@score_baselibs//score/os/utils/acl"],
-    }),
+        "@score_baselibs//score/os/utils/acl",
+    ],
     tags = ["FFI"],
     visibility = [
         "//score/memory/shared/fake:__subpackages__",
@@ -149,11 +145,9 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:mman",
         "@score_baselibs//score/os:unistd",
+        "@score_baselibs//score/os/utils/acl",
         "@score_baselibs//score/utils:static_destruction_guard",
-    ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": ["@score_baselibs//score/os/utils/acl"],
-    }),
+    ],
 )
 
 cc_library(
@@ -416,10 +410,7 @@ cc_library(
     hdrs = ["user_permission.h"],
     tags = ["FFI"],
     visibility = ["//score/memory/shared:__subpackages__"],
-    deps = select({
-        "@platforms//os:android": [],
-        "//conditions:default": ["@score_baselibs//score/os/utils/acl"],
-    }),
+    deps = ["@score_baselibs//score/os/utils/acl"],
 )
 
 cc_library(

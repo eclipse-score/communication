@@ -32,9 +32,7 @@
 #include "score/os/mman.h"
 #include "score/os/stat.h"
 #include "score/os/unistd.h"
-#if !defined(__ANDROID__)
 #include "score/os/utils/acl/i_access_control_list.h"
-#endif
 
 #include <score/assert.hpp>
 #include <score/hash.hpp>
@@ -180,7 +178,7 @@ bool waitForFreeLockFile(const std::string& lock_file_path)
     return !lockFileExists;  // we want to return true if lock file does no longer exist, otherwise false.
 }
 
-uid_t GetCreatorUidFromTypedmemd(
+score::os::IAccessControlList::UserIdentifier GetCreatorUidFromTypedmemd(
     std::string_view path,
     const score::memory::shared::TypedMemory& typed_memory_ptr) noexcept
 {
@@ -894,16 +892,6 @@ void SharedMemoryResource::CompensateUmask(const os::Stat::Mode target_rights) c
 
 auto SharedMemoryResource::ApplyPermissions(const UserPermissions& permissions) noexcept -> void
 {
-#if defined(__ANDROID__)
-    // ACL is not supported on Android, so a per-user permissions map cannot be enforced. The shared memory object keeps
-    // only the owner-based mode bits. Access by other uids relies on running as root (documented in the removed ACL stub).
-    // Consumers running under a different non-root uid may therefore fail to open the object with EACCES.
-    if (std::holds_alternative<UserPermissionsMap>(permissions) && !std::get<UserPermissionsMap>(permissions).empty())
-    {
-        score::mw::log::LogWarn("shm")
-            << "ACLs are not supported on Android: the UserPermissionsMap of this shared memory object is ignored.";
-    }
-#else
     if (std::holds_alternative<UserPermissionsMap>(permissions))
     {
         const auto& permission_map_ptr = std::get_if<UserPermissionsMap>(&permissions);
@@ -930,7 +918,6 @@ auto SharedMemoryResource::ApplyPermissions(const UserPermissions& permissions) 
             }
         }
     }
-#endif
 }
 
 auto SharedMemoryResource::reserveSharedMemory() const noexcept -> void

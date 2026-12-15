@@ -46,10 +46,8 @@ cc_library(
         "//score/memory/shared:user_permission",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:errno_logging",
+        "@score_baselibs//score/os/utils/acl",
     ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": ["@score_baselibs//score/os/utils/acl"],
-    }) + select({
         ":QNX_AND_USE_TYPED_SHMD": [
             # clientlib target removed
             # clientlib interface target removed

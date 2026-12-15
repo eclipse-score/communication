@@ -34,9 +34,7 @@
 #include "score/memory/shared/pointer_arithmetic_util.h"
 #include "score/memory/shared/shared_memory_factory.h"
 #include "score/mw/log/logging.h"
-#if !defined(__ANDROID__)
 #include "score/os/acl.h"
-#endif
 #include "score/result/result.h"
 
 #include <score/assert.hpp>
@@ -601,7 +599,7 @@ bool SkeletonMemoryManager::CreateSharedMemoryForData(
     {
         for (const auto& user_identifier : allowed_consumer.second)
         {
-            permissions[memory::shared::permission::Permission::kRead].push_back(user_identifier);
+            permissions[score::os::Acl::Permission::kRead].push_back(user_identifier);
         }
     }
 
@@ -669,8 +667,8 @@ bool SkeletonMemoryManager::CreateSharedMemoryForControl(
     {
         for (const auto& user_identifier : consumer->second)
         {
-            permissions[memory::shared::permission::Permission::kRead].push_back(user_identifier);
-            permissions[memory::shared::permission::Permission::kWrite].push_back(user_identifier);
+            permissions[score::os::Acl::Permission::kRead].push_back(user_identifier);
+            permissions[score::os::Acl::Permission::kWrite].push_back(user_identifier);
         }
     }
 
