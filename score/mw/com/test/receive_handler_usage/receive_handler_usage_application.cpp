@@ -204,7 +204,7 @@ int main(int argc, const char** argv)
         return EXIT_FAILURE;
     }
 
-    // This allows us more flexibility as we can hand over "-service_instance_manifest /path/to/mw_com_config.json
+    // This allows us more flexibility as we can hand over "--service_instance_manifest /path/to/mw_com_config.json
     score::mw::com::runtime::InitializeRuntime(score::string_manipulation::GetArguments(argc, argv));
 
     const auto instance_specifier_result =

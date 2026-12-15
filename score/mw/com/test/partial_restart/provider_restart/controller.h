@@ -23,7 +23,7 @@ namespace score::mw::com::test
 /// \see README.md in this directory
 /// \param test_stop_token stop-token connected to the overall test connected to the signal-handler set up in main().
 ///        I.e. this stop-token gets a stop-request sent, when the test infrastructure kills the test.
-/// \param argc handed over by the test/main() in case the test has been started with "-service_instance_manifest", so
+/// \param argc handed over by the test/main() in case the test has been started with "--service_instance_manifest", so
 ///        that argc/argv can be used to initialize the lola/mw_com runtime with the cmdline.
 /// \param argv see argc
 /// \return Either EXIT_FAILURE (failure in test sequence happened) or EXIT_SUCCESS
@@ -35,7 +35,7 @@ int DoProviderNormalRestartSubscribedProxy(score::cpp::stop_token test_stop_toke
 /// Proxy \see README.md in this directory \param test_stop_token stop-token connected to the overall test connected to
 /// the signal-handler set up in main().
 ///        I.e. this stop-token gets a stop-request sent, when the test infrastructure kills the test.
-/// \param argc handed over by the test/main() in case the test has been started with "-service_instance_manifest", so
+/// \param argc handed over by the test/main() in case the test has been started with "--service_instance_manifest", so
 ///        that argc/argv can be used to initialize the lola/mw_com runtime with the cmdline.
 /// \param argv see argc
 /// \return Either EXIT_FAILURE (failure in tzest sequence happened) or EXIT_SUCCESS
@@ -45,7 +45,7 @@ int DoProviderNormalRestartNoProxy(score::cpp::stop_token test_stop_token, int a
 /// \see README.md in this directory
 /// \param test_stop_token stop-token connected to the overall test connected to the signal-handler set up in main().
 ///        I.e. this stop-token gets a stop-request sent, when the test infrastructure kills the test.
-/// \param argc handed over by the test/main() in case the test has been started with "-service_instance_manifest", so
+/// \param argc handed over by the test/main() in case the test has been started with "--service_instance_manifest", so
 ///        that argc/argv can be used to initialize the lola/mw_com runtime with the cmdline.
 /// \param argv see argc
 /// \return Either EXIT_FAILURE (failure in tzest sequence happened) or EXIT_SUCCESS
@@ -55,7 +55,7 @@ int DoProviderCrashRestartSubscribedProxy(score::cpp::stop_token test_stop_token
 /// \see README.md in this directory
 /// \param test_stop_token stop-token connected to the overall test connected to the signal-handler set up in main().
 ///        I.e. this stop-token gets a stop-request sent, when the test infrastructure kills the test.
-/// \param argc handed over by the test/main() in case the test has been started with "-service_instance_manifest", so
+/// \param argc handed over by the test/main() in case the test has been started with "--service_instance_manifest", so
 ///        that argc/argv can be used to initialize the lola/mw_com runtime with the cmdline.
 /// \param argv see argc
 /// \return Either EXIT_FAILURE (failure in tzest sequence happened) or EXIT_SUCCESS

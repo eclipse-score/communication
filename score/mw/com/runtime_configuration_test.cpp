@@ -42,7 +42,6 @@ constexpr auto kDummyConfigurationPath = "/my/configuration/path/mw_com_config.j
 using safecpp::literals::operator""_zsv;
 constexpr auto kDummyApplicationNameZsv = "dummyname"_zsv;
 constexpr auto kConfigurationPathCommandLineKeyZsv = "--service_instance_manifest"_zsv;
-constexpr auto kDeprecatedConfigurationPathCommandLineKeyZsv = "-service_instance_manifest"_zsv;
 constexpr auto kDummyConfigurationPathZsv = "/my/configuration/path/mw_com_config.json"_zsv;
 
 TEST(RuntimeConfigurationStringConstructorTest, ConfigurationPathContainsStringPassedToConstructor)
@@ -93,37 +92,6 @@ TEST(RuntimeConfigurationCommandLineConstructorTest, ConfigurationZstringPathCon
     EXPECT_EQ(stored_configuration_path.Native(), kDummyConfigurationPath);
 }
 
-TEST(RuntimeConfigurationCommandLineConstructorTest, DeprecatedConfigurationCommandLineArg)
-{
-    // Given command line arguments which contain the deprecated argument
-    std::vector<safecpp::zstring_view> arguments = {
-        kDummyApplicationNameZsv, kDeprecatedConfigurationPathCommandLineKeyZsv, kDummyConfigurationPathZsv};
-
-    // Given a log recorder mock
-    score::mw::log::RecorderMock recorder_mock{};
-    score::mw::log::SetLogRecorder(&recorder_mock);
-    score::mw::log::SlotHandle handle{10};
-    ON_CALL(recorder_mock, StartRecord(::testing::_, score::mw::log::LogLevel::kWarn))
-        .WillByDefault(::testing::Return(handle));
-
-    // Then a deprecation warning should be logged containing the key phrase that confirms this is a deprecation notice
-    EXPECT_CALL(recorder_mock, StartRecord(std::string_view{"lola"}, score::mw::log::LogLevel::kWarn)).Times(1);
-    // Catch-all for other LogStringView calls (the key names are also streamed as separate tokens);
-    // registered first so the specific check below has higher LIFO priority.
-    EXPECT_CALL(recorder_mock, LogStringView(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
-    EXPECT_CALL(recorder_mock, LogStringView(handle, std::string_view{"is deprecated, please use"}));
-
-    // When constructing a RuntimeConfiguration
-    const RuntimeConfiguration runtime_configuration{arguments};
-
-    // Reset the global recorder to nullptr so that it no longer points to the local recorder_mock.
-    score::mw::log::SetLogRecorder(nullptr);
-
-    // Then the configuration path should still work for backward compatibility
-    const auto& stored_configuration_path = runtime_configuration.GetConfigurationPath();
-    EXPECT_EQ(stored_configuration_path.Native(), kDummyConfigurationPath);
-}
-
 TEST(RuntimeConfigurationCommandLineConstructorTest, ConfigurationPathContainsDefaultPathIfNoPathKeyInCommandLineArgs)
 {
     // Given command line arguments which do not contain a configuration path key
@@ -167,18 +135,6 @@ TEST(RuntimeConfigurationCommandLineConstructorDeathTest, TerminatesIfCommandLin
 {
     // Given command line arguments which contain a configuration path key but no configuration path
     std::vector<safecpp::zstring_view> arguments = {kDummyApplicationNameZsv, kConfigurationPathCommandLineKeyZsv};
-    cpp::span<safecpp::zstring_view> command_line_arguments(arguments.data(), arguments.size());
-
-    // When constructing a RuntimeConfiguration
-    // Then the process terminates
-    EXPECT_DEATH(RuntimeConfiguration{command_line_arguments}, ".*");
-}
-
-TEST(RuntimeConfigurationCommandLineConstructorDeathTest, TerminatesIfCommandLineArgsContainDeprecatedPathKeyButNoPath)
-{
-    // Given command line arguments which contain a configuration path key but no configuration path
-    std::vector<safecpp::zstring_view> arguments = {kDummyApplicationNameZsv,
-                                                    kDeprecatedConfigurationPathCommandLineKeyZsv};
     cpp::span<safecpp::zstring_view> command_line_arguments(arguments.data(), arguments.size());
 
     // When constructing a RuntimeConfiguration
