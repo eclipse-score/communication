@@ -22,6 +22,7 @@ following the guidelines would make the tests less readable, less functional, mo
 `TEST(TestSuiteName, TestName)`
 
 We don't propose any strict guidelines for `TestSuiteName` or `TestName` except that the names:
+
 - should be descriptive
 - should use PascalCase style.
 - a `TestSuiteName` that does not use a fixture should have the suffix `Test`.
@@ -39,22 +40,25 @@ E.g.
 `TEST(SkeletonEventTest, WhenCallingSendThenSendWillBeCalledOnTheSkeletonEventBinding)` can be shortened to `TEST(SkeletonEventSendTest, SendWillBeCalledOnTheSkeletonEventBinding)`
 `TEST(ProxyEventFixture, CallingGetNewSamplesCallsReceiverForEachSample)` can be shortened to `TEST(ProxyEventGetNewSamplesFixture, CallsReceiverForEachSample)`
 
-The only strict guideline is that any tests which contain `EXPECT_DEATH` should always have `DeathTest` at the end of `TestSuiteName`. (See [here](https://github.com/google/googletest/blob/main/docs/advanced.md#death-tests-and-threads)).
+The only strict guideline is that any tests which contain `EXPECT_DEATH` should always have `DeathTest` at the end of `TestSuiteName`. (See [official googletest documentation](https://github.com/google/googletest/blob/main/docs/advanced.md#death-tests-and-threads)).
 More information about death tests [here](#death-tests).
 
 ## Test Content
+
 ### Given, When, (Expecting / Then)
 
 You can read about the "Given, when, then" test structure (this gives a good and simple summary: https://martinfowler.com/bliki/GivenWhenThen.html). We add in an additional
 section "Expecting", which can be optionally added to add expectations on mocked function calls.
 
 #### Given
+
 The "Given" section of the test should contain the setup code required to get the environment into a state that is ready to run the actual code to be tested in the "When" section.
 Unless this code is very minimal (e.g. one or two lines), this should be added to a test fixture.
 
 This section also includes any default behaviour required on mocks. (ON_CALLs)
 
 #### Expecting
+
 This is where you check that a certain mock call was called as a result of the behaviour in the "When" section, when the mock call itself is what
 you're testing for (See [EXPECT_CALL v ON_CALL](#expect_call-v-on_call) for further explanation). This should be an EXPECT_CALL.
 
@@ -70,9 +74,11 @@ called: in this case, you can have 2 EXPECT_CALLs in a single test. However, if 
 one mock expectation specified in the "Given" section and the other in the "Expecting section. E.g. "Given FunctionA returns x, Expecting that FunctionB returns y".
 
 #### When
+
 This is the behaviour that you want to test.
 
 #### Then
+
 This is where you check that the behaviour you're testing performed as expected. E.g. checking the return value of the function called in the
 "When" section, checking some side effect etc.
 
@@ -123,11 +129,13 @@ TEST(MyFooTest, CallingFooReturnsErrorWhenBindingReturnsError)
 ```
 
 ### What should a test contain - A unit test should only test one functionality
+
 In general, each test should be testing a single functionality. This may be that:
-* calling a function given some setup will call some other mock function with some specified arguments
-* calling a function given some setup will return a particular value
-* calling a function given some setup will terminate (More about death tests [here](#death-tests))
-* a function will return a specific value given what some mock function did / returned.
+
+- calling a function given some setup will call some other mock function with some specified arguments
+- calling a function given some setup will return a particular value
+- calling a function given some setup will terminate (More about death tests [here](#death-tests))
+- a function will return a specific value given what some mock function did / returned.
 
 Each test should have a single *semantic* assertion or expectation. If our function calls a mock function which returns some value and the return value of
 the function under test is highly dependent on what the mock function did / returned then we may assert both the behaviour of the mock function and the
@@ -199,6 +207,7 @@ is relevant to the test, then it should be within the test itself. Otherwise, it
 should go there.
 
 E.g.
+
 ```cpp
 TEST_F(ProxyEventSubscribeFixture, CallingSubscribeWillChangeSubscriptionStateToSubscribed)
 {
@@ -231,10 +240,11 @@ guarantee that the global in the implementation of the object will be initialise
 ## Test Fixtures
 
 We don't propose any strict guidelines for Test Fixtures. Although we suggest:
-* For consistency all test fixtures should be placed immediately before the first test that uses it. This includes aliases for fixtures.
-* Try to keep fixtures small. If they grow too large, then either try to extract some functionality into separate functions or classes and use composition.
+
+- For consistency all test fixtures should be placed immediately before the first test that uses it. This includes aliases for fixtures.
+- Try to keep fixtures small. If they grow too large, then either try to extract some functionality into separate functions or classes and use composition.
 Large fixtures may also hint at poor architectural design of the unit under test.
-* Avoid inheriting from other fixtures.
+- Avoid inheriting from other fixtures.
 
 If a test fixture contains some code that must be checked (e.g. the setup code contains an EXPECT / ASSERT), then you can also create an empty test which
 tests that the test setup works as expected. E.g. Assuming the `ProxyEventSubscribeFixture` will create a `ProxyEvent` and ASSERT that the ProxyEvent
@@ -249,6 +259,7 @@ TEST_F(ProxyEventSubscribeFixture, CanConstructAProxyEvent)
 ```
 
 ### Test Fixture Builder Pattern
+
 One approach to fixture design is to employ a builder pattern. This allows the test setup code to be done in a concise and easily readable way, while also
 making the test setup configurable in each individual test. The idea is to add functions to the test fixture which return a reference to the fixture itself
 so that they can be chained together.
@@ -324,11 +335,10 @@ TEST_F(ServiceDiscoveryClientStartFindServiceFixture,
 We are still exploring the usage of this pattern so we don't propose any further guidelines for naming or usage at this point. But feel free to
 try it out and add to the guidelines.
 
-
-
 ## Miscellaneous
 
 ### Test file length
+
 A test file may contain all tests for a single unit (e.g. a class) as long as there aren't "too many" tests in that file. It's difficult to give an
 exact number of files or tests which are "too many". Therefore, it's up to the developer to decide whether test readability / maintainabililty will
 be improved by splitting up a single test file into multiple.
@@ -339,13 +349,14 @@ to put new tests.
 
 Example: We previously had `score/mw/com/impl/bindings/lola/service_discovery/client/service_discovery_client_test.cpp` which contained thousands
 of lines worth of tests. We decided to split it up into:
-* service_discovery_client_find_service_test.cpp
-* service_discovery_client_offer_service_test.cpp
-* service_discovery_client_sequence_test.cpp
-* service_discovery_client_start_find_service_test.cpp
-* service_discovery_client_stop_find_service_test.cpp
-* service_discovery_client_stop_offer_service_test.cpp
-* service_discovery_client_worker_thread_test.cpp
+
+- service_discovery_client_find_service_test.cpp
+- service_discovery_client_offer_service_test.cpp
+- service_discovery_client_sequence_test.cpp
+- service_discovery_client_start_find_service_test.cpp
+- service_discovery_client_stop_find_service_test.cpp
+- service_discovery_client_stop_offer_service_test.cpp
+- service_discovery_client_worker_thread_test.cpp
 
 Each test file tests one specific feature of `ServiceDiscoveryClient`. I.e. `service_discovery_client_find_service_test.cpp` is testing the FindService function.
 `service_discovery_client_worker_thread_test.cpp` is testing the behaviour of the worker thread which runs throughout the lifetime of `ServiceDiscoveryClient`.
@@ -353,21 +364,25 @@ Each test file tests one specific feature of `ServiceDiscoveryClient`. I.e. `ser
 then `StopOfferService` then `StartFindService` etc.).
 
 ### Testing Interfaces which take unique_ptr
+
 Some interfaces require that the caller must provide a mockable object to the unit under test by transferring ownership, e.g. via a `unique_ptr`. In
 general, we can simply set our expectations on the mock object and then inject it. The expectations will be evaluated by gtest on destruction of the
 mock object. However, if this is not possible then another option is to use a mock facade, which is explained below.
 
 #### Mock Facade
+
 A mock facade is a class which inherits from the interface of the mockable object so can be passed to the unit under test as a `unique_ptr`. The facade
 stores a reference to the actual mocked object which is owned by the test and forwards all calls to the mocked object. This allows the ownership of the
 mock to be managed by the test while the ownership of the facade is managed by the unit under test (which can destroy the facade at any time while not
 affecting the mocked object). An example of a facade class can be found in `score/os/utils/inotify/inotify_instance_facade.h`.
 
 #### Specify expectations on mock before handing over
+
 GTest does not require mocks to stay alive until a test finishes. In fact, it evaluates mocks on destruction (i.e. to check whether all expectations
 were met). Therefore, you can simply specify all expectations on a mock before passing it to the unit under test as a unique_ptr.
 
 ### Bazel Targets
+
 Generally, we should have one bazel test target per production code test target. We should avoid having a single test target per directory. This leads
 to longer build times when wanting to run a single test, complicates the dependency tree and also requires us to mark multiple test as flaky, long running etc.
 even if only one test in the suite is the culprit.
