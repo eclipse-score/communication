@@ -50,6 +50,7 @@ safety_analysis(
     assessments = ["assessments.trlc"],
     failure_modes = [":message_passing_failure_modes"],
     fault_trees = ":message_passing_fault_trees",
+    maturity = "development",
     safety_measures = [":message_passing_safety_measures"],
     visibility = ["//score/message_passing/dependability:__pkg__"],
 )

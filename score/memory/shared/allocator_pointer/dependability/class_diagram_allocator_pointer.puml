@@ -36,9 +36,9 @@ namespace score::memory::shared {
       + operator--(std::int32_t): OffsetPtr
       + get(): pointer
       + get(explicit_pointed_type_size: const std::size_t): pointer
-      + operator pointer(): pointer
+      + operator pointer()
       + operator->(): pointer
-      + operator bool(): bool
+      + operator bool()
       + operator!(): bool
       - {static} CopyFrom<OtherPointedType>(source_offset_ptr: const OffsetPtr<OtherPointedType>&, target_offset_ptr: OffsetPtr<PointedType>&): std::pair<difference_type, MemoryRegionBounds>
       - {static} GetPointerWithBoundsCheck(offset_ptr_address: const void* const, offset: const difference_type, offset_ptr_memory_bounds_when_not_in_shm: const MemoryRegionBounds&, pointed_type_size: const std::size_t): pointer

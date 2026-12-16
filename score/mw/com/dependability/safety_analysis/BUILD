@@ -16,7 +16,6 @@ load(
     "assumptions_of_use",
     "dependability_analysis",
     "failure_modes",
-    "fault_trees",
     "safety_analysis",
 )
 
@@ -38,15 +37,6 @@ failure_modes(
     target_compatible_with = ["@platforms//os:linux"],
 )
 
-fault_trees(
-    name = "mw_com_fault_trees",
-    srcs = [":root_causes"],
-    fta_package = "mw_com_fta",
-    target_compatible_with = ["@platforms//os:linux"],
-    visibility = ["//score/mw/com/dependability:__subpackages__"],
-    deps = [":mw_com_failure_modes"],
-)
-
 assumptions_of_use(
     name = "aous",
     srcs = ["aou.trlc"],
@@ -56,9 +46,11 @@ assumptions_of_use(
 
 safety_analysis(
     name = "mw_com_safety_analysis",
+    srcs = [":root_causes"],
     assessments = ["assessments.trlc"],
     failure_modes = [":mw_com_failure_modes"],
-    fault_trees = ":mw_com_fault_trees",
+    fta_package = "mw_com_fta",
+    maturity = "development",
     safety_measures = [":aous"],
     visibility = ["//score/mw/com/dependability:__subpackages__"],
 )

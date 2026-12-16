@@ -13,4 +13,6 @@
 
 @startuml class_diagram
 
+note "FIXME" as FIXME
+
 @enduml

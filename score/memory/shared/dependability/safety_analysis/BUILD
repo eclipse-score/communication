@@ -16,7 +16,6 @@ load(
     "assumptions_of_use",
     "dependability_analysis",
     "failure_modes",
-    "fault_trees",
     "safety_analysis",
 )
 
@@ -58,14 +57,6 @@ failure_modes(
     deps = ["//score/memory/shared/dependability/architectural_design:software_architectural_design"],
 )
 
-fault_trees(
-    name = "memory_shared_fault_trees",
-    srcs = [":fta_files"],
-    fta_package = "memory_shared_fta",
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [":memory_shared_failure_modes"],
-)
-
 assumptions_of_use(
     name = "memory_shared_aous",
     srcs = ["aou.trlc"],
@@ -74,9 +65,11 @@ assumptions_of_use(
 
 safety_analysis(
     name = "memory_shared_safety_analysis",
+    srcs = [":fta_files"],
     assessments = ["assessments.trlc"],
     failure_modes = [":memory_shared_failure_modes"],
-    fault_trees = ":memory_shared_fault_trees",
+    fta_package = "memory_shared_fta",
+    maturity = "development",
     safety_measures = [
         ":memory_shared_aous",
         "//score/memory/shared/dependability/requirements:component_requirements",
