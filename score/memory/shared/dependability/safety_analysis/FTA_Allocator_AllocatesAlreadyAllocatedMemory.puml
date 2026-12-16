@@ -17,6 +17,8 @@
 
 $FailureMode("Allocator allocates already allocated memory", "MemoryShared.AllocatorAllocatesAlreadyAllocatedMemory")
 
-$TransferInGate("MemoryShared.SharedMemoryResourceAllocatesAlreadyAllocatedMemory", "MemoryShared.AllocatorAllocatesAlreadyAllocatedMemory")
+$OrGate("Gate1", "MemoryShared.AllocatorAllocatesAlreadyAllocatedMemory")
+$TransferInGate("MemoryShared.SharedMemoryResourceAllocatesAlreadyAllocatedMemory", "Gate1")
+$RootCause("memory_shared requests a size other than the number of requested elements times the element size", "AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
 
 @enduml

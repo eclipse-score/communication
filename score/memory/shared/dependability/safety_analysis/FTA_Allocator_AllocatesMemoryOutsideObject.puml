@@ -15,12 +15,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("Allocator allocates less memory than requested", "MemoryShared.AllocatorAllocatesLessMemory")
+$FailureMode("Allocator allocates memory outside the shm-object", "MemoryShared.AllocatorAllocatesMemoryOutsideObject")
 
-$OrGate("Gate1", "MemoryShared.AllocatorAllocatesLessMemory")
-
-$RootCause("Allocator does incorrectly forward the requested size to the resource", "MemoryShared.AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
-
-$TransferInGate("MemoryShared.SharedMemoryResourceAllocatesLessMemory", "Gate1")
+$OrGate("Gate1", "MemoryShared.AllocatorAllocatesMemoryOutsideObject")
+$TransferInGate("MemoryShared.SharedMemoryResourceAllocatesMemoryOutsideObject", "Gate1")
 
 @enduml

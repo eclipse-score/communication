@@ -18,9 +18,7 @@
 $FailureMode("Allocator allocates unaligned memory", "MemoryShared.AllocatorAllocatesUnalignedMemory")
 
 $OrGate("Gate1", "MemoryShared.AllocatorAllocatesUnalignedMemory")
-
-$RootCause("Allocator determines alignment incorrect or forwards incorrectly to the resource", "MemoryShared.AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
-
 $TransferInGate("MemoryShared.SharedMemoryResourceAllocatesUnalignedMemory", "Gate1")
+$RootCause("memory_shared requests an alignment other than the alignment of the element type", "AllocatorRequestsWrongAlignment", "Gate1")
 
 @enduml

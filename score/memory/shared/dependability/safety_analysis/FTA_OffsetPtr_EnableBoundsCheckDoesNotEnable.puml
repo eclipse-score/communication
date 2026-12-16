@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -17,17 +15,11 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("After a call to EnableOffsetPtrBoundsChecking(true) bounds-checking is not enabled", "MemoryShared.BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall")
+$FailureMode("OffsetPtr bounds checks are not performed although bounds checking is enabled", "MemoryShared.BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall")
 
 $OrGate("Gate1", "MemoryShared.BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall")
-
-$RootCause("Flag not updated correctly", "MemoryShared.RC_BoundsCheckingFlagIncorrectlyUpdated", "Gate1")
-$RootCause("Different application part did disable bounds-checking again", "MemoryShared.RC_BoundsCheckingDisabledByOtherPartInApplication", "Gate1")
-
-
-@enduml
-
-
-
+$RootCause("memory_shared does not set the process-wide bounds checking state as requested", "RC_BoundsCheckingFlagIncorrectlyUpdated", "Gate1")
+$RootCause("Another software element in the process disables bounds checking", "RC_BoundsCheckingDisabledByOtherPartInApplication", "Gate1")
+$RootCause("Concurrent calls of EnableOffsetPtrBoundsChecking overwrite each other's update of the unsynchronized bounds checking state", "RC_BoundsCheckingFlagConcurrentlyChanged", "Gate1")
 
 @enduml

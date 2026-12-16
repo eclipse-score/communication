@@ -15,21 +15,23 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("OffsetPtr target accessed without checking bounds, although bounds checking shall be done", "MemoryShared.TargetAccessDoneWithoutCheckingBounds")
+$FailureMode("OffsetPtr provides access to a target outside the shm-object", "MemoryShared.TargetAccessDoneWithoutCheckingBounds")
 
 $OrGate("Gate1", "MemoryShared.TargetAccessDoneWithoutCheckingBounds")
 
-$RootCause("Unwanted call to disable bounds-checking was done", "MemoryShared.BoundsCheckingFalselyDisabled", "Gate1")
-$RootCause("Bounds-checking enable/disable flag incorrectly checked", "MemoryShared.BoundsCheckingFlagIncorrectlyChecked", "Gate1")
+$IntermediateEvent("Bounds check is not performed although bounds checking is enabled", "MemoryShared.OffsetPtrBoundsCheckNotPerformed", "Gate1")
+$IntermediateEvent("Bounds check uses wrong bounds or a wrong target size", "MemoryShared.OffsetPtrBoundsCheckUsesWrongBounds", "Gate1")
+$TransferInGate("MemoryShared.SharedMemoryResourceNotCorrectlyRegistered", "Gate1")
+$RootCause("memory_shared does not terminate the process when the bounds check fails", "OffsetPtrBoundsViolationNotTerminating", "Gate1")
 
-$IntermediateEvent("No bounds available for OffsetPtr", "MemoryShared.IE_NoBoundsAvailableForOffsetPtr", "Gate1")
+$OrGate("Gate2", "MemoryShared.OffsetPtrBoundsCheckNotPerformed")
+$RootCause("memory_shared provides the target of an OffsetPtr without performing the bounds check", "OffsetPtrTargetProvidedWithoutBoundsCheck", "Gate2")
+$RootCause("OffsetPtr outside any shm-object has not kept the bounds of the shm-object it was copied from", "OffsetPtrCopyWithoutBounds", "Gate2")
+$TransferInGate("MemoryShared.BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall", "Gate2")
 
-$OrGate("Gate2", "MemoryShared.IE_NoBoundsAvailableForOffsetPtr")
-$RootCause("Bounds stored within OffsetPtr (copiedFrom OffsetPtr) invalid", "MemoryShared.RC_StoredBoundsInvalid", "Gate2")
-$IntermediateEvent("MemoryResourceRegistry did not return bounds, although it should", "MemoryShared.IE_MemoryResourceRegistryDidNotReturnBounds", "Gate2")
-$OrGate("Gate3", "MemoryShared.IE_MemoryResourceRegistryDidNotReturnBounds")
-$RootCause("Memory bounds not registered at all", "Memory.RC_MemoryBoundsNotRegistered", "Gate3")
-$RootCause("Memory bounds registered with wrong start/end", "Memory.RC_WrongMemoryBoundsRegistered", "Gate3")
-$RootCause("MemoryResourceRegistry failed to store or lookup correctly", "Memory.RC_MemoryResourceRegistryFailure", "Gate3")
+$OrGate("Gate3", "MemoryShared.OffsetPtrBoundsCheckUsesWrongBounds")
+$RootCause("memory_shared looks up the bounds for an address other than the address of the OffsetPtr", "RC_MemoryBoundsLookupWithWrongAddress", "Gate3")
+$RootCause("memory_shared checks the target with a size other than the size of the target", "OffsetPtrTargetSizeIncorrect", "Gate3")
+$RootCause("User accesses an OffsetPtr copied out of a shm-object after the shm-object was closed", "OffsetPtrStoredBoundsStale", "Gate3")
 
 @enduml

@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -17,17 +15,10 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("EnableOffsetPtrBoundsChecking() returns wrong previous state of bounds-checking", "MemoryShared.EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState")
+$FailureMode("EnableOffsetPtrBoundsChecking returns a wrong previous state", "MemoryShared.EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState")
 
 $OrGate("Gate1", "MemoryShared.EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState")
-
-$RootCause("Flag not read correctly before updating", "MemoryShared.RC_BoundsCheckingFlagIncorrectlyRead", "Gate1")
-$RootCause("Race conditions between concurrent calls", "MemoryShared.RC_BoundsCheckingFlagConcurrentlyChanged", "Gate1")
-
-
-@enduml
-
-
-
+$RootCause("memory_shared returns a state other than the bounds checking state before the call", "RC_BoundsCheckingFlagIncorrectlyRead", "Gate1")
+$RootCause("Concurrent calls of EnableOffsetPtrBoundsChecking overwrite each other's update of the unsynchronized bounds checking state", "RC_BoundsCheckingFlagConcurrentlyChanged", "Gate1")
 
 @enduml
