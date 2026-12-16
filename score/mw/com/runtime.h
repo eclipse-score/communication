@@ -10,13 +10,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-/**
- * Header file for artifacts, which AUTOSAR SWS Communication Management
- * places into namespace score::mw::com::runtime.
- *
- * Right now, AUTOSAR misses to specify the corresponding header.
- * We raised a ticket @see https://jira.autosar.org/browse/AR-106018
- */
 #ifndef SCORE_MW_COM_RUNTIME_H
 #define SCORE_MW_COM_RUNTIME_H
 
