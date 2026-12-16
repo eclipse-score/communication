@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -13,9 +11,6 @@
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
 
-' *******************************************************************************
-
-
 @startuml
 
 !include fta_metamodel.puml
@@ -27,6 +22,5 @@ $OrGate("Gate1", "MemoryShared.AllocatorAllocatesLessMemory")
 $RootCause("Allocator does incorrectly forward the requested size to the resource", "MemoryShared.AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
 
 $TransferInGate("MemoryShared.SharedMemoryResourceAllocatesLessMemory", "Gate1")
-
 
 @enduml

@@ -1,5 +1,3 @@
-@startuml
-'https://plantuml.com/sequence-diagram
 ' *******************************************************************************
 ' Copyright (c) 2026 Contributors to the Eclipse Foundation
 '
@@ -12,9 +10,6 @@
 '
 ' SPDX-License-Identifier: Apache-2.0
 ' *******************************************************************************
-
-' *******************************************************************************
-
 
 @startuml
 
@@ -36,10 +31,5 @@ $OrGate("Gate3", "MemoryShared.IE_MemoryResourceRegistryDidNotReturnBounds")
 $RootCause("Memory bounds not registered at all", "Memory.RC_MemoryBoundsNotRegistered", "Gate3")
 $RootCause("Memory bounds registered with wrong start/end", "Memory.RC_WrongMemoryBoundsRegistered", "Gate3")
 $RootCause("MemoryResourceRegistry failed to store or lookup correctly", "Memory.RC_MemoryResourceRegistryFailure", "Gate3")
-
-@enduml
-
-
-
 
 @enduml
