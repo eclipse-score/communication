@@ -1,6 +1,6 @@
 ---
 name: score-architecture
-description: "Software architectural design for S-CORE SEooCs using the rules_score Bazel rules. USE FOR: writing PlantUML static/dynamic/public_api/internal_api diagrams, structuring dependable_element → component → unit hierarchies, wiring architectural_design / unit / unit_design / component / dependable_element targets, PlantUML stereotype and interface/port conventions, the declared-vs-implemented architecture consistency check, integrity levels, certified scope, and requirement allocation to architectural elements. Use when working on architecture, .puml files, component/unit structure, or the rules_score architecture rules."
+description: "Software architectural design for S-CORE SEooCs using the rules_score Bazel rules. USE FOR: writing PlantUML static/dynamic/public_api/internal_api diagrams, structuring dependable_element → component → unit hierarchies, wiring architectural_design / unit / unit_design / component / dependable_element targets, PlantUML stereotype and interface/port conventions, the modeled-vs-implemented architecture consistency check, integrity levels, certified scope, and requirement allocation to architectural elements. Use when working on architecture, .puml files, component/unit structure, or the rules_score architecture rules."
 argument-hint: "component/unit or diagram to model"
 ---
 
@@ -31,7 +31,7 @@ it.** Always design first (collaboratively, in PlantUML), agree the decompositio
 > **Source of truth**: the rule macros under `bazel/rules/rules_score/private/`
 > (`architectural_design.bzl`, `unit.bzl`, `unit_design.bzl`, `component.bzl`,
 > `dependable_element.bzl`), the validator specifications in
-> [`validation/core/docs/specifications/`](../../../validation/core/docs/specifications) (what is
+> [validator specifications](https://eclipse-score.github.io/tooling/latest/development/validator_specs.html) (what is
 > checked + which PlantUML notation is valid), and the standalone examples in
 > [`bazel/rules/rules_score/examples/`](../../../bazel/rules/rules_score/examples)
 > (`seooc/` and `minimal/`). When source and documentation disagree, the source wins. Every
@@ -91,18 +91,18 @@ there are no design decisions left here — only faithful transcription.
 
 ---
 
-## Declared vs. Implemented Architecture
+## Modeled vs. Implemented Architecture
 
-- **Declared** — the PlantUML diagrams passed to `architectural_design` (`static`, `dynamic`,
-  `public_api`, `internal_api`). What the architecture is *supposed* to look like.
+- **Modeled** — the PlantUML diagrams passed to `architectural_design` (`static`, `public_api`,
+  `internal_api`, `dynamic`). What the architecture is *supposed* to look like.
 - **Implemented** — the actual Bazel targets: `unit(implementation = [...])` wraps real source,
   `component(components = [...])` groups units, `dependable_element(components = [...])` assembles
   the SEooC. What the architecture *actually* is.
 
 Because both views are authored independently they can drift. `rules_score` runs an **architecture
-consistency check** at build time: every component/unit in `dependable_element.components` must
-appear, under the same name, in the `static` PlantUML diagram — and vice versa. A mismatch fails
-the build.
+consistency check** in `bazel test //pkg:<dependable_element>`: every component/unit in
+`dependable_element.components` must appear, under the same name, in the `static` PlantUML diagram
+— and vice versa. A mismatch fails the test.
 
 ---
 
@@ -126,12 +126,12 @@ Two rules:
 
 ## Determining Components & Units (authoring guidance)
 
-The rules only check that the declared and implemented structure *match* — not
+The rules only check that the modeled and implemented structure *match* — not
 that the decomposition is *good*. Deciding what becomes a `component` vs a `unit`
 is a design activity governed by the S-CORE
 [Architecture Design process area](https://eclipse-score.github.io/process_description/main/process_areas/architecture_design/index.html);
 the authoritative distillation lives in
-[`docs/user_guide/architectural_design.rst`](../../../bazel/rules/rules_score/docs/user_guide/architectural_design.rst)
+[Decomposition guide](https://eclipse-score.github.io/tooling/latest/user_guide/architecture/decomposition.html)
 (*Determining Components and Units*). Decompose **top-down** from the SEooC's
 public API and requirements until every leaf is a testable unit.
 
@@ -308,7 +308,8 @@ namespace safety_software_seooc_example {
 
 ### Sequence diagrams
 
-Full guide: `validation/core/docs/specifications/sequence_design.md`.
+See the [sequence modelling examples](https://eclipse-score.github.io/tooling/latest/user_guide/unit_design/sequence_diagrams.html)
+and the [sequence design specification](https://eclipse-score.github.io/tooling/latest/development/validator_specs/sequence_design.html).
 
 | Write | Meaning | Checked against |
 |-------|---------|-----------------|
@@ -344,7 +345,7 @@ Full guide: `validation/core/docs/specifications/sequence_design.md`.
   elements outside `C` beyond those partners, nor `C` itself. Close a synchronous zoomed call with
   `-->`, `return` (after `++` or `activate`) or `deactivate`; an asynchronous one (`->>`) needs no
   reply
-  (`validation/core/docs/specifications/sequence_refinement.md`). In the docs the call label links to
+  (validator specification: https://eclipse-score.github.io/tooling/latest/development/validator_specs/sequence_refinement.html). In the docs the call label links to
   the refining diagram.
 - **Same-level detail**: an entry without calls from its receiver or descendants links to another
   diagram's first call with the same resolved sender, receiver, non-empty method and call kind if
@@ -447,7 +448,7 @@ architectural_design(
     public_api   = ["public_api.puml", "public_api.rst"],
     internal_api = ["internal_api.puml"],
     visibility   = ["//visibility:public"],
-    # maturity = "development",  # write validation findings without failing the build
+    # maturity = "development",  # report findings as warnings in bazel test
 )
 ```
 
@@ -497,9 +498,13 @@ Full rules and examples: `plantuml/parser/docs/element-identifiers.md` (section 
 
 `static`/`dynamic` accept `.puml`, `.iuml`, `.png`, `.svg`, `.rst`, `.md`. To share statements
 between diagrams, `!include` a fragment (a `.iuml` file without `@startuml`) and list it in any
-view (source files in the target's package or below, as are the diagrams of that view): the directive's path is relative to the
-including file's directory, and a `.iuml` file is never a diagram (no output, no wrapper page;
-any view's diagrams may include it; not in `unit_design`). To combine a
+view. The directive's path is relative to the including file's directory. Fragments are source
+files; in the target's repository they, like that repository's diagrams of the view, must be in
+the package of the target or below. A `.iuml` file is never a diagram (no output, no wrapper
+page; any view's diagrams may include it; not in `unit_design`). Views may list files of other
+repositories (a SEooC may span repositories). They stage below `<view>/_repos/<module>/` at their
+repository-relative path (`_repos/` is reserved), and a diagram may `!include` fragments of its
+own repository only. To combine a
 diagram with prose, add both the RST/Markdown wrapper *and* the referenced `.puml` to the same
 list (as `public_api.puml` + `public_api.rst` above, which overrides `public_api.puml`'s
 generated wrapper page); the wrapper embeds the diagram with `.. uml:: file.puml`. `index.md`
@@ -516,9 +521,10 @@ every `.puml` gets an auto-generated wrapper page, and every directory gets a ge
   beside it so `.. uml:: <stem>.puml` resolves.
 - **`index.rst`/`index.md` in a directory composes** with that directory's generated
   navigation: the authored body renders first, the generated toctree follows. It never
-  replaces it, because a missing toctree entry means an orphaned page. **Give the authored
-  body a section title** — it becomes the page title, and without one Sphinx warns that a
-  toctree entry has no title.
+  replaces it, because a missing toctree entry means an orphaned page. **Give an
+  `index.rst` body a section title** — it becomes the page title, and without one Sphinx
+  warns that a toctree entry has no title. An `index.md` body sits below the generated
+  title.
 
 Build-time errors (each naming the offending files): a diagram named `index.puml` (that stem
 is reserved for the navigation page); two files in one view resolving to the same staged path;
@@ -564,7 +570,6 @@ unit(
     name           = "unit_1",
     unit_design    = ["//unit_1/docs:unit_design"],
     implementation = [":unit_1_lib"],            # cc_library/cc_binary/rust_library/...
-    scope          = ["//unit_1:unit_1_lib"],    # extra targets in the certified package tree
     tests          = [":unit_1_test"],
     visibility     = ["//visibility:public"],
 )
@@ -582,6 +587,10 @@ cc_test(
     deps = [":unit_1_lib", "@googletest//:gtest_main"],
 )
 ```
+
+`implementation` targets are certified implicitly. Declare other targets in their transitive closure with
+`additional_scope_targets = ["//pkg:lib"]` (exact targets, resolved as deps) or `additional_scope_packages = ["//pkg/..."]`
+(`//pkg` = one package, `//pkg/...` = package tree, optional `@repo` prefix). `scope` is deprecated and will be removed in 4.0.0.
 
 ### `component`
 
@@ -622,7 +631,7 @@ dependable_element(
     tests                  = [],
     integrity_level        = "B",              # A/B/C/D, hierarchy D > C > B > A
     glossary               = ["//docs:glossary"],
-    maturity               = "development",    # scope/coverage violations become warnings
+    maturity               = "development",    # scope/integrity violations become warnings
     aou_forwarding         = "aou_forwarding.yaml",
     deps                   = ["@some_other_library//:other_seooc"],
     visibility             = ["//visibility:public"],
@@ -637,11 +646,16 @@ For the smallest possible SEooC wired end-to-end in a single BUILD file, see
 
 ---
 
-## Active Validations (build time)
+## Active Validations
 
-`rules_score` runs a set of consistency validators at `bazel build`/`bazel test` time. Their
+`rules_score` runs a set of consistency validators at `bazel build`/`bazel test` time.
+**Bazel ↔ component** runs when building the `dependable_element`. The diagram-to-diagram checks
+run at `bazel test //pkg:<architectural_design>` time, and **Class design ↔ implementation** at
+`bazel test //pkg:<unit>` time (both fail in `release`, warn in `development`). With `public_api`,
+the same architectural-design test also runs `trlc --verify` on the generated `public_api.trlc`;
+TRLC errors fail in both maturities. Their
 normative behaviour is specified in
-[`validation/core/docs/specifications/`](../../../validation/core/docs/specifications) — **this is
+[`validator specifications`](https://eclipse-score.github.io/tooling/latest/development/validator_specs.html) — **this is
 the source of truth for what is checked and which notation is valid**.
 
 | Validator | Spec | Compares | Case |
@@ -654,20 +668,22 @@ the source of truth for what is checked and which notation is valid**.
 | **Sequence ↔ public API** | `sequence_public_api.md` | actor calls and callbacks in sequence diagrams ↔ `public_api` class diagram | sensitive |
 | **Class design ↔ implementation** | `class_design_implementation.md` | `unit_design` class diagram ↔ C++ implementation (entities, methods, variables, enums, relationships, templates) | sensitive + type normalization |
 
-Additional element-level checks (see [`docs/user_guide/general.rst`](../../../bazel/rules/rules_score/docs/user_guide/general.rst)):
+Additional element-level checks (see [Concepts and checks](https://eclipse-score.github.io/tooling/latest/getting_started/general.html)):
 
 | Check | Rule | Effect |
 |-------|------|--------|
-| **Certified scope** | every target reached via `unit.implementation` must lie in the package tree declared by the element's `unit`/`component` targets | non-certified external deps fail the build |
-| **Integrity level** | a `dependable_element` must not `deps` on one with a lower `integrity_level` (D > C > B > A) | violation fails the build |
+| **Certified scope** | every target reached via `unit.implementation` must be covered by a certified target, package or package subtree | uncertified deps fail the dependable-element verdict test |
+| **Integrity level** | a `dependable_element` must not `deps` on one with a lower `integrity_level` (D > C > B > A) | violation fails the dependable-element verdict test |
 
 > **Only `bazel_component` is case-insensitive** — every other validator matches names
 > case-sensitively. Keep diagram names identical to the code/target names. Two `<<SEooC>>`/
 > `<<component>>`/`<<unit>>` ids must not differ only in case, nor two ids of any other kind;
 > ids of different kinds may (unit `runtime` next to interface `Runtime` is fine).
 >
-> `maturity = "development"` turns findings into warnings for that target only; set it per
-> `architectural_design`, `unit`, `dependability_analysis` and `dependable_element`. Switch back
+> `maturity = "development"` turns findings into warnings for that target only; rejected diagrams
+> render as error SVGs and produce SARIF findings instead of failing the docs build. Set maturity per
+> `architectural_design`, `unit`, `component`, `safety_analysis` and `dependable_element`. A `release`
+> `dependable_element` rejects `development` units, architectural designs, unit designs and safety analyses. Switch back
 > to `"release"` before certification.
 
 ---
@@ -701,7 +717,7 @@ Traceability from a feature requirement down to implementing components runs thr
 
 - [`examples/seooc/`](../../../bazel/rules/rules_score/examples/seooc) — complete working SEooC (`BUILD`, `design/`, `unit_1/`)
 - [`examples/minimal/`](../../../bazel/rules/rules_score/examples/minimal) — smallest end-to-end SEooC in one BUILD file
-- [`validation/core/docs/specifications/`](../../../validation/core/docs/specifications) — normative validator specs (source of truth for notation)
-- [`docs/user_guide/architectural_design.rst`](../../../bazel/rules/rules_score/docs/user_guide/architectural_design.rst) — narrative guide
-- [`docs/user_guide/general.rst`](../../../bazel/rules/rules_score/docs/user_guide/general.rst) — element-level validation reference
+- [Validator specifications](https://eclipse-score.github.io/tooling/latest/development/validator_specs.html) — normative rules
+- [Architecture guide](https://eclipse-score.github.io/tooling/latest/user_guide/architectural_design.html)
+- [Getting started](https://eclipse-score.github.io/tooling/latest/getting_started/general.html)
 - [PlantUML](https://plantuml.com/) — diagram notation

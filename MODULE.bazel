@@ -56,7 +56,7 @@ download_archive(
 bazel_dep(name = "score_tooling", version = "3.3.0")
 
 # TRLC dependency for requirements traceability
-bazel_dep(name = "trlc", version = "3.1.2")
+bazel_dep(name = "trlc", version = "4.0.0")
 
 # Dependencies required for development that will not get propagated to our users as transitive dependencies
 bazel_dep(name = "gcc_toolchain", version = "0.13.0", dev_dependency = True)
@@ -314,7 +314,7 @@ download_file(
     urls = ["https://github.com/muttleyxd/clang-tools-static-binaries/releases/download/master-2da3e7b/clang-format-19_linux-amd64"],
 )
 
-bazel_dep(name = "aspect_rules_lint", version = "2.5.0", dev_dependency = True)
+bazel_dep(name = "aspect_rules_lint", version = "2.5.2", dev_dependency = True)
 
 lint_toolchains = use_extension("@aspect_rules_lint//lint:extensions.bzl", "toolchains", dev_dependency = True)
 lint_toolchains.sarif_parser()
