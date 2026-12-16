@@ -538,3 +538,19 @@ ScoreReq.RootCauseAssessment SharedMemoryResourceProxyChecked {
     Bounds checking is enabled by default, and the AoU prohibits disabling it."""
     version     = 1
 }
+
+ScoreReq.RootCauseAssessment InvalidPointerCast {
+    root_causes = [memory_shared_fta.InvalidPointerOrIntegerProvided]
+    measures    = [MemoryShared.IntegerPointerCastSymmetry@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "An AoU makes sure, that in case of casting between pointers and its integer representations, only correct pointer values and integer-representations are used."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment PointerArithmeticOverflowUnderflow {
+    root_causes = [memory_shared_fta.PointerArithmeticOverflowUnderflow]
+    measures    = [MemoryShared.PointerOffsetCalculationOverflowChecks@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "When doing pointer arithmetic, the library checks for overflow and underflow of the calculated pointer value and terminates if it occurs."
+    version     = 1
+}

@@ -178,3 +178,10 @@ ScoreReq.FeatReq FEAT_FixedObjectSize {
     derived_from = [MemoryShared.ASR_FixedMemoryBudget@1]
     version = 1
 }
+
+ScoreReq.FeatReq FEAT_PointerArithmetic {
+    description = "The shared memory library shall provide pointer offset arithmetic functionality, which allows adding/subtracting an integer offset to/from a pointer and resulting into a pointer."
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.ASR_PointerSupport@1]
+    version = 1
+}

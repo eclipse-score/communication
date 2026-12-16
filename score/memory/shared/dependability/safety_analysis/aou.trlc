@@ -113,3 +113,11 @@ ScoreReq.AoU AllocatorConstructedWithMemoryResource {
     version = 1
 }
 
+ScoreReq.AoU IntegerPointerCastSymmetry {
+    description = """The user shall only pass integers to the IntegerToPointerCast functionality, which have been obtained
+    from the PointerToIntegerCast functionality, and vice versa."""
+    safety = ScoreReq.Asil.B
+    note = ""
+    version = 1
+}
+

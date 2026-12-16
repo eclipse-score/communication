@@ -452,7 +452,57 @@ section "pointer_arithmetic" {
 
     section "PointerArithmeticUtil" {
 
-        // ToDo: The APIs of PointerArithmeticUtil are currently too fine-grained and shall be aggregated into fewer APIs.
-        // Then, the failure modes can be defined for these aggregated APIs.
+        ScoreReq.FailureMode PointerArithmeticCalculatesWrongPointerValue {
+             guidewords = [ ScoreReq.Guideword.Corrupted ]
+             description = "Addition or subtraction of pointer offsets results in incorrect pointer values."
+             failureeffect = "Incorrect pointer values can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+             version = 1
+             interface = [
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_AddOffsetToPointerAsInteger,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_AddSignedOffsetToPointerAsInteger,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_SubtractOffsetFromPointerAsInteger,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_AddOffsetToPointer,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_SubtractPointersBytes
+             ]
+             safety = ScoreReq.Asil.B
+        }
+
+        ScoreReq.FailureMode SignedUnsignedArithmeticCalculatesWrongValue {
+             guidewords = [ ScoreReq.Guideword.Corrupted ]
+             description = ""
+             failureeffect = "Incorrect pointer values can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+             version = 1
+             interface = [
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_AbsoluteValue,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_AddUnsignedToSigned,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_SubtractUnsignedFromSigned
+             ]
+             safety = ScoreReq.Asil.B
+        }
+
+        ScoreReq.FailureMode PointerIntegerCastInvalid {
+             guidewords = [ ScoreReq.Guideword.Corrupted ]
+             description = "Casting an integer to a pointer, which has not been cast from a pointer before correctly, can lead to an invalid pointer value."
+             failureeffect = "Access to memory through a pointer that was cast from an integer can lead to a data access (read/write) at an invalid memory location, which can lead to consumer processes reading invalid or corrupting valid data."
+             version = 1
+             interface = [
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_CastPointerToInteger,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_CastIntegerToPointer,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_UndoSignedToUnsignedIntegerCast
+             ]
+             safety = ScoreReq.Asil.B
+        }
+
+        ScoreReq.FailureMode AlignedSizeWrongValue {
+             guidewords = [ ScoreReq.Guideword.Corrupted ]
+             description = "The aligned size of a type or sequence of types is calculated incorrectly, e.g. due to wrong alignment or wrong size of the element type."
+             failureeffect = "Wrong calculated aligned size can lead to misaligned memory access or memory access outside of the right object boundaries."
+             version = 1
+             interface = [
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_CalculateAlignedSize,
+                 memory_shared_api.score_memory_shared_pointer_arithmetic_PointerArithmeticUtil_CalculateAlignedSizeOfSequence
+             ]
+             safety = ScoreReq.Asil.B
+        }
     }
 }
