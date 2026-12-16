@@ -78,6 +78,7 @@ cc_shared_library(
     user_link_flags = ["-lfsnotify"],
     visibility = [
         "//score/someip:__pkg__",
+        "//score/someip/benchmark:__pkg__",
         "//score/someip/routing_module:__subpackages__",
         "//score/someip/test:__pkg__",
     ],

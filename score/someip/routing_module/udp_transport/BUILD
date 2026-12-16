@@ -78,6 +78,10 @@ cc_library(
     hdrs = ["qnx/transport.h"],
     copts = qnx_copts(":qnx_x86_64", ":qnx_aarch64"),
     data = qnx_sdp_inputs(":qnx_x86_64", ":qnx_aarch64"),
+    local_defines = select({
+        "//score/someip/flags:benchmark_tx_copy_payload_enabled": ["SOMEIP_QNX_TX_COPY_PAYLOAD"],
+        "//conditions:default": [],
+    }),
     target_compatible_with = _QNX_ONLY + SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [

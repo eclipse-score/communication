@@ -169,6 +169,7 @@ int someip_transport_open_udp_socket(unsigned short port, struct someip_transpor
     return 0;
 }
 
+#if !defined(SOMEIP_QNX_TX_COPY_PAYLOAD)
 static void payload_fragment_freed(struct mbuf* packet)
 {
     someip_payload_release_context* context = packet->m_ext.ext_arg1;
@@ -184,6 +185,7 @@ static unsigned int page_fragment_count(const unsigned char* payload, unsigned i
     const uintptr_t last_page = ((uintptr_t)payload + size - 1U) >> PAGE_SHIFT;
     return (unsigned int)(last_page - first_page) + 1U;
 }
+#endif
 
 int someip_transport_send_datagram(someip_transport_socket* entry,
                                    const unsigned char destination_ip[4],
@@ -205,6 +207,32 @@ int someip_transport_send_datagram(someip_transport_socket* entry,
         return ENOTCONN;
     }
 
+#if defined(SOMEIP_QNX_TX_COPY_PAYLOAD)
+    /* Benchmark variant: copies header and payload into one mbuf and releases the sample immediately. */
+    const int datagram_size = (int)(SOMEIP_HEADER_SIZE + payload_size);
+    if (datagram_size > (int)MCLBYTES)
+    {
+        someip_routing_release_payload(context);
+        return EMSGSIZE;
+    }
+    struct mbuf* packet = (datagram_size <= (int)MHLEN) ? m_gethdr(M_NOWAIT, MT_DATA)
+                                                        : m_getcl(M_NOWAIT, MT_DATA, M_PKTHDR);
+    if (packet == NULL)
+    {
+        someip_routing_release_payload(context);
+        return ENOMEM;
+    }
+    /* Leaves leading space for the UDP and IP headers, as for the zero-copy header mbuf. */
+    M_ALIGN(packet, datagram_size);
+    memcpy(mtod(packet, unsigned char*), header, SOMEIP_HEADER_SIZE);
+    if (payload_size > 0U)
+    {
+        memcpy(mtod(packet, unsigned char*) + SOMEIP_HEADER_SIZE, payload, payload_size);
+    }
+    packet->m_len = datagram_size;
+    packet->m_pkthdr.len = datagram_size;
+    someip_routing_release_payload(context);
+#else
     /* Keep the header in writable mbuf storage; only the payload is attached zero-copy. */
     struct mbuf* packet = m_gethdr(M_NOWAIT, MT_DATA);
     if (packet == NULL)
@@ -275,6 +303,7 @@ int someip_transport_send_datagram(someip_transport_socket* entry,
             remaining -= fragment_size;
         }
     }
+#endif
 
     struct sockaddr_in destination;
     memset(&destination, 0, sizeof(destination));
