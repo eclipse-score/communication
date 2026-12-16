@@ -1296,6 +1296,8 @@
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_rust_policies/0.0.2/MODULE.bazel": "ade2bad4a331b02d9b7e7d9842e8de8c6fded6186486e02c4f7db5cd4b71d34d",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_rust_policies/0.0.5/MODULE.bazel": "7de02547bdf121d3dedf5141b97f0fd9a545bd255ff5c7b699056b35816ffad9",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_rust_policies/0.0.5/source.json": "22c8bf0a5cbf7c7b06f774f3f66498e0bc14346a8b2208f7427a8fbb78a42547",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_sbom/0.1.2/MODULE.bazel": "ff2d05391eeb8fdb5a9825ebc8c25d852a25e870b374c5a2c1ce96e3666fcf17",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_sbom/0.1.2/source.json": "e9d968d47e488807c3b189178295f7422c13c09bf557d68fe388086bfe185dbd",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_starpls_lsp/0.1.0/MODULE.bazel": "b2f8c4c8d8e851706255ff9002b448bff6e040b8f0c6adedbde2a09375aa16cc",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_toolchains_rust/0.10.1/MODULE.bazel": "9a428f8aa45ca017cc921ac73e88b23f7bd4fef05e8b0514a2d89830eec9e2ac",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/refs/heads/main/modules/score_toolchains_rust/0.10.1/source.json": "dff51141d8c3b2c8affc71cbdfde16f52761740941ecc3e2ef48734052b37d00",
@@ -4440,7 +4442,7 @@
     "@@rules_nodejs+//nodejs:extensions.bzl%node": {
       "general": {
         "bzlTransitiveDigest": "4pUxCNc22K4I+6+4Nxu52Hur12tFRfa1JMsN5mdDv60=",
-        "usagesDigest": "QlztakE/HwRCSRQiYMWJcKrDBDOzqw0+7+ELH8haw54=",
+        "usagesDigest": "hV2KGH8vlwjZpAg322r5RQZ2jzFWdP3yXC+4T++r79k=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "nodejs_linux_amd64": {
@@ -5074,6 +5076,25 @@
               "tc_pkg_repo": "'@@score_bazel_cpp_toolchains++gcc+score_qcc_aarch64_toolchain_pkg'",
               "sdp_version": "8.0.0",
               "tc_type": "ifs"
+            }
+          }
+        }
+      }
+    },
+    "@@score_sbom+//:extensions.bzl%sbom_metadata": {
+      "general": {
+        "bzlTransitiveDigest": "yMILe7GNX3N4kgmmSNIrsQpVM1BLB+E8wku7GCXr+Cs=",
+        "usagesDigest": "4T8ZFBvo1CRoYvNXBTVgGUJA4eM6zJuR+gNFIQUfjYU=",
+        "recordedInputs": [
+          "FILE:@@//MODULE.bazel bfd481cb2d83996e50977056f07683817fc6401215b1533bacc7bccc0a2fd2df",
+          "FILE:@@score_sbom+//MODULE.bazel ff2d05391eeb8fdb5a9825ebc8c25d852a25e870b374c5a2c1ce96e3666fcf17"
+        ],
+        "generatedRepoSpecs": {
+          "sbom_metadata": {
+            "repoRuleId": "@@score_sbom+//:extensions.bzl%_sbom_metadata_repo",
+            "attributes": {
+              "metadata_content": "{\"crates\":{},\"generator_version\":\"0.1.2\",\"git_discovery_incomplete\":false,\"git_overrides\":{\"hedron_compile_commands\":{\"commit\":\"4f28899228fb3ad0126897876f147ca15026151e\",\"remote\":\"https://github.com/hedronvision/bazel-compile-commands-extractor.git\"}},\"git_repositories\":{},\"http_archives\":{},\"licenses\":{},\"modules\":{}}",
+              "tracked_modules": []
             }
           }
         }

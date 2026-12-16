@@ -22,6 +22,11 @@ load("//tools/lint:linters.bzl", "BUILDIFIER_EXCLUDE_PATTERNS", "use_buildifier_
 
 exports_files(["MODULE.bazel"])
 
+exports_files(
+    ["MODULE.bazel.lock"],
+    visibility = ["//quality/sbom:__pkg__"],
+)
+
 sync_skills()
 
 # Kept in the root package (rather than a .github/BUILD file) so that this
