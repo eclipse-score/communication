@@ -60,10 +60,7 @@ def _generate_quality_links_impl(ctx):
             repo + "_" + asset_suffix + "_" + version + ".zip"
         )
 
-    release_coverage_asset_url = _release_asset_url(docs_base_url, docs_version, "coverage_report")
-    release_clang_tidy_asset_url = _release_asset_url(docs_base_url, docs_version, "clang_tidy_report")
-    release_codeql_asset_url = _release_asset_url(docs_base_url, docs_version, "codeql_report")
-    release_dashboard_asset_url = _release_asset_url(docs_base_url, docs_version, "quality_dashboard")
+    release_asset_url = _release_asset_url(docs_base_url, docs_version, "quality_reports")
 
     if docs_version == "latest":
         # quality reports are published alongside the latest/ docs
@@ -76,44 +73,44 @@ def _generate_quality_links_impl(ctx):
         codeql_compliance_ref = "`Compliance summary <quality/codeql/guideline_compliance_summary.md>`__"
         codeql_recat_ref = "`Recategorizations <quality/codeql/guideline_recategorizations_report.md>`__"
     elif docs_version and docs_base_url:
-        # versioned release — quality reports are uploaded as release assets;
+        # versioned release — quality reports are uploaded as one release asset;
         # fall back to latest/ only when the asset URL cannot be derived.
         latest = docs_base_url + "/latest"
-        if release_coverage_asset_url:
+        if release_asset_url:
             coverage_ref = (
                 "`Coverage report (release artifact) <" +
-                release_coverage_asset_url + ">`__"
+                release_asset_url + ">`__"
             )
         else:
             coverage_ref = ("`Coverage report (latest) <" + latest +
                             "/quality/coverage/index.html>`__")
-        if release_dashboard_asset_url:
+        if release_asset_url:
             dashboard_ref = (
                 "`Quality Dashboard (release artifact) <" +
-                release_dashboard_asset_url + ">`__"
+                release_asset_url + ">`__"
             )
         else:
             dashboard_ref = ("`Quality Dashboard (latest) <" + latest +
                              "/quality/index.html>`__")
-        if release_clang_tidy_asset_url:
+        if release_asset_url:
             clang_tidy_ref = (
                 "`Clang-Tidy report (release artifact) <" +
-                release_clang_tidy_asset_url + ">`__"
+                release_asset_url + ">`__"
             )
         else:
             clang_tidy_ref = ("`Clang-Tidy report (latest) <" + latest +
                               "/quality/clang-tidy.sarif>`__")
-        if release_codeql_asset_url:
+        if release_asset_url:
             codeql_ref = ("`CodeQL findings (release artifact) <" +
-                          release_codeql_asset_url + ">`__")
+                          release_asset_url + ">`__")
             codeql_integrity_ref = ("`Database integrity (release artifact) <" +
-                                    release_codeql_asset_url + ">`__")
+                                    release_asset_url + ">`__")
             codeql_deviations_ref = ("`Deviations (release artifact) <" +
-                                     release_codeql_asset_url + ">`__")
+                                     release_asset_url + ">`__")
             codeql_compliance_ref = ("`Compliance summary (release artifact) <" +
-                                     release_codeql_asset_url + ">`__")
+                                     release_asset_url + ">`__")
             codeql_recat_ref = ("`Recategorizations (release artifact) <" +
-                                release_codeql_asset_url + ">`__")
+                                release_asset_url + ">`__")
         else:
             codeql_ref = ("`CodeQL findings (latest) <" + latest +
                           "/quality/codeql_findings.sarif>`__")

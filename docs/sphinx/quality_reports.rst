@@ -53,7 +53,7 @@ nightly run of the `Nightly Quality Jobs`_ workflow.
    commands. Experimental documentation links to the latest reports, which
    are not necessarily built with the experimental configuration.
    In versioned release docs, every quality link (coverage,
-   dashboard, clang-tidy, and CodeQL) points to the corresponding report
-   uploaded as a release artifact for that release.
+   dashboard, clang-tidy, and CodeQL) points to the single quality reports
+   archive uploaded as a release artifact for that release.
 
 .. _Nightly Quality Jobs: https://github.com/eclipse-score/communication/actions/workflows/nightly_quality.yml
