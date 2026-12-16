@@ -10,12 +10,16 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Generates the golden file of public targets."""
+"""Generates the files checked by the visibility guard test."""
 
 import os
 import sys
 
-from quality.visibility_guard.parser import get_all_public_targets
+from quality.visibility_guard.parser import (
+    get_all_public_targets,
+    get_sbom_product_targets,
+    render_sbom_product_targets_bzl,
+)
 
 
 def main():
@@ -32,6 +36,13 @@ def main():
     if not os.path.exists(os.path.join(repo_root, "MODULE.bazel")):
         print("ERROR: Could not find repository root (MODULE.bazel)")
         sys.exit(1)
+
+    sbom_targets = get_sbom_product_targets(repo_root)
+    sbom_path = os.path.join(repo_root, "quality", "sbom", "product_targets.bzl")
+    with open(sbom_path, "w") as f:
+        f.write(render_sbom_product_targets_bzl(sbom_targets))
+
+    print(f"Written {len(sbom_targets)} SBOM product targets to {sbom_path}")
 
     public_targets = get_all_public_targets(repo_root)
 
