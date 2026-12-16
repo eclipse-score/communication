@@ -19,6 +19,7 @@ architectural_design(
     maturity = "development",
     public_api = [],
     static = [
+        "pem_integration_concept.rst",
         "static_design/someip_static_design.puml",
         "static_design/routing_module_deployment.rst",
     ],
