@@ -15,7 +15,7 @@
 title QnxDispatchEngine - native connection callbacks
 
 start
-:Server dispatch_handler invokes io_open or io_close_ocb\non the server runner's background thread;
+:Native dispatch invokes io_open or io_close_ocb\nDetach can also invoke io_close_ocb on its caller;
 if (Entry is io_open?) then (yes)
     :ResmgrHandleToServer(handle)\nRecover the server and its shared engine;
     :Lock the server's native attributes;
@@ -28,9 +28,9 @@ if (Entry is io_open?) then (yes)
         :Invoke server.ProcessConnect(ctp, msg);
         note right
             Concrete server policy supplies this callback.
-            It can call AttachConnection, which forwards
-            the supplied server and connection OCB
-            to iofunc_ocb_attach.
+            AttachConnection reserves a listener connection count
+            before publishing the supplied OCB through iofunc_ocb_attach.
+            A failed attachment rolls back the count.
         end note
     endif
     :Unlock server attributes;
@@ -40,19 +40,27 @@ else (io_close_ocb)
     :OcbToServer and OcbToConnection\nRecover the bound adapters and engine;
 endif
 
+:Lock connection.events_mutex_;
 :Attempt to deliver the stored select event;
+:Unlock connection.events_mutex_ before attribute locking;
 :Lock the OCB's server attributes;
 :iofunc_ocb_detach(ctp, ocb);
 :Unlock server attributes;
 :Invoke connection.ProcessDisconnect();
+:Lock the server's connections_mutex_;
+:Assert a positive connection count, decrement it,\nand notify connections_closed_ while holding the mutex;
+:Release the mutex as the last server access;
 :Return EOK to native dispatch;
 stop
 
 legend
     Native requests use the server dispatch context's receive workspace.
-    This native request path runs on the server worker,
-    separately from the Start/Stop interface caller.
-    Attribute-lock/unlock, event-delivery and detach results are unchecked.
+    Open requests run on a server worker; native close can also run on a detach caller.
+    ProcessDisconnect can destroy the OCB; no OCB access follows it.
+    Native binding lifetime excludes close during the same OCB's I/O group.
+    Other OCBs can close concurrently; shared attributes remain locked for mutation.
+    Listener stopping waits for all tracked close callbacks after successful detach.
+    Attribute-lock/unlock, event-delivery and OCB-detach results are unchecked.
     Other I/O callbacks and their guards are described in the callback table.
     Connection allocation and application policy belong to the server unit.
 endlegend

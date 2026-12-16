@@ -83,6 +83,7 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
         WithEngineRunningAndServerAttached(std::move(logger));
         ExpectConnectionOpen();
         ExpectConnectionAccepted();
+        EXPECT_CALL(connection_, ProcessDisconnect).Times(1);
         EXPECT_CALL(*server_, ProcessConnect)
             .Times(1)
             .WillOnce([this](resmgr_context_t* const ctp, io_open_t* const msg) {
@@ -103,6 +104,17 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
 };
 
 using QnxDispatchEngineDeathTest = QnxDispatchEngineTestFixture;
+
+TEST_F(QnxDispatchEngineDeathTest, ServerStop_DetachFailure)
+{
+    EXPECT_DEATH(
+        {
+            WithEngineRunningAndServerAttached(GetCerrLogger());
+            EXPECT_CALL(*dispatch_, resmgr_detach).WillOnce(Return(kFakeOsError));
+            server_->Stop();
+        },
+        "QnxDispatchEngine: resmgr_detach failed");
+}
 
 TEST_F(QnxDispatchEngineDeathTest, EngineCreation_AttachTimerPulse)
 {
@@ -334,7 +346,7 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     WithEngineRunningAndServerAttached();
 
     ExpectConnectionOpen();
-    EXPECT_CALL(*iofunc_, iofunc_ocb_attach).Times(1);
+    ExpectConnectionAccepted();
 
     StrictMock<ResourceManagerConnectionMock> connection;
 
@@ -349,6 +361,11 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     server_helper_.HelperInsertIoOpen(score::cpp::blank{});
     EXPECT_EQ(server_helper_.promises_.open.get_future().get(), EOK);
     EXPECT_FALSE(server_helper_.HelperIsLocked());
+
+    EXPECT_CALL(connection, ProcessDisconnect).Times(1);
+    ExpectServerDetached();
+    server_->Stop();
+    server_.reset();
 }
 
 TEST_F(QnxDispatchEngineTestFixture, ServerWriteChecksFailure)
@@ -393,19 +410,13 @@ TEST_F(QnxDispatchEngineTestFixture, ServerWriteChecksSuccess)
         .Times(AnyNumber())
         .WillRepeatedly(Invoke(&server_helper_, &ResourceManagerMockHelper::iofunc_write_verify));
 
-    {
-        // the connection callbacks run with the attribute lock released
-        InSequence in_sequence;
-        EXPECT_CALL(*iofunc_, iofunc_attr_unlock).Times(1);
-        EXPECT_CALL(connection_, ProcessInput)
-            .Times(1)
-            .WillOnce([](const std::uint8_t code, const score::cpp::span<const std::uint8_t> message) noexcept {
-                EXPECT_EQ(code, 1U);
-                EXPECT_EQ(message.size(), 3U);
-                return true;
-            });
-        EXPECT_CALL(*iofunc_, iofunc_attr_lock).Times(1);
-    }
+    EXPECT_CALL(connection_, ProcessInput)
+        .Times(1)
+        .WillOnce([](const std::uint8_t code, const score::cpp::span<const std::uint8_t> message) noexcept {
+            EXPECT_EQ(code, 1U);
+            EXPECT_EQ(message.size(), 3U);
+            return true;
+        });
 
     server_helper_.HelperInsertIoWrite(score::cpp::blank{}, _IO_XTYPE_NONE, 4UL, 4UL);
     EXPECT_EQ(server_helper_.promises_.write.get_future().get(), EOK);
@@ -838,8 +849,6 @@ TEST_F(QnxDispatchEngineTestFixture, BlockingCallRefusedOnTheOnlyServerThread)
 
     bool on_client_callback_thread{true};
     std::int32_t error_code{0};
-    EXPECT_CALL(*iofunc_, iofunc_attr_unlock).Times(1);
-    EXPECT_CALL(*iofunc_, iofunc_attr_lock).Times(1);
     EXPECT_CALL(connection_, ProcessInput)
         .Times(1)
         .WillOnce([&](const std::uint8_t, const score::cpp::span<const std::uint8_t>) noexcept {

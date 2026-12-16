@@ -17,6 +17,8 @@ Read when changing listening, connection admission, UserData routing,
 reply/notification queues or native connection destruction.
 Scope: `detail::QnxDispatchServer` and its nested implementation classes.
 Evidence: implementation/contracts and existing native-test inspection on 2026-11-19.
+Listener stopping/destruction was tested on 2026-12-11.
+Native I/O/close overlap and event synchronization were tested on 2026-12-12.
 This is developer orientation, not a new public contract or safety argument.
 
 ## Source Map
@@ -45,9 +47,11 @@ server callbacks and the callback-capture lifetime through stop/destruction
 return. Native request dispatch and caller-side listening are different paths.
 
 The [listener-stop quiescence record](issues/functionality-qnx-server-stop-quiescence.md)
-tracks upstream #1618, the native detach contract and a proposed multi-worker
-completion protocol. The current stopping path is not qualification of the
-public callback-lifetime guarantee at return.
+records upstream #1618, the native detach contract and the implemented multiworker
+closure wait. Native OCB retirement now fences stopping/destruction
+through completed disconnect hooks, without joining the shared engine or
+serializing its callbacks. The record distinguishes the confirmed I/O gap
+from the unestablished pure-virtual/open interleaving and broader qualification.
 
 ## Admission Is Not Yet Native Binding
 
@@ -79,12 +83,19 @@ These are not the engine's native incoming receive buffers.
 `Reply` checks its size using the native-bound server and copies the payload
 before taking `send_mutex_`, then queues its single record and attempts select
 delivery. There is no local already-linked reply guard.
+Receive-ID/event access through delivery holds the inherited `events_mutex_`
+inside the send-mutex scope; the preceding payload copy is still independent.
 The [reply serialization record](issues/functionality-qnx-server-reply-serialization.md)
 tracks supported call sequences and ownership until native retirement.
 
 `Notify` checks size before locking, then owns its pool/FIFO updates under the
 mutex. An empty notification with an active ping event bypasses the FIFO and
 uses no record. Otherwise even empty data needs a free notification element.
+Ping/select inspection and delivery hold the inherited event mutex.
+
+Registration publishes events before checking the FIFO and releases the event
+mutex before that check, so it does not invert the producer's send/event lock
+order or lose a notification queued before publication.
 
 `ProcessReadRequest` holds the mutex through the native reply attempt, pops
 the whole record even on an ignored `MsgReplyv` error, and recycles notification
@@ -114,6 +125,14 @@ The destructor looks up the server before checking UserData, optionally delivers
 disconnect, then clears both intrusive lists before member destruction. Keep
 admission-failure destruction and accepted native-closure paths distinct.
 Neither it nor the native reply path supplies an additional error-recovery policy.
+
+Native close is excluded while the **same OCB** has a live I/O group, including
+native entry/tail gaps. Another connection can close on the detach caller
+during multiworker input. The one-worker input path retains the attribute lock
+to preserve same-listener callback serialization. See the
+[engine concurrency matrix](qnx-dispatch-engine.md#native-callout-concurrency)
+for benign cross-OCB overlap, event protection and remaining external-pointer
+and reply-record limits. No global dispatch/callback-execution mutex is added.
 
 ## Configuration and Verification Limits
 

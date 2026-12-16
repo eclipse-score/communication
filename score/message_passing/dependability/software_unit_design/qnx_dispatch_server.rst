@@ -96,6 +96,11 @@ calls that base procedure directly, before member destruction. Neither path
 explicitly resets callback members; they are replaced by another start or
 destroyed with the server object.
 
+The engine base completes successful native detachment and waits for tracked
+disconnect hooks before either path returns; see
+:ref:`qnx-dispatch-engine-resource-manager`. Native detach failure is fatal
+instead of being reported as successful stopping.
+
 The public ``IServer`` contract requires referenced callback state to remain
 valid until stopping or destruction returns. It permits stopping to block and
 forbids calling ``StopListening`` from server callbacks. These caller-side
@@ -177,6 +182,9 @@ above ``max_reply_size_`` with ``EMSGSIZE``. It copies into the embedded reply
 buffer before acquiring ``send_mutex_``. Under the mutex it appends that reply
 element to the FIFO and attempts select-event delivery, without checking the
 event's active state or the delivery result.
+The native receive ID and event buffer remain protected by the inherited
+``events_mutex_`` throughout that delivery. The lock order is send then event;
+neither lock protects the earlier reply-payload copy.
 
 There is one reply element, not a reply pool or per-request record allocation.
 This method adds no already-linked check before appending it. Success reports
@@ -194,12 +202,24 @@ Notification Admission
 ``send_mutex_``. An empty payload with an active ping event attempts direct
 ping delivery and returns success without consuming a notification element.
 This path bypasses the outgoing FIFO.
+Ping-state inspection and delivery hold the inherited ``events_mutex_``
+inside the send-mutex scope.
 
 Otherwise the method returns ``ENOBUFS`` when the pool is empty. With a free
 record, it removes that record from the pool, copies the payload and appends
 it to the FIFO. An active select event triggers an unchecked delivery attempt;
 without one, the record simply remains queued. The engine's later event
 registration can announce already-queued data through ``HasSomethingToRead``.
+Select-state inspection and delivery also hold the event mutex. Registration
+publishes events before its FIFO query and does not hold that mutex across
+the query, preserving wakeup progress without send/event lock inversion.
+
+In particular, an unsolicited notification from another application thread can
+race initial registration before any client send. The guard covers ping/select
+inspection and the receive-ID/event pair through delivery, not just the inactive
+ping check. Accepted re-registration creates another overlap case; ordinary
+one-registration request callbacks are distinct. See
+:ref:`qnx-dispatch-engine-event-publication` for client ordering and scope limits.
 
 Thus a notification, including an empty one, can queue before OCB/event
 registration when storage is available. If no record is available and no
@@ -257,8 +277,12 @@ Execution Context and Resource Bounds
 ``IServer`` specifies unspecified callback threads and serialization only for
 single-worker servers. A multiworker server provides no general sequencing
 guarantee, including callbacks for one session. The engine path uses a worker
-from its shared server pool and releases the server-wide attribute lock
-around message input callbacks; open admission still runs under that lock.
+from its shared server pool. With multiple workers it releases the server-wide
+attribute lock around message input callbacks; with one worker it retains
+that lock to serialize detach-triggered disconnects for the same listener.
+Open admission still runs under that lock. Native close cannot overlap a
+live I/O group for the same OCB, but can run concurrently for another OCB
+on the detach caller; see :ref:`qnx-dispatch-engine-native-concurrency`.
 This context is not a general concurrent reply/notification or lifetime proof.
 
 .. list-table:: Context and Storage Boundaries
@@ -274,7 +298,8 @@ This context is not a general concurrent reply/notification or lifetime proof.
        the selected handler or callable is invoked.
    * - ``Reply`` and ``Notify``
      - Execute in their callers. The diagrams show their distinct mutex
-       coverage; neither adds a scheduling handoff.
+       coverage, including inherited event-state protection;
+       neither adds a scheduling handoff.
    * - Connection destruction
      - Executes in its owner-release/native closure context. Application
        disconnect delivery precedes list clearing and member destruction.

@@ -18,8 +18,30 @@ checks. Scope: the [server design](../../dependability/software_unit_design/qnx_
 not factory/engine requalification or new requirement coverage.
 Evidence: source/contracts and existing-test inspection, plus the fresh VM run
 below, on 2026-11-19.
+Focused listener shutdown was reproduced and verified on 2026-12-11.
 
 ## Existing Runtime Evidence
+
+The 2026-12-12 callout audit expands the passing native aggregate to 104 cases
+in each of three fresh runs. The public native library and both owning
+unit/render targets build; both engine/server HTML/SVG tests pass.
+The [engine concurrency inventory](qnx-dispatch-engine-verification.md#native-callout-concurrency)
+records same-OCB read/write/message entry/tail exclusion, last-client-close
+retirement, permitted cross-OCB detach-caller overlap, the corrected one-worker
+callback violation, and event-buffer stability during re-registration.
+The [concurrency matrix](qnx-dispatch-engine.md#native-callout-concurrency)
+documents benign overlap and the independent lifetime/reply-storage limits.
+
+After rebasing onto main `571246f0` and adding listener-scoped native closure
+waiting, all 93 aggregate QNX cases pass in each of three fresh runs.
+Eight retained-callout cases in
+[the native server tests](../../qnx_dispatch_server_test.cpp) cover open/write,
+one/three workers and stopping/destruction. In the three-worker write cases,
+two target callbacks remain blocked while another listener makes progress.
+Target input and disconnect hooks finish before stop/destruction returns.
+The [shutdown record](issues/functionality-qnx-server-stop-quiescence.md)
+also records the retained-write failure on untouched main and distinguishes
+it from the unestablished upstream pure-virtual/open claim.
 
 The synchronized-main rebase was verified on 2026-12-08 with tooling 3.2.1.
 Fresh public QNX logs identify OS 8.0 x86_64 and show all 74 dispatch aggregate
@@ -39,6 +61,7 @@ not 54 isolated server-unit cases.
 | --- | --- |
 | [Native server tests](../../qnx_dispatch_server_test.cpp): `NonRunningServers`, `RunningServersWithNoConnections` | Unstarted destruction/stopping and multiple listeners without accepted clients. |
 | `RunningServerWithConnection` | Native open, PID/UserData access, explicit callbacks, an unknown protocol code remaining ignored, empty outgoing read reporting `EAGAIN`, and close. |
+| `QnxDispatchServerShutdownTest` | Barrier-retained native callouts, real detach entry, stop/destructor completion, target disconnect ordering and unrelated-listener progress across one/three workers. |
 | [Mocked server tests](../../qnx_dispatch_mocked_server_test.cpp): `ServerOpenConnectClientInfoFailure` | Injected client-info lookup failure mapped to `EINVAL`. |
 | `ServerOpenConnectOcbAttachFailure` | Successful application admission followed by injected OCB attachment failure returning `EIO`. |
 | [Integration tests](../../qnx_dispatch_server_to_client_test.cpp): `RefusingServer*` | Application rejection with different startup order, deletion and restart variants. |
@@ -81,9 +104,14 @@ an unsupported host execution path; see [the QNX analysis record](issues/tooling
 
 Ordinary passing cases do not establish:
 
-- [Listener-stop quiescence](issues/functionality-qnx-server-stop-quiescence.md)
-  with handlers deliberately retained across stopping/destruction. The upstream
-  #1618 report is not reproduced or resolved by this ordinary aggregate run.
+- Arbitrary external connection-pointer use during native close. Event/FIFO
+  locks protect data while the object is alive, not admission through a
+  potentially retired pointer. Native I/O-group lifetime excludes same-OCB
+  close but does not track application operations outside native dispatch.
+- [Listener-stop qualification](issues/functionality-qnx-server-stop-quiescence.md)
+  beyond the eight new retained-callout cases. In particular, the exact upstream
+  #1618 pure-virtual/open crash, arbitrary native entry interleavings and changes
+  of SDK/library version remain separate from the corrected I/O gap.
 - Availability/lifetime of every connection API during admission. `Reply`
   uses native binding, `GetUserData` dereferences an empty optional before
   acceptance, while unregistered-event `Notify` can queue successfully.

@@ -56,6 +56,7 @@ Connection *-- Message : reply_message_, notify_storage_
 note bottom of NativeConnection
     Adapter definition belongs to the engine unit.
     Native OCB binding provides the server lookup and select/ping events.
+    The adapter's events_mutex_ protects event publication and delivery.
 end note
 
 note top of Connection

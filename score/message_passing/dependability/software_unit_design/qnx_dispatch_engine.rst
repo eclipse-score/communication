@@ -110,17 +110,36 @@ engine attaches the path with its connect/I/O tables and the server as the
 native handle. An attachment failure returns its OS error. Success records
 the attachment ID, then initializes the native attributes with
 ``S_IFNAM | 0666``. ``Stop`` forwards to ``StopServer``; a non-``-1`` attachment
-is detached under the same mutex with ``_RESMGR_DETACH_CLOSE``, and the ID is
-reset without checking the detach result. The base destructor has no implicit
-``Stop`` call. ``ProcessConnect`` is supplied by the concrete server.
+is detached under the same mutex with ``_RESMGR_DETACH_CLOSE``. A detach failure
+logs a fatal error and terminates; the ID is reset only after success.
+The base destructor has no implicit ``Stop`` call.
+``ProcessConnect`` is supplied by the concrete server.
+
+Successful native detach waits for connection callouts such as ``io_open``,
+but outstanding I/O can defer native OCB closure beyond that return.
+After releasing the shared attachment mutex, ``StopServer`` waits for this
+listener's ``connection_count_`` to reach zero under ``connections_mutex_``
+and ``connections_closed_``. The wait also applies to repeated stopping after
+the attachment ID has already been reset. It does not hold an attribute lock,
+join the engine workers, or serialize their application callbacks.
 
 ``ResourceManagerConnection`` privately embeds ``iofunc_ocb_t`` and initializes
 its receive ID and select/ping events to zero. ``AttachConnection`` forwards
-the supplied connection OCB and server attributes to ``iofunc_ocb_attach``;
-it does not allocate a concrete connection. ``GetServer`` follows the native
+the supplied connection OCB and server attributes to ``iofunc_ocb_attach``.
+It reserves a listener connection count before native publication and rolls
+that reservation back on attachment failure. ``io_close_ocb`` releases a count
+only after ``ProcessDisconnect`` completes, including concrete destruction and
+application disconnect delivery. Notification occurs while the count mutex
+is held; releasing that mutex is the close handler's last server access.
+This counts OCB lifetimes rather than file descriptors or individual I/O calls.
+The engine does not allocate a concrete connection. ``GetServer`` follows the native
 OCB attribute binding through ``OcbToServer``, rather than retaining another
 shared engine pointer. ``OcbToConnection`` and ``ResmgrHandleToServer`` recover
 the other corresponding adapters at native callback entry points.
+
+The inherited ``events_mutex_`` protects ``rcvid_``, ``select_event_`` and
+``ping_event_`` through publication and each native event-delivery call.
+It is separate from the concrete connection's outgoing FIFO mutex.
 
 The concrete server connection supplies ``ProcessInput``,
 ``ProcessReadRequest``, ``HasSomethingToRead``, and ``ProcessDisconnect``.
@@ -265,8 +284,10 @@ workspace, not ``posix_receive_buffer_``.
      - Propagate ``iofunc_write_verify`` errors; reject unsupported xtype
        with ``ENOSYS``, an absent protocol-code byte with ``EBADMSG``, and a
        payload exceeding the received message portion with ``EMSGSIZE``.
-       Release the server-wide attribute lock around ``ProcessInput`` and
-       reacquire it afterward. Pass the code and borrowed payload in that call. Its boolean
+       With multiple server workers, release the server-wide attribute lock
+       around ``ProcessInput`` and reacquire it afterward. With one worker,
+       retain it to serialize input against detach-triggered disconnects for
+       other connections of the same listener. Pass the code and borrowed payload in that call. Its boolean
        result is ignored; the handler acknowledges the byte count with ``EOK``.
    * - ``io_funcs_.read`` / ``io_read``
      - Propagate ``iofunc_read_verify`` errors and reject unsupported xtype
@@ -277,17 +298,101 @@ workspace, not ``posix_receive_buffer_``.
      - Accept only the private sticky-select manager ID, otherwise ``ENOSYS``.
        Fetch the event-registration message with ``resmgr_msgget``; log and
        return a fetch error or ``EBADMSG`` for a short message. Store receive
-       ID and select/ping events, then deliver the select event if
-       ``HasSomethingToRead`` reports pending data. Delivery is unchecked.
+       ID and select/ping events under ``events_mutex_``, release that mutex,
+       then query ``HasSomethingToRead``. If data is pending, take the event
+       mutex again through select-event delivery. Publishing before the FIFO
+       query prevents a lost wakeup; not holding the event mutex across that
+       query avoids inversion with the concrete send mutex. Delivery is unchecked.
    * - ``io_funcs_.close_ocb`` / ``io_close_ocb``
-     - Attempt a select-event delivery, lock attributes, detach the OCB,
-       unlock, and call ``ProcessDisconnect`` before returning ``EOK``.
+     - Attempt a select-event delivery under the event mutex, release it,
+       lock attributes, detach the OCB,
+       unlock, and call ``ProcessDisconnect``. Then release the listener's
+       connection count and notify closure waiters under its mutex before
+       returning ``EOK``. No OCB access follows ``ProcessDisconnect``.
        Event delivery, attribute-lock/unlock, and detach results are unchecked.
 
 The open/close activity elaborates connection dispatch. The other three
 handlers' guards and delegation are described in the table rather than
 separate activities. An engine-level callback return does not imply a new
 application delivery or disconnection guarantee.
+
+.. _qnx-dispatch-engine-native-concurrency:
+
+Native I/O and Close Concurrency
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The tested QNX SDK keeps a native binding use for the complete I/O group,
+including its synthesized ``lock_ocb``/``unlock_ocb`` callouts. For the same
+OCB, ``io_close_ocb`` does not enter while a read, write or message group is
+live. This also covers entry before attribute locking and the tail after
+attribute unlocking. Attribute locking is not that lifetime reference.
+The close callout may destroy its OCB; no later native I/O use is admitted.
+
+Different OCBs have independent lifetimes. Detach can invoke an idle OCB's
+close callout on its own caller while another OCB's input callback is active.
+That overlap is permitted with multiple workers. Native attribute mutations
+remain protected by the shared attribute lock, and event/FIFO state belongs
+to the respective connections. Applications must synchronize shared callback
+captures; no general multiworker callback order is promised.
+For a one-worker listener, retaining the input attribute lock makes the other
+OCB's native detach wait before invoking its disconnect hook. This preserves
+callback serialization for that listener, not engine-wide serialization
+across different listeners.
+
+Read or message groups can overlap a write callback for the same OCB while
+multiworker input has released its attribute lock. Native binding lifetime
+still excludes close, but does not serialize those I/O groups. Event
+publication and ``Reply``/``Notify`` signaling therefore share
+``events_mutex_``. The event-publication cases below distinguish ordinary client
+ordering from unsolicited signaling and accepted re-registration.
+These data locks do not establish arbitrary application-held pointer lifetime
+or resolve the independent single-reply-record reuse question.
+
+These are SDK-specific native runtime observations and implementation
+synchronization, not complete scheduling qualification or QNX unit analysis.
+
+.. _qnx-dispatch-engine-event-publication:
+
+Event Publication and Signaling
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``events_mutex_`` serializes publication of ``rcvid_``, ``select_event_`` and
+``ping_event_`` with their use by ``Reply``, ``Notify`` and the native close
+wakeup. It protects more than ``sigev_notify != SIGEV_NONE`` checks: the receive
+ID and complete stored event must remain consistent through ``MsgDeliverEvent``,
+which borrows an event pointer. Otherwise registration can overwrite that buffer
+while delivery reads it, or pair a receive ID from one registration with an event
+from another.
+
+The ordering and overlap cases are distinct:
+
+* With ordinary asynchronous client startup and one registration per OCB,
+  registration completes before client data traffic. Replies and notifications
+  produced only inside subsequent input callbacks do not race initial publication
+  on that path.
+* An unsolicited ``Notify`` on another application thread need not wait for the
+  client's first send. It can overlap initial registration, including ping/select
+  state inspection and delivery, even with one server worker.
+* ``io_msg`` currently accepts repeated registration messages for the same OCB;
+  it does not enforce a one-shot handshake. A custom or misbehaving client can
+  replace events during signaling. The native event-buffer regression deliberately
+  exercises re-registration, rather than the ordinary one-registration
+  request/reply path.
+
+Registration-before-first-send is not an unconditional client guarantee.
+When ``sync_first_connect`` runs outside client callback context, the client
+queues registration and then publishes ``kReady`` without waiting for that command.
+Direct transport sends can therefore precede registration completion.
+With multiple workers, releasing attributes around input permits registration
+to overlap callback signaling when client ordering does not prevent it.
+A single worker still serializes ordinary native handlers, not external API calls.
+
+Producers take the send mutex before the event mutex. Registration publishes
+first, releases the event mutex before querying the FIFO, and reacquires it only
+for delivery. Thus producers either see the new events or the FIFO query sees
+their queued record, without lost wakeups or send/event lock inversion.
+The event mutex does not validate client-supplied events, authorize delivery,
+establish callback sequencing, or retain an arbitrarily held connection pointer.
 
 .. _qnx-dispatch-engine-endpoint-registration:
 
@@ -540,6 +645,14 @@ Execution Context and Lock Boundaries
    * - Shared server channel mutex
      - Guards ``StartServer``/``StopServer`` attachment operations for
        the QNX dispatch attachment thread-safety workaround.
+   * - Listener connection mutex/condition
+     - Track native OCB lifetimes through completed disconnect hooks.
+       ``StopServer`` waits after releasing the shared channel mutex;
+       no callback-execution mutex or worker join is added.
+   * - Connection event mutex
+     - Protects receive-ID/select/ping publication and native delivery.
+       Producers acquire send then event; registration releases event
+       before the FIFO query. No application callback runs under this mutex.
    * - Driver cleanup mutex/condition
      - Protect future readiness/wait acknowledgement, separately from runner
        startup and raw-queue membership synchronization.
@@ -607,7 +720,8 @@ Operation Inventory and Deliberate Limits
        ownership, native OCB binding, and concrete-server delegation described.
    * - ``io_open``, ``io_write``, ``io_read``, ``io_msg``, ``io_close_ocb``
      - Native callback routing and guard table; open/close activity on the
-       server worker. Read/write/private-message paths have prose coverage.
+       server worker or, for native close, a detach caller.
+       Read/write/private-message paths have prose coverage.
 
 The inventory describes implemented control flow and resource boundaries.
 It does not add thread serialization, callback-lifetime permissions, transport

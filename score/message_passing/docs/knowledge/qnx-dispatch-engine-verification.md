@@ -16,8 +16,8 @@
 Read when interpreting engine test coverage, development evidence or the
 distinction between documentation checks and QNX implementation analysis.
 Scope: the [engine unit design](../../dependability/software_unit_design/qnx_dispatch_engine.rst).
-Evidence: source review and the recorded pilot runs below, not new fault
-reproductions from documentation cleanup.
+Evidence: source review and the dated runtime/design checks below.
+Historical pilot runs and focused shutdown reproductions have distinct scopes.
 
 ## Source Review Boundary
 
@@ -37,6 +37,7 @@ of the engine unit's ownership boundary.
 | [Runner tests](../../dispatch_thread_runner_test.cpp) | Unstarted lifetime, successful startup/destruction and four checked setup-failure death cases through OSAL mocks. No concurrent-stop or restart-after-stop qualification. |
 | [Engine tests](../../qnx_dispatch_engine_test.cpp) | Setup failures, construction/destruction with a dispatch-block error, endpoint/resource-manager/protocol cases and null/nonmatching owner cleanup. The cleanup smoke case is not matching-owner cancellation or a submission-barrier test. |
 | `ServerStart_Unsuccessful`, `ServerStartStop` | Attachment error and start/stop behavior. |
+| `ServerStop_DetachFailure` | Native detach error is logged before termination; no success-shaped stopping return. |
 | `ServerOpenCheckFailure`, `ServerOpenCheckSuccess`, `ServerOpenCheckSuccessConnectionAttached` | Open verification errors, attribute-lock scope and OCB binding. |
 | `ServerWriteChecks*`, `ServerReadChecks*`, `ServerIoMsg*` | Native adapter guards/delegation through OSAL mocks, not exhaustive native callback/lifetime qualification. |
 | `PosixEndpoint` | Register/unregister and disconnect completion. |
@@ -64,6 +65,64 @@ bazel test --config=qnx //score/message_passing:qnx_dispatch_test //score/messag
 
 Public forwarding targets build the guest image and launch the VM. Inspect the
 guest log and XML, not just the number of Bazel test targets.
+
+### Listener Shutdown Regression
+
+On 2026-12-11, the multiserver branch was rebased onto upstream main
+`571246f0`, retaining the extracted `EngineConfig` payload-size behavior.
+Before the closure correction, all 84 aggregate cases passed, but new
+retained-write probes demonstrated early stopping return with one and three
+workers. Retained opens instead waited for their native connection callouts.
+
+An isolated comparison on untouched main retained its original attribute
+locking. Its 66 existing cases and retained-open probe passed; the retained-write
+probe alone failed because stopping returned before input and disconnect
+completion. Thus the demonstrated gap predates the multiserver lock relaxation.
+The exact upstream #1618 pure-virtual/open interleaving was not reproduced.
+
+With listener-scoped native OCB retirement and checked detach, all 93 QNX
+aggregate cases pass in each of three fresh runs. The public native library
+also builds. The eight native
+[shutdown cases](../../qnx_dispatch_server_test.cpp) cover open/write,
+one/three workers and stop/destruction; two active target writes leave a third
+worker able to handle another listener. The new death case checks detach
+failure containment, and existing attachment-failure cases check reservation
+rollback. The guest identifies QNX OS 8.0 on x86_64.
+
+The [shutdown record](issues/functionality-qnx-server-stop-quiescence.md)
+owns the native boundary, observed flag values, correction and remaining
+qualification limits. These runtime results do not clear QNX unit analysis,
+establish a finite shutdown deadline or accept the safety argument.
+
+Both owning engine/server host unit and render targets build, and both
+explicit HTML/SVG integrity tests pass. Fresh architecture validation retains
+the seven inherited integration-sequence findings. Both host QNX implementation
+validation logs still report `SKIPPED` for missing inputs. The Linux client
+and Unix Domain runtime suites pass.
+
+### Native Callout Concurrency
+
+On 2026-12-12, the expanded native aggregate passes all 104 cases in each of
+three fresh runs (312 case executions), and the public native library builds. The owning
+[concurrency matrix](qnx-dispatch-engine.md#native-callout-concurrency)
+distinguishes native lifetime exclusion from attribute/event/FIFO data locks.
+
+| Cases in the native server suite | Discriminating scope |
+| --- | --- |
+| `NativeCloseWaitsForIoEntryAndTail` | Six read/write/message combinations pause before native attribute locking or after unlocking. Successful detach returns, but same-OCB close and listener stopping wait for native group retirement. |
+| `LastClientCloseWaitsForReadTail` | A successful read has replied and its last client descriptor closes, while the native read tail still excludes close. Listener stopping waits for that deferred cleanup. |
+| `DisconnectOverlapHonorsWorkerCount` | Close for another OCB runs on the detach caller. Multiworker callback overlap is allowed; the reproduced one-worker serialization failure is corrected by retaining the input attribute lock. |
+| `MessageRegistrationCanOverlapWriteOnSameOcb` | At least two native I/O groups use one OCB while multiworker input has released attributes; close remains excluded. This is not per-session I/O serialization. |
+| `RegistrationCannotMutateAnEventDuringDelivery` | A real registered ping event is held at native delivery while another group fetches replacement registration. Before correction its buffer changed; with the event mutex it remains stable and registration completes after delivery without lock inversion. |
+
+The probes delegate real native binding/lock/unlock/close operations and use
+the public VM target, not a simulated binding reference count.
+They do not establish every combine/unblock/SDK interleaving, arbitrary
+application-held pointer safety or single-reply-record access/reuse.
+Existing recursive-call/N-1 and earlier shutdown regressions remain passing.
+Both owning unit/render targets build and both explicit engine/server HTML/SVG
+tests pass. The host QNX implementation validation logs still report `SKIPPED`
+for missing required inputs; runtime and rendering do not clear that analysis gap.
 
 ## Documentation and Implementation Checks Are Separate
 

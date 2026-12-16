@@ -662,14 +662,28 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(Reso
 
 void QnxDispatchEngine::StopServer(ResourceManagerServer& server) noexcept
 {
-    if (server.resmgr_id_ != -1)
     {
         // QNX defect PR# 2561573: resmgr_attach/message_attach calls are not thread-safe for the same dispatch_pointer
         std::lock_guard guard(server_channel_.GetMutex());
-        score::cpp::ignore = os_resources_.dispatch->resmgr_detach(
-            server_channel_.GetDispatchPointer(), server.resmgr_id_, static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE));
-        server.resmgr_id_ = -1;
+        if (server.resmgr_id_ != -1)
+        {
+            const auto result = os_resources_.dispatch->resmgr_detach(server_channel_.GetDispatchPointer(),
+                                                                      server.resmgr_id_,
+                                                                      static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE));
+            if (!result.has_value())
+            {
+                LogFatal(logger_, "QnxDispatchEngine: resmgr_detach failed: ", result.error().ToString());
+                std::terminate();
+            }
+            server.resmgr_id_ = -1;
+        }
     }
+
+    // Native detach waits for open callouts, but outstanding I/O can defer OCB closure.
+    std::unique_lock lock(server.connections_mutex_);
+    server.connections_closed_.wait(lock, [&server]() {
+        return server.connection_count_ == 0U;
+    });
 }
 
 // Suppress "AUTOSAR C++14 A9-5-1", The rule states: "Unions shall not be used."
@@ -686,7 +700,6 @@ std::int32_t QnxDispatchEngine::io_open(resmgr_context_t* const ctp,
     auto& iofunc = self.GetOsResources().iofunc;
     LogDebug(self.logger_, "QnxDispatchEngine io-open ", &self);
 
-    // the attr locks are currently not needed, but we should not forget about them in multithreaded implementation
     score::cpp::ignore = iofunc->iofunc_attr_lock(&server.attr);
     const score::cpp::expected_blank<std::int32_t> status =
         iofunc->iofunc_open(ctp, msg, &server.attr, nullptr, nullptr);
@@ -712,7 +725,18 @@ score::cpp::expected_blank<std::int32_t> QnxDispatchEngine::AttachConnection(
     QnxDispatchEngine& self = *server.engine_;
     auto& os_resources = self.GetOsResources();
     auto& iofunc = os_resources.iofunc;
-    return iofunc->iofunc_ocb_attach(ctp, msg, &connection, &server.attr, nullptr);
+    {
+        std::lock_guard lock(server.connections_mutex_);
+        ++server.connection_count_;
+    }
+    const auto result = iofunc->iofunc_ocb_attach(ctp, msg, &connection, &server.attr, nullptr);
+    if (!result.has_value())
+    {
+        std::lock_guard lock(server.connections_mutex_);
+        --server.connection_count_;
+        server.connections_closed_.notify_all();
+    }
+    return result;
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
@@ -785,9 +809,17 @@ std::int32_t QnxDispatchEngine::io_write(resmgr_context_t* const ctp,
     // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic) C API
 
     // TODO: close connection on false (once this functionality is demanded)
-    score::cpp::ignore = iofunc->iofunc_attr_unlock(&ocb->attr->attr);
+    // A single worker also serializes detach-triggered disconnect callbacks through this attribute lock.
+    const bool concurrent_callbacks = self.server_runners_.size() > 1U;
+    if (concurrent_callbacks)
+    {
+        score::cpp::ignore = iofunc->iofunc_attr_unlock(&ocb->attr->attr);
+    }
     score::cpp::ignore = OcbToConnection(ocb).ProcessInput(code, message);
-    score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
+    if (concurrent_callbacks)
+    {
+        score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
+    }
 
     _IO_SET_WRITE_NBYTES(ctp, static_cast<std::int64_t>(nbytes));
     return EOK;
@@ -873,11 +905,17 @@ std::int32_t QnxDispatchEngine::io_msg(resmgr_context_t* const ctp,
         return EBADMSG;
     }
 
-    connection.rcvid_ = ctp->rcvid;
-    connection.select_event_ = select_msg.select_event;
-    connection.ping_event_ = select_msg.ping_event;
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        connection.rcvid_ = ctp->rcvid;
+        connection.select_event_ = select_msg.select_event;
+        connection.ping_event_ = select_msg.ping_event;
+    }
+    // Publish first so producers either deliver through the new events or are seen by this FIFO check.
+    // Do not hold the event mutex while HasSomethingToRead takes the concrete connection's send mutex.
     if (connection.HasSomethingToRead())
     {
+        std::lock_guard lock(connection.events_mutex_);
         score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
     }
     return EOK;
@@ -888,20 +926,30 @@ std::int32_t QnxDispatchEngine::io_close_ocb(resmgr_context_t* const ctp,
                                              // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
                                              RESMGR_OCB_T* const ocb) noexcept
 {
-    QnxDispatchEngine& self = *OcbToServer(ocb).engine_;
+    ResourceManagerServer& server = OcbToServer(ocb);
+    QnxDispatchEngine& self = *server.engine_;
     auto& iofunc = self.GetOsResources().iofunc;
     auto& channel = self.GetOsResources().channel;
 
     ResourceManagerConnection& connection = OcbToConnection(ocb);
 
-    score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    }
 
-    // the attr locks are currently not needed, but we should not forget about them in multithreaded implementation
     score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
     score::cpp::ignore = iofunc->iofunc_ocb_detach(ctp, ocb);
     score::cpp::ignore = iofunc->iofunc_attr_unlock(&ocb->attr->attr);
 
     connection.ProcessDisconnect();
+    {
+        // ProcessDisconnect can destroy the OCB; notify before releasing the last server use.
+        std::lock_guard lock(server.connections_mutex_);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(server.connection_count_ > 0U);
+        --server.connection_count_;
+        server.connections_closed_.notify_all();
+    }
     return EOK;
 }
 
