@@ -22,6 +22,15 @@ Focused listener shutdown was reproduced and verified on 2026-12-11.
 
 ## Existing Runtime Evidence
 
+On 2026-12-16, a fresh QNX OS 8.0 x86_64 aggregate run passed all 110 cases:
+the 107-case admission baseline and three new reply-record cases below.
+The new fixture issues requests to an accepted connection and controls OSAL
+read attempts; it is not a new native OCB-lifetime model. The explicit server
+HTML test passes and the architecture render target builds. Reply-slot
+admission and payload stability are qualified only to the stated case scopes;
+request correlation, external-pointer lifetime and native error recovery remain
+independent.
+
 The 2026-12-12 callout audit expands the passing native aggregate to 104 cases
 in each of three fresh runs. The public native library and both owning
 unit/render targets build; both engine/server HTML/SVG tests pass.
@@ -64,6 +73,9 @@ not 54 isolated server-unit cases.
 | `QnxDispatchServerShutdownTest` | Barrier-retained native callouts, real detach entry, stop/destructor completion, target disconnect ordering and unrelated-listener progress across one/three workers. |
 | [Mocked server tests](../../qnx_dispatch_mocked_server_test.cpp): `ServerOpenConnectClientInfoFailure` | Injected client-info lookup failure mapped to `EINVAL`. |
 | `ServerOpenConnectOcbAttachFailure` | Successful application admission followed by injected OCB attachment failure returning `EIO`. |
+| `QnxDispatchReplyFixture::PendingEmptyReplySurvivesNotificationRetirement` | Empty replies occupy the slot, repeated admission returns `ENOBUFS` without replacing the reply, notification reads leave it occupied and reply reads release it for reuse. |
+| `QnxDispatchReplyFixture::ReplySlotIsReleasedAfterNativeReadFailure` | An injected `MsgReplyv` failure still retires the record and releases the slot, preserving the existing ignored-error policy. |
+| `QnxDispatchReplyFixture::ConcurrentReplyCannotModifyPayloadDuringNativeRead` | A controlled OSAL `MsgReplyv` retains a borrowed payload while an application thread attempts another reply. The payload stays unchanged through the attempt, and the second reply can reuse the slot afterward. |
 | [Integration tests](../../qnx_dispatch_server_to_client_test.cpp): `RefusingServer*` | Application rejection with different startup order, deletion and restart variants. |
 | `EchoServerSetup`, `EchoServerClientRestart`, `EchoServerStartingLaterForcedStop` | Callback-based requests/replies, sends/notifications, empty notification delivery, client restart and stopping. |
 | `FastNotifyingServerSetup` | `Notify({})` during the connect callback, before native attachment/event registration, followed by observed empty client notification. The fixture has one notification record. |
@@ -119,10 +131,11 @@ Ordinary passing cases do not establish:
   under every toolchain/checker. The
   destructor performs native server lookup before the UserData guard; passing
   rejection/attachment-error cases alone is not a complete binding argument.
-- [Reply serialization and record reuse](issues/functionality-qnx-server-reply-serialization.md),
-  or arbitrary concurrent notification, listening and destruction
-  sequences. The reply payload copy precedes its queue mutex, and the single
-  reply element has no local duplicate-membership guard.
+- Arbitrary concurrent notification, listening and destruction sequences.
+  The [reply-record correction](issues/functionality-qnx-server-reply-serialization.md)
+  covers slot admission and payload access under the existing mutex using
+  controlled OSAL-mocked dispatch. It does not supply request-specific
+  correlation, arbitrary external-pointer lifetime or all native interleavings.
 - [Empty-callback/null-handler behavior](issues/functionality-qnx-server-optional-callbacks.md).
   The API has empty defaults for three
   callback arguments, but actual invocation paths do not add empty checks.

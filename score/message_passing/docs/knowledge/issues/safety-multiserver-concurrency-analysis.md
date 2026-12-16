@@ -51,10 +51,12 @@ they do not establish equivalent server/OCB protection.
 - [Client tests](../../../client_connection_test.cpp) and
   [lifetime helper](../../../client_connection_lifetime.h) retain the
   existing admission, cancellation and descriptor-retirement mechanisms.
-- Existing [reply-storage review](functionality-qnx-server-reply-serialization.md),
+- The [reply-storage correction](functionality-qnx-server-reply-serialization.md)
+  covers payload access and record reuse only.
+  The
   [listener quiescence](functionality-qnx-server-stop-quiescence.md),
   [allocation review](functionality-allocation-containment.md) and
-  [analysis completeness](safety-analysis-completeness.md) remain open concerns.
+  [analysis completeness](safety-analysis-completeness.md) remain independent concerns.
 - [Callback requirement debt](requirements-multiserver-callback-sequencing.md)
   and [engine design debt](architecture-dispatch-channel-command-queue-design.md)
   are separate artifact updates, not substitutes for safety review.

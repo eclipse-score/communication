@@ -40,7 +40,8 @@ struct EngineConfig
     // QnxDispatchEngine supports values > 1, UnixDomainEngine does not (values > 1 not yet supported there);
     // at most count - 1 of them can block in a client call at once, so one always stays free to serve requests
     std::uint32_t server_thread_count = 1U;
-    // whether client functionality (and its background thread/resources) is needed
+    // whether client functionality (and its background thread/resources) is needed;
+    // QNX client factories require this to be true
     bool client_enabled = true;
 };
 

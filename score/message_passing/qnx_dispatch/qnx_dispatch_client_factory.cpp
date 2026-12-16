@@ -13,7 +13,10 @@
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_client_factory.h"
 
 #include "score/message_passing/client_connection.h"
+#include "score/message_passing/log/log.h"
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_engine.h"
+
+#include <exception>
 
 namespace score::message_passing
 {
@@ -26,6 +29,11 @@ QnxDispatchClientFactory::QnxDispatchClientFactory(score::cpp::pmr::memory_resou
 QnxDispatchClientFactory::QnxDispatchClientFactory(const std::shared_ptr<QnxDispatchEngine> engine) noexcept
     : IClientFactory{}, engine_{engine}
 {
+    if (!engine_->IsClientEnabled())
+    {
+        LogFatal(engine_->GetLogger(), "QnxDispatchClientFactory: client functionality is disabled");
+        std::terminate();
+    }
 }
 
 QnxDispatchClientFactory::~QnxDispatchClientFactory() noexcept = default;

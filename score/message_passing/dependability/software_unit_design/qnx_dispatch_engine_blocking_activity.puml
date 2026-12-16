@@ -15,8 +15,13 @@
 title QnxDispatchEngine - blocking-call admission and release
 
 start
-:GetOwnerOfCurrentThread()\nGetCurrent runner and its owner engine, or nullptr;
 if (Entry is TryBeginBlockingCall()?) then (yes)
+    if (Thread-local connect-callback state is active?) then (yes)
+        :Return EDEADLK without taking a permit\nNative open still holds listener attributes;
+        stop
+    else (other context)
+        :GetOwnerOfCurrentThread()\nGetCurrent runner and its owner engine, or nullptr;
+    endif
     if (Calling runner has no owner engine?) then (yes)
         :Return permission without taking a pool permit;
         stop
@@ -38,6 +43,7 @@ if (Entry is TryBeginBlockingCall()?) then (yes)
         stop
     endif
 else (EndBlockingCall)
+    :GetOwnerOfCurrentThread()\nGetCurrent runner and its owner engine, or nullptr;
     :Inspect the same caller's current owner and role;
 endif
 
@@ -56,6 +62,8 @@ legend
     the bound; default atomic memory ordering is used.
     Every successful admission must be paired with EndBlockingCall on the
     same caller after helper completion. Refusal has no release.
+    io_open saves/restores the thread-local connect state around ProcessConnect.
+    Connect-callback refusal also applies across outgoing engines.
     The permit is separate from descriptor retirement and is not a general
     deadlock-freedom or arbitrary-recursion guarantee.
 endlegend

@@ -21,10 +21,16 @@ if (Message exceeds server.max_reply_size_?) then (yes)
     :Return EMSGSIZE;
     stop
 else (within bound)
-    :Copy payload into reply_message_.message\nThis precedes locking send_mutex_;
+    :Lock send_mutex_;
 endif
-:Lock send_mutex_;
+if (reply_pending_ is already true?) then (yes)
+    :Unlock and return ENOBUFS without changing the queued payload;
+    stop
+else (slot available)
+    :Copy payload into reply_message_.message;
+endif
 :Append the embedded reply_message_ to send_queue_;
+:Set reply_pending_ to true;
 :Lock inherited events_mutex_;
 :MsgDeliverEvent(rcvid_, select_event_)\nIgnore the result;
 :Unlock events_mutex_ and send_mutex_ and return success;
@@ -32,9 +38,10 @@ stop
 
 legend
     One embedded reply record is reused; no notification-pool slot is consumed.
-    There is no local already-linked reply check or event-active check.
+    The pending flag guards the record until its native read retirement.
+    There is no event-active check.
     Queue admission does not prove event delivery or client receipt.
-    The lock order shown does not make the preceding payload copy mutex-protected.
+    The send mutex protects payload copying, admission and native read retirement.
     Event registration uses the same event mutex, but releases it before checking the FIFO.
 endlegend
 

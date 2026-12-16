@@ -20,6 +20,7 @@
 #include <iostream>
 #include <limits>
 #include <tuple>
+#include <utility>
 
 #include <sys/siginfo.h>
 
@@ -85,6 +86,8 @@ inline SelectPulseValue UnpackSelectPulseValue(const std::uintptr_t pulse_value)
 }
 
 }  // namespace
+
+thread_local bool QnxDispatchEngine::t_in_connect_callback_ = false;
 
 QnxDispatchEngine::QnxDispatchEngine(EngineConfig config, OsResources os_resources) noexcept
     : ISharedResourceEngine{},
@@ -485,6 +488,12 @@ QnxDispatchEngine* QnxDispatchEngine::GetOwnerOfCurrentThread() noexcept
 
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::TryBeginBlockingCall() noexcept
 {
+    // The listener attribute lock still held by io_open prevents reserved-worker progress.
+    if (t_in_connect_callback_)
+    {
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
+    }
+
     // decided by the calling thread's own engine, which can differ from this one
     QnxDispatchEngine* const owner = GetOwnerOfCurrentThread();
     if (owner == nullptr)
@@ -709,7 +718,9 @@ std::int32_t QnxDispatchEngine::io_open(resmgr_context_t* const ctp,
         return status.error();
     }
 
+    const bool previous_connect_callback = std::exchange(t_in_connect_callback_, true);
     const auto result = server.ProcessConnect(ctp, msg);
+    t_in_connect_callback_ = previous_connect_callback;
     score::cpp::ignore = iofunc->iofunc_attr_unlock(&server.attr);
     return result;
 }

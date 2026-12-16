@@ -13,34 +13,39 @@
 
 # Establish QNX Server Reply Serialization and Record Reuse
 
-Status: needs-review
+Status: resolved for reply-record access and reuse
 Area: functionality
 Scope: Reply payload access, native read retirement and single-record membership
 Owner: unassigned
-Evidence checked: 2026-11-23; source/contracts inspection, not a reproduced race
-Contract checked: 2026-12-04; multiserver sequencing change, not new reply-race qualification
+Evidence checked: 2026-12-16; implementation, agreed admission discipline and focused test scope
 
-## Finding
+## Original Finding
 
-Each connection has one embedded `reply_message_`. `Reply` copies the payload
-into that record before acquiring `send_mutex_`, then appends the same record
-to the outgoing intrusive FIFO without checking whether it is already linked.
+Each connection has one embedded `reply_message_`. Previously, `Reply` copied the payload
+into that record before acquiring `send_mutex_`, then appended the same record
+to the outgoing intrusive FIFO without checking whether it was already linked.
 
-`ProcessReadRequest` accesses the queued record and its payload under the mutex
-through the native `MsgReplyv` attempt, then unlinks it. That lock does not
+`ProcessReadRequest` accessed the queued record and its payload under the mutex
+through the native `MsgReplyv` attempt, then unlinked it. That lock did not
 protect the preceding payload copy in another `Reply` invocation. A repeated
 reply before retirement can also reuse the same storage and attempt duplicate
 intrusive membership.
 
-The supported reply discipline needs an explicit argument: which cross-thread,
-overlapping or repeated calls are permitted, and how record ownership is held
-until native consumption finishes. The multiserver callback contract now has
-no general per-session serialization guarantee. Even the single-worker
-callback guarantee does not serialize arbitrary external connection-method
-callers.
+## Resolution
 
-These are source-backed access and membership concerns, not a reproduced
-supported-call data race, list failure or an accepted new API precondition.
+`Reply` now acquires `send_mutex_` before checking `reply_pending_`, copying the
+payload and linking the record. An occupied slot returns `ENOBUFS` before
+mutation, including when the queued reply has an empty payload. The flag is set
+on admission and cleared only when `ProcessReadRequest` unlinks that reply,
+under the same mutex. Retiring a notification does not clear it.
+
+The read mutex already spans `MsgReplyv`, so a concurrent reply cannot change
+the borrowed vector while that call is active. It can wait for retirement and
+then admit the next reply. No reply pool, new allocation or transaction ID is
+introduced. The private intrusive-node membership query is not exposed or bypassed.
+
+Retirement still occurs after an ignored native reply error; this change
+preserves that existing policy rather than claiming successful delivery.
 
 ## Evidence
 
@@ -51,22 +56,27 @@ supported-call data race, list failure or an accepted new API precondition.
 - [Server contract](../../../i_server.h): single-worker callback serialization
   and no general multiworker sequencing.
   [Connection interface](../../../i_server_connection.h) does not state a
-  detailed repeated/concurrent reply discipline.
-- [Integration tests](../../../qnx_dispatch_server_to_client_test.cpp) exercise
-  ordinary request/reply paths, not explicitly held native reads overlapping
-  another reply or repeated queuing of the same record.
+  QNX occupied-slot rejection.
+- Three focused cases in the
+  [mocked server tests](../../../qnx_dispatch_mocked_server_test.cpp) cover
+  pending empty replies and notification retirement, native-attempt failure
+  reuse, and payload stability through a controlled OSAL read overlapping an
+  application reply. These are implementation tests, not new requirement coverage.
+- On 2026-12-16 all 110 aggregate cases pass in a fresh QNX OS 8.0 x86_64
+  guest, including the three new request-backed cases. The explicit server
+  HTML test passes and the architecture render target builds; see the
+  [verification inventory](../qnx-dispatch-server-verification.md).
 
-## Next Check
+## Remaining Boundaries
 
-First agree the permitted public call sequences. Use explicit synchronization
-to hold a native read/reply attempt while another permitted caller reaches
-reply admission, and check storage access and retirement ordering. Separately
-exercise a second reply before the first record is consumed, with a bounded
-diagnostic for intrusive-membership rejection.
-
-Include overlapping multiworker callbacks without assuming per-session
-serialization; the [requirement update](requirements-multiserver-callback-sequencing.md)
-does not resolve this storage/lifetime finding.
-
-Do not treat moving one lock as sufficient without checking payload lifetime,
-pending-record ownership and unchanged request/reply semantics.
+- This slot guard is not
+  [server single-pending-request enforcement](requirements-server-single-pending-request.md)
+  or request-specific reply correlation. The ordinary client queue is unchanged.
+- Application-held connection pointers still require lifetime coordination
+  with disconnect; taking an object's mutex cannot retain a retired object.
+- Native event/reply errors retain their
+  [independent failure-policy review](functionality-qnx-server-outgoing-error-policy.md).
+  Local queuing does not establish event delivery or client receipt.
+- The [multiserver callback requirement](requirements-multiserver-callback-sequencing.md)
+  still provides no general multiworker serialization guarantee. The focused
+  OSAL-mocked cases do not qualify every native scheduling or lifetime interleaving.

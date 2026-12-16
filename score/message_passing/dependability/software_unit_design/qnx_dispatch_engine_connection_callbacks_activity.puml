@@ -25,7 +25,9 @@ if (Entry is io_open?) then (yes)
         :Return the native verification error;
         stop
     else (verified)
+        :Save previous thread-local connect state and mark it active;
         :Invoke server.ProcessConnect(ctp, msg);
+        :Restore the previous thread-local connect state;
         note right
             Concrete server policy supplies this callback.
             AttachConnection reserves a listener connection count
@@ -56,6 +58,7 @@ stop
 legend
     Native requests use the server dispatch context's receive workspace.
     Open requests run on a server worker; native close can also run on a detach caller.
+    Connect callbacks cannot enter tracked blocking client calls while attributes are held.
     ProcessDisconnect can destroy the OCB; no OCB access follows it.
     Native binding lifetime excludes close during the same OCB's I/O group.
     Other OCBs can close concurrently; shared attributes remain locked for mutation.

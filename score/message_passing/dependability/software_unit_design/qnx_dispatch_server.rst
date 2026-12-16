@@ -178,17 +178,20 @@ Reply Admission
    :caption: Native read/drain: :ref:`qnx-dispatch-server-read`.
 
 ``Reply`` recovers the server through native binding and rejects a payload
-above ``max_reply_size_`` with ``EMSGSIZE``. It copies into the embedded reply
-buffer before acquiring ``send_mutex_``. Under the mutex it appends that reply
-element to the FIFO and attempts select-event delivery, without checking the
-event's active state or the delivery result.
+above ``max_reply_size_`` with ``EMSGSIZE``. It then acquires ``send_mutex_`` and
+returns ``ENOBUFS`` if ``reply_pending_`` is already true, leaving the queued
+payload unchanged. Otherwise it copies into the embedded reply buffer, appends
+that element to the FIFO, marks the slot pending and attempts select-event
+delivery, without checking the event's active state or the delivery result.
 The native receive ID and event buffer remain protected by the inherited
 ``events_mutex_`` throughout that delivery. The lock order is send then event;
-neither lock protects the earlier reply-payload copy.
+the send mutex protects payload copying, admission and read retirement.
 
 There is one reply element, not a reply pool or per-request record allocation.
-This method adds no already-linked check before appending it. Success reports
-local queuing, not confirmed event delivery or client receipt.
+The pending flag prevents requeuing that record until read processing retires
+it. A caller waiting for an in-progress native read can acquire the mutex after
+retirement and reuse the slot. Success reports local queuing, not confirmed event
+delivery or client receipt; no pending-request admission mechanism is added.
 
 .. _qnx-dispatch-server-notify:
 
@@ -242,8 +245,9 @@ For a queued record it supplies two I/O vectors: the code byte and payload.
 It computes their total size and casts it to ``std::int32_t`` for the native
 read-byte count without a further range or requested-read-size check here.
 After ``MsgReplyv``, whose result is ignored, it removes the whole record.
-A notification element returns to the front of the free pool; the embedded
-reply element remains outside both lists. The method returns
+A notification element returns to the front of the free pool without changing
+the reply flag. Removing the embedded reply element clears ``reply_pending_``
+under the same mutex, even after an ignored native error. The method returns
 ``_RESMGR_NOREPLY`` and adds no partial-reply recovery or native-error retry.
 
 .. _qnx-dispatch-server-destruction:
@@ -304,8 +308,8 @@ This context is not a general concurrent reply/notification or lifetime proof.
      - Executes in its owner-release/native closure context. Application
        disconnect delivery precedes list clearing and member destruction.
    * - Reply storage
-     - One owned element, reserved to ``max_reply_size``; no local pending-
-       reply membership guard.
+     - One owned element, reserved to ``max_reply_size``; ``reply_pending_``
+       guards admission until native read retirement under ``send_mutex_``.
    * - Notification storage
      - Fixed element count from ``max_queued_notifies``, each reserved to
        ``max_notify_size``; empty active-ping delivery consumes no element.

@@ -169,16 +169,19 @@ class Service
     Service& operator=(const Service&) = delete;
     Service& operator=(Service&&) = delete;
 
-    void Listen(Handler on_request, Handler on_send = {})
+    void Listen(Handler on_request, Handler on_send = {}, ConnectCallback connect_callback = {})
     {
         on_request_ = std::move(on_request);
         on_send_ = std::move(on_send);
         server_ = server_factory_.Create(protocol_config_, IServerFactory::ServerConfig{0U, 0U, 1U});
         ASSERT_TRUE(server_);
 
-        auto connect_callback = [](IServerConnection&) -> std::uintptr_t {
-            return 0U;
-        };
+        if (connect_callback.empty())
+        {
+            connect_callback = [](IServerConnection&) -> std::uintptr_t {
+                return 0U;
+            };
+        }
         auto disconnect_callback = [](IServerConnection&) {};
         auto sent_callback = [this](IServerConnection& connection,
                                     score::cpp::span<const std::uint8_t> message) -> score::cpp::blank {
@@ -196,9 +199,10 @@ class Service
             }
             return {};
         };
-        ASSERT_TRUE(
-            server_->StartListening(connect_callback, disconnect_callback, sent_callback, sent_with_reply_callback)
-                .has_value());
+        ASSERT_TRUE(server_
+                        ->StartListening(
+                            std::move(connect_callback), disconnect_callback, sent_callback, sent_with_reply_callback)
+                        .has_value());
     }
 
     void StopListening()
@@ -265,9 +269,12 @@ class BlockingCallTest : public ::testing::Test
         return *services_.back();
     }
 
-    QnxDispatchClientFactory& AddClientFactory()
+    QnxDispatchClientFactory& AddClientFactory(const std::uint32_t server_thread_count = 1U)
     {
-        client_factories_.push_back(std::make_unique<QnxDispatchClientFactory>());
+        EngineConfig config{};
+        config.server_thread_count = server_thread_count;
+        auto engine = score::cpp::pmr::make_shared<QnxDispatchEngine>(config.memory_resource, std::move(config));
+        client_factories_.push_back(std::make_unique<QnxDispatchClientFactory>(std::move(engine)));
         return *client_factories_.back();
     }
 
@@ -300,6 +307,59 @@ struct ForwardingParam
 class ForwardingTest : public BlockingCallTest, public WithParamInterface<ForwardingParam>
 {
 };
+
+TEST_F(BlockingCallTest, ClientOnlyEngineCanSendAndReceiveReplies)
+{
+    Service& leaf = AddService(1U);
+    leaf.Listen([](IServerConnection& connection, score::cpp::span<const std::uint8_t>) {
+        ReplyWithStatus(connection, {0});
+    });
+
+    Client& caller = AddClient(AddClientFactory(0U), leaf);
+    const auto result = caller.Call(Bytes{kOuterRequest});
+    EXPECT_EQ(result.error, 0);
+    EXPECT_EQ(result.reply, StatusBytes({0}));
+}
+
+TEST_F(BlockingCallTest, ConnectCallbackIsRefusedForConnectionsOfAnyEngine)
+{
+    std::atomic<std::uint32_t> leaf_requests{0U};
+    Service& leaf = AddService(1U);
+    leaf.Listen([&leaf_requests](IServerConnection& connection, score::cpp::span<const std::uint8_t>) {
+        ++leaf_requests;
+        ReplyWithStatus(connection, {0});
+    });
+
+    Service& middle = AddService(2U);
+    Client& same_engine_client = AddClient(middle.GetClientFactory(), leaf);
+    Client& other_engine_client = AddClient(AddClientFactory(), leaf);
+    std::promise<std::pair<std::int32_t, std::int32_t>> errors;
+    auto errors_future = errors.get_future();
+    middle.Listen(
+        [&same_engine_client](IServerConnection& connection, score::cpp::span<const std::uint8_t> request) {
+            ReplyWithStatus(connection, {same_engine_client.Call(request).error});
+        },
+        {},
+        [&same_engine_client, &other_engine_client, &errors](IServerConnection&) -> std::uintptr_t {
+            const auto same_engine = same_engine_client.Call(Bytes{kInnerRequest});
+            const auto other_engine = other_engine_client.Call(Bytes{kInnerRequest});
+            errors.set_value({same_engine.error, other_engine.error});
+            return 0U;
+        });
+
+    Client& caller = AddClient(AddClientFactory(), middle);
+    ASSERT_EQ(errors_future.wait_for(kTimeout), std::future_status::ready);
+    const auto [same_engine_error, other_engine_error] = errors_future.get();
+    EXPECT_EQ(same_engine_error, EDEADLK);
+    EXPECT_EQ(other_engine_error, EDEADLK);
+    EXPECT_EQ(leaf_requests.load(), 0U);
+
+    // Refused connect calls must not consume the permit used by later message callbacks.
+    const auto result = caller.Call(Bytes{kOuterRequest});
+    EXPECT_EQ(result.error, 0);
+    EXPECT_EQ(result.reply, StatusBytes({0}));
+    EXPECT_EQ(leaf_requests.load(), 1U);
+}
 
 TEST_P(ForwardingTest, ServerCallbackMayBlockOnlyIfAnotherServerThreadStaysFree)
 {

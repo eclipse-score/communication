@@ -58,6 +58,11 @@ is true, and creates the shared server channel and N server workers only
 when the count is positive. Disabling both roles logs a fatal error and
 terminates. Disabled server attachment returns ``ENOSYS``.
 
+``IsClientEnabled`` reports whether the client channel was initialized.
+``QnxDispatchClientFactory`` checks this at construction and logs a fatal error
+before terminating if the client role is disabled. Client-only engines remain
+valid factory inputs.
+
 These are resource-construction choices, not a uniform disabled-operation
 admission layer: client transport and command methods do not all check the
 client flag before using their resources. This view does not invent a safe
@@ -589,7 +594,13 @@ Blocking Admission and Release
 .. uml:: qnx_dispatch_engine_blocking_activity.puml
    :caption: Caller contexts: :ref:`qnx-dispatch-engine-execution-context`.
 
-``TryBeginBlockingCall`` queries ``DispatchThreadRunner::GetCurrent`` and its
+``TryBeginBlockingCall`` first rejects native connect-callback execution with
+``EDEADLK``. ``io_open`` retains the listener's attribute lock and saves/restores
+the thread-local ``t_in_connect_callback_`` state around ``ProcessConnect``.
+This restriction applies across outgoing engines and takes no permit; safe
+native attribute unlocking remains deferred.
+
+Outside that context it queries ``DispatchThreadRunner::GetCurrent`` and its
 owner engine. A foreign caller without an owner is permitted without taking
 a pool permit. A client worker is rejected with ``EDEADLK``. A server worker
 uses its owner's limiter, even when this outgoing connection uses another
@@ -658,7 +669,7 @@ Execution Context and Lock Boundaries
        startup and raw-queue membership synchronization.
    * - Blocking admission
      - Calling worker and engine; atomic N-1 server-permit bound and
-       client-worker refusal, not a handoff of the outgoing call.
+       client-worker/connect-callback refusal, not a handoff of the outgoing call.
    * - Endpoint indexes and client receive buffer
      - Not protected by the timed queue's mutex. Their calling-context and
        cross-thread interleavings need separate review.
@@ -701,7 +712,7 @@ Operation Inventory and Deliberate Limits
      - Shared queue/wakeup orchestration, optional wait conversion and cleanup
        acknowledgement; no additional architectural unit.
    * - Engine resource/logger accessors, ``GetDefaultOsResources``,
-       ``IsOnClientCallbackThread``; channel/runner identity/handle/mutex accessors
+       ``IsOnClientCallbackThread``, ``IsClientEnabled``; channel/runner identity/handle/mutex accessors
      - Ownership and context inventory; no separate activity. Default
        adapter acquisition is not an allocation-free execution claim.
    * - ``TryOpenClientConnection``, ``CloseClientConnection``,

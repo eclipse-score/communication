@@ -43,6 +43,11 @@ Channel creation, initialization, context allocation and startup execute on
 their callers. Creating `std::thread` starts a separate worker whose mutex
 handshake precedes `RunOnThread`.
 
+`IsClientEnabled` reports whether the client channel was initialized.
+`QnxDispatchClientFactory` requires it to be true and logs a fatal error before
+terminating on a server-only engine. Client-only engines remain supported;
+this factory check is not a general admission layer for direct engine methods.
+
 The client worker handles timer, select and connection-death pulses. Server
 workers handle resource-manager requests; all recognize quit pulses.
 `IsOnClientCallbackThread` recognizes only this engine's client worker.
@@ -52,8 +57,12 @@ the calling runner and its engine. This is not general mutual exclusion;
 see the [confinement qualification](issues/functionality-qnx-client-worker-confinement.md).
 
 Blocking admission uses the calling worker's engine, not necessarily the
-outgoing connection's engine. Client workers are refused; a server pool of
-N workers permits at most N-1 tracked `SendWaitReply` calls. A successful
+outgoing connection's engine. Client workers and native connect callbacks are
+refused with `EDEADLK`. `io_open` retains its attribute lock and saves/restores
+a thread-local connect-callback flag around `ProcessConnect`; refusal applies
+across outgoing engines without consuming a permit. Safely unlocking this path
+is [deferred](issues/functionality-qnx-connect-callback-blocking.md).
+A server pool of N workers permits at most N-1 other tracked `SendWaitReply` calls. A successful
 permit is released on the same caller after helper completion. This does
 not count every other blocking operation or qualify arbitrary dependency cycles.
 
@@ -246,9 +255,10 @@ These are native callout/lifetime and library-state boundaries, not arbitrary
 external connection-pointer safety. Native references do not track application
 method calls outside native dispatch. Such uses need caller-managed lifetime
 coordination with disconnect/destruction; locking a retired object's mutex
-cannot make it alive. The independent
-[reply-record access/reuse review](issues/functionality-qnx-server-reply-serialization.md)
-also remains open. Multithreaded use of injected resources and shared callback
+cannot make it alive. The
+[reply-record correction](issues/functionality-qnx-server-reply-serialization.md)
+protects payload access and record reuse while the connection is alive, not
+arbitrary external-pointer lifetime. Multithreaded use of injected resources and shared callback
 captures must be supported by their respective implementations.
 Requalify native lifetime observations when changing SDK/library versions.
 

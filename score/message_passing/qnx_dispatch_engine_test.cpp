@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include <gtest/gtest.h>
 
+#include "score/message_passing/qnx_dispatch/qnx_dispatch_client_factory.h"
 #include "score/message_passing/resource_manager_fixture_base.h"
 
 #include <array>
@@ -249,6 +250,18 @@ TEST_F(QnxDispatchEngineTestFixture, EngineCreation_ClientDisabled)
     QnxDispatchEngine engine(std::move(config), MoveMockOsResources());
 
     ExpectServerRunnerStopped();
+}
+
+TEST_F(QnxDispatchEngineDeathTest, ClientFactory_RejectsEngineWithoutClientWorker)
+{
+    EXPECT_DEATH(
+        {
+            EngineConfig config{};
+            config.client_enabled = false;
+            auto engine = score::cpp::pmr::make_shared<QnxDispatchEngine>(config.memory_resource, std::move(config));
+            QnxDispatchClientFactory factory{std::move(engine)};
+        },
+        "QnxDispatchClientFactory: client functionality is disabled");
 }
 
 TEST_F(QnxDispatchEngineDeathTest, EngineCreation_InvalidConfig)

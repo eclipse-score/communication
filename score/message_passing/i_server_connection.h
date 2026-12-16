@@ -37,6 +37,7 @@ class IServerConnection
     virtual const ClientIdentity& GetClientIdentity() const& noexcept = 0;
     virtual UserData& GetUserData() noexcept = 0;
 
+    /// On QNX, returns ENOBUFS while an earlier reply still occupies the connection's outgoing reply slot.
     virtual score::cpp::expected_blank<score::os::Error> Reply(
         score::cpp::span<const std::uint8_t> message) noexcept = 0;
     virtual score::cpp::expected_blank<score::os::Error> Notify(

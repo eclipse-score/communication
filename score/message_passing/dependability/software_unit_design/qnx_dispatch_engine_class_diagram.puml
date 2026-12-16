@@ -31,6 +31,7 @@ namespace score::message_passing {
         + EnqueueCommand(entry : CommandQueueEntry&, until : TimePoint, callback : CommandCallback, owner : const void*) noexcept override : void
         + CleanUpOwner(owner : const void*) noexcept override : void
         + IsOnClientCallbackThread() const noexcept override : bool
+        + IsClientEnabled() const noexcept : bool
         + TryBeginBlockingCall() noexcept override : score::cpp::expected_blank<score::os::Error>
         + EndBlockingCall() noexcept override : void
         --
@@ -48,6 +49,7 @@ namespace score::message_passing {
         - timer_id_ : timer_t
         - connect_funcs_ : resmgr_connect_funcs_t
         - io_funcs_ : resmgr_io_funcs_t
+        {static} - t_in_connect_callback_ : bool
         --
         - InitClientChannel() noexcept : void
         - InitServerChannel() noexcept : void
@@ -222,6 +224,8 @@ note top of Engine
     Selected lifecycle and scheduling declarations, not the complete API.
     The memory resource and endpoint entries are borrowed.
     posix_receive_buffer_ is client-side protocol receive storage.
+    t_in_connect_callback_ is thread_local and saved/restored by io_open.
+    Client factories require IsClientEnabled() to be true.
     Resource-manager adapters have a separate class view.
 end note
 

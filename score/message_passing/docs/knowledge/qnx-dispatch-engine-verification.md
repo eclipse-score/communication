@@ -46,8 +46,20 @@ of the engine unit's ownership boundary.
 | `SendProtocolMessageFailure`, `ReceiveProtocolMessageFailure` | Write errors, read errors and zero-byte `EPIPE`; not exhaustive short-write or borrowed-buffer lifetime coverage. |
 | [Timed queue tests](../../timed_command_queue_test.cpp) | Immediate/timed execution, equal-deadline ordering, owner-key cleanup/capture destruction and null-key distinction, not native timer delivery. |
 | [Resource-path tests](../../qnx_resource_path_test.cpp) | Identifier bounds/path formation, not QNX transport/dispatch. |
+| `ClientFactory_RejectsEngineWithoutClientWorker` | Fatal diagnostic and termination at QNX client-factory construction with client functionality disabled. |
+| `ClientOnlyEngineCanSendAndReceiveReplies` | Native request/reply with client functionality enabled and no server workers in the outgoing engine. |
+| `ConnectCallbackIsRefusedForConnectionsOfAnyEngine` | Two server workers; connect-callback blocking calls through shared and separate outgoing engines return `EDEADLK` without sending. A later message callback can still acquire the permit and complete a request. This qualifies the temporary refusal, not safe native attribute unlocking. |
 
 ## Recorded Runtime Baselines
+
+With the conservative connect-callback refusal and disabled-client-factory
+check on 2026-12-16, a fresh QNX OS 8.0 x86_64 VM run passed all 107 aggregate
+cases: the 104-case baseline plus the three admission cases above. The common
+client runtime test and explicit client/engine HTML tests also passed, and the
+architecture render target built. Architectural validation retained the seven
+inherited `client_server_async_integration.puml` findings. This evidence covers
+the temporary refusal and factory boundary, not safe native open unlocking or
+the independent reply-record ownership question.
 
 A fresh, non-cached VM run on 2026-11-19 passed all 54 cases in
 `qnx_dispatch_test`. The supporting QNX baseline on 2026-11-17 passed 6

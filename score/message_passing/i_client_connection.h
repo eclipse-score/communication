@@ -60,8 +60,8 @@ class IClientConnection
 
     /// \brief Send a binary message to the respective server, wait for reply
     /// \details The call is blocking. A backend may reject blocking with EDEADLK to preserve event-processing capacity.
-    ///          On QNX, client callback threads are rejected, and at most N-1 workers of the calling thread's
-    ///          N-worker server pool may be blocked in SendWaitReply at the same time.
+    ///          On QNX, connect callbacks and client callback threads are rejected, and at most N-1 workers of the
+    ///          calling thread's N-worker server pool may be blocked in SendWaitReply at the same time.
     /// \param message The memory span containing the message to send
     /// \param reply The memory span designating the buffer for the reply message
     /// \return the reply span trimmed to the actual size of the reply message if succeeds, error if fails

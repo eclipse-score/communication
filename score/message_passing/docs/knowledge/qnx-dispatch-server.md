@@ -19,6 +19,7 @@ Scope: `detail::QnxDispatchServer` and its nested implementation classes.
 Evidence: implementation/contracts and existing native-test inspection on 2026-11-19.
 Listener stopping/destruction was tested on 2026-12-11.
 Native I/O/close overlap and event synchronization were tested on 2026-12-12.
+Reply-slot admission and held-read payload stability were tested on 2026-12-16.
 This is developer orientation, not a new public contract or safety argument.
 
 ## Source Map
@@ -80,11 +81,13 @@ records, all using the engine resource. Notification records move between a free
 pool and the shared outgoing FIFO; the reply record never belongs to that pool.
 These are not the engine's native incoming receive buffers.
 
-`Reply` checks its size using the native-bound server and copies the payload
-before taking `send_mutex_`, then queues its single record and attempts select
-delivery. There is no local already-linked reply guard.
+`Reply` checks its size using the native-bound server, then takes `send_mutex_`.
+If `reply_pending_` is true it returns `ENOBUFS` without modifying the queued
+payload. Otherwise it copies, queues its single record, marks it pending and
+attempts select delivery. Payload access, admission and native read retirement
+share the same mutex; a caller can wait for a read to release the slot.
 Receive-ID/event access through delivery holds the inherited `events_mutex_`
-inside the send-mutex scope; the preceding payload copy is still independent.
+inside the send-mutex scope.
 The [reply serialization record](issues/functionality-qnx-server-reply-serialization.md)
 tracks supported call sequences and ownership until native retirement.
 
@@ -99,7 +102,8 @@ order or lose a notification queued before publication.
 
 `ProcessReadRequest` holds the mutex through the native reply attempt, pops
 the whole record even on an ignored `MsgReplyv` error, and recycles notification
-storage. It does not implement partial-read retry. FIFO ordering applies to
+storage. Retiring the embedded reply clears its pending flag; retiring a
+notification leaves that flag unchanged. It does not implement partial-read retry. FIFO ordering applies to
 queued records, not the bypassing ping path.
 The [outgoing failure-policy review](issues/functionality-qnx-server-outgoing-error-policy.md)
 keeps ignored native results separate from local admission and delivery claims.

@@ -81,11 +81,15 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchServer::ServerConnection
         return score::cpp::make_unexpected(score::os::Error::createFromErrno(EMSGSIZE));
     }
 
-    reply_message_.message.assign(message.begin(), message.end());
-
     std::lock_guard lock(send_mutex_);
+    if (reply_pending_)
+    {
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOBUFS));
+    }
 
+    reply_message_.message.assign(message.begin(), message.end());
     send_queue_.push_back(reply_message_);
+    reply_pending_ = true;
     auto& os_resources = server.engine_->GetOsResources();
     std::lock_guard events_lock(events_mutex_);
     // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
@@ -252,6 +256,10 @@ std::int32_t QnxDispatchServer::ServerConnection::ProcessReadRequest(resmgr_cont
     // could also be dispatch->resmgr_msgreplyv(), if we decide to introduce that
     score::cpp::ignore = os_resources.channel->MsgReplyv(ctp->rcvid, ctp->status, io.data(), io.size());
     send_queue_.pop_front();
+    if (&send_message == &reply_message_)
+    {
+        reply_pending_ = false;
+    }
     if (static_cast<std::uint32_t>(send_message.code) ==
         static_cast<std::uint32_t>(score::cpp::to_underlying(ServerToClient::NOTIFY)))
     {

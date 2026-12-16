@@ -113,15 +113,27 @@ There are the following user-registered *Server* callbacks that handle the conne
 
 * Sent-with-reply message callback handles messages sent with a reply request. The reply does not need to be immediately provided by the callback (although this is advised when possible). The ordinary *Client Connection* retains one pending reply and queues later requests; that client correlation discipline is not a general server-callback serialization guarantee or an enforcement mechanism for arbitrary native peers.
 
+QNX `Reply()` uses one outgoing reply record per connection. Under the send
+mutex, an occupied record causes `ENOBUFS` without changing the queued payload.
+Native read processing holds that mutex through its reply attempt and retirement;
+a concurrent caller can wait for that read, then reuse the released record.
+Notification reads do not release the reply slot. This is local buffer admission,
+not request-specific correlation or confirmed delivery.
+
 If the *User Data* object holds an instance of `IConnectionHandler` implementation, then the corresponding virtual methods of this implementation are called instead of the *Server*-wide callbacks. This, of course, doesn't apply to the connection callback.
 
 Only a *Server* served by one worker thread guarantees sequential callback execution. With multiple workers, callbacks may overlap, including callbacks for the same *Server Connection*, and no general sequencing guarantee is provided. This permits nested calls between servers; the application is responsible for synchronizing its own shared state.
 
-A QNX *Server* callback may call `SendWaitReply()` only while its calling worker's pool has blocking capacity: with N server workers, at most N-1 may hold blocking permits at the same time, otherwise the call fails with `EDEADLK`. The policy applies even when the outgoing client uses another engine. In particular, a single QNX server worker cannot enter `SendWaitReply()` from its callbacks. The reserved capacity supports nested calls within the configured resources; it is not an arbitrary-recursion or general deadlock-freedom guarantee, and does not account for every other blocking operation, native callback lock or application dependency.
+A QNX *Server* connection callback cannot enter `SendWaitReply()`: native open processing still holds the listener's attribute lock, so the call fails with `EDEADLK` even with multiple workers or another outgoing engine. Other server callbacks may call `SendWaitReply()` only while their calling worker's pool has blocking capacity: with N server workers, at most N-1 may hold blocking permits at the same time, otherwise the call fails with `EDEADLK`. In particular, a single QNX server worker cannot enter `SendWaitReply()` from its callbacks. The reserved capacity supports nested calls within the configured resources; it is not an arbitrary-recursion or general deadlock-freedom guarantee, and does not account for every other blocking operation, native callback lock or application dependency. Safely unlocking connection callbacks is [deferred technical debt](knowledge/issues/functionality-qnx-connect-callback-blocking.md).
 
 The intentionally deferred dependability updates are tracked by [callback requirements](knowledge/issues/requirements-multiserver-callback-sequencing.md), [client blocking design](knowledge/issues/architecture-client-blocking-call-design.md), [engine ownership](knowledge/issues/architecture-dispatch-channel-command-queue-design.md) and [concurrency safety analysis](knowledge/issues/safety-multiserver-concurrency-analysis.md).
 
 ## Implementation considerations
+
+QNX client factories require an engine with `EngineConfig::client_enabled`
+set to true. Constructing one with a server-only engine logs a fatal error and
+terminates before a client can enqueue work to a missing dispatcher.
+Client-only engines (`server_thread_count == 0`, client enabled) remain supported.
 
 ### Engine receive-size configuration
 

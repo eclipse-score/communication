@@ -253,7 +253,9 @@ Sending and Waiting for a Reply
 The facade first calls ``engine_->TryBeginBlockingCall`` and returns a refusal
 error before invoking the queue helper. On QNX, admission uses the calling
 worker's engine, even when the outgoing connection belongs to another engine.
-A client worker is refused with ``EDEADLK``. A server pool of N workers permits
+A client worker or native connect callback is refused with ``EDEADLK``. The
+connect-callback refusal leaves native attributes locked and consumes no permit;
+see :ref:`qnx-dispatch-engine-blocking-admission`. A server pool of N workers permits
 at most N-1 tracked blocking calls; exhaustion also returns ``EDEADLK``.
 A caller outside an engine worker is allowed without taking a server permit.
 The Unix Domain backend instead refuses its own shared worker and has no

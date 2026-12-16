@@ -261,6 +261,11 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         return detail::DispatchThreadRunner::GetCurrent() == &client_runner_;
     }
 
+    bool IsClientEnabled() const noexcept
+    {
+        return client_channel_.GetDispatchPointer() != nullptr;
+    }
+
     score::cpp::expected_blank<score::os::Error> TryBeginBlockingCall() noexcept override;
     void EndBlockingCall() noexcept override;
 
@@ -279,6 +284,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
     void InitClientChannel() noexcept;
 
     static QnxDispatchEngine* GetOwnerOfCurrentThread() noexcept;
+    static thread_local bool t_in_connect_callback_;
 
     void WakeUpCommandQueue() noexcept;
     void RemoveCommandsByOwner(const void* const owner) noexcept;

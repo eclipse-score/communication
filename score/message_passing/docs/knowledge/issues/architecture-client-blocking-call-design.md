@@ -37,8 +37,11 @@ descriptor protection; the permit is not a replacement for that fence.
 
 The [QNX engine](../../../qnx_dispatch/qnx_dispatch_engine.cpp) bases admission
 on the calling worker's engine, even when the outgoing connection belongs to
-another engine. It rejects client workers and limits tracked server calls to
-N-1 of that caller's N-worker pool, returning `EDEADLK`.
+another engine. It rejects client workers and connect callbacks that still hold
+native listener attributes, and limits other tracked server calls to N-1 of
+that caller's N-worker pool, returning `EDEADLK`.
+The connect-callback restriction is a [temporary mitigation](functionality-qnx-connect-callback-blocking.md),
+not a safe-unlocking implementation.
 `IsOnClientCallbackThread` separately controls client-side cleanup and
 endpoint dispatch. Callback kind alone is not a universal thread classifier.
 
