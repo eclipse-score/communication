@@ -16,6 +16,7 @@
 load("@rules_cc//cc:defs.bzl", "CcInfo", "cc_binary", "cc_library")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@score_baselibs//score/ecu_model_codegen:datatypes.bzl", _cc_datatype_library = "cc_datatype_library")
+load("@score_inc_ecu_model//score/parsers/runner:parsers.bzl", "score_ecu_model_parser")
 
 def _score_ecu_model_artifacts_impl(ctx):
     artifacts = ctx.actions.declare_directory(ctx.label.name + "_out")
@@ -67,7 +68,7 @@ def _score_ecu_model_artifacts_impl(ctx):
         )),
     ]
 
-score_ecu_model_artifacts = rule(
+_score_ecu_model_artifacts = rule(
     implementation = _score_ecu_model_artifacts_impl,
     doc = "Generate artifacts from a final model pickle and expose their output directory.",
     attrs = {
@@ -92,6 +93,68 @@ score_ecu_model_artifacts = rule(
         ),
     },
 )
+
+def score_ecu_model_test_artifacts(name, model, testonly = False, **kwargs):
+    """Generate artifacts from a model pickle for test-only targets."""
+    if not testonly:
+        fail("score_ecu_model_test_artifacts requires testonly = True")
+    _score_ecu_model_artifacts(name = name, model = model, testonly = True, **kwargs)
+
+def score_ecu_model_artifacts(
+        name,
+        franca_srcs = [],
+        franca_deps = [],
+        defined = [],
+        need_preprocessor = False,
+        import_uri_prefixes = [],
+        design_only = False,  # interface design only
+        depl_only = False,  # interface depl only
+        subModule = "default",
+        validate_model = False,
+        protobuf_deps = [],
+        model_pickles = [],
+        **kwargs):
+    """Generate ECU-model artifacts from Franca, Protobuf, or pre-parsed model inputs.
+
+    Args:
+        name: Target name.
+        franca_srcs: Franca source labels to parse.
+        franca_deps: Franca dependency labels, used only with franca_srcs.
+        protobuf_deps: Protobuf targets providing ProtoInfo descriptors.
+        model_pickles: Existing model registry pickles to use as inputs.
+        defined: Symbols passed to the Franca parser as defined.
+        need_preprocessor: Whether to preprocess Franca inputs.
+        import_uri_prefixes: URI prefixes to strip from Franca imports.
+        design_only: Parse Franca design information without deployment inputs.
+        depl_only: Parse deployment files using FIDL design model pickles.
+        subModule: Generator entry point selected by the artifact rule.
+        validate_model: Validate the model before generation.
+        **kwargs: Common Bazel rule attributes forwarded to the generated targets.
+    """
+    if design_only and subModule != "datatypes":
+        fail("design_only requires subModule = 'datatypes' to generate headers only")
+    parse_target = name + "_interface_definitions"
+    score_ecu_model_parser(
+        name = parse_target,
+        franca_srcs = franca_srcs,
+        franca_deps = franca_deps,
+        protobuf_deps = protobuf_deps,
+        model_pickles = model_pickles,
+        defined = defined,
+        need_preprocessor = need_preprocessor,
+        import_uri_prefixes = import_uri_prefixes,
+        interface_design_only = design_only,
+        interface_depl_only = depl_only,
+        **kwargs
+    )
+
+    _score_ecu_model_artifacts(
+        name = name,
+        model = ":" + parse_target,
+        subModule = subModule,
+        validate_model = validate_model,
+        **kwargs
+    )
 
 cc_score_ecu_model_library = _cc_datatype_library
 

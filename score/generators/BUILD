@@ -24,8 +24,10 @@ py_binary(
     visibility = ["//visibility:public"],
     deps = [
         "//score/generators/src:generator_runner_lib",
+        "@score_inc_ecu_model//score/ecu_model:parsed_file_graph",
         "@score_inc_ecu_model//score/ecu_model/architecture",
         "@score_inc_ecu_model//score/ecu_model/communication",
         "@score_inc_ecu_model//score/ecu_model/data_types",
+        "@score_inc_ecu_model//score/parsers/franca_parser/model",
     ],
 )

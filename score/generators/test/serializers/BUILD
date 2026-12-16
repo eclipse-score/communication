@@ -13,7 +13,7 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_test")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
-load("//score/generators:generators.bzl", "cc_score_ecu_model_library", "cc_score_ecu_model_serializer_library", "score_ecu_model_artifacts")
+load("//score/generators:generators.bzl", "cc_score_ecu_model_library", "cc_score_ecu_model_serializer_library", "score_ecu_model_test_artifacts")
 load(":visitor_test_artifacts.bzl", "visitor_test_artifacts")
 
 py_binary(
@@ -119,7 +119,7 @@ cc_test(
     ],
 )
 
-score_ecu_model_artifacts(
+score_ecu_model_test_artifacts(
     name = "serializer_artifacts",
     testonly = True,
     model = ":serializer_test_model",
@@ -161,7 +161,7 @@ genrule(
     tools = [":create_test_model"],
 )
 
-score_ecu_model_artifacts(
+score_ecu_model_test_artifacts(
     name = "string_serializer_artifacts",
     testonly = True,
     model = ":string_serializer_test_model",
@@ -180,7 +180,7 @@ cc_score_ecu_model_library(
     ],
 )
 
-score_ecu_model_artifacts(
+score_ecu_model_test_artifacts(
     name = "empty_serializer_artifacts",
     testonly = True,
     model = "@score_baselibs//score/ecu_model_codegen/test/datatypes/integration:test_model",
