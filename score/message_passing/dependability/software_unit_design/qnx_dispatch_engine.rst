@@ -279,12 +279,46 @@ callback mutex or a finite stopping deadline. Native references do not track
 arbitrary application calls through externally retained connection pointers;
 those uses still require caller-managed lifetime.
 
-External ``Reply`` and ``Notify`` callers can overlap event registration even
-with one server worker. Producers take the send mutex before the event mutex.
-Registration publishes first, releases the event mutex before the FIFO query,
-and reacquires it only for delivery. Thus producers either see the new events
-or the FIFO query sees their queued record, without send/event lock inversion.
-The event mutex protects data, not lifetime of arbitrary retained pointers.
+.. _qnx-dispatch-engine-event-publication:
+
+Event Publication and Signaling
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``events_mutex_`` serializes publication of ``rcvid_``, ``select_event_`` and
+``ping_event_`` with their use by ``Reply``, ``Notify`` and the native close
+wakeup. It protects more than ``sigev_notify != SIGEV_NONE`` checks: the receive
+ID and complete stored event must remain consistent through ``MsgDeliverEvent``,
+which borrows an event pointer. Otherwise registration can overwrite that buffer
+while delivery reads it, or pair a receive ID from one registration with an event
+from another.
+
+The ordering and overlap cases are distinct:
+
+* With ordinary asynchronous client startup and one registration per OCB,
+  registration completes before client data traffic. Replies and notifications
+  produced only inside subsequent input callbacks do not race initial publication
+  on that path.
+* An unsolicited ``Notify`` on another application thread need not wait for the
+  client's first send. It can overlap initial registration, including ping/select
+  state inspection and delivery. The single server worker serializes ordinary
+  native handlers, not these external API calls.
+* ``io_msg`` currently accepts repeated registration messages for the same OCB;
+  it does not enforce a one-shot handshake. A custom or misbehaving client can
+  replace events during external signaling. The native external-reply regression
+  deliberately exercises this defensive re-registration case, not the ordinary
+  one-registration request/reply path.
+
+Registration-before-first-send is not an unconditional client guarantee.
+When ``sync_first_connect`` runs outside engine callback context, the client
+queues registration and then publishes ``kReady`` without waiting for that command.
+Direct transport sends can therefore precede registration completion.
+
+Producers take the send mutex before the event mutex. Registration publishes
+first, releases the event mutex before querying the FIFO, and reacquires it only
+for delivery. Thus producers either see the new events or the FIFO query sees
+their queued record, without lost wakeups or send/event lock inversion.
+The event mutex does not validate client-supplied events, authorize delivery,
+establish callback sequencing, or retain an arbitrarily held connection pointer.
 
 .. _qnx-dispatch-engine-endpoint-registration:
 

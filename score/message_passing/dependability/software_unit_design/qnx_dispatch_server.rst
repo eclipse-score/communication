@@ -207,6 +207,13 @@ mutex before that check. This preserves the producer's send-then-event order
 without losing a notification queued before publication. External producers
 can overlap registration even with the unchanged single server worker.
 
+In particular, an unsolicited notification from another application thread can
+race initial registration before any client send. The guard covers ping/select
+inspection and the receive-ID/event pair through delivery, not just the inactive
+ping check. Accepted re-registration creates another overlap case; ordinary
+one-registration request callbacks are distinct. See
+:ref:`qnx-dispatch-engine-event-publication` for client ordering and scope limits.
+
 Thus a notification, including an empty one, can queue before OCB/event
 registration when storage is available. If no record is available and no
 active-ping fast path applies, even an empty notification returns ``ENOBUFS``.

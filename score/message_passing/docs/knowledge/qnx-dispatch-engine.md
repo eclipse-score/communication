@@ -193,21 +193,40 @@ interruption or permission to stop from a server callback is introduced.
 
 ## Connection Event Synchronization
 
-External `Reply`/`Notify` calls can overlap the single server worker's
-registration handler. A native regression retained a real registered event
-during external reply delivery while the worker fetched replacement events.
-Without event protection, the borrowed event representation changed.
+With ordinary asynchronous client startup and one registration per OCB, the
+handshake finishes before client data traffic. Reply/Notify calls made only by
+subsequent input callbacks do not race initial registration on that path.
+That ordering does not cover unsolicited `Notify` from another application
+thread before the first send: it can overlap initial publication even with
+one server worker. Inline early notification during the connect callback is
+distinct from such concurrent external signaling.
+
+The server also accepts repeated registrations on the same OCB without a
+one-shot guard. A custom or misbehaving client can therefore replace events
+during external delivery. The native external-reply regression deliberately
+used this re-registration case; it did not reproduce an ordinary one-shot
+request/reply race.
+
+There is also a client ordering caveat: `sync_first_connect` outside engine
+callback context queues registration, then publishes ready without waiting.
+Direct sends can precede completion. A single server worker still serializes
+ordinary native handlers, not externally initiated connection API calls.
 
 `ResourceManagerConnection::events_mutex_` protects `rcvid_`,
 `select_event_` and `ping_event_` through publication and delivery in
-registration, close, `Reply` and `Notify`. Producers hold `send_mutex_` before
+registration, close, `Reply` and `Notify`. This covers ping/select active checks
+and the consistent receive-ID/event pair through the entire native call, not
+only `sigev_notify != SIGEV_NONE`. Without it, delivery can observe a mutated
+event buffer or mix fields from different registrations.
+Producers hold `send_mutex_` before
 taking the event mutex. Registration publishes under the event mutex, releases
 it before querying the FIFO, and reacquires it only for delivery. Publishing
 first ensures either the producer sees the new registration or the FIFO query
 sees the queued record; releasing before the query prevents lock inversion.
 
 Close releases the event mutex before native attribute locking and disconnect.
-This protects library state, not object lifetime for arbitrary external pointers.
+This protects library state, not event-content validation, delivery authorization
+or object lifetime for arbitrary external pointers.
 The independent reply payload/membership problem remains recorded in the
 [reply serialization review](issues/functionality-qnx-server-reply-serialization.md).
 
