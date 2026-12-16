@@ -64,7 +64,6 @@ class RuntimeTestExternalJsonFixture : public ::testing::Test
         std::ifstream file(default_path);
         if (file.is_open())
         {
-            file.close();
             return default_path;
         }
         else
