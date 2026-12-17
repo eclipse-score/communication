@@ -168,7 +168,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
 
     QnxDispatchEngine(EngineConfig config, OsResources os_resources) noexcept;
     explicit QnxDispatchEngine(EngineConfig config = {}) noexcept
-        : QnxDispatchEngine(std::move(config), GetDefaultOsResources(config.memory_resource))
+        : QnxDispatchEngine(config.memory_resource, std::move(config))
     {
     }
     QnxDispatchEngine(score::cpp::pmr::memory_resource* memory_resource,
@@ -258,6 +258,12 @@ class QnxDispatchEngine final : public ISharedResourceEngine
     constexpr static std::int32_t kSelectPulseCode = kTimerPulseCode + 1;
 
   private:
+    // Takes the memory resource separately, so that it is read before the config is moved from.
+    QnxDispatchEngine(score::cpp::pmr::memory_resource* memory_resource, EngineConfig&& config) noexcept
+        : QnxDispatchEngine(std::move(config), GetDefaultOsResources(memory_resource))
+    {
+    }
+
     enum class PulseEvent : std::int32_t
     {
         QUIT,

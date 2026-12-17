@@ -35,6 +35,7 @@
 #include "score/result/result.h"
 
 #include <score/assert.hpp>
+#include <score/bit.hpp>
 #include <score/span.hpp>
 
 #include <sys/socket.h>
@@ -147,17 +148,11 @@ auto SerializeToMessage(const std::uint8_t message_id, const T& t) noexcept -> s
 
     std::array<std::uint8_t, sizeof(T) + 1> out{};
     out[0] = message_id;
-    // Use an explicit byte-range copy instead of memcpy(&out[1], &t, sizeof(T)). CodeQL's
-    // cpp/misra/pointer-argument-to-cstring-function-is-invalid check reasons about the size of memcpy's read
-    // buffer per call site, but for a templated memcpy call it can conflate the buffer size of one instantiation
-    // of T with the size argument of another instantiation, producing a false-positive size mismatch. Deriving the
-    // source range directly from the same pointer (source_begin, sizeof(T)) that is copied keeps the range
-    // trivially self-consistent for every instantiation of T.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): byte-wise view of a trivially copyable object
-    const auto* const source_begin = reinterpret_cast<const std::uint8_t*>(&t);
-    const score::cpp::span<const std::uint8_t> source{source_begin, sizeof(T)};
-    const score::cpp::span<std::uint8_t> destination{out};
-    std::ignore = std::copy(source.begin(), source.end(), destination.subspan(1U).begin());
+    // Copy the object representation via bit_cast instead of memcpy: CodeQL's
+    // cpp/misra/pointer-argument-to-cstring-function-is-invalid check can report false positives for templated
+    // memcpy calls.
+    const auto bytes = score::cpp::bit_cast<std::array<std::uint8_t, sizeof(T)>>(t);
+    std::ignore = std::copy(bytes.begin(), bytes.end(), std::next(out.begin()));
     return out;
 }
 

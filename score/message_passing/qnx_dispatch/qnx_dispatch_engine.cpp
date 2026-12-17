@@ -131,8 +131,8 @@ void QnxDispatchEngine::InitServerThread() noexcept
     // Preserve the native default minimum while accommodating the header, code byte and user payload.
     resmgr_attr_t resmgr_attr{};
     resmgr_attr.nparts_max = 1U;
-    resmgr_attr.msg_max_size =
-        std::max(2088U, max_message_size_ + static_cast<std::uint32_t>(sizeof(io_write_t) + sizeof(std::uint8_t)));
+    resmgr_attr.msg_max_size = static_cast<std::size_t>(
+        std::max(2088U, max_message_size_ + static_cast<std::uint32_t>(sizeof(io_write_t) + sizeof(std::uint8_t))));
     IfUnexpectedTerminate(os_resources_.dispatch->resmgr_attach(
                               dispatch_pointer, &resmgr_attr, nullptr, _FTYPE_ANY, 0U, nullptr, nullptr, nullptr),
                           "Unable to set up resource manager operations");
