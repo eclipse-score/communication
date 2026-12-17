@@ -25,5 +25,5 @@ LoLa / mw::com
    score/mw/com/README
    score/mw/com/doc/tutorial/README
    generated/api_index
-   docs/sphinx/mw_com_index/index
+   docs/sphinx/mw_com/index
 
