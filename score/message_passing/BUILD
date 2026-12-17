@@ -294,6 +294,7 @@ cc_library(
         ":common_headers",
         ":message_passing_timed_command_queue",
         ":qnx_resource_path",
+        "@score_baselibs//score/language/futurecpp",
         "@score_communication//score/message_passing/non_allocating_future",
     ] + _QNX_DISPATCH_OS_DEPS,
 )
