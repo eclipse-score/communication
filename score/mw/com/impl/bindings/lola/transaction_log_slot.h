@@ -34,20 +34,21 @@ class TransactionLogSlot
 
     bool GetTransactionBegin() const noexcept
     {
-        return (flags_ & kTransactionBeginMask) != 0U;
+        return (static_cast<std::uint32_t>(flags_) & kTransactionBeginMask) != 0U;
     }
     bool GetTransactionEnd() const noexcept
     {
-        return (flags_ & kTransactionEndMask) != 0U;
+        return (static_cast<std::uint32_t>(flags_) & kTransactionEndMask) != 0U;
     }
 
   private:
-    static constexpr std::uint8_t kTransactionBeginMask{0x01U};
-    static constexpr std::uint8_t kTransactionEndMask{0x02U};
+    static constexpr std::uint32_t kTransactionBeginMask{0x01U};
+    static constexpr std::uint32_t kTransactionEndMask{0x02U};
 
-    void SetFlag(const std::uint8_t mask, const bool new_value) noexcept
+    void SetFlag(const std::uint32_t mask, const bool new_value) noexcept
     {
-        flags_ = static_cast<std::uint8_t>(new_value ? (flags_ | mask) : (flags_ & static_cast<std::uint8_t>(~mask)));
+        const auto flags = static_cast<std::uint32_t>(flags_);
+        flags_ = static_cast<std::uint8_t>(new_value ? (flags | mask) : (flags & ~mask));
     }
 
     // Both flags are packed into a single byte, as this class is placed in shared memory.

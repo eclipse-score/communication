@@ -21,6 +21,9 @@
 #include <score/assert.hpp>
 #endif
 
+#include <algorithm>
+#include <string_view>
+
 namespace score::mw::com::impl::configuration
 {
 
@@ -32,7 +35,7 @@ bool HasFlatbufferExtension(const std::string_view path)
     constexpr std::string_view kBfbsExtension{".bfbs"};
     constexpr std::string_view kBinExtension{".bin"};
     const auto ends_with = [path](const std::string_view suffix) noexcept {
-        return (path.size() >= suffix.size()) && (path.substr(path.size() - suffix.size()) == suffix);
+        return (path.size() >= suffix.size()) && std::equal(suffix.rbegin(), suffix.rend(), path.rbegin());
     };
     return ends_with(kBfbsExtension) || ends_with(kBinExtension);
 }
