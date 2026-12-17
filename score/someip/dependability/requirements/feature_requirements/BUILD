@@ -29,6 +29,18 @@ feature_requirements(
 )
 
 feature_requirements(
+    name = "feature_requirements_sd_client",
+    srcs = ["feature_requirements_sd_client.trlc"],
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = [
+        "//score/someip/dependability:__subpackages__",
+        "//score/someip/sd_client:__subpackages__",
+        "//score/someip/sd_control_protocol:__subpackages__",
+    ],
+    deps = ["//score/dependability/assumed_system:assumed_system_requirements"],
+)
+
+feature_requirements(
     name = "feature_requirements_sd_daemon",
     srcs = ["feature_requirements_sd_daemon.trlc"],
     target_compatible_with = ["@platforms//os:linux"],

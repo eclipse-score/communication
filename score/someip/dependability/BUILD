@@ -17,6 +17,7 @@ dependable_element(
     architectural_design = ["//score/someip/dependability/architectural_design:software_architectural_design"],
     components = [
         "//score/someip/sd_daemon:sd_daemon",
+        "//score/someip/sd_client:sd_client_component",
         "//score/someip/routing_module:routing_module",
         "//score/someip/routing_control_protocol:routing_control",
         "//score/someip/sd_control_protocol:sd_control",
@@ -26,6 +27,7 @@ dependable_element(
     maturity = "development",
     requirements = [
         "//score/someip/dependability/requirements/feature_requirements:feature_requirements_routing_module",
+        "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_client",
         "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_daemon",
         "//score/dependability/assumed_system:assumed_system_requirements",
     ],
@@ -39,6 +41,7 @@ dependable_element(
         "//score/mw/com/dependability:mw_com",
         "//third_party/score_baselibs:concurrency",
         "//third_party/score_baselibs:filesystem",
+        "//third_party/score_baselibs:futurecpp",
         "//third_party/score_baselibs:json",
         "//third_party/score_baselibs:mw_log",
         "//third_party/score_baselibs:quality",

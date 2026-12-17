@@ -1,0 +1,149 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package SomeipSdClient
+
+import ScoreReq
+
+ScoreReq.CompReq CR_SdClient_LazyConnect {
+    description = "The SD client shall establish and register a message_passing connection to the SD daemon lazily upon the first operation that requires daemon communication and share that registration across concurrent initial operations."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipSdControlChannel@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_ReconnectAfterStop {
+    description = "The SD client shall establish a fresh message_passing connection and registration on a subsequent operation after the previous connection reaches the stopped state, while retaining a stopping connection until stop completes."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipSdControlChannel@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_RegistrationGate {
+    description = "The SD client shall send non-registration protocol command messages to the SD daemon only when the connection is ready."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipSdControlChannel@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_ConnectionAndRegistrationFailure {
+    description = "The SD client shall notify when connection creation fails, startup times out or fails, registration transport fails, the registration reply is malformed or carries an unexpected opcode, or the connection stops during registration."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipSdControlChannel@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_SearchRequestDeduplication {
+    description = "The SD client shall send a request service command only for the first active search of a given service and instance target using that first search's major and minor version, discarding the search handle if sending fails."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipServiceSearch@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_SearchReleaseOnLastStop {
+    description = "The SD client shall send a release service command only when the last active search for a service and instance target is stopped while connected, removing the search locally without reconnecting when disconnected."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipServiceSearch@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_UniqueSearchId {
+    description = "The SD client shall reject starting a search with a search identifier that is already active without modifying the existing search target or handler."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipServiceSearch@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_StopSearchCleanup {
+    description = "The SD client shall remove the stopped search and any cached availability entries no longer matched by an active search even if sending release service fails, returning true when stopping an unknown search identifier."
+    safety = ScoreReq.Asil.QM
+    derived_from = [
+        SomeipSdClient.FEAT_SomeipServiceSearch@1,
+        SomeipSdClient.FEAT_SomeipServiceAvailability@1
+    ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_AvailabilityMatchingAndCache {
+    description = "The SD client shall cache concrete available service instances that match an active specific or wildcard search, remove withdrawn instances from the cache, and return matching cached instances on demand."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipServiceAvailability@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_AvailabilityNotification {
+    description = "The SD client shall invoke matching search handlers whenever cached availability changes and immediately upon starting a new search when matching instances are already cached."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipServiceAvailability@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_IgnoreInvalidNotifications {
+    description = "The SD client shall ignore malformed notification frames, client-to-daemon command or unknown opcodes, wildcard availability instances, duplicate availability announcements, and withdrawals of unknown instances."
+    safety = ScoreReq.Asil.QM
+    derived_from = [
+        SomeipSdClient.FEAT_SomeipSdControlChannel@1,
+        SomeipSdClient.FEAT_SomeipServiceAvailability@1
+    ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_OfferAndStopOffer {
+    description = "The SD client shall encode and send offer service commands with untruncated service, instance, major and minor fields and stop offer service commands with untruncated service and instance fields while connected, propagating transport send failures to the caller."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipLocalServiceOffering@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_EventGroupSubscribeAndUnsubscribe {
+    description = "The SD client shall encode and send subscribe commands with untruncated service, instance, eventgroup and major fields and unsubscribe commands with untruncated service, instance and eventgroup fields while connected, propagating transport send failures to the caller."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipEventGroupSubscription@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_SubscriptionStateCallback {
+    description = "The SD client shall forward decoded subscription state notifications with their service, instance, eventgroup and acknowledgement flag to the registered subscription state handler when present, and ignore them when no handler is registered."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdClient.FEAT_SomeipSubscriptionStateNotification@1 ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_ReentrantSearchMutation {
+    description = "The SD client shall allow search handlers to reentrantly start, stop and replace searches without deadlocking, dispatching removed searches, or restoring a replaced handler."
+    safety = ScoreReq.Asil.QM
+    derived_from = [
+        SomeipSdClient.FEAT_SomeipServiceSearch@1,
+        SomeipSdClient.FEAT_SomeipServiceAvailability@1
+    ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_DisconnectedReentrantFailFast {
+    description = "If a search handler calls an operation that needs a connection (for example, OfferService) while the SD client is disconnected, the SD client shall return false immediately and shall not try to reconnect."
+    safety = ScoreReq.Asil.QM
+    derived_from = [
+        SomeipSdClient.FEAT_SomeipSdControlChannel@1,
+        SomeipSdClient.FEAT_SomeipServiceAvailability@1
+    ]
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdClient_ShutdownCleanup {
+    description = "The SD client shall clear active searches and cached availability before stopping the message_passing connection and wait for the connection to reach the stopped state during destruction."
+    safety = ScoreReq.Asil.QM
+    derived_from = [
+        SomeipSdClient.FEAT_SomeipSdControlChannel@1,
+        SomeipSdClient.FEAT_SomeipServiceSearch@1
+    ]
+    version = 1
+}

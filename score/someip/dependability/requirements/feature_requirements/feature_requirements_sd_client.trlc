@@ -1,0 +1,58 @@
+/********************************************************************************
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation
+ *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ********************************************************************************/
+package SomeipSdClient
+
+import ScoreReq
+import Communication
+
+ScoreReq.FeatReq FEAT_SomeipSdControlChannel {
+    description = "The platform shall exchange service discovery control messages between local applications and the service discovery daemon over a versioned inter-process control protocol."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_SomeipServiceSearch {
+    description = "The platform shall allow local applications to start and stop searches for remote SOME/IP service instances through the service discovery daemon."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1, Communication.ASR_AvailabilityOfCommunicationPartners@1 ]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_SomeipServiceAvailability {
+    description = "The platform shall provide local applications with the current availability of searched remote SOME/IP service instances upon availability changes and on demand."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1, Communication.ASR_AvailabilityOfCommunicationPartners@1 ]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_SomeipLocalServiceOffering {
+    description = "The platform shall allow local applications to offer and withdraw local SOME/IP service instances through the service discovery daemon."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1, Communication.ASR_AvailabilityOfCommunicationPartners@1 ]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_SomeipEventGroupSubscription {
+    description = "The platform shall allow local applications to send event-group subscribe and unsubscribe requests through the service discovery daemon."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
+    version = 1
+}
+
+ScoreReq.FeatReq FEAT_SomeipSubscriptionStateNotification {
+    description = "The platform shall deliver event-group subscription state notifications from the service discovery daemon to local applications."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ Communication.ASR_ExternalCommunicationSomeip@1 ]
+    version = 1
+}
