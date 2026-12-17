@@ -14,6 +14,8 @@
 
 #include "score/message_passing/unix_domain/unix_domain_socket_address.h"
 
+#include <sys/socket.h>
+
 #include <future>
 #include <tuple>
 
@@ -29,7 +31,7 @@ UnixDomainEngine::UnixDomainEngine(EngineConfig config) noexcept
       poll_endpoints_{config.memory_resource},
       posix_receive_buffer_{config.memory_resource}
 {
-    std::ignore = os_resources_.unistd->pipe(pipe_fds_.data());
+    std::ignore = os_resources_.unistd->pipe2(pipe_fds_.data(), score::os::Unistd::PipeFlag::kCloseOnExec);
 
     // Normally, during the application lifecycle initialization, LifeCycleManager blocks the SIGTERM on the main
     // thread and creates a separate thread that catches all the SIGTERM signals coming to the process. The other
@@ -68,7 +70,8 @@ UnixDomainEngine::~UnixDomainEngine() noexcept
 score::cpp::expected<std::int32_t, score::os::Error> UnixDomainEngine::TryOpenClientConnection(
     std::string_view identifier) noexcept
 {
-    const auto fd_expected = os_resources_.socket->socket(score::os::Socket::Domain::kUnix, SOCK_STREAM, 0);
+    const auto fd_expected =
+        os_resources_.socket->socket(score::os::Socket::Domain::kUnix, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (!fd_expected.has_value())
     {
         return score::cpp::make_unexpected(fd_expected.error());
