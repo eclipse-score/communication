@@ -32,6 +32,17 @@ It spins in an endless loop for the full lifetime of the `ServiceDiscoveryClient
 To keep the synchronization logic of the `ServiceDiscoveryClient` simple, a single recursive mutex (`worker_mutex_`)
 is used. This mutex is locked by the worker thread throughout tasks 2-4.
 
+### Lazy Creation of the `inotify` Instance
+
+The `ServiceDiscoveryClient` uses a `LazyInotifyInstance`, which creates the actual `inotify` instance only on the
+first `AddWatch()`, i.e. with the first `StartFindService`. Until then, the worker thread waits in `Read()` without
+holding any file descriptor. A process that only offers services therefore never creates an `inotify` instance and
+does not depend on the OS component servicing `inotify` (`fsevmgr` on QNX).
+
+Users do not observe a difference: offers, searches and handler invocations behave as before, including the error
+returned by `StartFindService` if `inotify` is not available.
+See [sequence_lazy_inotify_instance.puml](sequence_lazy_inotify_instance.puml).
+
 ### Finding Services
 
 #### StartFindService

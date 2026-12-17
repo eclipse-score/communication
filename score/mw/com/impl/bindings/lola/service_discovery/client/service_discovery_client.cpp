@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include "score/mw/com/impl/bindings/lola/service_discovery/client/service_discovery_client.h"
 
+#include "score/mw/com/impl/bindings/lola/service_discovery/client/lazy_inotify_instance.h"
 #include "score/mw/com/impl/bindings/lola/service_discovery/flag_file_crawler.h"
 
 #include "score/filesystem/filesystem.h"
@@ -82,7 +83,7 @@ std::vector<HandleType> GetKnownHandles(const EnrichedInstanceIdentifier& enrich
 
 ServiceDiscoveryClient::ServiceDiscoveryClient(concurrency::Executor& long_running_threads) noexcept
     : ServiceDiscoveryClient(long_running_threads,
-                             std::make_unique<os::InotifyInstanceImpl>(),
+                             std::make_unique<LazyInotifyInstance>(),
                              os::Unistd::Default(),
                              filesystem::FilesystemFactory{}.CreateInstance())
 {
