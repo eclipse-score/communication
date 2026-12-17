@@ -38,7 +38,9 @@ class LolaForwardingSamplePtrTest : public ::testing::Test
     lola::EventDataControl event_data_control_{kMaxSlots, memory_};
     lola::TransactionLog transaction_log_{kMaxSlots, memory_};
     lola::ProviderEventDataControlLocalView<> provider_event_data_control_local_{event_data_control_};
-    lola::ConsumerEventDataControlLocalView<> consumer_event_data_control_local_{event_data_control_, transaction_log_};
+    lola::ConsumerEventDataControlLocalView<> consumer_event_data_control_local_{
+        event_data_control_,
+        lola::TransactionLogLocalView{transaction_log_}};
 
     lola::SlotIndexType AllocateSlot(lola::EventSlotStatus::EventTimeStamp timestamp)
     {
