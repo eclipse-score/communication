@@ -35,7 +35,9 @@ lola::ElementFqId GetElementFqId(const HandleType& handle,
                                                 "ServiceInstanceId does not contain lola binding.");
 
     const std::string service_element_name_str{service_element_name};
-    const LolaServiceElementId element_id{[element_type, &lola_type_deployment, &service_element_name_str]() {
+    const LolaServiceElementId element_id{[element_type,
+                                           &lola_type_deployment,
+                                           &service_element_name_str]() -> LolaServiceElementId {
         switch (element_type)
         {
             case ServiceElementType::EVENT:
