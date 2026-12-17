@@ -25,7 +25,7 @@ namespace score::memory::shared
 class SharedMemoryResourceMock : public ISharedMemoryResource
 {
   public:
-    MOCK_METHOD(MemoryResourceProxy*, getMemoryResourceProxy, (), (noexcept, override));
+    MOCK_METHOD(MemoryResourceProxy*, getMemoryResourceProxy, (), (const, noexcept, override, ref(&)));
 
     MOCK_METHOD(void*, getBaseAddress, (), (const, noexcept, override));
 

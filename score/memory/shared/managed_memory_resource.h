@@ -109,11 +109,9 @@ class ManagedMemoryResource : public ::score::cpp::pmr::memory_resource
      * \brief Get a MemoryResourceProxy that identifies _this_ memory_resource.
      * \details We need to return a raw pointer, since we need to convert this pointer into an OffsetPtr if it shall
      *          be stored in shared memory.
-     * \todo: getMemoryResourceProxy should not return a non const pointer and the method should also be marked const.
-     *        This issue will be investigated and fixed in Ticket-146625"
      * \return MemoryResourceProxy* that identifies _this_ memory_resource.
      */
-    virtual const MemoryResourceProxy* getMemoryResourceProxy() noexcept = 0;
+    virtual const MemoryResourceProxy* getMemoryResourceProxy() const& noexcept = 0;
 
   protected:
     ManagedMemoryResource(const ManagedMemoryResource&) noexcept = default;

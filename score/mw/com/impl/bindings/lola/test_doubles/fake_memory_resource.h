@@ -22,7 +22,7 @@ namespace score::mw::com::impl::lola
 class FakeMemoryResource : public memory::shared::ManagedMemoryResource
 {
   public:
-    const memory::shared::MemoryResourceProxy* getMemoryResourceProxy() noexcept override
+    const memory::shared::MemoryResourceProxy* getMemoryResourceProxy() const& noexcept override
     {
         return nullptr;
     }

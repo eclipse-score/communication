@@ -44,10 +44,11 @@ class MyMemoryResource : public ManagedMemoryResource
     {
     }
 
-    MemoryResourceProxy* getMemoryResourceProxy() noexcept override
+    const MemoryResourceProxy* getMemoryResourceProxy() const& noexcept override
     {
         MemoryResourceRegistry::getInstance().clear();
-        score::cpp::ignore = MemoryResourceRegistry::getInstance().insert_resource({memoryResourceId_, this});
+        score::cpp::ignore = MemoryResourceRegistry::getInstance().insert_resource(
+            {memoryResourceId_, const_cast<MyMemoryResource*>(this)});
         return &this->manager_;
     }
 

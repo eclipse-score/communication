@@ -96,7 +96,7 @@ const void* NewDeleteDelegateMemoryResource::getEndAddress() const noexcept
     // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, performance-no-int-to-ptr): see above
 }
 
-const MemoryResourceProxy* NewDeleteDelegateMemoryResource::getMemoryResourceProxy() noexcept
+const MemoryResourceProxy* NewDeleteDelegateMemoryResource::getMemoryResourceProxy() const& noexcept
 {
     // Suppress "AUTOSAR C++14 A9-3-1" rule finding: "Member functions shall not return non-const “raw” pointers or
     // references to private or protected data owned by the class.".
