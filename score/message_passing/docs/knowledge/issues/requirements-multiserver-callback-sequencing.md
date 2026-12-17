@@ -35,10 +35,11 @@ or existing test annotation references this requirement; its existing component
 allocation is retained. The synchronized API/developer and unit-design views
 are unchanged by this requirement pass.
 
-[Server single-pending-request enforcement](requirements-server-single-pending-request.md)
-and [direct blocking-call work](functionality-qnx-direct-send-wait-reply.md)
-are independent open records. The ordinary client queue remains unchanged;
-its correlation mechanism is not a server/native-peer enforcement argument.
+[Pending-request scope](requirements-server-single-pending-request.md)
+is independently resolved for the ordinary queued client protocol.
+[Direct blocking-call work](functionality-qnx-direct-send-wait-reply.md)
+remains deferred. The ordinary client queue remains unchanged; its correlation
+mechanism is not a server/native-peer enforcement argument.
 
 ## Evidence
 
@@ -50,9 +51,10 @@ its correlation mechanism is not a server/native-peer enforcement argument.
   cover single-worker refusal, shared/separate outgoing engines, reserved-worker
   progress and simultaneous requests in both directions. These cases do not
   qualify every same-session or nested callback combination.
-- [Safety-analysis debt](safety-multiserver-concurrency-analysis.md) is a
-  separate review. Upstream failure modes are imported unchanged, including
-  their still-unqualified per-session sequencing assumption.
+- [Safety-analysis debt](safety-multiserver-concurrency-analysis.md) remains a
+  separate review. The three callback failure modes are now scoped to violations
+  of single-worker non-overlap; permitted multiworker overlap is not such a
+  violation. Root-cause and measure traceability remain unfinished.
 - With tooling 3.2.1, the three owning TRLC tests and explicit server check pass.
   The combined runtime/requirements/failure-mode run has 14 passing targets;
   the standalone component check retains its separately recorded
@@ -68,6 +70,8 @@ on synchronized main `3f9c7dab`, with this documentation commit recording the
 review boundary and independent remaining debt. No callback lock, transport
 ordering change or failure-mode rewrite was introduced.
 
-Continue the independent pending-request, direct-call and safety reviews.
+The pending-request scope and callback failure-mode contract alignment were
+completed independently on 2026-12-16. Continue the direct-call and broader
+safety reviews.
 Keep the [existing workflow](../build-and-test.md) enabled and distinguish
 artifact alignment from runtime qualification and safety acceptance.

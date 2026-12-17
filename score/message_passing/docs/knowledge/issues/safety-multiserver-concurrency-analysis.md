@@ -17,16 +17,15 @@ Status: open
 Area: safety
 Scope: QNX callback concurrency, recursive calls, capacity measures and traceability; tooling 3.2.1
 Owner: unassigned; safety review required
-Evidence checked: 2026-12-08; synchronized upstream artifacts and native tests, not safety acceptance
+Evidence checked: 2026-12-16; callback contract/source inspection and explicit safety baseline, not safety acceptance
 
 ## Finding
 
 The [failure-mode analysis](../../../dependability/safety_analysis/failure_modes.trlc)
-contains assumptions that callbacks within one session do not overlap. The current
-[server contract](../../../i_server.h) retains serialization only for
-single-worker servers; multiworker callbacks may overlap within one session.
-The upstream safety artifacts have been imported unchanged; their
-multiserver-specific assumptions, measures and traceability remain unqualified.
+now scopes callback non-overlap failures to single-worker servers, matching the
+[server contract](../../../i_server.h). Multiworker callbacks may overlap within
+one session without violating that guarantee. This contract correction does not
+complete the concurrency safety argument, its measures or traceability.
 
 The [blocking limiter](../../../blocking_call_limiter.h) and
 [QNX admission path](../../../qnx_dispatch/qnx_dispatch_engine.cpp) reserve
@@ -63,29 +62,32 @@ they do not establish equivalent server/OCB protection.
 
 ## Next Check
 
-### Deferred Callback Failure-Mode Alignment
+### Callback Failure-Mode Alignment (Resolved)
 
-Requirements review on 2026-12-08 confirmed that callback non-overlap is a
-single-worker guarantee only. Local edits to the three callback failure modes
-were undone because upstream main already contains newer failure-mode work.
-Import and review that upstream baseline before changing the safety analysis.
-
-The synchronized upstream main at `3f9c7dab` also upgrades `score_tooling` to
-3.2.1 and supplies typed callback-interface mappings. Its callback contract
-comments allow concurrency across sessions but still assume non-overlap within
-one session. That assumption does not match the agreed multiworker contract.
-Preserve these upstream artifacts during the rebase and resolve the remaining
-multiserver-specific discrepancy in a separate reviewed safety change.
-
-Re-evaluate the successors of `ConnectCallbackIsInvokedOutOfSequence`,
+Resolution: 2026-12-16; `ConnectCallbackIsInvokedOutOfSequence`,
 `DisconnectCallbackIsInvokedOutOfSequence` and
-`MessageCallbackIsInvokedOutOfSequence` against the revised contract. Scope any
-sequencing/non-overlap failure to an actual guaranteed configuration; do not
-treat permitted multiworker overlap as a violation of that guarantee or
-discard the separate risks of concurrent application-state access.
-Review the newer API mappings, versions, causes and measures together rather
-than replaying edits onto the old records by name. This work remains open;
-neither the requirement change nor the upstream import is safety acceptance.
+`MessageCallbackIsInvokedOutOfSequence` are updated to version 2. Each describes
+its callback overlapping another callback of the same `IServer` when exactly
+one server worker is configured. The guarantee spans sessions and includes
+callbacks routed through `IConnectionHandler`; it is not merely per-session
+serialization. The descriptions and effects no longer imply a general callback
+execution-order or multiworker non-overlap guarantee.
+
+The typed callback-interface mappings and ASIL B from synchronized upstream
+main are retained. No FTA alias, assessment or versioned measure references
+these records in the current authored baseline. The
+[safety BUILD](../../../dependability/safety_analysis/BUILD) has no FTA sources
+and [assessments](../../../dependability/safety_analysis/assessments.trlc) is
+empty. Before this correction, the explicit dependability-analysis test fails
+with 67 missing references to Root Causes, including all three callback modes.
+No causes, measures or sufficiency judgments are invented to clear that gap.
+Permitted multiworker access to shared application state remains a separate
+safety concern, not a violation of the single-worker guarantee.
+
+The multiserver documentation review accepts existing and newly exposed FTA
+completeness findings as non-blocking debt while the baseline FTAs are unfinished.
+Keep the checks enabled and report their actual results; this review boundary
+does not establish safety acceptance.
 
 ### Remaining Concurrency Review
 
@@ -104,6 +106,6 @@ findings. Host QNX implementation validation is still skipped, and the
 [standalone component trace check](tooling-component-parent-trace-targets.md)
 retains 51 baseline parent-target findings. None resolves the concurrency
 argument or establishes safety acceptance.
-Resolve this documentation-debt record in the reviewed analysis-fix commit
-with its evidence. Independently unresolved runtime and tooling findings
-must remain visible.
+This record remains open for those independent concurrency arguments and
+traceability gaps. The resolved callback-contract subsection does not establish
+safety acceptance or close independently unresolved runtime and tooling findings.

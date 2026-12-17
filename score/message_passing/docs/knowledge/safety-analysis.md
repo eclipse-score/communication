@@ -69,12 +69,13 @@ are distinct authored inputs.
 ## Baseline and Review Boundary
 
 The multiworker code provides no general per-session callback sequencing.
-Upstream failure modes are imported unchanged from synchronized main `3f9c7dab`,
-including newer typed callback mappings and still-unqualified per-session
-sequencing assumptions. Reconcile those artifacts with the reviewed
-single-worker-only requirement through the independent
-[concurrency safety backlog](issues/safety-multiserver-concurrency-analysis.md).
-Passing the failure-mode parser or importing upstream is not safety acceptance.
+The three server callback sequencing failure modes at version 2 describe
+violations of the single-worker callback non-overlap guarantee, across all
+sessions of the same server. They retain the upstream typed API mappings;
+permitted multiworker overlap is not a violation of that guarantee.
+The [concurrency safety backlog](issues/safety-multiserver-concurrency-analysis.md)
+keeps concurrent application-state risks and unfinished root-cause/measure
+traceability open. Passing the failure-mode parser is not safety acceptance.
 
 Treat completeness as an explicit review outcome, not a development-mode build
 result. Consult [safety-analysis completeness](issues/safety-analysis-completeness.md)

@@ -11,32 +11,30 @@
   SPDX-License-Identifier: Apache-2.0
 ----------------------------------------------------------------------------- -->
 
-# Review Server Single-Pending-Request Enforcement
+# Single-Pending-Request Protocol Scope
 
-Status: open
+Status: resolved
 Area: requirements
-Scope: request admission and reply correlation, separate from callback non-overlap
-Owner: unassigned; requirements and protocol review required
-Evidence checked: 2026-12-08; source and requirement inspection on synchronized main
+Scope: ordinary queued request/reply protocol, separate from callback non-overlap
+Owner: unassigned
+Evidence checked: 2026-12-16; approved scope decision and source inspection
 
 ## Finding
 
-`ServerProcessesSinglePendingRequest@1` in
+`ServerProcessesSinglePendingRequest@2` in
 [component requirements](../../../dependability/requirements/component_requirements.trlc)
-requires the server to withhold a later sent-with-reply callback on a connection
-until the previous request has been replied to. The QNX
-[server input path](../../../qnx_dispatch/qnx_dispatch_server.cpp) dispatches
-each REQUEST to the callback or handler without a pending-request guard.
+requires the ordinary `ClientConnection` request/reply protocol to defer a later
+accepted request while an earlier request awaits its reply on that connection.
+The ordinary [client queue](../../../client_send_queue.cpp) implements this
+through one pending-reply slot. An initial request can be sent directly by the
+helper while still participating in that slot; "queued protocol" does not mean
+every request must first enter the FIFO.
 
-The ordinary [client queue](../../../client_send_queue.cpp) has one pending
-reply slot and queues later requests. This client-side discipline does not
-prove enforcement against native peers, nor does one server worker prevent a
-later callback after an earlier callback returns without replying.
-
-The reviewed direction for [direct blocking calls](functionality-qnx-direct-send-wait-reply.md)
-also permits bypassing that client serialization. The intended server/protocol
-obligation therefore needs a separate decision; it was not relaxed or declared
-satisfied by the single-worker callback-requirement update.
+The QNX [server input path](../../../qnx_dispatch/qnx_dispatch_server.cpp)
+dispatches each REQUEST without a pending-request guard. The revised requirement
+does not promise server-side enforcement against arbitrary native peers.
+Single-worker callback non-overlap does not itself prevent a later callback
+after an earlier callback returns without replying.
 
 ## Evidence
 
@@ -45,16 +43,24 @@ satisfied by the single-worker callback-requirement update.
   contains no pending-request state or execution guard.
 - `ClientSendQueue::SendWaitReply`, `SendWithCallback`, `HandleReply` and
   `DrainUnderLock` implement the ordinary client's reply-slot discipline.
+  Failed-send cleanup releases its reservation; stopping cancels pending and
+  queued requests. Local admission remains bounded and can return an error.
 - The [server design](../../../dependability/software_unit_design/qnx_dispatch_server.rst)
   describes this limit without claiming native-peer enforcement.
 - [Callback requirement alignment](requirements-multiserver-callback-sequencing.md)
   and [concurrency safety analysis](safety-multiserver-concurrency-analysis.md)
   have independent scope and status.
 
-## Next Check
+## Resolution
 
-Agree whether this is an internally enforced server requirement, a guarantee
-restricted to the ordinary queued protocol, or a peer/integrator obligation.
-Review that decision together with direct-call correlation and nested-call
-progress before changing versions, allocation or runtime behavior. Do not add
-a callback lock merely to make the current requirement appear satisfied.
+Resolution: 2026-12-16; requirements review selected the ordinary queued
+`ClientConnection` protocol scope. Version 2 replaces the unqualified server-side
+withholding obligation in version 1. The existing record identity, ASIL B,
+parent and component allocation are retained; no authored downstream pin or
+test annotation references this record. No runtime guard or callback lock is
+added, and this documentation correction does not establish new test coverage.
+
+[Direct blocking transactions](functionality-qnx-direct-send-wait-reply.md)
+that bypass the reply slot remain deferred. Their request-specific correlation,
+mixing with queued requests and nested-call progress need a separate reviewed
+design; they are not covered by this guarantee.

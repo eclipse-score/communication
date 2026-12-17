@@ -44,9 +44,12 @@ a separate, unchanged requirement. See
 [callback requirements](issues/requirements-multiserver-callback-sequencing.md)
 for the reviewed scope and verification boundary.
 
-Do not infer server-side request admission from the client's single reply slot.
-[Single-pending-request enforcement](issues/requirements-server-single-pending-request.md)
-remains unresolved independently of callback non-overlap.
+`ServerProcessesSinglePendingRequest@2` scopes serialization to the ordinary
+queued `ClientConnection` request/reply protocol. Later accepted requests wait
+while an earlier request awaits its reply on that connection. The retained
+record name does not imply a server-side admission guard for arbitrary native
+peers. See [pending-request scope](issues/requirements-server-single-pending-request.md)
+for the reviewed boundary, independent of callback non-overlap.
 The approved direction for [direct blocking calls](issues/functionality-qnx-direct-send-wait-reply.md)
 permits bypassing client-queue serialization, but its runtime/protocol work is
 deferred. The asynchronous client queue is unchanged.
