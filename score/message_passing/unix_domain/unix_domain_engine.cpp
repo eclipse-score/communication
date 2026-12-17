@@ -100,15 +100,15 @@ void UnixDomainEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexc
         posix_receive_buffer_.resize(static_cast<std::size_t>(endpoint.max_receive_size));
     }
 
-    std::uint16_t events = 0U;
+    std::uint32_t events = 0U;
     if (!endpoint.input.empty())
     {
-        events |= static_cast<std::uint16_t>(POLLIN);
+        events |= static_cast<std::uint32_t>(POLLIN);
     }
     if (!endpoint.output.empty())
     {
         // TODO: not used/not supported yet
-        events |= static_cast<std::uint16_t>(POLLOUT);
+        events |= static_cast<std::uint32_t>(POLLOUT);
     }
     const auto found = std::find_if(poll_fds_.begin(), poll_fds_.end(), [](const pollfd& poll) noexcept {
         return poll.fd < 0;
