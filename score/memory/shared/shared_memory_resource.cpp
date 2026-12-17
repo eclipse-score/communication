@@ -681,7 +681,7 @@ auto SharedMemoryResource::GetLockFilePath(const std::string& input_path) noexce
     return std::string{kTmpPathPrefix} + input_path + "_lock";
 }
 
-auto SharedMemoryResource::getMemoryResourceProxy() noexcept -> const MemoryResourceProxy*
+auto SharedMemoryResource::getMemoryResourceProxy() const& noexcept -> const MemoryResourceProxy*
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
         this->control_block_ != nullptr, "Control block containing MemoryResourceProxy has not yet been created.");
