@@ -17,7 +17,10 @@
 
 #include "score/message_passing/i_server_connection.h"
 
+#include <array>
+#include <atomic>
 #include <future>
+#include <thread>
 
 namespace score::message_passing
 {
@@ -428,6 +431,35 @@ TEST_P(ServerToClientTestFixtureUnix, EchoServerClientRestart)
 
     client_->Stop();
     WaitClientStoppedExpectStatusStopped();
+}
+
+TEST_P(ServerToClientTestFixtureUnix, ServerGoneWhileClientSendsSynchronously)
+{
+    // Given a connected client that sends synchronously, i.e. on the calling thread
+    client_config_.truly_async = false;
+    WithStandardEchoServerSetup();
+
+    // and a thread that keeps sending until the client rejects the message
+    std::atomic<std::uint32_t> sends_succeeded{0};
+    std::thread sender{[this, &sends_succeeded]() {
+        const std::array<std::uint8_t, 6> message = {1, 2, 3, 4, 5, 6};
+        while (client_->Send(message).has_value())
+        {
+            ++sends_succeeded;
+        }
+    }};
+    while (sends_succeeded == 0)
+    {
+        std::this_thread::yield();
+    }
+
+    // Expecting that the client closes its socket only after the in-flight send returned (no data race under TSAN)
+    // When the server goes away
+    server_->StopListening();
+    server_.reset();
+
+    WaitClientStoppedExpectStatusStopped();
+    sender.join();
 }
 
 INSTANTIATE_TEST_SUITE_P(UnixDomain, ServerToClientTestFixtureUnix, testing::Values(false, true));
