@@ -235,11 +235,11 @@ std::int32_t QnxDispatchServer::ServerConnection::ProcessReadRequest(resmgr_cont
     const std::size_t total_size = header_size + message_size;
 
     // Suppress AUTOSAR C++14 M5-0-4
-    // Rationale: _IO_SET_READ_NBYTES requires int32_t parameter, but we've validated
-    // user input(max_reply_size or max_notify_size). It will doesn't lose precision.
+    // Rationale: _IO_SET_READ_NBYTES assigns to resmgr_context_t::status (long, i.e. std::int64_t on QNX), but we've
+    // validated user input(max_reply_size or max_notify_size). It will doesn't lose precision.
     // coverity[autosar_cpp14_m5_0_4_violation]
     // coverity[autosar_cpp14_a4_7_1_violation]
-    _IO_SET_READ_NBYTES(ctp, static_cast<std::int32_t>(total_size));
+    _IO_SET_READ_NBYTES(ctp, static_cast<std::int64_t>(total_size));
     auto& server = GetQnxDispatchServer();
     auto& os_resources = server.engine_->GetOsResources();
 
