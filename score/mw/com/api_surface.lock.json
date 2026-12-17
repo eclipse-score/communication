@@ -1198,18 +1198,6 @@
       "signature": "ProxyEventBase : void (std::string_view, Result<std::unique_ptr<ProxyEventBinding>>)"
     },
     {
-      "name": "ProxyEventBase",
-      "qualified_name": "score::mw::com::GenericProxyEvent::ProxyEventBase",
-      "kind": "constructor",
-      "signature": "ProxyEventBase : void (ProxyEventBase &&) noexcept"
-    },
-    {
-      "name": "operator=",
-      "qualified_name": "score::mw::com::GenericProxyEvent::operator=",
-      "kind": "method",
-      "signature": "operator= : ProxyEventBase &(ProxyEventBase &&) noexcept"
-    },
-    {
       "name": "operator=",
       "qualified_name": "score::mw::com::GenericProxyEvent::operator=",
       "kind": "method",
