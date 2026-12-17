@@ -19,7 +19,7 @@
 #include "score/language/safecpp/safe_math/safe_math.h"
 
 #include <cstdint>
-#include <cstdlib>
+#include <memory>
 #include <type_traits>
 
 namespace score::memory::shared
@@ -84,9 +84,9 @@ template <typename T>
 auto PolymorphicOffsetPtrAllocator<T>::allocate(size_type size) -> pointer
 {
     void* allocatedMemory{nullptr};
-    const auto number_bytes_to_allocate = safe_math::Multiply(size, sizeof(T)).value();
     if (proxy_ != nullptr)
     {
+        const auto number_bytes_to_allocate = safe_math::Multiply(size, sizeof(T)).value();
         // Suppress "AUTOSAR C++14 A5-3-2" finding rule. This rule states: "Null pointers shall not be
         // dereferenced.".
         // We check that proxy_ is not a nullptr in the previous line.
@@ -95,13 +95,8 @@ auto PolymorphicOffsetPtrAllocator<T>::allocate(size_type size) -> pointer
     }
     else
     {
-        // Suppress "AUTOSAR C++14 A18-5-1" rule finding: Functions malloc, calloc, realloc and free shall not be
-        // used.
-        // Rationale : malloc needed for custom allocator
-        // NOLINTBEGIN(cppcoreguidelines-no-malloc): malloc needed for custom allocator
-        // coverity[autosar_cpp14_a18_5_1_violation]
-        allocatedMemory = std::malloc(number_bytes_to_allocate);
-        // NOLINTEND(cppcoreguidelines-no-malloc): see above
+        // Without a memory resource proxy the allocator falls back to the process heap.
+        allocatedMemory = std::allocator<value_type>{}.allocate(size);
     }
 
     // Suppress "AUTOSAR C++14 M5-2-8" rule finding:  An object with integer type or pointer to void type shall not
@@ -126,13 +121,7 @@ void PolymorphicOffsetPtrAllocator<T>::deallocate(pointer p, size_type size)
     }
     else
     {
-        // Suppress "AUTOSAR C++14 A18-5-1" rule finding: Functions malloc, calloc, realloc and free shall not be
-        // used.
-        // Rationale : needed for custom allocator
-        // NOLINTBEGIN(cppcoreguidelines-no-malloc): needed for custom allocator
-        // coverity[autosar_cpp14_a18_5_1_violation]
-        std::free(static_cast<void*>(&*p));
-        // NOLINTEND(cppcoreguidelines-no-malloc): see above
+        std::allocator<value_type>{}.deallocate(&*p, size);
     }
 }
 
