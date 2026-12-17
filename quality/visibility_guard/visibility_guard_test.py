@@ -16,7 +16,11 @@ import os
 import sys
 import difflib
 
-from quality.visibility_guard.parser import get_all_public_targets
+from quality.visibility_guard.parser import (
+    get_all_public_targets,
+    get_sbom_product_targets,
+    render_sbom_product_targets_bzl,
+)
 
 
 def find_repo_root():
@@ -35,6 +39,26 @@ def find_repo_root():
         return path
 
     return None
+
+
+def check_content(expected, actual, ok_message, fail_message, expected_name, actual_name):
+    if actual == expected:
+        print(ok_message)
+        return True
+
+    diff = difflib.unified_diff(
+        expected.splitlines(keepends=True),
+        actual.splitlines(keepends=True),
+        fromfile=expected_name,
+        tofile=actual_name,
+    )
+    print(f"{fail_message}\n")
+    print("".join(diff))
+    print(
+        "\nIf this change is intentional, regenerate the files with:"
+        "\n  bazel run //quality/visibility_guard:generate_golden"
+    )
+    return False
 
 
 def main():
@@ -58,24 +82,30 @@ def main():
     with open(golden_path, "r") as f:
         golden_content = f.read()
 
-    if actual_content == golden_content:
-        print(f"OK: {len(actual_targets)} public targets match golden file.")
-        sys.exit(0)
+    golden_ok = check_content(
+        golden_content,
+        actual_content,
+        f"OK: {len(actual_targets)} public targets match golden file.",
+        "FAIL: Public targets have changed!",
+        "public_targets.golden (expected)",
+        "actual public targets",
+    )
 
-    # Show diff
-    diff = difflib.unified_diff(
-        golden_content.splitlines(keepends=True),
-        actual_content.splitlines(keepends=True),
-        fromfile="public_targets.golden (expected)",
-        tofile="actual public targets",
+    sbom_path = os.path.join(repo_root, "quality", "sbom", "product_targets.bzl")
+    sbom_content = ""
+    if os.path.exists(sbom_path):
+        with open(sbom_path, "r") as f:
+            sbom_content = f.read()
+    sbom_ok = check_content(
+        sbom_content,
+        render_sbom_product_targets_bzl(get_sbom_product_targets(repo_root)),
+        "OK: SBOM product targets match product_targets.bzl.",
+        "FAIL: SBOM product targets have changed!",
+        "product_targets.bzl (expected)",
+        "actual SBOM product targets",
     )
-    print("FAIL: Public targets have changed!\n")
-    print("".join(diff))
-    print(
-        "\nIf this change is intentional, regenerate the golden file with:"
-        "\n  bazel run //quality/visibility_guard:generate_golden"
-    )
-    sys.exit(1)
+
+    sys.exit(0 if golden_ok and sbom_ok else 1)
 
 
 if __name__ == "__main__":

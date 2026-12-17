@@ -55,6 +55,11 @@ download_archive(
 
 bazel_dep(name = "score_tooling", version = "3.3.0")
 
+bazel_dep(name = "score_sbom", version = "0.1.2", dev_dependency = True)
+
+sbom_ext = use_extension("@score_sbom//:extensions.bzl", "sbom_metadata", dev_dependency = True)
+use_repo(sbom_ext, "sbom_metadata")
+
 # TRLC dependency for requirements traceability
 bazel_dep(name = "trlc", version = "4.0.0")
 
