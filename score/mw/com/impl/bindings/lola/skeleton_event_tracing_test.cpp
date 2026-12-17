@@ -280,7 +280,7 @@ TEST_F(SkeletonEventTracingSendFixture, SendCallsAreNotTracedWhenAllocateFails)
     {
         auto slot_result = skeleton_event_->Allocate(SampleAllocateeGuard{});
         ASSERT_TRUE(slot_result.has_value());
-        data_vector.push_back(std::move(slot_result.value()));
+        data_vector.push_back(impl::SampleAllocateePtr<test::TestSampleType>{std::move(slot_result.value())});
     }
 
     // and then send is called

@@ -1877,7 +1877,7 @@ TYPED_TEST(ProxyEventTracingGetNewSamplesCallbackFixture, GetNewSamplesCallbackC
     std::ignore = this->proxy_->my_service_element_.GetNewSamples(std::move(callback), max_num_samples);
 
     // and the wrapped handler is called
-    wrapper_get_new_samples_callback(SamplePtr<TestSampleType>{}, timestamp);
+    wrapper_get_new_samples_callback(SamplePtr<void>{SamplePtr<TestSampleType>{}}, timestamp);
 }
 
 TYPED_TEST(ProxyEventTracingGetNewSamplesCallbackFixture,
@@ -1948,7 +1948,7 @@ TYPED_TEST(ProxyEventTracingGetNewSamplesCallbackFixture,
     std::ignore = this->proxy_->my_service_element_.GetNewSamples(std::move(callback), max_num_samples);
 
     // and the wrapped handler is called
-    wrapper_get_new_samples_callback(SamplePtr<TestSampleType>{}, timestamp);
+    wrapper_get_new_samples_callback(SamplePtr<void>{SamplePtr<TestSampleType>{}}, timestamp);
 
     // Then the specific trace point instance should now be disabled
     const ProxyEventTracingData actual_enabled_trace_points =
@@ -2026,7 +2026,7 @@ TYPED_TEST(ProxyEventTracingGetNewSamplesCallbackFixture,
     std::ignore = this->proxy_->my_service_element_.GetNewSamples(std::move(callback), max_num_samples);
 
     // and the wrapped handler is called
-    wrapper_get_new_samples_callback(SamplePtr<TestSampleType>{}, timestamp);
+    wrapper_get_new_samples_callback(SamplePtr<void>{SamplePtr<TestSampleType>{}}, timestamp);
 
     // Then all trace point instances should now be disabled
     const ProxyEventTracingData actual_enabled_trace_points =
@@ -2088,7 +2088,7 @@ TYPED_TEST(ProxyEventTracingGetNewSamplesCallbackFixture, GetNewSamplesCallbackC
     std::ignore = this->proxy_->my_service_element_.GetNewSamples(std::move(callback), max_num_samples);
 
     // and the wrapped handler is called
-    wrapper_get_new_samples_callback(SamplePtr<TestSampleType>{}, timestamp);
+    wrapper_get_new_samples_callback(SamplePtr<void>{SamplePtr<TestSampleType>{}}, timestamp);
 }
 
 }  // namespace

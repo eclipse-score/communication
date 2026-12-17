@@ -89,7 +89,7 @@ class SampleAllocateePtr
     /// the binding independent layer uses SampleAllocateePtr<SampleType> to provide type-safety. This constructor
     /// allows to move from a SampleAllocateePtr<void> to a SampleAllocateePtr<SampleType>.
     template <typename OtherSampleType>
-    SampleAllocateePtr(SampleAllocateePtr<OtherSampleType>&& other) noexcept;
+    explicit SampleAllocateePtr(SampleAllocateePtr<OtherSampleType>&& other) noexcept;
 
     /// \brief Move assignment operator. Transfers ownership from other to *this
     SampleAllocateePtr& operator=(SampleAllocateePtr<SampleType>&& other) & noexcept;

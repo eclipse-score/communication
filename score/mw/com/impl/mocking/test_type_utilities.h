@@ -49,8 +49,8 @@ void ResetInstanceIdentifierConfiguration();
 template <typename SampleType>
 SampleAllocateePtr<SampleType> MakeFakeSampleAllocateePtr(SampleType* fake_sample_allocatee_ptr)
 {
-    return impl::MakeSampleAllocateePtr(
-        mock_binding::SampleAllocateePtr{fake_sample_allocatee_ptr, [](void*) noexcept {}});
+    return SampleAllocateePtr<SampleType>{impl::MakeSampleAllocateePtr(
+        mock_binding::SampleAllocateePtr{fake_sample_allocatee_ptr, [](void*) noexcept {}})};
 }
 
 /// \brief Overload taking ownership of fake_sample_allocatee_ptr, deleting it once the last reference is released.
@@ -61,10 +61,10 @@ SampleAllocateePtr<SampleType> MakeFakeSampleAllocateePtr(SampleType* fake_sampl
 template <typename SampleType>
 SampleAllocateePtr<SampleType> MakeFakeSampleAllocateePtr(std::unique_ptr<SampleType> fake_sample_allocatee_ptr)
 {
-    return impl::MakeSampleAllocateePtr(
+    return SampleAllocateePtr<SampleType>{impl::MakeSampleAllocateePtr(
         mock_binding::SampleAllocateePtr{fake_sample_allocatee_ptr.release(), [](void* ptr) noexcept {
                                              delete static_cast<SampleType*>(ptr);
-                                         }});
+                                         }})};
 }
 
 template <typename SampleType>
