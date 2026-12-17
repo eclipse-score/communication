@@ -366,7 +366,9 @@ def save_history(path: pathlib.Path, history: list[dict]) -> None:
 # ── HTML rendering ────────────────────────────────────────────────────────────
 
 
-def render_dashboard(cov_summary, cov_files, clang_tidy, clippy, ruff, codeql, history, timestamp, variant="Standard") -> str:
+def render_dashboard(
+    cov_summary, cov_files, clang_tidy, clippy, ruff, codeql, history, timestamp, variant="Standard"
+) -> str:
     env = Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
     env.globals["cov_colour"] = _cov_colour
     env.globals["delta"] = _delta_badge
@@ -563,7 +565,9 @@ def main() -> int:
         timestamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         variants = {}
         for name, label in (("standard", "Standard"), ("experimental", "Experimental")):
-            lcov_path = pathlib.Path(getattr(args, f"{name}_lcov")) if getattr(args, f"{name}_lcov") else pathlib.Path("")
+            lcov_path = (
+                pathlib.Path(getattr(args, f"{name}_lcov")) if getattr(args, f"{name}_lcov") else pathlib.Path("")
+            )
             variants[name] = {
                 "label": label,
                 "coverage": load_lcov(lcov_path)[0],
@@ -578,9 +582,7 @@ def main() -> int:
                     else pathlib.Path("")
                 ),
                 "ruff": load_linter_findings(
-                    pathlib.Path(getattr(args, f"{name}_ruff"))
-                    if getattr(args, f"{name}_ruff")
-                    else pathlib.Path("")
+                    pathlib.Path(getattr(args, f"{name}_ruff")) if getattr(args, f"{name}_ruff") else pathlib.Path("")
                 ),
                 "codeql": load_codeql_sarif(
                     pathlib.Path(getattr(args, f"{name}_codeql"))
