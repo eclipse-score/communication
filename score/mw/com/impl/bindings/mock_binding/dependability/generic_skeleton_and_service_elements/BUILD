@@ -20,9 +20,12 @@ load(
 # via '.. uml::' so both must be listed together in 'static'.
 unit_design(
     name = "unit_design",
-    static = glob([
-        "*.puml",
-        #"*.rst",
-    ]),
+    static = glob(
+        [
+            "*.puml",
+            #"*.rst",
+        ],
+        allow_empty = True,
+    ),
     visibility = ["//score/mw/com/impl/bindings/mock_binding:__pkg__"],
 )

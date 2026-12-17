@@ -55,14 +55,30 @@ test scope to the level:
 | Level | Attribute | Test focus |
 |-------|-----------|------------|
 | `unit` | `unit(tests = [...])` | Unit tests — the smallest verifiable element |
-| `component` | `component(tests = [...])` | Integration tests across the component's units |
-| `dependable_element` | `dependable_element(tests = [...])` | System / integration tests for the whole SEooC |
+| `component` | `component(tests = [...])` | Component tests across the component's units |
+| `dependable_element` | `dependable_element(tests = [...])` | System / integration tests for the whole SEooC (not executed or traced) |
+
+`unit` and `component` tests must be GoogleTest targets: they run as build actions and are traced
+as the "Unit Test" and "Integration Test" levels. A Component Requirement is covered by either; the
+component's coverage lock counts both. A test belongs to one level only: listing it as a unit test
+and a component test, or under two components, fails the analysis. A target without an executable
+(e.g. a `filegroup`) in `component(tests = ...)` fails the build, or is skipped with a warning at
+`maturity = "development"`. Use `component(test_specs = ...)` for the component tests' specifications.
+
+`bazel test //pkg:<component>` fails when a requirement of the component or its nested components has
+no unit or integration test, or such a test traces to no requirement.
+
+The `unit` target is also a verdict test: `bazel test //pkg:<unit>` checks
+design/implementation consistency. Attached test labels remain separate Bazel
+tests; their build-phase evidence run produces gtest XML for traceability.
 
 `rules_score` does **not** require a separate test-specification document. Test intent is captured
 as a **Given-When-Then** description right next to the code, then rendered in the traceability
 report together with the test results and coverage. For complex or higher-order tests, a test case
 can instead reference a formal RST test specification (see
 [Formal Test Specification](#formal-test-specification-rst)).
+Instances of a parameterized or typed GoogleTest with identical report details share one dropdown
+with their count; every instance keeps its anchor.
 
 ---
 
@@ -112,29 +128,6 @@ unit(
     tests          = [":my_unit_test"],
 )
 ```
-
-### Given/When/Then from the test name
-
-A test named `[<Prefix>_]Given<X>[_When<Y>]_(Expect|Then)<Z>` needs no `given`/`when`/`then`
-properties; its name provides them. `<Prefix>` is alphanumeric; `<X>`, `<Y>`, `<Z>` are CamelCase and
-become lowercase words separated by spaces:
-
-```cpp
-// Given "empty stack", When "pop called", Then "error"
-TEST(Stack, GivenEmptyStack_WhenPopCalled_ExpectError) {
-  ::testing::Test::RecordProperty("lobster-tracing", "MinimalExample.FEAT_001");
-  ...
-}
-```
-
-- `_When<Y>` is optional; `GivenEmptyStack_ExpectError` has no When.
-- A test that sets any of the three properties to a non-blank value ignores its name completely, so
-  missing parts are not filled in from the name. If the name also matches, lobster prints a warning.
-  Set all needed parts, or none.
-- Needs a `lobster` version that provides `--derive-gwt-from-test-name`. It is not available in
-  lobster 1.0.6 and earlier, where only the properties are used.
-- After a `lobster` upgrade that provides the option, the lock entries of pattern-named tests without
-  properties become stale; run `bazel run //<pkg>:<component>.update` and review the diff.
 
 ### Formal Test Specification (RST)
 
@@ -251,21 +244,23 @@ requirements:
 
 - **`bazel run //<pkg>:<component>.update`** — reads current test results and **rewrites**
   `test_case_coverage.lock.yaml` in the source tree. Review `git diff`, then commit to approve.
-- **`bazel test //...`** — a build action recomputes coverage from the same test results and
-  **compares** it against the committed lock. Any drift (new/removed test, changed GWT text or
-  test specification, version bump) fails the build until the lock is refreshed and re-committed.
+- **`bazel test //...`** — a build action recomputes coverage from the same test results and the
+  component test **compares** it against the committed lock. Any drift (new/removed test, changed
+  GWT text or test specification, version bump) fails the component test until the lock is
+  refreshed and re-committed. `bazel test` of a `dependable_element` alone does not report it.
 
 The `.update` target is only generated when `test_case_coverage_lock` is set on the component.
 
-### Enforcement stringency follows `dependable_element.maturity`
+### Enforcement stringency follows `component.maturity`
 
-The coverage check runs inside the enclosing `dependable_element`, and its `maturity` attribute
-controls how strict it is:
+The coverage check is a build action of each component that sets `test_case_coverage_lock`; it never
+fails the build. `bazel test` of the component reports the findings, and `maturity` controls how
+strict it is:
 
 | `maturity` | Behavior |
 |------------|----------|
-| `"development"` | `--allow-check-failures`: lock-drift **and** missing-Given/Then errors are downgraded to warnings; the `.lobster` artifact is always produced. |
-| `"release"` | A drift or a missing Given/Then fails the Bazel build action directly. |
+| `"development"` | Lock drift and missing Given/Then are reported as warnings. |
+| `"release"` | Lock drift or a missing Given/Then fails the component test. |
 
 Switch back to `"release"` before certification.
 
@@ -298,7 +293,8 @@ Useful options: `--test_output=errors` (default), `--test_output=all`,
 CompReq (requirements target, .lobster)
      ▲  lobster-tracing "Package.CompReq"
 GoogleTest case (RecordProperty)  ──test-spec──►  test_specification (RST → validated JSON)
-     │  subrule_lobster_gtest → gtest.lobster         │  unit(test_specs) → component
+     │  subrule_lobster_gtest → gtest.lobster         │  unit/component(test_specs) → component
+     │  (unit tests: "Unit Test"; component(tests): "Integration Test")
 component(test_case_coverage_lock=…)
      │  compute_lock  ── compared against committed lock (bazel test)
      └─ rendered in the dependable_element traceability report
@@ -311,7 +307,7 @@ appears in the lock file with at least one covering test case.
 
 ## References
 
-- [`docs/user_guide/validation.rst`](../../../bazel/rules/rules_score/docs/user_guide/validation.rst) — annotation & coverage guide
-- [`docs/tool_reference/test_case_coverage.rst`](../../../bazel/rules/rules_score/docs/tool_reference/test_case_coverage.rst) — lock format, phases, data flow
+- [Test and traceability guide](https://eclipse-score.github.io/tooling/latest/user_guide/verification.html) — annotation and coverage
+- [Coverage reference](https://eclipse-score.github.io/tooling/latest/reference/tools/test_case_coverage.html) — lock format and data flow
 - [`examples/minimal/`](../../../bazel/rules/rules_score/examples/minimal) — minimal annotated test
 - [`examples/seooc/`](../../../bazel/rules/rules_score/examples/seooc) — full SEooC with `test_case_coverage.lock.yaml`

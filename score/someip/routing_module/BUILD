@@ -13,6 +13,8 @@
 
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component")
 
+# The Python integration tests remain in //score/someip/test suites; component
+# tests are GoogleTest targets used to generate Lobster reports.
 component(
     name = "routing_module",
     components = [
@@ -32,13 +34,6 @@ component(
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
     test_case_coverage_lock = "test_case_coverage.lock.yaml",
-    tests = [
-        "//score/someip/test:linux_tx_basic_test",
-        "//score/someip/test:linux_tx_field_test",
-        "//score/someip/test:linux_tx_lifecycle_test",
-        "//score/someip/test:linux_tx_page_crossing_test",
-        "//score/someip/test:linux_tx_rx_test",
-    ],
     visibility = ["//score/someip/dependability:__pkg__"],
 )
 

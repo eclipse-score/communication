@@ -89,6 +89,7 @@ safety_analysis(
     assessments = ["assessments.trlc"],
     failure_modes = [":memory_shared_failure_modes"],
     fault_trees = ":memory_shared_fault_trees",
+    maturity = "development",
     safety_measures = [
         ":memory_shared_aous",
         "//score/memory/shared/dependability/requirements:component_requirements",

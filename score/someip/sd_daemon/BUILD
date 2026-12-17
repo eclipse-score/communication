@@ -40,6 +40,8 @@ cc_binary(
     ],
 )
 
+# The Python integration tests remain in //score/someip/test suites; component
+# tests are GoogleTest targets used to generate Lobster reports.
 component(
     name = "sd_daemon",
     components = [
@@ -55,10 +57,5 @@ component(
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
     test_case_coverage_lock = "test_case_coverage.lock.yaml",
-    tests = [
-        "//score/someip/test:linux_sd_daemon_remote_offer_test",
-        "//score/someip/test:linux_sd_daemon_subscription_test",
-        "//score/someip/test:linux_sd_daemon_two_subscribers_test",
-    ],
     visibility = ["//score/someip/dependability:__pkg__"],
 )

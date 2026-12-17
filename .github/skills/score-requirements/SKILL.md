@@ -77,7 +77,7 @@ Requirements work has **two phases, in order** — do not jump straight to TRLC 
 
 Decide *what* the requirement says and *at which level* it belongs. This is an engineering
 decision governed by the definition of the requirements process in
-[`docs/user_guide/requirements.rst`](../../../bazel/rules/rules_score/docs/user_guide/requirements.rst)
+[Requirements guide](https://eclipse-score.github.io/tooling/latest/user_guide/requirements.html)
 (*Writing Good Requirements*). Refine **top-down**: `AssumedSystemReq` → `FeatReq` → `CompReq`.
 
 **Collaborate when the level or intent is unclear — do NOT silently invent a requirement.**
@@ -300,9 +300,17 @@ component_requirements(
 )
 ```
 
-Every requirement target automatically generates a `<name>_test` target that runs
-`trlc --verify`. Because these rules emit `TrlcProviderInfo`, downstream targets can list them
-directly in `deps` without any intermediate `trlc_requirements` wrapper.
+Each TRLC requirement target runs `trlc --verify` and the version-pin check with
+`bazel test //pkg:<name>`. Set `maturity = "development"` to report version-pin findings as
+warnings; TRLC parse, resolution and model errors remain fatal. Maturity defaults to `"release"`
+and is independent of the `dependable_element` maturity. The ASIL-coverage check runs only in
+`dependable_element`.
+Targets are always `testonly`; the `testonly` argument is deprecated and ignored,
+with removal in 4.0.0. The `<name>_test` compatibility suite is deprecated and
+removed in 4.0.0; use `<name>`. Because these rules emit `TrlcProviderInfo`,
+downstream targets can list them directly in `deps`.
+A `$(locations)` expansion of the target yields its test executable, not its
+TRLC files, so `trlc_requirements_test` needs a `testonly` filegroup around it.
 
 ### Requirements maintained in Sphinx-Needs (`*_spn`)
 
@@ -404,14 +412,14 @@ ScoreReq.CompReq COMP_003 {
 ## Validation
 
 ```bash
-# Type-check all requirement .trlc files (build)
+# Build all requirement .trlc inputs
 bazel build //docs/requirements/...
 
 # Run trlc --verify on every requirement target (test)
 bazel test //docs/requirements/...
 
 # A single target
-bazel test //docs/requirements:feature_requirements_test
+bazel test //docs/requirements:feature_requirements
 ```
 
 `trlc --verify` catches: syntax errors, type errors (wrong value type for a field), missing
@@ -455,5 +463,5 @@ trlc_requirements_ai_test(
 
 - [`score_requirements_model.rsl`](../../../bazel/rules/rules_score/trlc/config/score_requirements_model.rsl) — the `ScoreReq` schema (source of truth)
 - [`examples/seooc/`](../../../bazel/rules/rules_score/examples/seooc) — complete working example
-- [`docs/user_guide/requirements.rst`](../../../bazel/rules/rules_score/docs/user_guide/requirements.rst) — narrative guide
+- [Requirements guide](https://eclipse-score.github.io/tooling/latest/user_guide/requirements.html)
 - [TRLC](https://github.com/bmw-software-engineering/trlc) — language and tooling
