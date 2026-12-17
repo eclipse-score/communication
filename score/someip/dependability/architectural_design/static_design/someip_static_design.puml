@@ -45,6 +45,11 @@ package someip <<SEooC>> {
     SDFacade -l-( sd_control_protocol
   }
 
+  component SDClient <<component>> {
+    component SdClient <<unit>>
+  }
+  SdClient -l-( sd_control_protocol
+
   component RoutingModule <<component>> {
     component RxHandler <<unit>>
     component TxHandler <<unit>>
