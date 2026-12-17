@@ -61,14 +61,9 @@ struct hash<score::mw::com::impl::tracing::TracePointKey>
         // To prevent dynamic memory allocations, we copy the input TracePointKey elements into a local buffer and
         // create a string view to the local buffer. We then calculate the hash of the string_view.
         constexpr std::size_t max_buffer_size{1024U};
-        constexpr auto service_element_type_size =
-            sizeof(static_cast<std::underlying_type_t<decltype(value.service_element.service_element_type)>>(
-                value.service_element.service_element_type));
 
-        const std::array<std::size_t, 4U> input_values{{value.service_element.service_type_name.size(),
-                                                        value.service_element.service_element_name.size(),
-                                                        service_element_type_size,
-                                                        sizeof(value.trace_point_type)}};
+        const std::array<std::size_t, 2U> input_values{
+            {value.service_element.service_type_name.size(), value.service_element.service_element_name.size()}};
         const auto [input_value_size, data_overflow_error] = score::mw::com::impl::tracing::configuration::Accumulate(
             input_values.begin(),
             input_values.end(),
@@ -78,8 +73,7 @@ struct hash<score::mw::com::impl::tracing::TracePointKey>
         {
             score::mw::log::LogFatal("lola")
                 << "TracePointKey data strings (service_type_name and service_element_name) are too long: size"
-                << input_value_size << "should be less than"
-                << max_buffer_size - (service_element_type_size + sizeof(value.trace_point_type)) << ". Terminating.";
+                << input_value_size << "should be less than" << max_buffer_size << ". Terminating.";
             std::terminate();
         }
 
@@ -91,15 +85,13 @@ struct hash<score::mw::com::impl::tracing::TracePointKey>
                                                           value.service_element.service_element_name.end(),
                                                           it_local_buffer_last_copy1);
 
-        static_assert(sizeof(value.service_element.service_element_type) == sizeof(char),
-                      "trace_point_type is not of size char");
-        *it_local_buffer_last_copy2 = static_cast<char>(value.service_element.service_element_type);
-
-        static_assert(sizeof(value.trace_point_type) == sizeof(char), "trace_point_type is not of size char");
-        *std::next(it_local_buffer_last_copy2) = static_cast<char>(value.trace_point_type);
+        static_cast<void>(it_local_buffer_last_copy2);
 
         std::string_view local_string_buffer{local_buffer.data(), input_value_size};
-        return std::hash<std::string_view>{}(local_string_buffer);
+        auto seed = std::hash<std::string_view>{}(local_string_buffer);
+        seed =
+            score::mw::com::impl::tracing::configuration::HashCombine(seed, value.service_element.service_element_type);
+        return score::mw::com::impl::tracing::configuration::HashCombine(seed, value.trace_point_type);
     }
 };
 

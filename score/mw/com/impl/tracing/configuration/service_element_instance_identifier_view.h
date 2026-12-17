@@ -76,13 +76,9 @@ struct hash<score::mw::com::impl::tracing::ServiceElementInstanceIdentifierView>
         // To prevent dynamic memory allocations, we copy the input ServiceElementIdentifier elements into a local
         // buffer and create a string view to the local buffer. We then calculate the hash of the string_view.
         constexpr std::size_t max_buffer_size{1024U};
-        constexpr auto service_element_type_size =
-            sizeof(static_cast<std::underlying_type_t<decltype(service_element_identifier_view.service_element_type)>>(
-                service_element_identifier_view.service_element_type));
 
-        const std::array<std::size_t, 4U> input_values{{service_element_identifier_view.service_type_name.size(),
+        const std::array<std::size_t, 3U> input_values{{service_element_identifier_view.service_type_name.size(),
                                                         service_element_identifier_view.service_element_name.size(),
-                                                        service_element_type_size,
                                                         instance_specifier.size()}};
         const auto [input_value_size, data_overflow_error] = score::mw::com::impl::tracing::configuration::Accumulate(
             input_values.begin(),
@@ -91,10 +87,10 @@ struct hash<score::mw::com::impl::tracing::ServiceElementInstanceIdentifierView>
             std::size_t{});
         if (data_overflow_error || (input_value_size > max_buffer_size))
         {
-            score::mw::log::LogFatal("lola") << "ServiceElementInstanceIdentifierView data strings (service_type_name, "
-                                                "service_element_name and instance_specifier) are too long: size"
-                                             << input_value_size << "should be less than"
-                                             << (max_buffer_size - service_element_type_size) << ". Terminating.";
+            score::mw::log::LogFatal("lola")
+                << "ServiceElementInstanceIdentifierView data strings (service_type_name, "
+                   "service_element_name and instance_specifier) are too long: size"
+                << input_value_size << "should be less than" << max_buffer_size << ". Terminating.";
             std::terminate();
         }
 
@@ -110,11 +106,10 @@ struct hash<score::mw::com::impl::tracing::ServiceElementInstanceIdentifierView>
                                    first_free_pos);
         first_free_pos = std::copy(instance_specifier.begin(), instance_specifier.end(), first_free_pos);
 
-        static_assert(service_element_type_size == sizeof(char), "service_element_type is not of size char");
-        *first_free_pos = static_cast<char>(service_element_identifier_view.service_element_type);
-
         std::string_view local_string_buffer{local_buffer.data(), input_value_size};
-        return std::hash<std::string_view>{}(local_string_buffer);
+        const auto seed = std::hash<std::string_view>{}(local_string_buffer);
+        return score::mw::com::impl::tracing::configuration::HashCombine(
+            seed, service_element_identifier_view.service_element_type);
     }
 };
 

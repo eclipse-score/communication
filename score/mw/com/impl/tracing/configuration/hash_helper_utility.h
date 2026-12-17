@@ -13,6 +13,9 @@
 #ifndef SCORE_MW_COM_IMPL_TRACING_CONFIGURATION_HASH_HELPER_UTILITY_H
 #define SCORE_MW_COM_IMPL_TRACING_CONFIGURATION_HASH_HELPER_UTILITY_H
 
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <type_traits>
@@ -42,6 +45,17 @@ auto Accumulate(InputIt first, InputIt last, const T init_value) noexcept -> std
         result += *first;
     }
     return {result, overflow_error};
+}
+
+/// \brief Combines the hash of value into seed using the boost hash_combine pattern.
+/// \details Allows hashing values (e.g. enums) without serialising them into a character buffer first.
+template <typename T>
+std::size_t HashCombine(const std::size_t seed, const T& value) noexcept
+{
+    constexpr std::size_t kGoldenRatioConstant = 0x9e3779b9U;
+    constexpr std::uint32_t kLeftShiftBits = 6U;
+    constexpr std::uint32_t kRightShiftBits = 2U;
+    return seed ^ (std::hash<T>{}(value) + kGoldenRatioConstant + (seed << kLeftShiftBits) + (seed >> kRightShiftBits));
 }
 
 }  // namespace score::mw::com::impl::tracing::configuration
