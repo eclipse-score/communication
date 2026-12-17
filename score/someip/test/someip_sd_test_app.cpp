@@ -11,10 +11,11 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-// End-to-end test application for SOME/IP service discovery. It uses the public mw::com API only: service instances
-// with the SOME/IP binding are found and offered through the SD daemon, and the LoLa service instance which the routing
-// module offers for a discovered remote service instance is found through LoLa. The remote SOME/IP-SD node is played
-// by this application over real UDP, with SOME/IP-SD messages built and parsed by hand.
+// Test application of the SOME/IP-SD integration test. It uses the public mw::com API only: service instances with the
+// SOME/IP binding are found and offered through the SD daemon, which the binding reaches via score::message_passing,
+// and the LoLa service instance which the event module offers for an available remote service is found through LoLa.
+// The peer (remote SOME/IP-SD node) is played by this application over real UDP, with SOME/IP-SD messages built and
+// parsed by hand.
 
 #include "score/filesystem/path.h"
 #include "score/mw/com/runtime.h"
@@ -51,29 +52,30 @@ namespace
 namespace com = score::mw::com;
 using namespace std::chrono_literals;
 
-constexpr auto kConfigurationPath{"/opt/someip_sd_e2e/etc/mw_com_config.json"};
+constexpr auto kConfigurationPath{"/opt/someip_sd/etc/mw_com_config.json"};
 
-// mw::com instance specifiers, see sd_e2e/mw_com_config.json.
-constexpr auto kRemoteServiceSpecifier{"sd_e2e/remote_service"};
-constexpr auto kLocalServiceSpecifier{"sd_e2e/local_service"};
-// LoLa service instance of the routing module for the remote service instance, see probe/mw_com_config.json.
-constexpr auto kRoutedLolaSpecifier{"someip/1234/0001"};
-constexpr auto kRoutedLolaEvent{"event_8001"};
+// mw::com instance specifiers, see someip_sd_config/mw_com_config.json.
+constexpr auto kRemoteServiceSpecifier{"someip_sd/remote_service"};
+constexpr auto kProvidedServiceSpecifier{"someip_sd/provided_service"};
+// LoLa service instance of the event module for the remote service instance (someip/<service>/<instance>, one event per
+// SOME/IP event: event_<event id>), see probe/mw_com_config.json.
+constexpr auto kEventModuleLolaSpecifier{"someip/1234/0001"};
+constexpr auto kEventModuleLolaEvent{"event_8001"};
 
 // SOME/IP service instances, see sd_daemon_config.json.
 constexpr std::uint16_t kRemoteService{0x1234U};
 constexpr std::uint16_t kRemoteInstance{0x0001U};
-constexpr std::uint16_t kLocalService{0x5678U};
-constexpr std::uint16_t kLocalInstance{0x0001U};
+constexpr std::uint16_t kProvidedService{0x5678U};
+constexpr std::uint16_t kProvidedInstance{0x0001U};
 constexpr std::uint8_t kMajor{1U};
 constexpr std::uint32_t kMinor{0U};
 
 constexpr auto kDaemonIp{"127.0.0.1"};
 constexpr std::uint16_t kSdPort{30491U};
-// The remote node uses another loopback address, so that the SD daemon does not drop its SD messages as its own.
-constexpr auto kRemoteIp{"127.0.0.2"};
-constexpr std::array<std::uint8_t, 4U> kRemoteIpBytes{127U, 0U, 0U, 2U};
-constexpr std::uint16_t kRemoteEventPort{32001U};
+// The peer uses another loopback address, so that the SD daemon does not drop its SD messages as its own.
+constexpr auto kPeerIp{"127.0.0.2"};
+constexpr std::array<std::uint8_t, 4U> kPeerIpBytes{127U, 0U, 0U, 2U};
+constexpr std::uint16_t kPeerEventPort{32001U};
 
 constexpr std::uint8_t kEntryFindService{0x00U};
 constexpr std::uint8_t kEntryOfferService{0x01U};
@@ -105,18 +107,18 @@ bool WaitUntil(const Condition& condition, const std::chrono::milliseconds timeo
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Service interface of the locally offered service instance. It has no service elements, because the SOME/IP binding
+// Service interface of the provided service instance. It has no service elements, because the SOME/IP binding
 // cannot offer events without a transport yet; offering the service instance only involves service discovery.
 // ---------------------------------------------------------------------------------------------------------------------
 
 template <typename T>
-class LocalInterface : public T::Base
+class ProvidedInterface : public T::Base
 {
   public:
     using T::Base::Base;
 };
 
-using LocalSkeleton = com::AsSkeleton<LocalInterface>;
+using ProvidedSkeleton = com::AsSkeleton<ProvidedInterface>;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // UDP
@@ -214,14 +216,14 @@ std::vector<std::uint8_t> UdpEndpointOption()
             0x09U,
             0x04U,  // IPv4 endpoint
             0x00U,  // reserved
-            kRemoteIpBytes[0U],
-            kRemoteIpBytes[1U],
-            kRemoteIpBytes[2U],
-            kRemoteIpBytes[3U],
+            kPeerIpBytes[0U],
+            kPeerIpBytes[1U],
+            kPeerIpBytes[2U],
+            kPeerIpBytes[3U],
             0x00U,  // reserved
             0x11U,  // UDP
-            static_cast<std::uint8_t>(kRemoteEventPort >> 8U),
-            static_cast<std::uint8_t>(kRemoteEventPort)};
+            static_cast<std::uint8_t>(kPeerEventPort >> 8U),
+            static_cast<std::uint8_t>(kPeerEventPort)};
 }
 
 std::vector<std::uint8_t> ServiceEntry(const std::uint8_t type,
@@ -295,11 +297,11 @@ std::vector<ReceivedEntry> ParseEntries(const std::vector<std::uint8_t>& datagra
     return entries;
 }
 
-/// The remote SOME/IP-SD node: offers the remote service instance and looks for the local service instance.
-class RemoteNode
+/// The peer (remote SOME/IP-SD node): offers the remote service instance and looks for the provided service instance.
+class Peer
 {
   public:
-    RemoteNode() : sd_socket_{kRemoteIp, kSdPort} {}
+    Peer() : sd_socket_{kPeerIp, kSdPort} {}
 
     void Offer(const std::uint32_t ttl)
     {
@@ -321,11 +323,11 @@ class RemoteNode
         throw std::runtime_error{failure};
     }
 
-    /// Sends a unicast FindService for the local service instance and reports whether the SD daemon answers it with
+    /// Sends a unicast FindService for the provided service instance and reports whether the SD daemon answers it with
     /// an OfferService. Stop offers (TTL 0) are not counted as an answer.
-    bool FindLocalService(const std::chrono::milliseconds answer_timeout)
+    bool FindProvidedService(const std::chrono::milliseconds answer_timeout)
     {
-        Send(ServiceEntry(kEntryFindService, 0U, kLocalService, kLocalInstance, kTtl), {});
+        Send(ServiceEntry(kEntryFindService, 0U, kProvidedService, kProvidedInstance, kTtl), {});
         const auto deadline = std::chrono::steady_clock::now() + answer_timeout;
         while (std::chrono::steady_clock::now() < deadline)
         {
@@ -336,8 +338,8 @@ class RemoteNode
             }
             for (const auto& entry : ParseEntries(datagram.value()))
             {
-                if ((entry.type == kEntryOfferService) && (entry.service == kLocalService) &&
-                    (entry.instance == kLocalInstance) && (entry.ttl != 0U))
+                if ((entry.type == kEntryOfferService) && (entry.service == kProvidedService) &&
+                    (entry.instance == kProvidedInstance) && (entry.ttl != 0U))
                 {
                     return true;
                 }
@@ -346,12 +348,12 @@ class RemoteNode
         return false;
     }
 
-    bool LocalServiceIsOffered(const std::chrono::milliseconds timeout)
+    bool ProvidedServiceIsOffered(const std::chrono::milliseconds timeout)
     {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < deadline)
         {
-            if (FindLocalService(500ms))
+            if (FindProvidedService(500ms))
             {
                 return true;
             }
@@ -359,14 +361,14 @@ class RemoteNode
         return false;
     }
 
-    /// No FindService sent within the duration is answered with an offer of the local service instance.
-    bool LocalServiceIsNotOffered(const std::chrono::milliseconds duration)
+    /// No FindService sent within the duration is answered with an offer of the provided service instance.
+    bool ProvidedServiceIsNotOffered(const std::chrono::milliseconds duration)
     {
         Drain();
         const auto deadline = std::chrono::steady_clock::now() + duration;
         while (std::chrono::steady_clock::now() < deadline)
         {
-            if (FindLocalService(500ms))
+            if (FindProvidedService(500ms))
             {
                 return false;
             }
@@ -500,7 +502,7 @@ std::size_t FindRemoteService()
 
 bool IsOfferedInLola()
 {
-    const auto handles = com::GenericProxy::FindService(Specifier(kRoutedLolaSpecifier));
+    const auto handles = com::GenericProxy::FindService(Specifier(kEventModuleLolaSpecifier));
     Require(handles.has_value(), "FindService of the LoLa service instance failed");
     return !handles.value().empty();
 }
@@ -514,22 +516,22 @@ bool WaitForLolaOffer(const bool offered, const std::chrono::milliseconds timeou
         timeout);
 }
 
-/// The LoLa service instance of the routing module can be used by a LoLa consumer.
+/// The LoLa service instance of the event module can be used by a LoLa consumer.
 void RequireUsableLolaService()
 {
-    const auto handles = com::GenericProxy::FindService(Specifier(kRoutedLolaSpecifier));
+    const auto handles = com::GenericProxy::FindService(Specifier(kEventModuleLolaSpecifier));
     Require(handles.has_value() && !handles.value().empty(), "LoLa service instance not offered");
     auto proxy = com::GenericProxy::Create(handles.value().front());
     Require(proxy.has_value(), "creating the LoLa proxy failed");
-    Require(proxy.value().GetEvents().find(kRoutedLolaEvent) != proxy.value().GetEvents().end(),
-            "LoLa event of the routed service instance missing");
+    Require(proxy.value().GetEvents().find(kEventModuleLolaEvent) != proxy.value().GetEvents().end(),
+            "LoLa event of the remote service instance missing");
 }
 
 /// Discovery of the remote service instance is visible both to the SOME/IP search and in LoLa.
 void RequireRemoteServiceDiscovered()
 {
     Require(FindRemoteService() == 1U, "FindService does not return the available remote service instance");
-    Require(WaitForLolaOffer(true, 5s), "routing module does not offer the remote service instance in LoLa");
+    Require(WaitForLolaOffer(true, 5s), "event module does not offer the remote service instance in LoLa");
     RequireUsableLolaService();
 }
 
@@ -537,25 +539,25 @@ void RequireRemoteServiceLost(RemoteServiceSearch& search, const std::chrono::mi
 {
     Require(search.WaitForHandles(0U, timeout), "find service handler did not report the lost remote service");
     Require(FindRemoteService() == 0U, "FindService still returns the lost remote service instance");
-    Require(WaitForLolaOffer(false, 5s), "routing module still offers the lost remote service instance in LoLa");
+    Require(WaitForLolaOffer(false, 5s), "event module still offers the lost remote service instance in LoLa");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Scenarios
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// A consumer searches before the remote node offers: the offer is reported to the find service handler and the routing
+/// RX: a consumer searches before the peer offers: the offer is reported to the find service handler and the event
 /// module offers the service instance in LoLa; a stop offer and a renewed offer are reported as well. After the search
 /// was stopped, the handler is no longer called.
-void RunSearchThenRemoteOffer()
+void RunRxSearchThenPeerOffer()
 {
     InitializeRuntime();
-    RemoteNode remote{};
+    Peer peer{};
     RemoteServiceSearch search{};
     Require(FindRemoteService() == 0U, "remote service instance found before it was offered");
     Require(!IsOfferedInLola(), "remote service instance offered in LoLa before it was offered");
 
-    remote.OfferUntil(
+    peer.OfferUntil(
         kTtl,
         [&search]() {
             return search.WaitForHandles(1U, 1ms);
@@ -563,10 +565,10 @@ void RunSearchThenRemoteOffer()
         "find service handler did not report the offered remote service");
     RequireRemoteServiceDiscovered();
 
-    remote.Offer(kTtlStop);
+    peer.Offer(kTtlStop);
     RequireRemoteServiceLost(search, 5s);
 
-    remote.OfferUntil(
+    peer.OfferUntil(
         kTtl,
         [&search]() {
             return search.WaitForHandles(1U, 1ms);
@@ -575,76 +577,76 @@ void RunSearchThenRemoteOffer()
     RequireRemoteServiceDiscovered();
 
     search.Stop();
-    remote.Offer(kTtlStop);
-    Require(WaitForLolaOffer(false, 5s), "routing module still offers the stopped remote service in LoLa");
+    peer.Offer(kTtlStop);
+    Require(WaitForLolaOffer(false, 5s), "event module still offers the stopped remote service in LoLa");
     Require(search.NoHandlerCall(1s), "find service handler was called after StopFindService");
 }
 
-/// The remote node offers before a consumer searches: the search reports the already known service instance.
-void RunRemoteOfferThenSearch()
+/// RX: the peer offers before a consumer searches: the search reports the already known service instance.
+void RunRxPeerOfferThenSearch()
 {
     InitializeRuntime();
-    RemoteNode remote{};
-    remote.OfferUntil(
+    Peer peer{};
+    peer.OfferUntil(
         kTtl,
         []() {
             return IsOfferedInLola();
         },
-        "remote offer did not reach the routing module");
+        "peer offer did not reach the event module");
 
     RemoteServiceSearch search{};
     Require(search.WaitForHandles(1U, 5s), "find service handler did not report the already offered remote service");
     RequireRemoteServiceDiscovered();
 
-    remote.Offer(kTtlStop);
+    peer.Offer(kTtlStop);
     RequireRemoteServiceLost(search, 5s);
 }
 
-/// A remote offer that is not renewed expires after its TTL.
-void RunRemoteOfferTtlExpiry()
+/// RX: a peer offer that is not renewed expires after its TTL.
+void RunRxPeerOfferTtlExpiry()
 {
     InitializeRuntime();
-    RemoteNode remote{};
+    Peer peer{};
     RemoteServiceSearch search{};
-    remote.OfferUntil(
+    peer.OfferUntil(
         kShortTtl,
         [&search]() {
             return search.WaitForHandles(1U, 1ms);
         },
         "find service handler did not report the offered remote service");
-    Require(WaitForLolaOffer(true, 1s), "routing module does not offer the remote service instance in LoLa");
+    Require(WaitForLolaOffer(true, 1s), "event module does not offer the remote service instance in LoLa");
 
     // No renewal: the offer expires after kShortTtl seconds, the SD daemon checks TTLs once per second.
     RequireRemoteServiceLost(search, std::chrono::seconds{kShortTtl} + 4s);
 }
 
-/// A local provider offers and stops offering a service instance with the SOME/IP binding: the SD daemon answers
-/// FindService messages of the remote node accordingly.
-void RunLocalOffer()
+/// TX: a provider offers and stops offering a service instance with the SOME/IP binding: the SD daemon answers
+/// FindService messages of the peer accordingly.
+void RunTxProvidedServiceOffer()
 {
     InitializeRuntime();
-    RemoteNode remote{};
-    auto skeleton = LocalSkeleton::Create(Specifier(kLocalServiceSpecifier));
+    Peer peer{};
+    auto skeleton = ProvidedSkeleton::Create(Specifier(kProvidedServiceSpecifier));
     Require(skeleton.has_value(), "creating the SOME/IP skeleton failed");
-    Require(remote.LocalServiceIsNotOffered(1s), "local service instance offered before OfferService");
+    Require(peer.ProvidedServiceIsNotOffered(1s), "provided service instance offered before OfferService");
 
     Require(skeleton.value().OfferService().has_value(), "OfferService failed");
-    Require(remote.LocalServiceIsOffered(10s), "remote node does not find the offered local service instance");
+    Require(peer.ProvidedServiceIsOffered(10s), "peer does not find the provided service instance");
 
     skeleton.value().StopOfferService();
     std::this_thread::sleep_for(500ms);
-    Require(remote.LocalServiceIsNotOffered(2s), "remote node still finds the local service after StopOfferService");
+    Require(peer.ProvidedServiceIsNotOffered(2s), "peer still finds the provided service after StopOfferService");
 
     Require(skeleton.value().OfferService().has_value(), "second OfferService failed");
-    Require(remote.LocalServiceIsOffered(10s), "remote node does not find the re-offered local service instance");
+    Require(peer.ProvidedServiceIsOffered(10s), "peer does not find the re-offered provided service instance");
     skeleton.value().StopOfferService();
 }
 
-/// A local provider terminates without stopping its offer: the SD daemon stops the offer when the provider's
-/// connection is lost.
-void RunLocalProviderCrash()
+/// TX: a provider terminates without stopping its offer: the SD daemon stops the offer when the provider's
+/// score::message_passing connection is lost.
+void RunTxProviderCrash()
 {
-    // Fork before any thread exists. Only the child uses mw::com, the parent plays the remote node.
+    // Fork before any thread exists. Only the child uses mw::com, the parent plays the peer.
     std::array<int, 2U> offered_pipe{};
     Require(::pipe(offered_pipe.data()) == 0, "creating pipe failed");
     const pid_t provider = ::fork();
@@ -653,7 +655,7 @@ void RunLocalProviderCrash()
     {
         static_cast<void>(::close(offered_pipe[0]));
         InitializeRuntime();
-        auto skeleton = LocalSkeleton::Create(Specifier(kLocalServiceSpecifier));
+        auto skeleton = ProvidedSkeleton::Create(Specifier(kProvidedServiceSpecifier));
         const char result = (skeleton.has_value() && skeleton.value().OfferService().has_value()) ? '1' : '0';
         static_cast<void>(::write(offered_pipe[1], &result, 1U));
         while (true)
@@ -676,12 +678,12 @@ void RunLocalProviderCrash()
         Require((::read(offered_pipe[0], &result, 1U) == 1) && (result == '1'), "provider failed to offer");
         static_cast<void>(::close(offered_pipe[0]));
 
-        RemoteNode remote{};
-        Require(remote.LocalServiceIsOffered(10s), "remote node does not find the offered local service instance");
+        Peer peer{};
+        Require(peer.ProvidedServiceIsOffered(10s), "peer does not find the provided service instance");
 
         kill_provider();
         std::this_thread::sleep_for(500ms);
-        Require(remote.LocalServiceIsNotOffered(2s), "remote node still finds the service of the crashed provider");
+        Require(peer.ProvidedServiceIsNotOffered(2s), "peer still finds the service of the crashed provider");
     }
     catch (...)
     {
@@ -692,25 +694,25 @@ void RunLocalProviderCrash()
 
 void Run(const std::string_view scenario)
 {
-    if (scenario == "search-then-remote-offer")
+    if (scenario == "rx-search-then-peer-offer")
     {
-        RunSearchThenRemoteOffer();
+        RunRxSearchThenPeerOffer();
     }
-    else if (scenario == "remote-offer-then-search")
+    else if (scenario == "rx-peer-offer-then-search")
     {
-        RunRemoteOfferThenSearch();
+        RunRxPeerOfferThenSearch();
     }
-    else if (scenario == "remote-offer-ttl-expiry")
+    else if (scenario == "rx-peer-offer-ttl-expiry")
     {
-        RunRemoteOfferTtlExpiry();
+        RunRxPeerOfferTtlExpiry();
     }
-    else if (scenario == "local-offer")
+    else if (scenario == "tx-provided-service-offer")
     {
-        RunLocalOffer();
+        RunTxProvidedServiceOffer();
     }
-    else if (scenario == "local-provider-crash")
+    else if (scenario == "tx-provider-crash")
     {
-        RunLocalProviderCrash();
+        RunTxProviderCrash();
     }
     else
     {
@@ -723,7 +725,7 @@ int main(const int argc, char* argv[])
 {
     if (argc != 2)
     {
-        std::cerr << "Usage: sd_e2e_app <scenario>\n";
+        std::cerr << "Usage: someip_sd_test_app <scenario>\n";
         return 2;
     }
     try

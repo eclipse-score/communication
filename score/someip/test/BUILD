@@ -169,19 +169,19 @@ test_suite(
     tests = [":linux_" + name for name, _ in SD_DAEMON_SCENARIOS],
 )
 
-# End-to-end service discovery with mw::com: an application finds and offers service instances with the SOME/IP
-# binding through the SD daemon, plays the remote SOME/IP-SD node over UDP and finds the LoLa service instances, which
-# the routing module offers for discovered remote service instances.
+# SOME/IP-SD integration test with mw::com: an application finds and offers service instances with the SOME/IP binding
+# through the SD daemon (via score::message_passing), plays the peer (remote SOME/IP-SD node) over UDP and finds the
+# LoLa service instances, which the event module offers for available remote services.
 validate_json_schema_test(
-    name = "validate_sd_e2e_mw_com_config_schema",
-    json = "sd_e2e/mw_com_config.json",
+    name = "validate_someip_sd_mw_com_config_schema",
+    json = "someip_sd_config/mw_com_config.json",
     schema = "//score/mw/com:config_schema",
     tags = ["lint"],
 )
 
 cc_binary(
-    name = "sd_e2e_app",
-    srcs = ["sd_e2e_app.cpp"],
+    name = "someip_sd_test_app",
+    srcs = ["someip_sd_test_app.cpp"],
     linkopts = select({
         "@platforms//os:qnx": ["-lsocket"],
         "//conditions:default": [],
@@ -194,17 +194,17 @@ cc_binary(
 )
 
 pkg_application(
-    name = "sd_e2e_app_pkg",
-    app_name = "someip_sd_e2e",
-    bin = [":sd_e2e_app"],
+    name = "someip_sd_test_app_pkg",
+    app_name = "someip_sd",
+    bin = [":someip_sd_test_app"],
     etc = [
-        "sd_e2e/logging.json",
-        "sd_e2e/mw_com_config.json",
+        "someip_sd_config/logging.json",
+        "someip_sd_config/mw_com_config.json",
     ],
 )
 
 pkg_application(
-    name = "sd_e2e_routing_app",
+    name = "someip_sd_event_module_app",
     app_name = "someip_routing",
     bin = [
         "//score/someip/routing_module:platform_routing_module",
@@ -217,19 +217,19 @@ pkg_application(
 )
 
 pkg_filegroup(
-    name = "sd_e2e_filesystem",
+    name = "someip_sd_filesystem",
     srcs = [
-        ":sd_e2e_app_pkg",
-        ":sd_e2e_routing_app",
+        ":someip_sd_event_module_app",
+        ":someip_sd_test_app_pkg",
     ],
 )
 
-SD_E2E_SCENARIOS = [
-    ("sd_e2e_search_then_remote_offer_test", "test_search_then_remote_offer"),
-    ("sd_e2e_remote_offer_then_search_test", "test_remote_offer_then_search"),
-    ("sd_e2e_remote_offer_ttl_expiry_test", "test_remote_offer_ttl_expiry"),
-    ("sd_e2e_local_offer_test", "test_local_offer"),
-    ("sd_e2e_local_provider_crash_test", "test_local_provider_crash"),
+SOMEIP_SD_SCENARIOS = [
+    ("someip_sd_rx_search_then_peer_offer_test", "test_rx_search_then_peer_offer"),
+    ("someip_sd_rx_peer_offer_then_search_test", "test_rx_peer_offer_then_search"),
+    ("someip_sd_rx_peer_offer_ttl_expiry_test", "test_rx_peer_offer_ttl_expiry"),
+    ("someip_sd_tx_provided_service_offer_test", "test_tx_provided_service_offer"),
+    ("someip_sd_tx_provider_crash_test", "test_tx_provider_crash"),
 ]
 
 [
@@ -237,28 +237,28 @@ SD_E2E_SCENARIOS = [
         name = platform + "_" + name,
         timeout = "moderate",
         srcs = select({
-            "@platforms//os:linux": ["linux_sd_e2e_test.py"],
-            "@platforms//os:qnx": ["qnx_sd_e2e_test.py"],
+            "@platforms//os:linux": ["linux_someip_sd_test.py"],
+            "@platforms//os:qnx": ["qnx_someip_sd_test.py"],
             "//conditions:default": [],
         }),
         args = [
             "-k",
             test_case,
         ],
-        data = ["sd_e2e_scenarios.py"],
-        filesystem = ":sd_e2e_filesystem",
+        data = ["someip_sd_scenario.py"],
+        filesystem = ":someip_sd_filesystem",
         tags = ["exclusive"],
         target_compatible_with = ["@platforms//os:" + platform],
         visibility = ["//score/someip/sd_daemon:__pkg__"] if platform == "linux" else [],
     )
     for platform in SUPPORTED_PLATFORMS
-    for name, test_case in SD_E2E_SCENARIOS
+    for name, test_case in SOMEIP_SD_SCENARIOS
 ]
 
 [
     test_suite(
-        name = platform + "_sd_e2e_test",
-        tests = [":" + platform + "_" + name for name, _ in SD_E2E_SCENARIOS],
+        name = platform + "_someip_sd_test",
+        tests = [":" + platform + "_" + name for name, _ in SOMEIP_SD_SCENARIOS],
     )
     for platform in SUPPORTED_PLATFORMS
 ]

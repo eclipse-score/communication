@@ -20,7 +20,7 @@
             ]
         },
         {
-            "serviceTypeName": "/sd_e2e/remote_service",
+            "serviceTypeName": "/someip_sd/remote_service",
             "version": {
                 "major": 1,
                 "minor": 0
@@ -39,7 +39,7 @@
             ]
         },
         {
-            "serviceTypeName": "/sd_e2e/local_service",
+            "serviceTypeName": "/someip_sd/provided_service",
             "version": {
                 "major": 1,
                 "minor": 0
@@ -77,8 +77,8 @@
             ]
         },
         {
-            "instanceSpecifier": "sd_e2e/remote_service",
-            "serviceTypeName": "/sd_e2e/remote_service",
+            "instanceSpecifier": "someip_sd/remote_service",
+            "serviceTypeName": "/someip_sd/remote_service",
             "version": {
                 "major": 1,
                 "minor": 0
@@ -99,8 +99,8 @@
             ]
         },
         {
-            "instanceSpecifier": "sd_e2e/local_service",
-            "serviceTypeName": "/sd_e2e/local_service",
+            "instanceSpecifier": "someip_sd/provided_service",
+            "serviceTypeName": "/someip_sd/provided_service",
             "version": {
                 "major": 1,
                 "minor": 0
