@@ -57,5 +57,12 @@ TEST(HashHelperUtilityTest, AccumulatingVectorOfIntsWhoseSumOverflowsWillReturnO
     EXPECT_TRUE(overflow_error);
 }
 
+TEST(HashHelperUtilityTest, HashCombineDependsOnSeedAndValue)
+{
+    EXPECT_EQ(HashCombine(7U, std::uint8_t{1U}), HashCombine(7U, std::uint8_t{1U}));
+    EXPECT_NE(HashCombine(7U, std::uint8_t{1U}), HashCombine(7U, std::uint8_t{2U}));
+    EXPECT_NE(HashCombine(7U, std::uint8_t{1U}), HashCombine(8U, std::uint8_t{1U}));
+}
+
 }  // namespace
 }  // namespace score::mw::com::impl::tracing::configuration

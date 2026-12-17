@@ -37,10 +37,8 @@ std::size_t hash_helper(const T& value) noexcept
 
     const std::size_t size_to_copy_1 = value.service_type_name.size();
     const std::size_t size_to_copy_2 = value.service_element_name.size();
-    constexpr auto service_element_type_size =
-        sizeof(static_cast<std::underlying_type_t<decltype(value.service_element_type)>>(value.service_element_type));
 
-    const std::array<std::size_t, 3U> input_values{{size_to_copy_1, size_to_copy_2, service_element_type_size}};
+    const std::array<std::size_t, 2U> input_values{{size_to_copy_1, size_to_copy_2}};
     const auto [input_value_size, data_overflow_error] = score::mw::com::impl::tracing::configuration::Accumulate(
         input_values.begin(),
         input_values.end(),
@@ -50,8 +48,7 @@ std::size_t hash_helper(const T& value) noexcept
     {
         score::mw::log::LogFatal() << "ServiceElementIdentifier data strings (service_type_name and "
                                       "service_element_name) are too long: size"
-                                   << input_value_size << "should be less than"
-                                   << (max_buffer_size - service_element_type_size) << ". Terminating.";
+                                   << input_value_size << "should be less than" << max_buffer_size << ". Terminating.";
         std::terminate();
     }
 
@@ -62,11 +59,11 @@ std::size_t hash_helper(const T& value) noexcept
     const auto it_local_buffer_last_copy2 =
         std::copy(value.service_element_name.begin(), value.service_element_name.end(), it_local_buffer_last_copy1);
 
-    static_assert(service_element_type_size == sizeof(char), "service_element_type is not of size char");
-    *it_local_buffer_last_copy2 = static_cast<char>(value.service_element_type);
+    static_cast<void>(it_local_buffer_last_copy2);
 
     std::string_view local_string_buffer{local_buffer.data(), input_value_size};
-    return std::hash<std::string_view>{}(local_string_buffer);
+    const auto seed = std::hash<std::string_view>{}(local_string_buffer);
+    return score::mw::com::impl::tracing::configuration::HashCombine(seed, value.service_element_type);
 }
 
 }  // namespace score::mw::com::impl::tracing

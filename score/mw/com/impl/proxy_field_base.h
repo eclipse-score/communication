@@ -58,10 +58,6 @@ class ProxyFieldBase : public EnableReferenceToMoveableFromThis<ProxyFieldBase>
     ProxyFieldBase(const ProxyFieldBase&) = delete;
     ProxyFieldBase& operator=(const ProxyFieldBase&) = delete;
 
-    /// \brief A ProxyFieldBase shall be moveable
-    ProxyFieldBase(ProxyFieldBase&&) noexcept = default;
-    ProxyFieldBase& operator=(ProxyFieldBase&&) noexcept = default;
-
     ~ProxyFieldBase() noexcept override = default;
 
     /**
@@ -75,6 +71,10 @@ class ProxyFieldBase : public EnableReferenceToMoveableFromThis<ProxyFieldBase>
      */
     /// \{
   protected:
+    /// \brief Moving is only meant for derived classes; the base itself is not movable by users.
+    ProxyFieldBase(ProxyFieldBase&&) noexcept = default;
+    ProxyFieldBase& operator=(ProxyFieldBase&&) noexcept = default;
+
     Result<void> SubscribeBase(const std::size_t max_sample_count)
     {
         SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD(proxy_event_base_dispatch_ != nullptr);

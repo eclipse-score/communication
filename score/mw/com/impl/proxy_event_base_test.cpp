@@ -152,10 +152,25 @@ TEST(ProxyEventBaseTest, NotCopyable)
     static_assert(!std::is_copy_assignable<ProxyEventBase>::value, "Is wrongly copyable");
 }
 
-TEST(ProxyEventBaseTest, IsMoveable)
+/// \brief Exposes the protected move operations of ProxyEventBase, as derived classes (e.g. ProxyEvent) do.
+class MoveableProxyEventBase : public ProxyEventBase
 {
-    static_assert(std::is_move_constructible<ProxyEventBase>::value, "Is not move constructible");
-    static_assert(std::is_move_assignable<ProxyEventBase>::value, "Is not move assignable");
+  public:
+    using ProxyEventBase::ProxyEventBase;
+    MoveableProxyEventBase(MoveableProxyEventBase&&) noexcept = default;
+    MoveableProxyEventBase& operator=(MoveableProxyEventBase&&) noexcept = default;
+};
+
+TEST(ProxyEventBaseTest, IsNotMoveableByUsers)
+{
+    static_assert(!std::is_move_constructible<ProxyEventBase>::value, "Is wrongly move constructible");
+    static_assert(!std::is_move_assignable<ProxyEventBase>::value, "Is wrongly move assignable");
+}
+
+TEST(ProxyEventBaseTest, DerivedClassIsMoveable)
+{
+    static_assert(std::is_move_constructible<MoveableProxyEventBase>::value, "Is not move constructible");
+    static_assert(std::is_move_assignable<MoveableProxyEventBase>::value, "Is not move assignable");
 }
 
 TYPED_TEST(ProxyEventBaseUnsubscribeFixture, CallingUnsubscribeWhileSubscribedCallsUnsubscribeOnBinding)
@@ -1106,10 +1121,10 @@ TEST(ProxyEventBaseTest, MoveConstructingProxyEventDoesNotCrash)
     auto& mock_proxy_event_binding = *mock_proxy_event_binding_ptr;
 
     // Given a Service Element, that is connected to a mock binding
-    ProxyEventBase dummy_event{kEventName, std::move(mock_proxy_event_binding_ptr)};
+    MoveableProxyEventBase dummy_event{kEventName, std::move(mock_proxy_event_binding_ptr)};
 
     // And a new Service Element is created with the move constructor
-    ProxyEventBase dummy_event_2{std::move(dummy_event)};
+    MoveableProxyEventBase dummy_event_2{std::move(dummy_event)};
 
     // Expect that Subscribe is called on the binding only once
     EXPECT_CALL(mock_proxy_event_binding, GetSubscriptionState()).WillOnce(Return(SubscriptionState::kNotSubscribed));
@@ -1128,10 +1143,10 @@ TEST(ProxyEventBaseTest, MoveAssigningProxyEventDoesNotCrash)
     auto& mock_proxy_event_binding = *mock_proxy_event_binding_ptr;
 
     // Given a Service Element, that is connected to a mock binding
-    ProxyEventBase dummy_event{kEventName, std::move(mock_proxy_event_binding_ptr)};
+    MoveableProxyEventBase dummy_event{kEventName, std::move(mock_proxy_event_binding_ptr)};
 
     // And a new Service Element is created and move assigned
-    ProxyEventBase dummy_event_2{kEventName2, std::make_unique<StrictMock<mock_binding::ProxyEvent>>()};
+    MoveableProxyEventBase dummy_event_2{kEventName2, std::make_unique<StrictMock<mock_binding::ProxyEvent>>()};
     dummy_event_2 = std::move(dummy_event);
 
     // Expect that Subscribe is called on the binding only once
