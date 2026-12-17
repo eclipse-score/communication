@@ -1050,6 +1050,41 @@ TEST_F(SkeletonFieldDeathTest, DestroyingSkeletonFieldWhileHoldingSampleAllocate
     EXPECT_DEATH(unit.reset(), "");
 }
 
+TEST_F(SkeletonFieldDeathTest, StopOfferingSkeletonFieldWhileHoldingSampleAllocateePtrTerminates)
+{
+    // Expecting that PrepareOffer() is called once on the field binding
+    EXPECT_CALL(skeleton_field_binding_mock_, PrepareOffer(_)).WillOnce(Return(score::Result<void>{}));
+
+    // and that Allocate() is called twice on the field binding: (1) internally, for the deferred send of the
+    // initial value (dispatched via PrepareOffer()), and (2) for the explicit .Allocate() call made further down,
+    // returning a ptr backed by a real tracker guard
+    EXPECT_CALL(skeleton_field_binding_mock_, Allocate(_))
+        .WillOnce(AllocateReturns(test_sample_buffer))
+        .WillOnce([](SampleAllocateeGuard guard) {
+            return MakeSampleAllocateePtr(mock_binding::SampleAllocateePtr{&test_sample_buffer, [](void*) noexcept {}},
+                                          std::move(guard));
+        });
+
+    // and that Send() is called once on the field binding with the initial value
+    EXPECT_CALL(skeleton_field_binding_mock_, Send(An<SampleAllocateePtr<void>>(), _))
+        .WillOnce(SendCopyCheck(kDummyInitialValue));
+
+    // Given a skeleton created based on a Lola binding
+    MyDummySkeleton unit{std::make_unique<mock_binding::Skeleton>(), kInstanceIdWithLolaBinding};
+
+    // and the initial field value has been set and PrepareOffer() has been called on the field
+    ASSERT_TRUE(unit.my_dummy_field_.Update(kDummyInitialValue).has_value());
+    ASSERT_TRUE(unit.my_dummy_field_.PrepareOffer().has_value());
+
+    // and a slot has been allocated and is still held
+    auto allocated_slot_result = unit.my_dummy_field_.Allocate();
+    ASSERT_TRUE(allocated_slot_result.has_value());
+
+    // When the SkeletonField is stop offered while the SampleAllocateePtr is still held
+    // Then the application terminates before the binding releases the memory the SampleAllocateePtr points to
+    EXPECT_DEATH(unit.my_dummy_field_.PrepareStopOffer(), "");
+}
+
 // Helper skeleton that holds an EnableSet=true field (setter-capable field)
 class MySetterAndGetterSkeleton : public SkeletonBase
 {
