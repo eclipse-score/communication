@@ -14,10 +14,6 @@
 #include "score/mw/com/impl/bindings/mock_binding/proxy.h"
 #include "score/mw/com/impl/bindings/mock_binding/proxy_method.h"
 #include "score/mw/com/impl/configuration/test/configuration_store.h"
-#include "score/mw/com/impl/methods/proxy_method_with_in_args.h"
-#include "score/mw/com/impl/methods/proxy_method_with_in_args_and_return.h"
-#include "score/mw/com/impl/methods/proxy_method_with_return_type.h"
-#include "score/mw/com/impl/methods/proxy_method_without_in_args_or_return.h"
 #include "score/mw/com/impl/proxy_base.h"
 #include "score/mw/com/impl/test/binding_factory_resources.h"
 
