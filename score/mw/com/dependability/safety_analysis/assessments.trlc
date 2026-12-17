@@ -22,3 +22,94 @@ ScoreReq.RootCauseAssessment DummyAssessment {
     rationale   = "Dummy placeholder. No assessment performed."
     version     = 1
 }
+
+ScoreReq.RootCauseAssessment UserConfigurationCorrect {
+    root_causes = [mw_com_fta.UserProvidedWrongConfiguration]
+    measures    = [
+        Communication.CorrectlyConfiguredMaximumNumberOfSubscriber@1,
+        Communication.CorrectlyConfiguredMaximumNumberOfMaximumElementsPerSubscriber@1,
+        Communication.CorrectlyConfiguredAsilLevel@1,
+        Communication.CorrectlyConfiguredEventsFieldsPerServiceType@1,
+        Communication.MonotonicSemiDynamicMemoryAllocation@1,
+        Communication.ArtifactsRequireManualReview@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """LoLa takes its configuration from the user and does not check it against the real use.
+    The AoUs make the user responsible for a correct configuration.
+    The maximum number of subscribers and of elements per subscriber are configured correctly, so the slot count and the memory size match the real use.
+    The ASIL level is configured correctly; a wrong ASIL level leads to wrong access rights.
+    Every configuration of a service type contains the same safety relevant events and fields, so the event map matches.
+    Enough shared memory is configured for all allocations LoLa performs.
+    The configuration (mw::config) is manually reviewed for correctness.
+    This review covers all other configuration items, for example service and instance IDs, binding, and event and method mapping."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment ConfigurationFileOnSafeFilesystem {
+    root_causes = [mw_com_fta.FileCorrupted]
+    measures    = [Communication.ConfigOnASafeFilesystem@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The AoU requires that every configuration file LoLa reads at runtime is stored on a filesystem certified to the highest supported safety level.
+    Within the assumptions of its safety manual, such a filesystem prevents or detects corruption of stored content, so LoLa reads the file as deployed.
+    A file deployed with wrong content is covered by UserConfigurationCorrect."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment SamplePtrCountWithinConfiguration {
+    root_causes = [mw_com_fta.HoldsMoreSampleptrThanConfigured]
+    measures    = [
+        Communication.CorrectlyConfiguredMaximumNumberOfSubscriber@1,
+        Communication.CorrectlyConfiguredMaximumNumberOfMaximumElementsPerSubscriber@1,
+        Communication.CheckForAllocationError@1,
+        Communication.CheckForCopySendError@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The skeleton reserves its slots from the configured maximum number of subscribers and elements per subscriber.
+    When both values match what the consumers really hold, no consumer holds more SamplePtr than configured.
+    If no slot is free anyway, Allocate() returns an error, and the user checks this error and goes to the safe state.
+    Send(const& value) returns the same failure, and CheckForCopySendError makes the user check the result of Send() as well."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OneAllocateePtrPerProducer {
+    root_causes = [mw_com_fta.MoreThanOneSampleallocateeptrInParallel]
+    measures    = [
+        Communication.OneProducerOnlyOneAllocateePtr@1,
+        Communication.NoCopySendWhileHoldingAllocateePtr@1,
+        Communication.CheckForAllocationError@1,
+        Communication.CheckForCopySendError@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """OneProducerOnlyOneAllocateePtr limits a producer to one AllocateePtr per event at any time.
+    Send(const& value) creates an AllocateePtr internally, so NoCopySendWhileHoldingAllocateePtr forbids calling it while an AllocateePtr is held.
+    Together they keep a second AllocateePtr from taking an extra slot.
+    If a slot cannot be allocated anyway, Allocate() returns an error, and the user checks this error and goes to the safe state.
+    Send(const& value) returns the same failure, and CheckForCopySendError makes the user check the result of Send() as well."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment NoFreeSlotLeadsToSafeState {
+    root_causes = [mw_com_fta.HoldsMoreSampleptrThanAnnounced]
+    measures    = [
+        Communication.CheckForAllocationError@1,
+        Communication.CheckForCopySendError@1
+    ]
+    safety      = ScoreReq.Asil.B
+    rationale   = """A proxy that holds more SamplePtr than it announced can leave the skeleton without a free slot.
+    In that case Allocate() returns an error instead of a slot.
+    CheckForAllocationError makes the user check this error and go to the safe state, so no sample is written into memory that is too small or in use.
+    Send(const& value) returns the same failure, and CheckForCopySendError makes the user check the result of Send() as well.
+    The proxy-side limit on retrieved SamplePtr named in failure mode TooFewMemoryAllocated is a component measure that is not linked here yet."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment MemoryPoolSizedForAllAllocations {
+    root_causes = [mw_com_fta.TooMuchMemoryAllocated]
+    measures    = [Communication.MonotonicSemiDynamicMemoryAllocation@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """LoLa allocates from a monotonic memory pool that never releases memory.
+    The AoU makes the user configure enough shared memory for all allocations LoLa performs.
+    The AoU note states that LoLa pre-allocates this pool and that the monotonic allocations happen only within it.
+    The AoU does not state a limit for allocating too much memory."""
+    version     = 1
+}
