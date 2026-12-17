@@ -1,0 +1,37 @@
+{
+    "unicast": "160.48.201.101",
+    "iptype": "IPv4",
+    "logging": {
+        "level": "warning"
+    },
+    "applications": [],
+    "services": [
+        {
+            "service": "0x0103",
+            "instance": "0x0091",
+            "is-provider": "true",
+            "major_version": "2",
+            "minor_version": "1",
+            "unreliable": "34501",
+            "events": [
+                {"event": "0x8001", "is_field": "false"}
+            ],
+            "eventgroups": [
+                {"eventgroup": "0x0005", "events": ["0x8001"]}
+            ]
+        }
+    ],
+    "service-discovery": {
+        "enable": "true",
+        "multicast": "239.10.10.10",
+        "port": "30490",
+        "protocol": "udp",
+        "initial_delay_min": "10",
+        "initial_delay_max": "10",
+        "repetitions_base_delay": "30",
+        "repetitions_max": "3",
+        "ttl": "3",
+        "cyclic_offer_delay": "1000",
+        "request_response_delay": "500"
+    }
+}

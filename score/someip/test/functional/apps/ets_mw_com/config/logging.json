@@ -1,0 +1,7 @@
+{
+    "appId": "ETSM",
+    "appDesc": "SOME/IP functional tests",
+    "logLevel": "kInfo",
+    "logLevelThresholdConsole": "kInfo",
+    "logMode": "kConsole"
+}
