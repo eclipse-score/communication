@@ -153,7 +153,7 @@ auto GetSearchPathForIdentifier(const EnrichedInstanceIdentifier& enriched_insta
     return search_path;
 }
 
-FlagFile::~FlagFile() noexcept(false)
+FlagFile::~FlagFile() noexcept
 {
     if (is_offered_)
     {

@@ -39,7 +39,7 @@ class FlagFile
   public:
     using Disambiguator = std::uint64_t;
 
-    ~FlagFile() noexcept(false);
+    ~FlagFile() noexcept;
 
     /// \brief Creates a flag file for the provided InstanceIdentifier which is read/writable by the creating user and
     /// only readable by everyone else.
