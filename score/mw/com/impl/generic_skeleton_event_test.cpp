@@ -258,6 +258,34 @@ TEST_F(GenericSkeletonEventTest, SendReturnsErrorWhenBindingFails)
     EXPECT_EQ(send_result.error(), ComErrc::kBindingFailure);
 }
 
+using GenericSkeletonEventDeathTest = GenericSkeletonEventTest;
+
+TEST_F(GenericSkeletonEventDeathTest, StopOfferServiceWhileHoldingSampleAllocateePtrTerminates)
+{
+    RecordProperty("Description",
+                   "Checks that StopOfferService() terminates while a SampleAllocateePtr allocated from the event is "
+                   "still held, before the binding releases the memory it points to.");
+    RecordProperty("TestType", "Requirements-based test");
+
+    // Given a skeleton with a mock event binding, and the service is offered
+    this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
+
+    // and the binding returns a ptr backed by a real tracker guard
+    EXPECT_CALL(*mock_event_binding_ptr_, Allocate(_))
+        .WillOnce([](SampleAllocateeGuard guard) -> Result<SampleAllocateePtr<void>> {
+            mock_binding::SampleAllocateePtr dummy_alloc{nullptr, [](void*) {}};
+            return MakeSampleAllocateePtr(std::move(dummy_alloc), std::move(guard));
+        });
+
+    // and a slot has been allocated and is still held
+    auto alloc_result = event_->Allocate();
+    ASSERT_TRUE(alloc_result.has_value());
+
+    // When the service is stop offered while the SampleAllocateePtr is still held
+    // Then the application terminates
+    EXPECT_DEATH(this->skeleton_->StopOfferService(), "");
+}
+
 TEST_F(GenericSkeletonEventTest, GetSizeInfoDispatchesToBinding)
 {
     RecordProperty("Description",
