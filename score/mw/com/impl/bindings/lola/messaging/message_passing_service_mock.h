@@ -56,7 +56,7 @@ class MessagePassingServiceMock : public IMessagePassingService
                 RegisterOnServiceMethodUnsubscribedHandler,
                 (QualityType, SkeletonInstanceIdentifier, ServiceMethodUnsubscribedHandler),
                 (override));
-    MOCK_METHOD(Result<MethodSubscriptionRegistrationGuard>,
+    MOCK_METHOD(Result<MethodCallRegistrationGuard>,
                 RegisterMethodCallHandler,
                 (QualityType, ProxyMethodInstanceIdentifier, MethodCallHandler, uid_t),
                 (override));
