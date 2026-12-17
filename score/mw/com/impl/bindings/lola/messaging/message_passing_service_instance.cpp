@@ -253,22 +253,22 @@ MessagePassingServiceInstance::MessagePassingServiceInstance(
         message_callback_scope_, [this](pid_t disconnected_pid) noexcept -> void {
             this->HandleClientDisconnect(disconnected_pid);
         });
-    auto disconnect_callback = [scoped_function = disconnect_scoped_function](
-                                   score::message_passing::IServerConnection& connection) noexcept {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(std::holds_alternative<std::uintptr_t>(connection.GetUserData()),
-                                                    "Message Passing: UserData does not contain a uintptr_t");
-        // coverity[autosar_cpp14_a15_5_3_violation]
-        const auto client_pid = score::safe_math::Cast<pid_t>(std::get<std::uintptr_t>(connection.GetUserData()));
-        SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
-            client_pid.has_value(), "Message Passing : Message Passing: PID is bigger than pid_t::max()");
-        const auto executed = (*scoped_function)(client_pid.value());
-        if (!executed.has_value())
-        {
-            score::mw::log::LogInfo("lola") << "MessagePassingServiceInstance: Message callback scope invalidated, "
-                                               "skipping disconnect processing for client "
-                                            << client_pid.value();
-        }
-    };
+    auto disconnect_callback =
+        [scoped_function = disconnect_scoped_function](score::message_passing::IServerConnection& connection) noexcept {
+            const auto* const user_data = std::get_if<std::uintptr_t>(&connection.GetUserData());
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(user_data != nullptr,
+                                                        "Message Passing: UserData does not contain a uintptr_t");
+            const auto client_pid = score::safe_math::Cast<pid_t>(*user_data);
+            SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
+                client_pid.has_value(), "Message Passing : Message Passing: PID is bigger than pid_t::max()");
+            const auto executed = (*scoped_function)(client_pid.value());
+            if (!executed.has_value())
+            {
+                score::mw::log::LogInfo("lola") << "MessagePassingServiceInstance: Message callback scope invalidated, "
+                                                   "skipping disconnect processing for client "
+                                                << client_pid.value();
+            }
+        };
 
     auto message_callback_scoped_function =
         std::make_shared<score::safecpp::MoveOnlyScopedFunction<void(pid_t, score::cpp::span<const std::uint8_t>)>>(
