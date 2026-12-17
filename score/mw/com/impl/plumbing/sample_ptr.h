@@ -119,7 +119,7 @@ class SamplePtr final
     ///                         (non-void) binding independent layer.
     /// \param other SamplePtr to rebind from. Left in an invalid (blank) state afterwards.
     template <typename OtherSampleType>
-    SamplePtr(SamplePtr<OtherSampleType>&& other) noexcept : SamplePtr()
+    explicit SamplePtr(SamplePtr<OtherSampleType>&& other) noexcept : SamplePtr()
     {
         static_assert(std::is_void<SampleType>::value || std::is_void<OtherSampleType>::value,
                       "SamplePtr rebind is only supported between SamplePtr<void> (used on binding layer) and "

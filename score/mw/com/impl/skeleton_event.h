@@ -251,7 +251,8 @@ Result<void> SkeletonEvent<SampleDataType>::Send(SampleAllocateePtr<EventType> s
         return MakeUnexpected(ComErrc::kNotOffered);
     }
 
-    const auto send_result = binding_->Send(std::move(sample), send_with_allocate_tracing_handler_);
+    const auto send_result =
+        binding_->Send(SampleAllocateePtr<void>{std::move(sample)}, send_with_allocate_tracing_handler_);
     if (!send_result.has_value())
     {
         score::mw::log::LogError("lola") << "SkeletonEvent::Send zero copy failed: " << send_result.error().Message()
@@ -287,7 +288,7 @@ Result<SampleAllocateePtr<SampleDataType>> SkeletonEvent<SampleDataType>::Alloca
     // Currently the underlying (binding managed) slots are initialized once via call to binding_->PrepareOffer().
     // If a slot gets reused later here (because we return in this Allocate() a slot, which had been used before, we
     // return it in a state, where it was left in the last Send()!
-    return allocate_result;
+    return SampleAllocateePtr<SampleDataType>{std::move(allocate_result).value()};
 }
 
 template <typename SampleDataType>

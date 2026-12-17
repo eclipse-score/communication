@@ -106,7 +106,8 @@ template <typename SendAction>
 auto SendCopyCheck(TestSampleType expected_value, SendAction send_action)
 {
     return WithArg<0>(
-        Invoke([expected_value, send_action](SampleAllocateePtr<TestSampleType> sample_ptr) mutable -> Result<void> {
+        Invoke([expected_value, send_action](SampleAllocateePtr<void> erased_sample_ptr) mutable -> Result<void> {
+            SampleAllocateePtr<TestSampleType> sample_ptr{std::move(erased_sample_ptr)};
             EXPECT_EQ(*sample_ptr, expected_value);
             return send_action();
         }));
@@ -638,7 +639,8 @@ TEST_F(SkeletonFieldZeroCopyUpdateTest, CallingZeroCopyUpdateAfterOfferServiceDi
     // value (via the explicit zero-copy Update() call below) which returns an empty result
     EXPECT_CALL(skeleton_field_binding_mock_, Send(An<SampleAllocateePtr<void>>(), _))
         .WillOnce(SendCopyCheck(kDummyInitialValue))
-        .WillOnce(WithArg<0>(Invoke([new_value](SampleAllocateePtr<TestSampleType> sample_ptr) -> Result<void> {
+        .WillOnce(WithArg<0>(Invoke([new_value](SampleAllocateePtr<void> erased_sample_ptr) -> Result<void> {
+            SampleAllocateePtr<TestSampleType> sample_ptr{std::move(erased_sample_ptr)};
             EXPECT_EQ(*sample_ptr, new_value);
             return {};
         })));
@@ -701,7 +703,8 @@ TEST_F(SkeletonFieldZeroCopyUpdateTest, CallingZeroCopyUpdateAfterOfferServicePr
     // value (via the explicit zero-copy Update() call below) which returns an error
     EXPECT_CALL(skeleton_field_binding_mock_, Send(An<SampleAllocateePtr<void>>(), _))
         .WillOnce(SendCopyCheck(kDummyInitialValue))
-        .WillOnce(WithArg<0>(Invoke([new_value](SampleAllocateePtr<TestSampleType> sample_ptr) -> Result<void> {
+        .WillOnce(WithArg<0>(Invoke([new_value](SampleAllocateePtr<void> erased_sample_ptr) -> Result<void> {
+            SampleAllocateePtr<TestSampleType> sample_ptr{std::move(erased_sample_ptr)};
             EXPECT_EQ(*sample_ptr, new_value);
             return MakeUnexpected(ComErrc::kInvalidBindingInformation);
         })));

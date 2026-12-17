@@ -72,7 +72,8 @@ auto AllocateReturns(TestSampleType& buffer)
 /// slot equals `expected_value`.
 auto SendCopyCheck(TestSampleType expected_value)
 {
-    return WithArg<0>(Invoke([expected_value](SampleAllocateePtr<TestSampleType> sample_ptr) -> Result<void> {
+    return WithArg<0>(Invoke([expected_value](SampleAllocateePtr<void> erased_sample_ptr) -> Result<void> {
+        SampleAllocateePtr<TestSampleType> sample_ptr{std::move(erased_sample_ptr)};
         EXPECT_EQ(*sample_ptr, expected_value);
         return {};
     }));
