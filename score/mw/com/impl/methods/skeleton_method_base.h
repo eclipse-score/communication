@@ -49,9 +49,6 @@ class SkeletonMethodBase : public EnableReferenceToMoveableFromThis<SkeletonMeth
     SkeletonMethodBase(const SkeletonMethodBase&) = delete;
     SkeletonMethodBase& operator=(const SkeletonMethodBase&) & = delete;
 
-    SkeletonMethodBase(SkeletonMethodBase&&) noexcept = default;
-    SkeletonMethodBase& operator=(SkeletonMethodBase&&) & noexcept = default;
-
     /// \brief Notifies this method whether the enclosing Skeleton instance is currently offered or not.
     /// \details Called by SkeletonBase whenever its offer-state changes (i.e. on a successful OfferService() and on
     /// StopOfferService()). While the enclosing Skeleton instance is offered, RegisterHandler() shall be rejected in
@@ -76,6 +73,10 @@ class SkeletonMethodBase : public EnableReferenceToMoveableFromThis<SkeletonMeth
     }
 
   protected:
+    /// \brief Moving is only meant for derived classes; the base itself is not movable by users.
+    SkeletonMethodBase(SkeletonMethodBase&&) noexcept = default;
+    SkeletonMethodBase& operator=(SkeletonMethodBase&&) & noexcept = default;
+
     std::string_view method_name_;
     MethodType method_type_;
     std::unique_ptr<SkeletonMethodBinding> binding_;

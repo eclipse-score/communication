@@ -69,10 +69,6 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
     ProxyEventBase(const ProxyEventBase&) = delete;
     ProxyEventBase& operator=(const ProxyEventBase&) = delete;
 
-    /// \brief A ProxyEventBase shall be moveable
-    ProxyEventBase(ProxyEventBase&&) noexcept;
-    ProxyEventBase& operator=(ProxyEventBase&&) noexcept;
-
     ~ProxyEventBase() noexcept override;
 
     /**
@@ -194,6 +190,10 @@ class ProxyEventBase : public EnableReferenceToMoveableFromThis<ProxyEventBase>
 #endif
 
   protected:
+    /// \brief Moving is only meant for derived classes; the base itself is not movable by users.
+    ProxyEventBase(ProxyEventBase&&) noexcept;
+    ProxyEventBase& operator=(ProxyEventBase&&) noexcept;
+
     void InjectBaseMock(IProxyEventBase& proxy_event_base_mock)
     {
         proxy_event_base_mock_ = &proxy_event_base_mock;

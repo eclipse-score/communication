@@ -30,10 +30,10 @@ TEST(SkeletonMethodBaseTests, NotCopyable)
     static_assert(!std::is_copy_assignable<SkeletonMethodBase>::value, "Is wrongly copyable");
 }
 
-TEST(SkeletonMethodBaseTests, IsMoveable)
+TEST(SkeletonMethodBaseTests, IsNotMoveableByUsers)
 {
-    static_assert(std::is_move_constructible<SkeletonMethodBase>::value, "Is not move constructible");
-    static_assert(std::is_move_assignable<SkeletonMethodBase>::value, "Is not move assignable");
+    static_assert(!std::is_move_constructible<SkeletonMethodBase>::value, "Is wrongly move constructible");
+    static_assert(!std::is_move_assignable<SkeletonMethodBase>::value, "Is wrongly move assignable");
 }
 
 TEST(SkeletonMethodBaseTests, IsNotServiceOfferedByDefault)

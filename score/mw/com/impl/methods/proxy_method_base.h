@@ -61,9 +61,6 @@ class ProxyMethodBase : public EnableReferenceToMoveableFromThis<ProxyMethodBase
     ProxyMethodBase(const ProxyMethodBase&) = delete;
     ProxyMethodBase& operator=(const ProxyMethodBase&) = delete;
 
-    /// \brief A ProxyMethod shall be moveable. (Exactly like impl::ProxyBase and impl:ProxyEventBase)
-    ProxyMethodBase(ProxyMethodBase&&) noexcept = default;
-    ProxyMethodBase& operator=(ProxyMethodBase&&) noexcept = default;
     ~ProxyMethodBase() override = default;
 
     /// \brief Default initializes each method InArg and Return value (if they exist)
@@ -78,6 +75,10 @@ class ProxyMethodBase : public EnableReferenceToMoveableFromThis<ProxyMethodBase
     virtual Result<void> InitializeInArgsAndReturnValues(ProxyBinding& proxy_binding) = 0;
 
   protected:
+    /// \brief Moving is only meant for derived classes; the base itself is not movable by users.
+    ProxyMethodBase(ProxyMethodBase&&) noexcept = default;
+    ProxyMethodBase& operator=(ProxyMethodBase&&) noexcept = default;
+
     /// \brief Size of the call-queue is currently fixed to 1! As soon as we are going to support larger call-queues,
     /// the call-queue-size shall be taken from configuration and handed over to ProxyMethod ctor.
     static constexpr containers::DynamicArray<int>::size_type kCallQueueSize = 1U;
