@@ -1,0 +1,59 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_overview
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+package "Application process (mw::com SOME/IP binding)" {
+  component "ServiceDiscoveryClient" as binding
+  component "SdClient" as sdclient
+  collections "Intent registry\n(searches, offers, subscriptions)\n<b>source of truth for the SD control link</b>" as intent #C8E6C9
+}
+
+package "SD daemon process" {
+  component "SdFacade" as facade
+  collections "ClientState per connection\n(derived, dropped on disconnect)" as clients
+  component "lg-someip ServiceManager" as sm
+  component "SdOnlyRouter" as router
+  collections "Route table\n(complete last add commands)\n<b>source of truth for the routing control link</b>" as routes #C8E6C9
+  component "RoutingControlClient" as rcc
+}
+
+package "SOME/IP event module (Linux process / QNX io-sock module)" {
+  component "RoutingManager" as rmgr
+  collections "rx/tx handler state, LoLa instances\n(derived, RemoveAll on disconnect)" as rstate
+}
+
+cloud "Remote SOME/IP-SD peers" as remote
+
+binding --> sdclient
+sdclient .. intent
+sdclient --> facade : <b>SD control link</b>\nmessage_passing "someip_sd"\nresync: client re-applies intents
+facade .. clients
+facade --> sm : internal SD messages
+sm --> router : add_route / add_subscribe_route
+router .. routes
+router --> rcc
+rcc --> rmgr : <b>Routing control link</b>\nmessage_passing "someip_routing_module"\nresync: daemon replays route table
+rmgr .. rstate
+sm --> remote : SOME/IP-SD\n(soft state: cyclic offers, TTL,\nreboot flag + session id)
+
+legend right
+  green: new state proposed by this concept
+  Each link: the client side owns the intent and re-applies it,
+  the server side derives its state and drops it on disconnect.
+endlegend
+
+@enduml
