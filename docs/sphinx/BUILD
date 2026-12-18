@@ -118,16 +118,16 @@ sphinx_module(
             ":static_assets",
         ] + if_someip_daemon_enabled(["someip.rst"]),
     docs_library_deps = [
-        "//score/mw/com/dependability:mw_com_rst",
-        "//score/message_passing/dependability:dependable_element_message_passing_rst",
-        "//score/memory/shared/dependability:dependable_element_memory_shared_rst",
+        "//score/mw/com/dependability:mw_com",
+        "//score/message_passing/dependability:dependable_element_message_passing",
+        "//score/memory/shared/dependability:dependable_element_memory_shared",
         "//:contributing_md",
         "//score/mw/com:readme_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
         "//score/mw/com/gateway/transport_layer:transport_h_doc",
     ] + if_someip_daemon_enabled([
         "//score/someip/doc:someip_doc_rst",
-        "//score/someip/dependability:someip_rst",
+        "//score/someip/dependability:someip",
     ]),
     exec_compatible_with = ["@platforms//os:linux"],
     extra_opts = [

@@ -44,11 +44,49 @@ import os
 import pathlib
 import shutil
 import sys
+from urllib.parse import quote
 
 # Static assets bundled as Bazel data dependencies — resolved via runfiles.
 _STATIC = pathlib.Path(__file__).parent.parent / "_static"
 _CSS = _STATIC / "css" / "version_flyout.css"
 _JS = _STATIC / "js" / "version_flyout.js"
+
+_DEPENDABLE_ELEMENTS = (
+    "mw_com",
+    "dependable_element_message_passing",
+    "dependable_element_memory_shared",
+    "someip",
+)
+
+
+def write_dependable_element_redirects(site: pathlib.Path) -> None:
+    sphinx_dir = site / "docs" / "sphinx"
+    for name in _DEPENDABLE_ELEMENTS:
+        current_dir = sphinx_dir / name
+        legacy_dir = sphinx_dir / f"{name}_index"
+        for page in current_dir.rglob("*.html"):
+            redirect = legacy_dir / page.relative_to(current_dir)
+            if redirect.exists():
+                continue
+            target = quote(os.path.relpath(page, redirect.parent))
+            redirect.parent.mkdir(parents=True, exist_ok=True)
+            redirect.write_text(
+                f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Documentation moved</title>
+  <link rel="canonical" href="{target}">
+  <script>
+    location.replace(document.querySelector('link[rel=canonical]').href + location.search + location.hash);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={target}"></noscript>
+</head>
+<body><p>This page moved to <a href="{target}">a new URL</a>.</p></body>
+</html>
+""",
+                encoding="utf-8",
+            )
 
 
 def main() -> int:
@@ -117,6 +155,10 @@ def main() -> int:
                 shutil.rmtree(stable_dir)
             shutil.copytree(tagged[0], stable_dir)
             print(f"Created stable/ from {tagged[0].name}")
+
+    for site in publish.iterdir():
+        if site.is_dir():
+            write_dependable_element_redirects(site)
 
     # ── Shared assets ─────────────────────────────────────────────────────────
     shared_css_dir = publish / "_shared" / "css"

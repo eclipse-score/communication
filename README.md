@@ -129,9 +129,9 @@ The artifacts can be found in:
 
 - [Quality reports](https://eclipse-score.github.io/communication/latest/quality_reports.html)
 - Individual components documentation
-  - [mw::com](https://eclipse-score.github.io/communication/latest/docs/sphinx/mw_com_index/index.html)
-  - [message passing](https://eclipse-score.github.io/communication/latest/docs/sphinx/dependable_element_message_passing_index/index.html)
-  - [shared memory](https://eclipse-score.github.io/communication/latest/docs/sphinx/dependable_element_memory_shared_index/index.html)
+  - [mw::com](https://eclipse-score.github.io/communication/latest/docs/sphinx/mw_com/index.html)
+  - [message passing](https://eclipse-score.github.io/communication/latest/docs/sphinx/dependable_element_message_passing/index.html)
+  - [shared memory](https://eclipse-score.github.io/communication/latest/docs/sphinx/dependable_element_memory_shared/index.html)
 
 ## Support
 
