@@ -123,13 +123,13 @@ TEST_F(QnxDispatchServerDefaultCallbacksFixture, CloseWithoutDisconnectCallback)
                                     "QNX dispatch server listening with ``MockOs`` and only a ``ConnectCallback`` "
                                     "(the other callbacks are the defaults of ``StartListening``), one accepted "
                                     "connection with plain ``UserData``");
-    ::testing::Test::RecordProperty("when", "the client closes the connection");
-    ::testing::Test::RecordProperty("then", "the server releases the connection without calling the empty callback");
     WithEngineRunning();
     detail::QnxDispatchServer server{engine_, protocol_config_, server_config_};
     ASSERT_NO_FATAL_FAILURE(ListenWithConnectCallbackOnlyAndAcceptConnection(server));
 
+    ::testing::Test::RecordProperty("when", "the client closes the connection");
     CloseConnectionAndStopListening(server);
+    ::testing::Test::RecordProperty("then", "the server releases the connection without calling the empty callback");
 }
 
 TEST_F(QnxDispatchServerDefaultCallbacksFixture, SendWithoutSentCallback)
@@ -137,15 +137,15 @@ TEST_F(QnxDispatchServerDefaultCallbacksFixture, SendWithoutSentCallback)
     ::testing::Test::RecordProperty("given",
                                     "QNX dispatch server listening with ``MockOs`` and only a ``ConnectCallback``, "
                                     "one accepted connection with plain ``UserData``");
-    ::testing::Test::RecordProperty("when", "the client sends a one-way message");
-    ::testing::Test::RecordProperty("then",
-                                    "the server does not call the empty callback, and the write is acknowledged (the "
-                                    "engine discards the refusal)");
     WithEngineRunning();
     detail::QnxDispatchServer server{engine_, protocol_config_, server_config_};
     ASSERT_NO_FATAL_FAILURE(ListenWithConnectCallbackOnlyAndAcceptConnection(server));
 
+    ::testing::Test::RecordProperty("when", "the client sends a one-way message");
     WriteMessage(detail::ClientToServer::SEND);
+    ::testing::Test::RecordProperty("then",
+                                    "the server does not call the empty callback, and the write is acknowledged (the "
+                                    "engine discards the refusal)");
 
     CloseConnectionAndStopListening(server);
 }
@@ -155,15 +155,15 @@ TEST_F(QnxDispatchServerDefaultCallbacksFixture, RequestWithoutSentWithReplyCall
     ::testing::Test::RecordProperty("given",
                                     "QNX dispatch server listening with ``MockOs`` and only a ``ConnectCallback``, "
                                     "one accepted connection with plain ``UserData``");
-    ::testing::Test::RecordProperty("when", "the client sends a request");
-    ::testing::Test::RecordProperty("then",
-                                    "the server does not call the empty callback, and the write is acknowledged (the "
-                                    "engine discards the refusal)");
     WithEngineRunning();
     detail::QnxDispatchServer server{engine_, protocol_config_, server_config_};
     ASSERT_NO_FATAL_FAILURE(ListenWithConnectCallbackOnlyAndAcceptConnection(server));
 
+    ::testing::Test::RecordProperty("when", "the client sends a request");
     WriteMessage(detail::ClientToServer::REQUEST);
+    ::testing::Test::RecordProperty("then",
+                                    "the server does not call the empty callback, and the write is acknowledged (the "
+                                    "engine discards the refusal)");
 
     CloseConnectionAndStopListening(server);
 }

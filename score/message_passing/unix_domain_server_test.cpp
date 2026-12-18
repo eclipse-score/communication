@@ -177,8 +177,8 @@ TEST_F(UnixDomainServerDefaultCallbacksTest, DisconnectWithoutDisconnectCallback
                                     "a server listening with only a ConnectCallback (the other callbacks are the "
                                     "defaults of StartListening), one connected client with plain UserData");
     ::testing::Test::RecordProperty("when", "the client stops");
-    ::testing::Test::RecordProperty("then", "the server releases the connection without calling the empty callback");
     client_->Stop();
+    ::testing::Test::RecordProperty("then", "the server releases the connection without calling the empty callback");
     ASSERT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
     client_.reset();
 }
@@ -189,10 +189,10 @@ TEST_F(UnixDomainServerDefaultCallbacksTest, SendWithoutSentCallback)
                                     "a server listening with only a ConnectCallback, one connected client with plain "
                                     "UserData");
     ::testing::Test::RecordProperty("when", "the client sends a one-way message");
+    ASSERT_TRUE(client_->Send(message_).has_value());
     ::testing::Test::RecordProperty("then",
                                     "the server refuses the message as a failed callback, without calling the empty "
                                     "callback, and closes the connection");
-    ASSERT_TRUE(client_->Send(message_).has_value());
     EXPECT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
 }
 
@@ -202,9 +202,6 @@ TEST_F(UnixDomainServerDefaultCallbacksTest, RequestWithoutSentWithReplyCallback
                                     "a server listening with only a ConnectCallback, one connected client with plain "
                                     "UserData");
     ::testing::Test::RecordProperty("when", "the client sends a request");
-    ::testing::Test::RecordProperty("then",
-                                    "the server refuses the request as a failed callback, without calling the empty "
-                                    "callback, and closes the connection: the client gets an error instead of a reply");
     // shared, so that a reply after a failed assertion (at TearDown) does not use a destroyed promise
     const auto replied = std::make_shared<std::promise<bool>>();
     auto reply_future = replied->get_future();
@@ -216,6 +213,9 @@ TEST_F(UnixDomainServerDefaultCallbacksTest, RequestWithoutSentWithReplyCallback
                     replied->set_value(reply.has_value());
                 })
             .has_value());
+    ::testing::Test::RecordProperty("then",
+                                    "the server refuses the request as a failed callback, without calling the empty "
+                                    "callback, and closes the connection: the client gets an error instead of a reply");
     ASSERT_EQ(reply_future.wait_for(kTimeout), std::future_status::ready);
     EXPECT_FALSE(reply_future.get());
     EXPECT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
