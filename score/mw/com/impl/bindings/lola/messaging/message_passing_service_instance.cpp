@@ -256,12 +256,12 @@ MessagePassingServiceInstance::MessagePassingServiceInstance(
             const auto client_pid = score::safe_math::Cast<pid_t>(*user_data);
             SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
                 client_pid.has_value(), "Message Passing : Message Passing: PID is bigger than pid_t::max()");
-            const auto executed = (*scoped_function)(client_pid.value());
+            const auto executed = (*scoped_function)(*client_pid);
             if (!executed.has_value())
             {
                 score::mw::log::LogInfo("lola") << "MessagePassingServiceInstance: Message callback scope invalidated, "
                                                    "skipping disconnect processing for client "
-                                                << client_pid.value();
+                                                << *client_pid;
             }
         };
 

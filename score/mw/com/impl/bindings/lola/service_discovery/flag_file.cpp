@@ -157,13 +157,11 @@ FlagFile::~FlagFile() noexcept
 {
     if (is_offered_)
     {
-        const auto flag_file_path = GetFlagFilePath(enriched_instance_identifier_, offer_disambiguator_);
-
-        const auto flag_file_result = filesystem_.standard->Remove(flag_file_path);
+        const auto flag_file_result = filesystem_.standard->Remove(flag_file_path_);
         if (!(flag_file_result.has_value()))
         {
             mw::log::LogFatal("lola") << "Outside tampering! Bailing! Failed to remove flag file"
-                                      << flag_file_path.Native() << ":" << flag_file_result.error();
+                                      << flag_file_path_.Native() << ":" << flag_file_result.error();
             std::terminate();
         }
     }
@@ -208,12 +206,11 @@ auto FlagFile::Make(EnrichedInstanceIdentifier enriched_instance_identifier,
         return score::MakeUnexpected(ComErrc::kBindingFailure, "Could not set permissions on flag file");
     }
     mw::log::LogDebug("lola") << "created flag file for service:" << flag_file_path.Native();
-    return FlagFile{std::move(enriched_instance_identifier), offer_disambiguator, std::move(filesystem)};
+    return FlagFile{flag_file_path, std::move(filesystem)};
 }
 
 FlagFile::FlagFile(FlagFile&& other) noexcept
-    : enriched_instance_identifier_{std::move(other.enriched_instance_identifier_)},
-      offer_disambiguator_{other.offer_disambiguator_},
+    : flag_file_path_{std::move(other.flag_file_path_)},
       is_offered_{other.is_offered_},
       filesystem_{std::move(other.filesystem_)}
 {
@@ -286,13 +283,8 @@ auto FlagFile::CreateSearchPath(const EnrichedInstanceIdentifier& enriched_insta
     return path;
 }
 
-FlagFile::FlagFile(EnrichedInstanceIdentifier enriched_instance_identifier,
-                   const Disambiguator offer_disambiguator,
-                   filesystem::Filesystem filesystem)
-    : enriched_instance_identifier_{std::move(enriched_instance_identifier)},
-      offer_disambiguator_{offer_disambiguator},
-      is_offered_{true},
-      filesystem_{std::move(filesystem)}
+FlagFile::FlagFile(filesystem::Path flag_file_path, filesystem::Filesystem filesystem)
+    : flag_file_path_{std::move(flag_file_path)}, is_offered_{true}, filesystem_{std::move(filesystem)}
 {
 }
 
