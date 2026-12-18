@@ -132,6 +132,9 @@ build --host_per_file_copt=external/.*rules_cc_autoconf.*@-Wno-error=conversion
 # Enable the experimental FlatBuffers configuration path.
 build:flatbuffers --//score/mw/com/flags:experimental_enable_flatbuffers_configuration=True
 
+# Enable the lg-someip targets (see //score/lg-someip:enable_lgsomeip).
+build:lgsomeip --//score/lg-someip:enable_lgsomeip=True
+
 # Enable the (experimental) SOME/IP binding and daemon.
 build:someip --//score/mw/com/flags:experimental_enable_someip_binding=True
 build:someip --//score/someip/flags:experimental_enable_someip_daemon=True
