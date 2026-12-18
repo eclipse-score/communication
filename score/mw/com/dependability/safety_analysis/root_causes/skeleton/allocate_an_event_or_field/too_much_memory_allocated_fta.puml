@@ -17,6 +17,10 @@
 
 $FailureMode("Too much memory allocated", "Communication.TooMuchMemoryAllocated")
 
-$RootCause("Too much memory allocated", "TooMuchMemoryAllocated", "Communication.TooMuchMemoryAllocated")
+$OrGate("Gate1", "Communication.TooMuchMemoryAllocated")
+$RootCause("Too much memory allocated", "TooMuchMemoryAllocated", "Gate1")
+$IntermediateEvent("Configuration issue", "Event1", "Gate1")
+$TransferInGate("Communication.InMemoryConfigurationWrong", "Event1")
+$RootCause("More than one SampleAllocateePtr in parallel", "MoreThanOneSampleallocateeptrInParallel", "Gate1")
 
 @enduml

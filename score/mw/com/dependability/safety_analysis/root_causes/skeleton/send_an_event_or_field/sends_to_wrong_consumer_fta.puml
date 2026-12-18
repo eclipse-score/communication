@@ -23,4 +23,9 @@ $IntermediateEvent("Writing data into wrong slot", "Event2", "Gate1")
 
 $TransferInGate("Communication.MemoryAllocatedInWrongSection", "Event1")
 
+$OrGate("Gate2", "Event2")
+$IntermediateEvent("Configuration issue", "Event3", "Gate2")
+$TransferInGate("Communication.InMemoryConfigurationWrong", "Event3")
+$RootCause("More than one SampleAllocateePtr in parallel", "MoreThanOneSampleallocateeptrInParallel", "Gate2")
+
 @enduml
