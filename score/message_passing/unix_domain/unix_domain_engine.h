@@ -117,6 +117,12 @@ class UnixDomainEngine final : public ISharedResourceEngine
         return std::this_thread::get_id() == thread_.get_id();
     }
 
+    // one callback thread, which also owns the client-side state
+    bool IsOnClientThread() const noexcept override
+    {
+        return IsOnCallbackThread();
+    }
+
   private:
     enum class PipeEvent : uint8_t
     {

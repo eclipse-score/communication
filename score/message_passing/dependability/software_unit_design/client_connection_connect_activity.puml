@@ -73,7 +73,7 @@ if (IsInCallback()?) then (yes)
 else (no)
     :Enqueue endpoint registration using connection_timer_, owner = this;
 endif
-:ProcessStateChange(kReady);
+:ProcessStateChange(kReady), only if still kStarting;
 stop
 
 legend

@@ -36,6 +36,11 @@ class UnixDomainClientFactory final : public IClientFactory
     score::cpp::pmr::unique_ptr<IClientConnection> Create(const ServiceProtocolConfig& protocol_config,
                                                           const ClientConfig& client_config) noexcept override;
 
+    bool SupportsSyncConnectInCallback() const noexcept override
+    {
+        return true;
+    }
+
     std::shared_ptr<UnixDomainEngine> GetEngine() const noexcept
     {
         return engine_;

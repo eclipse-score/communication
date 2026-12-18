@@ -72,9 +72,10 @@ class ClientConnection final : public IClientConnection
     void ScheduleStopFinalization() noexcept;
     void FinishStopState() noexcept;
 
+    // The client-side state belongs to the engine's client thread. On QNX, a server handler runs on another thread.
     bool IsInCallback() const noexcept
     {
-        return engine_->IsOnCallbackThread();
+        return engine_->IsOnClientThread();
     }
 
     void DoRestart() noexcept;

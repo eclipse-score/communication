@@ -452,11 +452,13 @@ cc_unit_test(
 cc_unit_test(
     name = "unix_domain_test",
     srcs = [
+        "unix_domain_engine_test.cpp",
         "unix_domain_server_test.cpp",
         "unix_domain_server_to_client_test.cpp",
     ],
     deps = [
         ":message_passing_unix_domain",
+        "@score_baselibs//score/os/mocklib:socket_mock",
     ],
 )
 
@@ -473,6 +475,7 @@ cc_unit_test(
     target_compatible_with = ["@platforms//os:qnx"],
     visibility = ["//score/message_passing/dependability:__pkg__"],
     deps = [
+        ":message_passing_client_connection",
         ":message_passing_qnx_dispatch",
         "@score_baselibs//score/concurrency",
         "@score_baselibs//score/os/mocklib:fcntl_mock",

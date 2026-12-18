@@ -15,7 +15,7 @@
 title QnxDispatchEngine - client endpoint registration
 
 start
-:Enter RegisterPosixEndpoint(endpoint)\nAssert IsOnCallbackThread();
+:Enter RegisterPosixEndpoint(endpoint)\nAssert IsOnClientThread();
 :Grow the client receive buffer if needed\nto endpoint.max_receive_size + 1;
 :Append the borrowed endpoint to posix_endpoint_list_;
 :Find the first poll slot whose endpoint is nullptr;

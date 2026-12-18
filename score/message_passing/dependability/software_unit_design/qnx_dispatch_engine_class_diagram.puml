@@ -29,6 +29,7 @@ namespace score::message_passing {
         + EnqueueCommand(entry : CommandQueueEntry&, until : TimePoint, callback : CommandCallback, owner : const void*) noexcept override : void
         + CleanUpOwner(owner : const void*) noexcept override : void
         + IsOnCallbackThread() const noexcept override : bool
+        + IsOnClientThread() const noexcept override : bool
         --
         - os_resources_ : OsResources
         - max_message_size_ : const std::uint32_t
