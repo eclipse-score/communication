@@ -37,6 +37,20 @@ TEST(PolymorphicOffsetPtrAllocator, AllocatesAndDeallocatesMemory)
     unit.emplace_back(43U);
 }
 
+TEST(PolymorphicOffsetPtrAllocator, WithoutProxyAllocatesAlignedHeapMemory)
+{
+    struct alignas(64) OverAligned
+    {
+        std::uint8_t value;
+    };
+
+    PolymorphicOffsetPtrAllocator<OverAligned> unit{};
+
+    auto pointer = unit.allocate(3U);
+    EXPECT_EQ(reinterpret_cast<std::uintptr_t>(&*pointer) % alignof(OverAligned), 0U);
+    unit.deallocate(pointer, 3U);
+}
+
 TEST(PolymorphicOffsetPtrAllocator, SupportsRebinding)
 {
     MyMemoryResource resource{};
