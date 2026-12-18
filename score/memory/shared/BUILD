@@ -334,6 +334,7 @@ cc_library(
     deps = [
         ":memory_resource_proxy",
         ":offset_ptr",
+        "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/language/safecpp/safe_math",
     ],
 )
