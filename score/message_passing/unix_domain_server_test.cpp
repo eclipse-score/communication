@@ -14,11 +14,17 @@
 
 #include "score/message_passing/i_server_connection.h"
 #include "score/message_passing/i_shared_resource_engine.h"
+#include "score/message_passing/unix_domain/unix_domain_client_factory.h"
 #include "score/message_passing/unix_domain/unix_domain_engine.h"
 #include "score/message_passing/unix_domain/unix_domain_server.h"
 #include "score/message_passing/unix_domain/unix_domain_server_factory.h"
 #include "score/message_passing/unix_domain/unix_domain_socket_address.h"
 
+#include <array>
+#include <chrono>
+#include <future>
+#include <memory>
+#include <string>
 #include <type_traits>
 
 namespace score::message_passing
@@ -105,6 +111,114 @@ TEST(UnixDomainServerTest, RunningServersWithNoConnections)
     EXPECT_TRUE(server1->StartListening(connect_callback).has_value());
     EXPECT_TRUE(server2->StartListening(connect_callback).has_value());
     server2->StopListening();
+}
+
+/// A server listening with its connect callback only: the other callbacks are the defaults of
+/// IServer::StartListening (empty), and the accepted connection has plain UserData, so the server's own callbacks
+/// would serve it. A client is connected to it.
+class UnixDomainServerDefaultCallbacksTest : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        server_ = server_factory_.Create(protocol_config_, IServerFactory::ServerConfig{});
+        ASSERT_TRUE(
+            server_
+                ->StartListening([this](IServerConnection&) -> score::cpp::expected<UserData, score::os::Error> {
+                    connected_.set_value();
+                    return UserData{std::uintptr_t{0U}};
+                })
+                .has_value());
+        // one async reply slot for SendWithCallback
+        client_ = client_factory_.Create(protocol_config_, IClientFactory::ClientConfig{1U, 1U, false, false, false});
+        client_->Start(
+            [this](IClientConnection::State state) noexcept {
+                if (state == IClientConnection::State::kReady)
+                {
+                    ready_.set_value();
+                }
+                else if (state == IClientConnection::State::kStopped)
+                {
+                    stopped_.set_value();
+                }
+            },
+            IClientConnection::NotifyCallback{});
+        ASSERT_EQ(connected_.get_future().wait_for(kTimeout), std::future_status::ready);
+        ASSERT_EQ(ready_.get_future().wait_for(kTimeout), std::future_status::ready);
+    }
+
+    void TearDown() override
+    {
+        if (client_ != nullptr)
+        {
+            client_->Stop();
+            client_.reset();
+        }
+        server_->StopListening();
+    }
+
+    static constexpr std::chrono::seconds kTimeout{5};
+    const std::string identifier_{"test_default_callbacks_" + std::to_string(::getpid())};
+    const ServiceProtocolConfig protocol_config_{identifier_, 8U, 8U, 8U};
+    UnixDomainServerFactory server_factory_{};
+    UnixDomainClientFactory client_factory_{server_factory_.GetEngine()};
+    score::cpp::pmr::unique_ptr<IServer> server_{};
+    score::cpp::pmr::unique_ptr<IClientConnection> client_{};
+    // members, not SetUp locals: the server and the client keep these callbacks after SetUp returns
+    std::promise<void> connected_{};
+    std::promise<void> ready_{};
+    std::promise<void> stopped_{};
+    const std::array<std::uint8_t, 3U> message_{1U, 2U, 3U};
+};
+
+TEST_F(UnixDomainServerDefaultCallbacksTest, DisconnectWithoutDisconnectCallback)
+{
+    ::testing::Test::RecordProperty("given",
+                                    "a server listening with only a ConnectCallback (the other callbacks are the "
+                                    "defaults of StartListening), one connected client with plain UserData");
+    ::testing::Test::RecordProperty("when", "the client stops");
+    client_->Stop();
+    ::testing::Test::RecordProperty("then", "the server releases the connection without calling the empty callback");
+    ASSERT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
+    client_.reset();
+}
+
+TEST_F(UnixDomainServerDefaultCallbacksTest, SendWithoutSentCallback)
+{
+    ::testing::Test::RecordProperty("given",
+                                    "a server listening with only a ConnectCallback, one connected client with plain "
+                                    "UserData");
+    ::testing::Test::RecordProperty("when", "the client sends a one-way message");
+    ASSERT_TRUE(client_->Send(message_).has_value());
+    ::testing::Test::RecordProperty("then",
+                                    "the server refuses the message as a failed callback, without calling the empty "
+                                    "callback, and closes the connection");
+    EXPECT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
+}
+
+TEST_F(UnixDomainServerDefaultCallbacksTest, RequestWithoutSentWithReplyCallback)
+{
+    ::testing::Test::RecordProperty("given",
+                                    "a server listening with only a ConnectCallback, one connected client with plain "
+                                    "UserData");
+    ::testing::Test::RecordProperty("when", "the client sends a request");
+    // shared, so that a reply after a failed assertion (at TearDown) does not use a destroyed promise
+    const auto replied = std::make_shared<std::promise<bool>>();
+    auto reply_future = replied->get_future();
+    ASSERT_TRUE(
+        client_
+            ->SendWithCallback(
+                message_,
+                [replied](score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> reply) noexcept {
+                    replied->set_value(reply.has_value());
+                })
+            .has_value());
+    ::testing::Test::RecordProperty("then",
+                                    "the server refuses the request as a failed callback, without calling the empty "
+                                    "callback, and closes the connection: the client gets an error instead of a reply");
+    ASSERT_EQ(reply_future.wait_for(kTimeout), std::future_status::ready);
+    EXPECT_FALSE(reply_future.get());
+    EXPECT_EQ(stopped_.get_future().wait_for(kTimeout), std::future_status::ready);
 }
 
 #ifndef __QNX__  // for some reason, QNX allows both instances to listen
