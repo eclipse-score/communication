@@ -25,6 +25,50 @@ namespace score::mw::com::impl
 namespace
 {
 
+/// \brief Checks that every event and field of the service instance deployment exists in its service type deployment.
+/// \details Templated on the concrete binding, since the LoLa and SOME/IP deployments expose the same events_/fields_
+///          members.
+template <typename ServiceInstanceDeploymentType, typename ServiceTypeDeploymentType>
+score::Result<void> CrossCheckServiceElements(const ServiceInstanceDeploymentType& service_instance_deployment,
+                                              const ServiceTypeDeploymentType& service_type_deployment)
+{
+    for (const auto& event_instance_element : service_instance_deployment.events_)
+    {
+        if (service_type_deployment.events_.find(event_instance_element.first) ==
+            service_type_deployment.events_.cend())
+        {
+            return MakeUnexpected(configuration_errc::configuration_invalid_event_reference_from_instance,
+                                  "Service instance refers to an event, which doesn't exist in the referenced "
+                                  "service type. This is invalid, terminating");
+        }
+    }
+    for (const auto& field_instance_element : service_instance_deployment.fields_)
+    {
+        if (service_type_deployment.fields_.find(field_instance_element.first) ==
+            service_type_deployment.fields_.cend())
+        {
+            return MakeUnexpected(configuration_errc::configuration_invalid_field_reference_from_instance,
+                                  "Service instance refers to a field, which doesn't exist in the referenced "
+                                  "service type. This is invalid, terminating");
+        }
+    }
+    return {};
+}
+
+/// \brief Checks that the service type has the binding of the service instance and contains its service elements.
+template <typename ServiceInstanceDeploymentType, typename ServiceTypeDeploymentType>
+score::Result<void> CrossCheckBinding(const ServiceInstanceDeploymentType& service_instance_deployment,
+                                      const ServiceTypeDeployment& service_type)
+{
+    const auto* const service_type_deployment = std::get_if<ServiceTypeDeploymentType>(&service_type.binding_info_);
+    if (service_type_deployment == nullptr)
+    {
+        return MakeUnexpected(configuration_errc::configuration_unsupported_type_binding,
+                              "Service type refers to an not yet supported binding. This is invalid, terminating");
+    }
+    return CrossCheckServiceElements(service_instance_deployment, *service_type_deployment);
+}
+
 /// \brief Inserts the names of all events resp. fields of the given service type deployment into result.
 /// \details Templated on the concrete binding deployment, since LolaServiceTypeDeployment and
 ///          SomeIpServiceTypeDeployment are distinct instantiations of the same BindingServiceTypeDeployment template
@@ -278,47 +322,34 @@ score::Result<void> Configuration::CrossCheckServiceInstancesToTypes() const
                 configuration_errc::configuration_invalid_type_reference_from_instance,
                 "Service instance refers to a service type, which is not configured. This is invalid, terminating");
         }
-        // LCOV_EXCL_BR_START: Defensive programming: Parse() currently terminates if the ServiceInstanceDeployment
-        // contains anything other than a Lola binding. Therefore, it's impossible to reach this point without
-        // a LolaServiceInstanceDeployment.
-        const auto* const serviceInstanceDeploymentPtr =
+        const auto* const lola_instance_deployment =
             std::get_if<LolaServiceInstanceDeployment>(&service_instance.second.bindingInfo_);
-        if (serviceInstanceDeploymentPtr == nullptr)
+        if (lola_instance_deployment != nullptr)
         {
-            return MakeUnexpected(
-                configuration_errc::configuration_unsupported_instance_binding,
-                "Service instance refers to an not yet supported binding. This is invalid, terminating");
-        }
-        const auto* const serviceTypeDeploymentPtr =
-            std::get_if<LolaServiceTypeDeployment>(&foundServiceType->second.binding_info_);
-        if (serviceTypeDeploymentPtr == nullptr)
-        {
-            return MakeUnexpected(configuration_errc::configuration_unsupported_type_binding,
-                                  "Service type refers to an not yet supported binding. This is invalid, terminating");
-        }
-        const auto& serviceInstanceDeployment = *serviceInstanceDeploymentPtr;
-        for (const auto& eventInstanceElement : serviceInstanceDeployment.events_)
-        {
-            const auto& serviceTypeDeployment = *serviceTypeDeploymentPtr;
-            const auto search = serviceTypeDeployment.events_.find(eventInstanceElement.first);
-            if (search == serviceTypeDeployment.events_.cend())
+            const auto result = CrossCheckBinding<LolaServiceInstanceDeployment, LolaServiceTypeDeployment>(
+                *lola_instance_deployment, foundServiceType->second);
+            if (!result.has_value())
             {
-                return MakeUnexpected(configuration_errc::configuration_invalid_event_reference_from_instance,
-                                      "Service instance refers to an event, which doesn't exist in the referenced "
-                                      "service type. This is invalid, terminating");
+                return result;
             }
+            continue;
         }
-        for (const auto& fieldInstanceElement : serviceInstanceDeployment.fields_)
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+        const auto* const someip_instance_deployment =
+            std::get_if<SomeIpServiceInstanceDeployment>(&service_instance.second.bindingInfo_);
+        if (someip_instance_deployment != nullptr)
         {
-            const auto& serviceTypeDeployment = *serviceTypeDeploymentPtr;
-            const auto search = serviceTypeDeployment.fields_.find(fieldInstanceElement.first);
-            if (search == serviceTypeDeployment.fields_.cend())
+            const auto result = CrossCheckBinding<SomeIpServiceInstanceDeployment, SomeIpServiceTypeDeployment>(
+                *someip_instance_deployment, foundServiceType->second);
+            if (!result.has_value())
             {
-                return MakeUnexpected(configuration_errc::configuration_invalid_field_reference_from_instance,
-                                      "Service instance refers to a field, which doesn't exist in the referenced "
-                                      "service type. This is invalid, terminating");
+                return result;
             }
+            continue;
         }
+#endif
+        return MakeUnexpected(configuration_errc::configuration_unsupported_instance_binding,
+                              "Service instance refers to an not yet supported binding. This is invalid, terminating");
     }
     return {};
 }
@@ -408,11 +439,13 @@ std::set<uid_t> Configuration::GetAggregatedAllowedUsers(const QualityType asil_
     std::set<uid_t> aggregated_allowed_users{};
     for (const auto& instanceDeplElement : GetServiceInstances())
     {
+        // Only LoLa service instances have allowed users, service instances of other bindings are skipped.
         const auto* const instance_deployment =
             std::get_if<LolaServiceInstanceDeployment>(&instanceDeplElement.second.bindingInfo_);
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-            instance_deployment != nullptr,
-            "Instance deployment must contain Lola binding in order to create a lola runtime!");
+        if (instance_deployment == nullptr)
+        {
+            continue;
+        }
         if (AggregateAllowedUsers(aggregated_allowed_users, instance_deployment->allowed_consumer_, asil_level))
         {
             break;

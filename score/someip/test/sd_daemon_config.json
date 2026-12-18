@@ -26,6 +26,27 @@
                     ]
                 }
             ]
+        },
+        {
+            "service": "0x5678",
+            "instance": "0x0001",
+            "is-provider": "true",
+            "major_version": "1",
+            "unreliable": "32002",
+            "events": [
+                {
+                    "event": "0x8001",
+                    "is_field": "false"
+                }
+            ],
+            "eventgroups": [
+                {
+                    "eventgroup": "0x0001",
+                    "events": [
+                        "0x8001"
+                    ]
+                }
+            ]
         }
     ],
     "service-discovery": {
