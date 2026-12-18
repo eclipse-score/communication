@@ -81,8 +81,12 @@ class ProvideServiceRequest : public TransportMessage
                                               const std::vector<GatewayEventInfo>,
                                               std::vector<GatewayEventInfo>>;
         using Uint32Type = std::conditional_t<std::is_const_v<SelfNoRef>, const std::uint32_t, std::uint32_t>;
-        return std::tuple<StringType&, VectorType&, Uint32Type&, Uint32Type&>(
-            self.instance_specifier_, self.elements_, self.shm_control_size_, self.shm_data_size_);
+        return std::tuple<StringType&, VectorType&, Uint32Type&, Uint32Type&, Uint32Type&>(
+            self.instance_specifier_,
+            self.elements_,
+            self.shm_control_size_,
+            self.shm_data_size_,
+            self.shm_control_asil_b_size_);
     }
 
   public:
@@ -91,7 +95,8 @@ class ProvideServiceRequest : public TransportMessage
     ProvideServiceRequest(const score::mw::com::InstanceSpecifier& service_instance_specifier,
                           const std::vector<score::mw::com::EventInfo>& service_elements,
                           std::uint32_t shm_control_size = 0U,
-                          std::uint32_t shm_data_size = 0U);
+                          std::uint32_t shm_data_size = 0U,
+                          std::uint32_t shm_control_asil_b_size = 0U);
 
     std::size_t Serialize(score::cpp::span<std::uint8_t> buffer) const override;
     bool Deserialize(score::cpp::span<const std::uint8_t> data) override;
@@ -101,7 +106,10 @@ class ProvideServiceRequest : public TransportMessage
         return instance_specifier_;
     }
 
-    std::vector<EventInfo> GetServiceElements() const
+    /// \brief Returns the service elements as views over this object's own owned name storage.
+    /// \details The returned views are valid as long as this ProvideServiceRequest instance is alive and not
+    /// modified/deserialized again.
+    const std::vector<score::mw::com::EventInfo> GetServiceElements() const
     {
         std::vector<EventInfo> result;
         result.reserve(elements_.size());
@@ -122,6 +130,11 @@ class ProvideServiceRequest : public TransportMessage
         return shm_data_size_;
     }
 
+    std::uint32_t GetShmControlAsilBSize() const
+    {
+        return shm_control_asil_b_size_;
+    }
+
     auto GetSerializeMembers() const
     {
         return GetSerializeMembersImpl(*this);
@@ -136,6 +149,7 @@ class ProvideServiceRequest : public TransportMessage
     std::vector<GatewayEventInfo> elements_;
     std::uint32_t shm_control_size_{0U};
     std::uint32_t shm_data_size_{0U};
+    std::uint32_t shm_control_asil_b_size_{0U};
 };
 
 /// \brief Acknowledgement response message, sent to confirm receipt of a request with a given sequence number.

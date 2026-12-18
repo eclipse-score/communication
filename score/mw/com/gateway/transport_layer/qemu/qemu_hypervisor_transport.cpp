@@ -13,12 +13,22 @@
 #include "score/mw/com/gateway/transport_layer/qemu/qemu_hypervisor_transport.h"
 
 #include "score/mw/com/gateway/transport_layer/sample/messages/gateway_messages.h"
+#include "score/mw/com/impl/bindings/lola/shm_path_builder.h"
+#include "score/mw/com/impl/configuration/lola_service_instance_deployment.h"
+#include "score/mw/com/impl/configuration/lola_service_type_deployment.h"
+#include "score/mw/com/impl/configuration/quality_type.h"
+#include "score/mw/com/impl/instance_identifier.h"
+#include "score/mw/com/impl/runtime.h"
 #include "score/mw/log/logging.h"
 
 #include "score/memory/shared/shared_memory_factory.h"
 
 #include <cstdint>
+#include <iomanip>
+#include <optional>
+#include <sstream>
 #include <string>
+#include <variant>
 
 #if defined(__QNXNTO__)
 #include <fcntl.h>
@@ -32,71 +42,90 @@ namespace score::mw::com::gateway
 
 ShmPaths ResolveInterVmShmPaths(const impl::InstanceSpecifier& specifier)
 {
-    // Constructs the inter-VM shm paths using the well-known prefix that
-    // SharedMemoryFactory routes through the InterVM memory provider.
-    //
-    // In the full LoLa production stack, the skeleton uses ShmPathBuilder(service_id, inter_vm=true)
-    // to create paths like: /intervm-shared-shmem/lola-data-XXXX-YYYY
-    // The ShmPathBuilder is an internal LoLa binding detail (visibility restricted to
-    // impl/plumbing). The transport layer cannot access it directly.
-    //
-    // In production integration, the GatewayCore would resolve the specifier via Runtime,
-    // extract the LoLa deployment info (service_id + instance_id), and pass the resolved
-    // paths to the transport — either via an extended ProvideService API or by storing them
-    // in a transport-accessible registry. For now, we construct paths from the specifier
-    // string, which works for the integration test where paths are self-consistent.
-    // TODO: The path construction below is a temporary placeholder for integration testing.
-    // In production, GatewayCore must resolve the specifier via Runtime, extract the LoLa
-    // deployment info (service_id + instance_id), and supply the canonical ShmPathBuilder
-    // paths to the transport. Track in issue #TBD.
-    const std::string base = std::string{"/intervm-shared-shmem/"} + std::string{specifier.ToString()};
-    return ShmPaths{base + "/ctrl", base + "/data"};
+    // Resolve the specifier to its configured LoLa service/instance id, exactly like the destination-side
+    // GenericSkeleton does, so that the shm objects we bind to the ivshmem BAR here end up at the same paths
+    // the skeleton will later try to open in ShmReuseStrategy::kOpenGatewayForwardedShm.
+    const auto instance_identifiers = impl::Runtime::getInstance().resolve(specifier);
+    if (instance_identifiers.size() != static_cast<std::size_t>(1U))
+    {
+        return {};
+    }
+    const auto& identifier = instance_identifiers.front();
+
+    const auto& service_type_deployment = impl::InstanceIdentifierView{identifier}.GetServiceTypeDeployment();
+    const auto* const lola_service_type_deployment =
+        std::get_if<impl::LolaServiceTypeDeployment>(&service_type_deployment.binding_info_);
+
+    const auto& service_instance_deployment = impl::InstanceIdentifierView{identifier}.GetServiceInstanceDeployment();
+    const auto* const lola_service_instance_deployment =
+        std::get_if<impl::LolaServiceInstanceDeployment>(&service_instance_deployment.bindingInfo_);
+
+    if (lola_service_type_deployment == nullptr || lola_service_instance_deployment == nullptr ||
+        !lola_service_instance_deployment->instance_id_.has_value())
+    {
+        return {};
+    }
+
+    const auto service_id = lola_service_type_deployment->service_id_;
+    const auto instance_id = lola_service_instance_deployment->instance_id_.value().GetId();
+
+    // A gateway-forwarded service instance always has inter_vm_support_ = true (required to reach
+    // ShmReuseStrategy::kOpenGatewayForwardedShm), so the destination-side GenericSkeleton always opens
+    // exactly the inter-VM-prefixed paths this produces.
+    const impl::lola::ShmPathBuilder path_builder{service_id, true};
+    ShmPaths paths{path_builder.GetControlChannelShmName(instance_id, impl::QualityType::kASIL_QM),
+                   path_builder.GetDataChannelShmName(instance_id)};
+
+    // Mirrors SkeletonMemoryManager::CreateSharedMemory: the QM control channel always exists, and an
+    // ASIL-B instance gets an own control channel (shared data channel).
+    if (service_instance_deployment.asilLevel_ == impl::QualityType::kASIL_B)
+    {
+        paths.control_asil_b = path_builder.GetControlChannelShmName(instance_id, impl::QualityType::kASIL_B);
+    }
+
+    return paths;
 }
 
 #if defined(__QNXNTO__)
+namespace
+{
+std::uint32_t QueryShmSize(const score::os::qnx::MmanQnx* mman_qnx, const std::string& path)
+{
+    std::int32_t fd = -1;
+    const auto fd_result = mman_qnx->shm_open(path.c_str(), O_RDONLY, 0);
+    if (fd_result.has_value())
+    {
+        fd = fd_result.value();
+    }
+    if (fd == -1)
+    {
+        return 0U;
+    }
+    struct stat st{};
+    std::uint32_t size{0U};
+    if (::fstat(fd, &st) == 0)
+    {
+        size = static_cast<std::uint32_t>(st.st_size);
+    }
+    (void)::close(fd);
+    return size;
+}
+}  // namespace
+
 ShmSizes GetInterVmShmSizes(const impl::InstanceSpecifier& specifier, const score::os::qnx::MmanQnx* mman_qnx)
 {
     // Query the actual sizes of the existing shm objects that the local skeleton created.
     // The source-side skeleton has already called SharedMemoryFactory::Create() for both
-    // CTRL and DATA shm. We open them briefly to read their size via fstat().
+    // CTRL and DATA shm (and ASIL-B CTRL shm, if ASIL-B instance).
+    // We open them briefly to read their size via fstat().
     const auto paths = ResolveInterVmShmPaths(specifier);
     ShmSizes sizes{0U, 0U};
 
-    // Query CTRL shm size
+    sizes.control = QueryShmSize(mman_qnx, paths.control);
+    sizes.data = QueryShmSize(mman_qnx, paths.data);
+    if (!paths.control_asil_b.empty())
     {
-        std::int32_t fd = -1;
-        const auto fd_result = mman_qnx->shm_open(paths.control.c_str(), O_RDONLY, 0);
-        if (fd_result.has_value())
-        {
-            fd = fd_result.value();
-        }
-        if (fd != -1)
-        {
-            struct stat st{};
-            if (::fstat(fd, &st) == 0)
-            {
-                sizes.control = static_cast<std::uint32_t>(st.st_size);
-            }
-            (void)::close(fd);
-        }
-    }
-    // Query DATA shm size
-    {
-        std::int32_t fd = -1;
-        const auto fd_result = mman_qnx->shm_open(paths.data.c_str(), O_RDONLY, 0);
-        if (fd_result.has_value())
-        {
-            fd = fd_result.value();
-        }
-        if (fd != -1)
-        {
-            struct stat st{};
-            if (::fstat(fd, &st) == 0)
-            {
-                sizes.data = static_cast<std::uint32_t>(st.st_size);
-            }
-            (void)::close(fd);
-        }
+        sizes.control_asil_b = QueryShmSize(mman_qnx, paths.control_asil_b);
     }
     return sizes;
 }
@@ -191,7 +220,10 @@ void QemuHypervisorTransport::HandleProvideServiceRequest(std::unique_ptr<Transp
         log::LogError("LoLa") << "QemuTransport: Invalid instance specifier in ProvideServiceRequest!";
         return;
     }
-    if (!PreCreateInterVmSharedMemory(specifier_result.value(), request.GetShmControlSize(), request.GetShmDataSize()))
+    if (!PreCreateInterVmSharedMemory(specifier_result.value(),
+                                      request.GetShmControlSize(),
+                                      request.GetShmDataSize(),
+                                      request.GetShmControlAsilBSize()))
     {
         log::LogError("LoLa") << "QemuTransport: Failed to bind inter-VM shared memory in ProvideServiceRequest";
         return;
@@ -334,7 +366,8 @@ score::Result<void> QemuHypervisorTransport::ProvideService(impl::InstanceSpecif
     const auto shm_sizes = GetInterVmShmSizes(service_instance_specifier);
 #endif
 
-    ProvideServiceRequest request{service_instance_specifier, service_elements, shm_sizes.control, shm_sizes.data};
+    ProvideServiceRequest request{
+        service_instance_specifier, service_elements, shm_sizes.control, shm_sizes.data, shm_sizes.control_asil_b};
     return message_transport_->SendRequest(request);
 }
 
@@ -378,7 +411,8 @@ score::Result<void> QemuHypervisorTransport::UnregisterUpdateNotification(
 
 bool QemuHypervisorTransport::PreCreateInterVmSharedMemory(const impl::InstanceSpecifier& specifier,
                                                            std::uint32_t shm_control_size,
-                                                           std::uint32_t shm_data_size)
+                                                           std::uint32_t shm_data_size,
+                                                           std::uint32_t shm_control_asil_b_size)
 {
     auto paths = path_resolver_(specifier);
     if (paths.control.empty())
@@ -439,11 +473,46 @@ bool QemuHypervisorTransport::PreCreateInterVmSharedMemory(const impl::InstanceS
         return false;
     }
 
+    std::optional<std::uint64_t> asil_b_offset;
+    if (!paths.control_asil_b.empty())
+    {
+        asil_b_offset = ivshmem_provider_->LookupOffsetInDirectory(paths.control_asil_b);
+        if (asil_b_offset.has_value())
+        {
+            const auto asil_b_result = ivshmem_provider_->AllocateNamedTypedMemoryAtOffset(
+                shm_control_asil_b_size,
+                paths.control_asil_b,
+                asil_b_offset.value(),
+                score::memory::shared::SharedMemoryFactory::WorldWritable{});  // COV_JUSTIFIED
+                                                                               // qemu-worldwritable-ctor-gcc-artifact
+            if (!asil_b_result.has_value())
+            {
+                ::score::mw::log::LogError()
+                    << "PreCreateInterVmSharedMemory: failed to bind ASIL-B CTRL shm to BAR for "
+                    << specifier.ToString() << " at offset " << asil_b_offset.value() << ", OS error "
+                    << asil_b_result.error().GetOsDependentErrorCode();
+                return false;
+            }
+        }
+        else if (shm_control_asil_b_size > 0U)
+        {
+            ::score::mw::log::LogError()
+                << "PreCreateInterVmSharedMemory: ASIL-B CTRL offset not found in directory for "
+                << specifier.ToString();
+            return false;
+        }
+    }
+
     ::score::mw::log::LogInfo() << "PreCreateInterVmSharedMemory: bound CTRL(" << paths.control << ", "
                                 << shm_control_size
                                 << "B, offset=" << (ctrl_offset.has_value() ? ctrl_offset.value() : 0U) << ") + DATA("
                                 << paths.data << ", " << shm_data_size
                                 << "B, offset=" << (data_offset.has_value() ? data_offset.value() : 0U)
+                                << (paths.control_asil_b.empty()
+                                        ? ""
+                                        : ") + ASIL-B CTRL(" + paths.control_asil_b + ", " +
+                                              std::to_string(shm_control_asil_b_size) + "B, offset=" +
+                                              std::to_string(asil_b_offset.has_value() ? asil_b_offset.value() : 0U))
                                 << ") to ivshmem BAR for " << specifier.ToString();
     return true;
 }

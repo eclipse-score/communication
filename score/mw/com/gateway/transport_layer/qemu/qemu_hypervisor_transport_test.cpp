@@ -16,6 +16,8 @@
 #include "score/mw/com/gateway/transport_layer/qemu/ivshmem/ivshmem_typed_memory_provider_mock.h"
 #include "score/mw/com/gateway/transport_layer/sample/bidirectional_transport_mock.h"
 #include "score/mw/com/gateway/transport_layer/transport_error.h"
+#include "score/mw/com/impl/test/dummy_instance_identifier_builder.h"
+#include "score/mw/com/impl/test/runtime_mock_guard.h"
 
 #include "score/mw/log/recorder_mock.h"
 
@@ -135,6 +137,11 @@ class QemuHypervisorTransportTest : public ::testing::Test
         ivshmem_provider_mock_ = std::make_shared<qemu::ivshmem::IvshmemTypedMemoryProviderMock>();
         ivshmem_provider_raw_ =
             std::static_pointer_cast<qemu::ivshmem::IvshmemTypedMemoryProviderMock>(ivshmem_provider_mock_).get();
+        // ResolveInterVmShmPaths (the default ShmPathResolver) resolves the specifier via Runtime::getInstance();
+        // without this, an unmocked Runtime would fatally abort trying to auto-load a default config file.
+        ON_CALL(runtime_mock_guard_.runtime_mock_, resolve(::testing::_))
+            .WillByDefault(::testing::Return(std::vector<impl::InstanceIdentifier>{
+                dummy_instance_identifier_builder_.CreateValidLolaInstanceIdentifier()}));
     }
 
     void TearDown() override {}
@@ -146,6 +153,8 @@ class QemuHypervisorTransportTest : public ::testing::Test
     qemu::ivshmem::IvshmemTypedMemoryProviderMock* ivshmem_provider_raw_{nullptr};
     GatewayCoreMock gateway_core_mock_;
     IBidirectionalTransport::MessageHandler captured_handler_;
+    impl::RuntimeMockGuard runtime_mock_guard_{};
+    impl::DummyInstanceIdentifierBuilder dummy_instance_identifier_builder_{};
 };
 
 TEST_F(QemuHypervisorTransportTest, CanBeConstructedWithValidParameters)
@@ -309,9 +318,9 @@ TEST_F(QemuHypervisorTransportTest,
 
     auto request = CreateMessageOfType(MessageType::kProvideServiceRequest);
 
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
     EXPECT_CALL(*ivshmem_provider_raw_, AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 0U, ::testing::_))
         .WillOnce(::testing::Return(score::cpp::expected_blank<score::os::Error>{}));
@@ -503,9 +512,9 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemoryBindsCtrlAndData
     this->WithAQemuHypervisorTransport().WithARegisteredOnSetupCallback();
 
     // LookupOffsetInDirectory returns valid offsets for both CTRL and DATA
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
 
     // AllocateNamedTypedMemoryAtOffset succeeds for both
@@ -528,9 +537,9 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemoryReturnsEarlyWhen
     this->WithAQemuHypervisorTransport().WithARegisteredOnSetupCallback();
 
     // Both lookups happen before any allocation
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
 
     // CTRL allocation fails — PreCreateInterVmSharedMemory returns early, DATA allocation not attempted
@@ -548,9 +557,9 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemoryReturnsEarlyWhen
 {
     this->WithAQemuHypervisorTransport().WithARegisteredOnSetupCallback();
 
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
 
     // CTRL succeeds
@@ -595,10 +604,10 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemorySkipsCtrlBindWhe
     auto request = std::make_unique<ProvideServiceRequest>(specifier, std::vector<impl::EventInfo>{}, 0U, 4096U);
 
     // CTRL offset not found, but size is 0 — no warning logged
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::nullopt));
     // DATA offset is present, so the nonzero DATA region can be bound.
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
     EXPECT_CALL(*ivshmem_provider_raw_,
                 AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 4096U, ::testing::_))
@@ -620,12 +629,12 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemorySkipsDataBindWhe
     auto request = std::make_unique<ProvideServiceRequest>(specifier, std::vector<impl::EventInfo>{}, 1024U, 0U);
 
     // CTRL offset not found, size non-zero — warning
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/ctrl")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-")))
         .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
     EXPECT_CALL(*ivshmem_provider_raw_, AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 0U, ::testing::_))
         .WillOnce(::testing::Return(score::cpp::expected_blank<score::os::Error>{}));
     // DATA offset not found, but size is 0 — no binding is needed.
-    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("/data")))
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-")))
         .WillOnce(::testing::Return(std::nullopt));
 
     EXPECT_CALL(gateway_core_mock_, ProvideService(::testing::_, ::testing::_))
@@ -649,13 +658,74 @@ TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemoryLogsErrorAndRetu
     captured_handler_(std::move(request));
 }
 
-TEST_F(QemuHypervisorTransportTest, ResolveInterVmShmPathsReturnsPathsWithInterVmPrefix)
+TEST_F(QemuHypervisorTransportTest, PreCreateInterVmSharedMemoryBindsAsilBControlWhenPresent)
 {
-    const auto specifier = CreateValidInstanceSpecifier();
-    const auto paths = ResolveInterVmShmPaths(specifier);
+    transport_ = std::make_unique<QemuHypervisorTransport>(gateway_core_mock_,
+                                                           std::move(mock_transport_owner_),
+                                                           ivshmem_provider_mock_,
+                                                           [](const impl::InstanceSpecifier&) {
+                                                               return ShmPaths{"/intervm-shared-shmem/lola-ctl-x",
+                                                                               "/intervm-shared-shmem/lola-data-x",
+                                                                               "/intervm-shared-shmem/lola-ctl-x-b"};
+                                                           });
+    this->WithARegisteredOnSetupCallback();
 
-    EXPECT_EQ(paths.control, "/intervm-shared-shmem/SpeedService/Instance42/ctrl");
-    EXPECT_EQ(paths.data, "/intervm-shared-shmem/SpeedService/Instance42/data");
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-ctl-x")))
+        .WillOnce(::testing::Return(std::optional<std::uint64_t>{0U}));
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::HasSubstr("lola-data-x")))
+        .WillOnce(::testing::Return(std::optional<std::uint64_t>{4096U}));
+    EXPECT_CALL(*ivshmem_provider_raw_, LookupOffsetInDirectory(::testing::StrEq("/intervm-shared-shmem/lola-ctl-x-b")))
+        .WillOnce(::testing::Return(std::optional<std::uint64_t>{8192U}));
+
+    EXPECT_CALL(*ivshmem_provider_raw_, AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 0U, ::testing::_))
+        .WillOnce(::testing::Return(score::cpp::expected_blank<score::os::Error>{}));
+    EXPECT_CALL(*ivshmem_provider_raw_,
+                AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 4096U, ::testing::_))
+        .WillOnce(::testing::Return(score::cpp::expected_blank<score::os::Error>{}));
+    EXPECT_CALL(*ivshmem_provider_raw_,
+                AllocateNamedTypedMemoryAtOffset(::testing::_, ::testing::_, 8192U, ::testing::_))
+        .WillOnce(::testing::Return(score::cpp::expected_blank<score::os::Error>{}));
+
+    EXPECT_CALL(gateway_core_mock_, ProvideService(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+    EXPECT_CALL(*bi_directional_transport_mock_, Shutdown()).Times(1);
+
+    auto specifier = CreateValidInstanceSpecifier();
+    auto request =
+        std::make_unique<ProvideServiceRequest>(specifier, std::vector<impl::EventInfo>{}, 1024U, 4096U, 8192U);
+    captured_handler_(std::move(request));
+}
+
+TEST_F(QemuHypervisorTransportTest, ResolveInterVmShmPathsReturnsExpectedPaths)
+{
+    // service_id=0x0, instance_id=0x42 (66) come from DummyInstanceIdentifierBuilder's fixed deployment (QM level).
+    const auto paths = ResolveInterVmShmPaths(CreateValidInstanceSpecifier());
+
+    EXPECT_EQ(paths.control, "/intervm-shared-shmem/lola-ctl-0000000000000000-00066");
+    EXPECT_EQ(paths.data, "/intervm-shared-shmem/lola-data-0000000000000000-00066");
+    EXPECT_TRUE(paths.control_asil_b.empty());
+}
+
+TEST_F(QemuHypervisorTransportTest, ResolveInterVmShmPathsIncludesAsilBControlPathForAsilBInstance)
+{
+    // Same service_id/instance_id as the fixture's default, but the deployment is declared ASIL-B.
+    impl::LolaServiceInstanceDeployment lola_instance_deployment{};
+    lola_instance_deployment.instance_id_ = impl::LolaServiceInstanceId{0x42};
+    impl::ServiceTypeDeployment type_deployment{impl::LolaServiceTypeDeployment{0x0}};
+    impl::ServiceInstanceDeployment instance_deployment{impl::make_ServiceIdentifierType("foo"),
+                                                        lola_instance_deployment,
+                                                        impl::QualityType::kASIL_B,
+                                                        CreateValidInstanceSpecifier()};
+    const auto asil_b_identifier = impl::make_InstanceIdentifier(instance_deployment, type_deployment);
+
+    EXPECT_CALL(runtime_mock_guard_.runtime_mock_, resolve(::testing::_))
+        .WillOnce(::testing::Return(std::vector<impl::InstanceIdentifier>{asil_b_identifier}));
+
+    const auto paths = ResolveInterVmShmPaths(CreateValidInstanceSpecifier());
+
+    EXPECT_EQ(paths.control, "/intervm-shared-shmem/lola-ctl-0000000000000000-00066");
+    EXPECT_EQ(paths.data, "/intervm-shared-shmem/lola-data-0000000000000000-00066");
+    EXPECT_EQ(paths.control_asil_b, "/intervm-shared-shmem/lola-ctl-0000000000000000-00066-b");
 }
 
 #if !defined(__QNXNTO__)
@@ -679,11 +749,12 @@ TEST_F(QemuHypervisorTransportTest, GetInterVmShmSizesWithMmanQnxHandlesSuccess)
     // When GetInterVmShmSizes opens the CTRL and DATA shm objects.
     EXPECT_CALL(
         *raw,
-        shm_open(::testing::StrEq("/intervm-shared-shmem/SpeedService/Instance42/ctrl"), ::testing::_, ::testing::_))
+        shm_open(::testing::StrEq("/intervm-shared-shmem/lola-ctl-0000000000000000-00066"), ::testing::_, ::testing::_))
         .WillOnce(::testing::Return(std::int32_t{10}));  // Return a valid fd
     EXPECT_CALL(
         *raw,
-        shm_open(::testing::StrEq("/intervm-shared-shmem/SpeedService/Instance42/data"), ::testing::_, ::testing::_))
+        shm_open(
+            ::testing::StrEq("/intervm-shared-shmem/lola-data-0000000000000000-00066"), ::testing::_, ::testing::_))
         .WillOnce(::testing::Return(std::int32_t{11}));  // Return a valid fd
 
     const auto specifier = CreateValidInstanceSpecifier();
