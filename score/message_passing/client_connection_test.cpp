@@ -20,6 +20,7 @@
 #include <future>
 #include <memory>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace score::message_passing
@@ -838,6 +839,44 @@ TEST_F(ClientConnectionTest, SuccessfullyConnectingAtFirstAttemptThenFirstReadDi
     ::testing::Test::RecordProperty("then", "connection stops with reason ``kClosedByPeer``");
     EXPECT_EQ(connection.GetState(), State::kStopped);
     EXPECT_EQ(connection.GetStopReason(), StopReason::kClosedByPeer);
+}
+
+TEST_F(ClientConnectionTest, ConnectionClosedByPeerBeforeSyncConnectReturnsStaysStopped)
+{
+    ::testing::Test::RecordProperty(
+        "lobster-tracing", "MessagePassing.ClientConnectionMaintainsStateMachine MessagePassing.OsIpcFaultHandling");
+    ::testing::Test::RecordProperty(
+        "given", "a synchronous first connect whose connection the peer closes before the connecting thread continues");
+    client_config_.sync_first_connect = true;
+    auto connection = std::make_unique<detail::ClientConnection>(engine_, protocol_config_, client_config_);
+    AtTryOpenCall_Return(kValidFd);
+
+    CatchPosixEndpointRegistration();
+    AtProtocolReceive_Return(0, score::cpp::make_unexpected(score::os::Error::createFromErrno(EPIPE)));
+    EXPECT_CALL(*engine_, UnregisterPosixEndpoint(_)).WillOnce([](auto& endpoint) {
+        endpoint.disconnect();
+    });
+    ExpectCleanUpOwner(*connection);
+    ExpectCloseFd();
+    EXPECT_CALL(*engine_, EnqueueCommand(_, ISharedResourceEngine::TimePoint{}, _, _))
+        .WillOnce([this](auto&, auto, ISharedResourceEngine::CommandCallback callback, auto) {
+            on_callback_thread_ = true;
+            callback(ISharedResourceEngine::Clock::now());
+            posix_endpoint_->input();
+            on_callback_thread_ = false;
+        });
+
+    ::testing::Test::RecordProperty("when", "the connecting thread reports the connection as ready");
+    connection->Start(IClientConnection::StateCallback(), IClientConnection::NotifyCallback());
+
+    ::testing::Test::RecordProperty("then", "the connection stays in ``kStopped`` with reason ``kClosedByPeer``");
+    EXPECT_EQ(connection->GetState(), State::kStopped);
+    EXPECT_EQ(connection->GetStopReason(), StopReason::kClosedByPeer);
+    if (connection->GetState() != State::kStopped)
+    {
+        // The destructor would wait forever for a stop that has already been completed.
+        std::ignore = connection.release();
+    }
 }
 
 TEST_F(ClientConnectionTest, SuccessfullyConnectingAtFirstAttemptThenSpuriousReadGetsIgnored)
