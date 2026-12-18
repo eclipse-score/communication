@@ -1,0 +1,22 @@
+{
+  "serviceTypes": [{
+    "serviceTypeName": "/someip/tx_benchmark",
+    "version": {"major": 1, "minor": 0},
+    "bindings": [{
+      "binding": "SHM",
+      "serviceId": 45056,
+      "events": [{"eventName": "event_8001", "eventId": 1}]
+    }]
+  }],
+  "serviceInstances": [{
+    "instanceSpecifier": "someip/b000/0001",
+    "serviceTypeName": "/someip/tx_benchmark",
+    "version": {"major": 1, "minor": 0},
+    "instances": [{
+      "instanceId": 1,
+      "asil-level": "QM",
+      "binding": "SHM",
+      "events": [{"eventName": "event_8001", "numberOfSampleSlots": 264, "maxSubscribers": 1}]
+    }]
+  }]
+}

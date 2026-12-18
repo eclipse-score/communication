@@ -20,7 +20,10 @@ cc_library(
     name = "tx_handler",
     srcs = ["tx_handler.cpp"],
     hdrs = ["tx_handler.h"],
+    # Propagates to every user of tx_handler.h, which must see the same window.
+    defines = ["SOMEIP_TX_MAX_SAMPLE_COUNT=$(SOMEIP_TX_MAX_SAMPLE_COUNT)U"],
     target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
+    toolchains = ["//score/someip/flags:tx_max_sample_count_variable"],
     visibility = ["//score/someip/routing_module:__subpackages__"],
     deps = [
         "//score/mw/com",
