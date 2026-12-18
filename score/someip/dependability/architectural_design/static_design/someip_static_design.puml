@@ -22,11 +22,11 @@ package someip <<SEooC>> {
   }
 
 
-  interface sd_protocol
+  interface sd_control_protocol
   interface routing_control_protocol
 
   RoutingControlProtocol -u- routing_control_protocol
-  SDControlProtocol -d- sd_protocol
+  SDControlProtocol -d- sd_control_protocol
 
   component SDDaemon <<component>> {
     component ServiceManager <<unit>>
@@ -42,7 +42,7 @@ package someip <<SEooC>> {
     ServiceManager -l-( ServiceRouterApi
     SDOnlyRouter -r- ServiceRouterApi
     SDOnlyRouter --( routing_control_protocol
-    SDFacade -l-( sd_protocol
+    SDFacade -l-( sd_control_protocol
   }
 
   component RoutingModule <<component>> {

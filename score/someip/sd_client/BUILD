@@ -26,7 +26,7 @@ cc_library(
     ],
     deps = [
         "//score/message_passing:common_headers",
-        "//score/someip/sd_protocol",
+        "//score/someip/sd_control_protocol",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -38,7 +38,7 @@ cc_unit_test(
     deps = [
         ":sd_client",
         "//score/message_passing:mock",
-        "//score/someip/sd_protocol",
+        "//score/someip/sd_control_protocol",
         "@googletest//:gtest",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:errno",

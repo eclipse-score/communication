@@ -1,6 +1,9 @@
 /********************************************************************************
  * Copyright (c) 2026 Contributors to the Eclipse Foundation
  *
+ * See the NOTICE file(s) distributed with this work for additional
+ * information regarding copyright ownership.
+ *
  * This program and the accompanying materials are made available under the
  * terms of the Apache License Version 2.0 which is available at
  * https://www.apache.org/licenses/LICENSE-2.0
@@ -12,7 +15,7 @@
 #include "score/message_passing/mock/client_connection_mock.h"
 #include "score/message_passing/mock/client_factory_mock.h"
 #include "score/os/errno.h"
-#include "score/someip/sd_protocol/sd_protocol.h"
+#include "score/someip/sd_control_protocol/sd_control_protocol.h"
 
 #include <score/expected.hpp>
 #include <score/memory.hpp>
@@ -30,7 +33,6 @@
 #include <future>
 #include <limits>
 #include <mutex>
-#include <optional>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -40,12 +42,13 @@ namespace score::someip_sd
 namespace
 {
 
+namespace protocol = score::someip::sd_control_protocol;
 using score::message_passing::ClientConnectionMock;
 using score::message_passing::ClientConnectionMockFacade;
 using score::message_passing::ClientFactoryMock;
 using score::message_passing::IClientConnection;
-using score::someip_sd::protocol::Message;
-using score::someip_sd::protocol::Opcode;
+using score::someip::sd_control_protocol::Message;
+using score::someip::sd_control_protocol::Opcode;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::NiceMock;
@@ -93,7 +96,7 @@ class Gate final
 
 ReplyResult EncodeReply(score::cpp::span<std::uint8_t> reply, const Message& message)
 {
-    const auto buffer = protocol::Encode(message);
+    const auto buffer = protocol::Encode(message).value();
     std::copy(buffer.cbegin(), buffer.cend(), reply.begin());
     return score::cpp::span<const std::uint8_t>{reply.data(), buffer.size()};
 }
@@ -123,7 +126,7 @@ class SdClientTest : public ::testing::Test
                 return EncodeReply(reply, message);
             });
         ON_CALL(connection_, Send(_)).WillByDefault([this](score::cpp::span<const std::uint8_t> data) {
-            const auto message = protocol::Decode(data.data(), data.size());
+            const auto message = protocol::Decode(data);
             EXPECT_TRUE(message.has_value());
             if (message.has_value())
             {
@@ -144,7 +147,7 @@ class SdClientTest : public ::testing::Test
         message.service = service;
         message.instance = instance;
         message.flag = available ? 1U : 0U;
-        const auto buffer = protocol::Encode(message);
+        const auto buffer = protocol::Encode(message).value();
         notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     }
 
@@ -310,7 +313,7 @@ TEST_F(SdClientTest, DestructorDropsSearchesBeforeStoppingConnection)
                 message.service = kService;
                 message.instance = 3U;
                 message.flag = 1U;
-                const auto buffer = protocol::Encode(message);
+                const auto buffer = protocol::Encode(message).value();
                 notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
                 notify_callback_finished.set_value();
             }};
@@ -534,7 +537,7 @@ TEST_F(SdClientTest, MalformedAndWrongOpcodeRegistrationRepliesAreRejected)
         .WillOnce([](score::cpp::span<const std::uint8_t>, score::cpp::span<std::uint8_t> reply) -> ReplyResult {
             Message message{};
             const auto result = EncodeReply(reply, message);
-            reply[0] = protocol::kVersion + 1U;
+            reply[0] = protocol::kProtocolVersion + 1U;
             return result;
         })
         .WillOnce([](score::cpp::span<const std::uint8_t>, score::cpp::span<std::uint8_t> reply) {
@@ -667,28 +670,36 @@ TEST_F(SdClientTest, MalformedAndClientDirectedNotificationsDoNotChangeAvailabil
     message.service = kService;
     message.instance = 3U;
     message.flag = 1U;
-    auto buffer = protocol::Encode(message);
+    auto buffer = protocol::Encode(message).value();
     // WHEN truncated, oversized and wrong-version frames are received.
     notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size() - 1U});
     std::vector<std::uint8_t> oversized{buffer.cbegin(), buffer.cend()};
     oversized.push_back(0U);
     notify_callback_(score::cpp::span<const std::uint8_t>{oversized.data(), oversized.size()});
-    buffer[0] = protocol::kVersion + 1U;
+    buffer[0] = protocol::kProtocolVersion + 1U;
     notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
-    // WHEN client-directed and unknown opcodes are received as notifications.
+    // WHEN client-directed and unknown opcodes and an invalid flag are received as notifications.
     for (const auto opcode : {Opcode::kRegister,
                               Opcode::kRequestService,
                               Opcode::kReleaseService,
                               Opcode::kSubscribe,
                               Opcode::kUnsubscribe,
                               Opcode::kOfferService,
-                              Opcode::kStopOfferService,
-                              static_cast<Opcode>(0xFFU)})
+                              Opcode::kStopOfferService})
     {
         message.opcode = opcode;
-        buffer = protocol::Encode(message);
+        buffer = protocol::Encode(message).value();
         notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     }
+    message.opcode = Opcode::kAvailability;
+    buffer = protocol::Encode(message).value();
+    // Encode rejects unknown opcodes, so the frame is crafted by overwriting the opcode byte.
+    buffer[1] = 0xFFU;
+    notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
+    message.opcode = Opcode::kAvailability;
+    buffer = protocol::Encode(message).value();
+    buffer[7] = 2U;
+    notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     // THEN no invalid frame reaches the handler or populates the cache; a valid frame still works.
     EXPECT_THAT(calls, Eq(0U));
     EXPECT_TRUE(client.GetAvailableInstances(kService, 3U).empty());
@@ -714,10 +725,10 @@ TEST_F(SdClientTest, SubscriptionStateReportsAcknowledgementAndLossWithWireField
     message.eventgroup = 0xABCDU;
     // WHEN the daemon acknowledges and then withdraws the subscription.
     message.flag = 1U;
-    auto buffer = protocol::Encode(message);
+    auto buffer = protocol::Encode(message).value();
     notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     message.flag = 0U;
-    buffer = protocol::Encode(message);
+    buffer = protocol::Encode(message).value();
     notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     // THEN both state transitions are delivered with their original fields.
     EXPECT_THAT(states, ::testing::ElementsAre(true, false));
@@ -730,7 +741,7 @@ TEST_F(SdClientTest, SubscriptionNotificationWithoutHandlerIsHarmless)
     ASSERT_TRUE(client.Subscribe(kService, 3U, 4U, 1U));
     Message message{};
     message.opcode = Opcode::kSubscriptionState;
-    const auto buffer = protocol::Encode(message);
+    const auto buffer = protocol::Encode(message).value();
     // WHEN a subscription notification arrives without a handler.
     notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     // THEN the session still accepts an unsubscribe with the original target.
