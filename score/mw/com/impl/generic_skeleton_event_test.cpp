@@ -104,6 +104,7 @@ class GenericSkeletonEventTest : public ::testing::Test
             mock_event_binding = std::make_unique<NiceMock<mock_binding::GenericSkeletonEvent>>();
         }
         auto* mock_event_binding_ptr = mock_event_binding.get();
+        ON_CALL(*mock_event_binding_ptr, GetEventDataTypeSizeInfo()).WillByDefault(Return(data_type_size_info.value()));
 
         EXPECT_CALL(skeleton_event_binding_factory_mock_,
                     Create(instance_identifier, _, event_name, data_type_size_info.value()))
@@ -159,9 +160,6 @@ class GenericSkeletonEventTest : public ::testing::Test
 
 TEST_F(GenericSkeletonEventTest, AllocateBeforeOfferReturnsError)
 {
-    RecordProperty("Description", "Checks that calling Allocate() before OfferService() returns kNotOffered.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton created with one event "test_event"
     this->GivenAGenericSkeletonWithOneEvent();
 
@@ -175,9 +173,6 @@ TEST_F(GenericSkeletonEventTest, AllocateBeforeOfferReturnsError)
 
 TEST_F(GenericSkeletonEventTest, SendBeforeOfferReturnsError)
 {
-    RecordProperty("Description", "Checks that calling Send() before OfferService() returns kNotOffered.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton created with one event "test_event"
     this->GivenAGenericSkeletonWithOneEvent();
 
@@ -192,11 +187,43 @@ TEST_F(GenericSkeletonEventTest, SendBeforeOfferReturnsError)
     EXPECT_EQ(send_result.error(), ComErrc::kNotOffered);
 }
 
+TEST_F(GenericSkeletonEventTest, SendVoidPtrBeforeOfferReturnsError)
+{
+    // Given a skeleton created with one event "test_event"
+    this->GivenAGenericSkeletonWithOneEvent();
+
+    std::vector<uint8_t> payload(16, 0x12);
+
+    // When calling Send(const void*) before OfferService()
+    auto send_result = event_->Send(payload.data());
+
+    // Then it fails with kNotOffered
+    ASSERT_FALSE(send_result.has_value());
+    EXPECT_EQ(send_result.error(), ComErrc::kNotOffered);
+}
+
+TEST_F(GenericSkeletonEventTest, SendVoidPtrAllocatesAndDispatchesToBindingAfterOffer)
+{
+    // Given a skeleton with a mock event binding, and the service is offered
+    this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
+
+    std::vector<uint8_t> payload(16, 0x12);
+    std::vector<uint8_t> dummy_memory(16, 0);
+    mock_binding::SampleAllocateePtr dummy_alloc{dummy_memory.data(), [](void*) {}};
+
+    EXPECT_CALL(*mock_event_binding_ptr_, Allocate(_))
+        .WillOnce(Return(ByMove(MakeSampleAllocateePtr(std::move(dummy_alloc)))));
+    EXPECT_CALL(*mock_event_binding_ptr_, Send(_, _)).WillOnce(Return(score::Result<void>{}));
+
+    // When calling Send(const void*)
+    auto send_result = event_->Send(payload.data());
+
+    // Then Send succeeds
+    ASSERT_TRUE(send_result.has_value());
+}
+
 TEST_F(GenericSkeletonEventTest, AllocateAndSendDispatchesToBindingAfterOffer)
 {
-    RecordProperty("Description", "Checks that Allocate and Send dispatch to the binding when the service is offered.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton with a mock event binding, and the service is offered
     this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
 
@@ -219,10 +246,6 @@ TEST_F(GenericSkeletonEventTest, AllocateAndSendDispatchesToBindingAfterOffer)
 
 TEST_F(GenericSkeletonEventTest, AllocateReturnsErrorWhenBindingFails)
 {
-    RecordProperty("Description",
-                   "Checks that Allocate returns kSampleAllocationFailure if the binding allocation fails.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton with a mock event binding, and the service is offered
     this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
 
@@ -240,9 +263,6 @@ TEST_F(GenericSkeletonEventTest, AllocateReturnsErrorWhenBindingFails)
 
 TEST_F(GenericSkeletonEventTest, SendReturnsErrorWhenBindingFails)
 {
-    RecordProperty("Description", "Checks that Send returns kBindingFailure if the binding send fails.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton with a mock event binding, and the service is offered
     this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
 
@@ -260,10 +280,6 @@ TEST_F(GenericSkeletonEventTest, SendReturnsErrorWhenBindingFails)
 
 TEST_F(GenericSkeletonEventTest, GetSizeInfoDispatchesToBinding)
 {
-    RecordProperty("Description",
-                   "Checks that GetEventDataTypeSizeInfo returns the correct DataTypeMetaInfo from the binding.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton with a mock event binding
     this->GivenAGenericSkeletonWithOneEvent();
 
@@ -281,9 +297,6 @@ TEST_F(GenericSkeletonEventTest, GetSizeInfoDispatchesToBinding)
 
 TEST_F(GenericSkeletonEventTest, NotifyBeforeOfferReturnsError)
 {
-    RecordProperty("Description", "Checks that calling Notify() before OfferService() returns kNotOffered.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton created with one event "test_event"
     this->GivenAGenericSkeletonWithOneEvent();
 
@@ -297,9 +310,6 @@ TEST_F(GenericSkeletonEventTest, NotifyBeforeOfferReturnsError)
 
 TEST_F(GenericSkeletonEventTest, NotifyDispatchesToBindingAfterOffer)
 {
-    RecordProperty("Description", "Checks that Notify() dispatches to the binding when the service is offered.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton configured with an event binding mock
     this->GivenAGenericSkeletonWithOneEvent().OfferSkeletonService();
 
@@ -312,10 +322,6 @@ TEST_F(GenericSkeletonEventTest, NotifyDispatchesToBindingAfterOffer)
 }
 TEST_F(GenericSkeletonEventTest, SetReceiveHandlerNotificationCallbackDispatchesToBinding)
 {
-    RecordProperty("Description",
-                   "Checks that SetReceiveHandlerNotificationCallback sets the callback in the binding.");
-    RecordProperty("TestType", "Requirements-based test");
-
     // Given a skeleton with a mock event binding
     this->GivenAGenericSkeletonWithOneEvent();
 
