@@ -78,15 +78,13 @@ class FlagFile
         -> score::Result<filesystem::Path>;
 
   private:
-    EnrichedInstanceIdentifier enriched_instance_identifier_;
-    Disambiguator offer_disambiguator_;
+    // Computed once in Make() so that the destructor doesn't need to evaluate throwing path-construction calls.
+    filesystem::Path flag_file_path_;
     bool is_offered_;
 
     filesystem::Filesystem filesystem_;
 
-    FlagFile(EnrichedInstanceIdentifier enriched_instance_identifier,
-             const Disambiguator offer_disambiguator,
-             filesystem::Filesystem filesystem);
+    FlagFile(filesystem::Path flag_file_path, filesystem::Filesystem filesystem);
 };
 
 }  // namespace score::mw::com::impl::lola
