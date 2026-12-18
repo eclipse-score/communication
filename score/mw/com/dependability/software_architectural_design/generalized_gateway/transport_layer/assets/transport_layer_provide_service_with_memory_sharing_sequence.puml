@@ -24,13 +24,21 @@ participant "Generalized Gateway::Domain B" as GATEWAY_OTHER order 40
 activate GATEWAY
 
 
-    GATEWAY -> TRANSPORT_LAYER ++: ProvideService(InstanceIdentifier, ShmObjectIdentifier, ShmObjectIdentifier, std::optional<ShmObjectIdentifier, Permissions)
-    TRANSPORT_LAYER -> TRANSPORT_LAYER ++: Enrich ShmObjectIdentifiers
-    TRANSPORT_LAYER -> TRANSPORT_LAYER_OTHER ++ : forward ProvideService(InstanceIdentifier, ShmObjectIdentifier, std::optional<ShmObjectIdentifier, Permissions)
-    TRANSPORT_LAYER_OTHER -> TRANSPORT_LAYER_OTHER ++ : setup shared memory based on ShmObjectIdentifiers and Permissions
-    TRANSPORT_LAYER_OTHER -> GATEWAY_OTHER ++: ProvideService(InstanceIdentifier)
-    create "GenericSkeletonOnExistingShm::instance" as SKELETON_INSTANCE order 50
-    GATEWAY_OTHER -> SKELETON_INSTANCE : new
+    GATEWAY -> TRANSPORT_LAYER ++: ProvideService(InstanceSpecifier, std::vector<EventInfo>)
+    TRANSPORT_LAYER -> TRANSPORT_LAYER_OTHER ++ : forward ProvideService(InstanceSpecifier, std::vector<EventInfo>)
+    note over TRANSPORT_LAYER_OTHER
+        no shared memory setup: the shm-objects are
+        already in the inter-VM shared memory region
+    end note
+    TRANSPORT_LAYER_OTHER -> GATEWAY_OTHER ++: ProvideService(InstanceSpecifier, std::vector<EventInfo>)
+    create "GenericSkeleton::instance" as SKELETON_INSTANCE order 50
+    GATEWAY_OTHER -> SKELETON_INSTANCE : Create(InstanceSpecifier, GenericSkeletonServiceElementInfo)
+    note right of SKELETON_INSTANCE
+        deployment with interVmSupport and interVmForwarded:
+        opens the existing shm-objects of the provider in the
+        inter-VM shared memory region (when offered), instead
+        of creating its own ones
+    end note
     return Result<void>
     TRANSPORT_LAYER_OTHER -> TRANSPORT_LAYER : Result<void>
     TRANSPORT_LAYER -> GATEWAY : Result<void>

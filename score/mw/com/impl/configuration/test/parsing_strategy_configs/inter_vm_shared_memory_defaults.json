@@ -1,0 +1,10 @@
+{
+    "serviceTypes": [],
+    "serviceInstances": [],
+    "global": {
+        "interVmSharedMemory": {
+            "regionPath": "/dev/qvm-shmem-lola",
+            "regionSize": 4096
+        }
+    }
+}

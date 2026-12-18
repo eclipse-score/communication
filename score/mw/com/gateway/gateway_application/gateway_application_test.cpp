@@ -25,6 +25,7 @@
 #include "score/mw/com/impl/i_binding_runtime.h"
 #include "score/mw/com/impl/instance_identifier.h"
 #include "score/mw/com/impl/instance_specifier.h"
+#include "score/mw/com/impl/plumbing/sample_allocatee_ptr.h"
 #include "score/mw/com/impl/runtime_mock.h"
 #include "score/mw/com/impl/scoped_event_receive_handler.h"
 #include "score/mw/com/impl/service_discovery_client_mock.h"
@@ -38,9 +39,13 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -172,7 +177,8 @@ TEST(GatewayApplicationNotifyUpdateTest, NoSkeletonReturnsUnknownServiceInstance
     GatewayApplication app{MakeConfig({}, {"svc/b"})};
 
     // When NotifyUpdate is called for that specifier
-    const auto result = app.NotifyUpdate(MakeSpecifier("svc/b"), impl::ServiceElementType::EVENT, "EventA");
+    const auto result = app.NotifyUpdate(
+        MakeSpecifier("svc/b"), impl::ServiceElementType::EVENT, "EventA", std::vector<std::uint8_t>{});
 
     // Then the call must fail with kUnknownServiceInstance
     ASSERT_FALSE(result.has_value());
@@ -646,6 +652,7 @@ class GatewayApplicationFlowTest : public ::testing::Test
                 {
                     events.emplace(name, impl::LolaEventInstanceDeployment{1U, 1U, 1U, true, 0U});
                 }
+                builder.SetInterVmFlags(resolved_inter_vm_support_, resolved_inter_vm_forwarded_);
                 return std::vector<impl::InstanceIdentifier>{
                     builder.CreateValidLolaInstanceIdentifierWithEvent(events)};
             }));
@@ -709,12 +716,13 @@ class GatewayApplicationFlowTest : public ::testing::Test
                 [this](const impl::InstanceIdentifier&,
                        impl::SkeletonBinding&,
                        std::string_view event_name,
-                       score::memory::DataTypeSizeInfo) -> std::unique_ptr<impl::SkeletonEventBinding> {
+                       score::memory::DataTypeSizeInfo size_info) -> std::unique_ptr<impl::SkeletonEventBinding> {
                     auto mock = std::make_unique<::testing::NiceMock<impl::mock_binding::GenericSkeletonEvent>>();
                     ON_CALL(*mock, SetReceiveHandlerRegistrationChangedHandler(::testing::_))
                         .WillByDefault(::testing::Return(score::Result<void>{}));
                     ON_CALL(*mock, PrepareOffer(::testing::_)).WillByDefault(::testing::Return(score::Result<void>{}));
                     ON_CALL(*mock, Notify()).WillByDefault(::testing::Return(score::Result<void>{}));
+                    ON_CALL(*mock, GetEventDataTypeSizeInfo()).WillByDefault(::testing::Return(size_info));
                     skeleton_event_mocks_[std::string{event_name}] = mock.get();
                     return mock;
                 }));
@@ -826,6 +834,11 @@ class GatewayApplicationFlowTest : public ::testing::Test
     // Event names synced into the type deployment returned by the runtime resolve() mock, so that
     // GenericSkeleton::Create can resolve the stable event names the skeleton tests request.
     std::vector<std::string> skeleton_event_names_{"EventA"};
+
+    // interVmSupport / interVmForwarded of the deployment returned by the runtime resolve() mock. Without them, the
+    // gateway copies the samples (TCP data transfer); with them, it only forwards notifications.
+    bool resolved_inter_vm_support_{false};
+    bool resolved_inter_vm_forwarded_{false};
 };
 
 // --- StartServiceDiscovery -----------------------------------------------------------------------
@@ -911,7 +924,7 @@ TEST_F(GatewayApplicationFlowTest, ServiceReFoundRePropagates)
     FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
 }
 
-TEST_F(GatewayApplicationFlowTest, PropagateServiceFailureErasesProxy)
+TEST_F(GatewayApplicationFlowTest, PropagateServiceFailureKeepsProxyAndRetriesOnRediscovery)
 {
     // Given discovery started and the transport rejects ProvideService
     StartAndCaptureFindHandler();
@@ -919,10 +932,64 @@ TEST_F(GatewayApplicationFlowTest, PropagateServiceFailureErasesProxy)
         .WillOnce(::testing::Return(score::MakeUnexpected(GatewayErrorc::kSkeletonCreationFailed)))
         .WillOnce(::testing::Return(score::Result<void>{}));
 
-    // When the service is found (ProvideService fails so proxy is erased) and then found again
-    // Then a brand new proxy is created and ProvideService retried.
+    // Expecting that the proxy is kept, i.e. only created once
+    EXPECT_CALL(proxy_binding_factory_mock_guard_.factory_mock_, Create(::testing::_));
+
+    // When the service is found (ProvideService fails, proxy is kept) and then found again
+    // Then ProvideService is retried.
     FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
     FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+}
+
+TEST_F(GatewayApplicationFlowTest, PropagateServiceFailureIsRetriedOnRemoteGatewayConnected)
+{
+    // Given discovery started and the transport rejects the first ProvideService (e.g. connection lost)
+    StartAndCaptureFindHandler();
+    EXPECT_CALL(*transport_mock_, ProvideService(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::MakeUnexpected(GatewayErrorc::kSkeletonCreationFailed)))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+
+    // When the remote gateway (re-)connects
+    // Then ProvideService is retried.
+    app_->OnRemoteGatewayConnected();
+}
+
+TEST_F(GatewayApplicationFlowTest, RemoteGatewayConnectedRePropagatesAvailableService)
+{
+    // Given a service was found and successfully propagated
+    StartAndCaptureFindHandler();
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+
+    // When the remote gateway (re-)connects, e.g. after a restart
+    // Then the service is propagated again.
+    EXPECT_CALL(*transport_mock_, ProvideService(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+    app_->OnRemoteGatewayConnected();
+}
+
+TEST_F(GatewayApplicationFlowTest, RemoteGatewayConnectedDoesNotPropagateDisappearedService)
+{
+    // Given a service was found and then disappeared (proxy kept alive)
+    StartAndCaptureFindHandler();
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{});
+
+    // When the remote gateway (re-)connects
+    // Then the disappeared service is not propagated.
+    EXPECT_CALL(*transport_mock_, ProvideService(::testing::_, ::testing::_)).Times(0);
+    app_->OnRemoteGatewayConnected();
+}
+
+TEST_F(GatewayApplicationFlowTest, RemoteGatewayConnectedWithoutServicesDoesNothing)
+{
+    // Given no service has been found yet
+    StartAndCaptureFindHandler();
+
+    // When the remote gateway connects
+    // Then nothing is propagated.
+    EXPECT_CALL(*transport_mock_, ProvideService(::testing::_, ::testing::_)).Times(0);
+    app_->OnRemoteGatewayConnected();
 }
 
 TEST_F(GatewayApplicationFlowTest, PropagateServiceInvalidSpecifierKeyReturnsEarly)
@@ -1013,9 +1080,72 @@ TEST_F(GatewayApplicationFlowTest, ReceiveHandlerFiringForwardsNotifyUpdateOverT
 
     // When RegisterUpdateNotification is requested (which sets and thus fires the handler)
     // Then the gateway forwards a NotifyUpdate for that event over the transport.
-    EXPECT_CALL(*transport_mock_, NotifyUpdate(::testing::_, impl::ServiceElementType::EVENT, std::string{"EventA"}))
+    EXPECT_CALL(*transport_mock_,
+                NotifyUpdate(::testing::_, impl::ServiceElementType::EVENT, std::string{"EventA"}, ::testing::_))
         .WillOnce(::testing::Return(score::Result<void>{}));
 
+    const auto result =
+        app_->RegisterUpdateNotification(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA");
+    EXPECT_TRUE(result.has_value());
+}
+
+TEST_F(GatewayApplicationFlowTest, ReceiveHandlerWithoutInterVmSupportReadsTheNewSample)
+{
+    // Given a discovered service whose proxy carries "EventA", and whose instance has no interVmSupport
+    StartAndCaptureFindHandler();
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+    ASSERT_NE(proxy_event_mocks_.find("EventA"), proxy_event_mocks_.cend());
+
+    // and the binding fires the stored receive handler immediately when it is set
+    ON_CALL(*proxy_event_mocks_["EventA"], SetReceiveHandler(::testing::_))
+        .WillByDefault(::testing::Invoke([](std::weak_ptr<impl::ScopedEventReceiveHandler> handler) {
+            if (auto locked = handler.lock())
+            {
+                (*locked)();
+            }
+            return score::Result<void>{};
+        }));
+
+    // Then the gateway reads the new sample, to copy it into the update notification (TCP data transfer)
+    EXPECT_CALL(*proxy_event_mocks_["EventA"], GetNewSamples(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::Result<std::size_t>{0U}));
+    EXPECT_CALL(*transport_mock_,
+                NotifyUpdate(::testing::_, impl::ServiceElementType::EVENT, std::string{"EventA"}, ::testing::_))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+
+    // When RegisterUpdateNotification is requested (which sets and thus fires the handler)
+    const auto result =
+        app_->RegisterUpdateNotification(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA");
+    EXPECT_TRUE(result.has_value());
+}
+
+TEST_F(GatewayApplicationFlowTest, ReceiveHandlerWithInterVmSupportForwardsNotifyUpdateWithoutData)
+{
+    // Given a discovered service whose proxy carries "EventA", and whose instance has interVmSupport, i.e. its samples
+    // are in the inter-VM shared memory region
+    resolved_inter_vm_support_ = true;
+    StartAndCaptureFindHandler();
+    FireServiceDiscovery(impl::ServiceHandleContainer<impl::HandleType>{MakeProxyHandle({"EventA"})});
+    ASSERT_NE(proxy_event_mocks_.find("EventA"), proxy_event_mocks_.cend());
+
+    // and the binding fires the stored receive handler immediately when it is set
+    ON_CALL(*proxy_event_mocks_["EventA"], SetReceiveHandler(::testing::_))
+        .WillByDefault(::testing::Invoke([](std::weak_ptr<impl::ScopedEventReceiveHandler> handler) {
+            if (auto locked = handler.lock())
+            {
+                (*locked)();
+            }
+            return score::Result<void>{};
+        }));
+
+    // Then the gateway doesn't read the sample, and forwards a NotifyUpdate without data
+    EXPECT_CALL(*proxy_event_mocks_["EventA"], GetNewSamples(::testing::_, ::testing::_)).Times(0);
+    EXPECT_CALL(
+        *transport_mock_,
+        NotifyUpdate(::testing::_, impl::ServiceElementType::EVENT, std::string{"EventA"}, ::testing::IsEmpty()))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+
+    // When RegisterUpdateNotification is requested (which sets and thus fires the handler)
     const auto result =
         app_->RegisterUpdateNotification(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA");
     EXPECT_TRUE(result.has_value());
@@ -1133,13 +1263,104 @@ TEST_F(GatewayApplicationFlowTest, StopOfferServiceWithExistingSkeletonStopsOffe
     ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
 
     // When StopOfferService is called
-    // Then it does not crash and keeps the skeleton for reuse.
+    // Then it does not crash.
     EXPECT_NO_FATAL_FAILURE(app_->StopOfferService(MakeSpecifier("svc/a")));
+}
+
+TEST_F(GatewayApplicationFlowTest, StopOfferServiceTearsDownSkeletonWithOwnShmObjects)
+{
+    // Given a service has been provided, whose forwarding skeleton has shm-objects of its own (TCP data transfer)
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+
+    // When StopOfferService is called
+    app_->StopOfferService(MakeSpecifier("svc/a"));
+
+    // Then the skeleton is gone: offering it fails, and providing the service again creates a fresh skeleton
+    const auto offer_result = app_->OfferService(MakeSpecifier("svc/a"));
+    ASSERT_FALSE(offer_result.has_value());
+    EXPECT_EQ(offer_result.error(), GatewayErrorc::kSkeletonOfferFailed);
+
+    EXPECT_CALL(skeleton_binding_factory_mock_guard_.factory_mock_, Create(::testing::_)).Times(1);
+    EXPECT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+}
+
+TEST_F(GatewayApplicationFlowTest, StopOfferServiceKeepsInterVmForwardedSkeletonForReuse)
+{
+    // Given a service has been provided, whose forwarding skeleton is interVmForwarded
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+
+    // When StopOfferService is called
+    app_->StopOfferService(MakeSpecifier("svc/a"));
+
+    // Then the skeleton is kept: providing the service again reuses it, without creating a new one
+    EXPECT_CALL(skeleton_binding_factory_mock_guard_.factory_mock_, Create(::testing::_)).Times(0);
+    EXPECT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+}
+
+TEST_F(GatewayApplicationFlowTest, RemoteGatewayDisconnectedStopOffersForwardingSkeletons)
+{
+    // Given a service, which has been provided via the remote gateway (skeleton exists and is offered), and whose
+    // forwarding skeleton is interVmForwarded
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_binding_mock_, nullptr);
+
+    // Expecting that the skeleton is stop-offered
+    EXPECT_CALL(*skeleton_binding_mock_, PrepareStopOffer(::testing::_));
+
+    // When the connection to the remote gateway is lost
+    app_->OnRemoteGatewayDisconnected();
+
+    // Verify now, since the destruction of the application would stop-offer the skeleton as well.
+    ::testing::Mock::VerifyAndClearExpectations(skeleton_binding_mock_);
+}
+
+TEST_F(GatewayApplicationFlowTest, RemoteGatewayDisconnectedKeepsSkeletonsWithOwnShmObjectsOffered)
+{
+    // Given a service, which has been provided via the remote gateway (skeleton exists and is offered), and whose
+    // forwarding skeleton has shm-objects of its own (TCP data transfer)
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_binding_mock_, nullptr);
+
+    // Expecting that the skeleton stays offered
+    EXPECT_CALL(*skeleton_binding_mock_, PrepareStopOffer(::testing::_)).Times(0);
+
+    // When the connection to the remote gateway is lost
+    app_->OnRemoteGatewayDisconnected();
+
+    // Verify now, since the destruction of the application would stop-offer the skeleton.
+    ::testing::Mock::VerifyAndClearExpectations(skeleton_binding_mock_);
+}
+
+TEST_F(GatewayApplicationFlowTest, ForwardingSkeletonIsOfferedAgainWhenProvidedAgainAfterDisconnect)
+{
+    // Given a service, which has been provided via the remote gateway and stop-offered, since the connection got lost,
+    // and whose forwarding skeleton is interVmForwarded
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    app_->OnRemoteGatewayDisconnected();
+
+    // Expecting that the kept skeleton is offered again, without creating a new one
+    EXPECT_CALL(skeleton_binding_factory_mock_guard_.factory_mock_, Create(::testing::_)).Times(0);
+    EXPECT_CALL(service_discovery_mock_, OfferService(::testing::_)).WillOnce(::testing::Return(score::Result<void>{}));
+
+    // When the remote gateway provides the service again after reconnecting
+    const auto result = app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"}));
+
+    // Then it succeeds
+    EXPECT_TRUE(result.has_value());
 }
 
 TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithExistingSkeletonNotifiesEvent)
 {
-    // Given a service has been provided with "EventA"
+    // Given a service has been provided with "EventA", whose forwarding skeleton is interVmForwarded, i.e. uses the
+    // shm-objects of the actual provider in the inter-VM shared memory region
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
     ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
     ASSERT_NE(skeleton_event_mocks_.find("EventA"), skeleton_event_mocks_.cend());
 
@@ -1147,7 +1368,115 @@ TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithExistingSkeletonNotifiesEvent
     // Then the skeleton event is notified.
     EXPECT_CALL(*skeleton_event_mocks_["EventA"], Notify()).WillOnce(::testing::Return(score::Result<void>{}));
 
-    const auto result = app_->NotifyUpdate(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA");
+    const auto result = app_->NotifyUpdate(
+        MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", std::vector<std::uint8_t>{});
+    EXPECT_TRUE(result.has_value());
+}
+
+TEST_F(GatewayApplicationFlowTest, NotifyUpdateResolvesTheInterVmFlagsOfAServiceInstanceOnlyOnce)
+{
+    // Given a service has been provided with "EventA", whose forwarding skeleton is interVmForwarded
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    // and a first update notification, for which the inter-VM flags of the service instance got resolved
+    ASSERT_TRUE(app_->NotifyUpdate(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", {}).has_value());
+
+    // Expecting that the service instance doesn't get resolved again
+    EXPECT_CALL(runtime_mock_guard_.runtime_mock_, resolve(::testing::_)).Times(0);
+
+    // When further update notifications are received
+    // Then they are forwarded with the flags resolved before
+    for (std::size_t notification = 0U; notification < 3U; ++notification)
+    {
+        EXPECT_TRUE(
+            app_->NotifyUpdate(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", {}).has_value());
+    }
+}
+
+TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithoutDataForSkeletonWithShmObjectsOfItsOwnFails)
+{
+    // Given a service has been provided with "EventA", whose forwarding skeleton has shm-objects of its own, i.e. only
+    // gets new samples via the data of update notifications
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_event_mocks_.find("EventA"), skeleton_event_mocks_.cend());
+
+    // Expecting that its consumers aren't notified, since there is no new sample
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Allocate(::testing::_)).Times(0);
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Notify()).Times(0);
+
+    // When NotifyUpdate is called without data, e.g. since the source gateway's instance has interVmSupport
+    const auto result = app_->NotifyUpdate(
+        MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", std::vector<std::uint8_t>{});
+
+    // Then it fails with kNotificationFailed
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), GatewayErrorc::kNotificationFailed);
+}
+
+TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithDataCopiesItIntoAnAllocatedSampleAndSendsIt)
+{
+    // Given a service has been provided with "EventA", whose forwarding skeleton has shm-objects of its own
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_event_mocks_.find("EventA"), skeleton_event_mocks_.cend());
+
+    // Then the skeleton event allocates a sample, which receives the data, and sends it instead of only notifying
+    std::array<std::uint8_t, 16U> sample_memory{};
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Allocate(::testing::_))
+        .WillOnce(::testing::Return(::testing::ByMove(
+            impl::MakeSampleAllocateePtr(impl::mock_binding::SampleAllocateePtr{sample_memory.data(), [](void*) {}}))));
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Send(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::Result<void>{}));
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Notify()).Times(0);
+
+    // When NotifyUpdate is called with the data of a sample, which has the sample size of the event (see
+    // MakeElements())
+    std::vector<std::uint8_t> sample_data(sample_memory.size());
+    std::iota(sample_data.begin(), sample_data.end(), std::uint8_t{1U});
+    const auto result =
+        app_->NotifyUpdate(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", sample_data);
+    EXPECT_TRUE(result.has_value());
+    EXPECT_TRUE(std::equal(sample_memory.cbegin(), sample_memory.cend(), sample_data.cbegin()));
+}
+
+TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithDataOfWrongSizeFailsWithoutAllocatingASample)
+{
+    // Given a service has been provided with "EventA", whose forwarding skeleton has shm-objects of its own
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_event_mocks_.find("EventA"), skeleton_event_mocks_.cend());
+
+    // Expecting that neither a sample is allocated nor the event is notified
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Allocate(::testing::_)).Times(0);
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Send(::testing::_, ::testing::_)).Times(0);
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Notify()).Times(0);
+
+    // When NotifyUpdate is called with more data than the sample size of the event (see MakeElements())
+    const auto result = app_->NotifyUpdate(MakeSpecifier("svc/a"),
+                                           impl::ServiceElementType::EVENT,
+                                           "EventA",
+                                           std::vector<std::uint8_t>(17U, std::uint8_t{0xFFU}));
+
+    // Then it fails with kNotificationFailed
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), GatewayErrorc::kNotificationFailed);
+}
+
+TEST_F(GatewayApplicationFlowTest, NotifyUpdateWithDataForInterVmForwardedSkeletonOnlyNotifies)
+{
+    // Given a service has been provided with "EventA", whose forwarding skeleton is interVmForwarded, i.e. uses the
+    // shm-objects of the actual provider in the inter-VM shared memory region
+    resolved_inter_vm_support_ = true;
+    resolved_inter_vm_forwarded_ = true;
+    ASSERT_TRUE(app_->ProvideService(MakeSpecifier("svc/a"), MakeElements({"EventA"})).has_value());
+    ASSERT_NE(skeleton_event_mocks_.find("EventA"), skeleton_event_mocks_.cend());
+
+    // Then the data is ignored: no sample is allocated in the provider's shm-objects, the event is only notified
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Allocate(::testing::_)).Times(0);
+    EXPECT_CALL(*skeleton_event_mocks_["EventA"], Notify()).WillOnce(::testing::Return(score::Result<void>{}));
+
+    // When NotifyUpdate is called with the data of a sample
+    const auto result = app_->NotifyUpdate(
+        MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventA", std::vector<std::uint8_t>{1U, 2U, 3U, 4U});
     EXPECT_TRUE(result.has_value());
 }
 
@@ -1158,7 +1487,8 @@ TEST_F(GatewayApplicationFlowTest, NotifyUpdateUnknownEventReturnsError)
 
     // When NotifyUpdate targets an unknown event
     // Then it fails with kUnknownServiceElement.
-    const auto result = app_->NotifyUpdate(MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventX");
+    const auto result = app_->NotifyUpdate(
+        MakeSpecifier("svc/a"), impl::ServiceElementType::EVENT, "EventX", std::vector<std::uint8_t>{});
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), GatewayErrorc::kUnknownServiceElement);
 }

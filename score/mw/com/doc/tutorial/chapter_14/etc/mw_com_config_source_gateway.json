@@ -63,8 +63,7 @@
               "maxSubscribers": 3
             }
           ],
-          "interVmSupport": true,
-          "interVmForwarded": true
+          "interVmSupport": true
         }
       ]
     },
@@ -107,5 +106,14 @@
         }
       ]
     }
-  ]
+  ],
+  "global": {
+    "applicationID": 5001,
+    "interVmSharedMemory": {
+      "regionPath": "/dev/shmem/QVMSHM-lola-intervm",
+      "regionOffset": 4096,
+      "regionSize": 4194304,
+      "vmIndex": 0
+    }
+  }
 }
