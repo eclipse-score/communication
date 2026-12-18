@@ -88,11 +88,12 @@ using MethodReplyPayload = ErrorSerializer<MethodErrc>::SerializedErrorType;
 constexpr std::uint32_t kMaxSendSize{32U};
 constexpr std::uint32_t kMaxReplySize{32U};
 
-// A client of the cache may connect inside a receive handler. Its receive size then must not exceed what the server of
-// this instance receives, so that registering it cannot grow the engine's receive buffer while a message is read from
-// it.
+// A client of the cache may connect inside a receive handler. Registering it then must not grow the engine's receive
+// buffer while a message is read from it. The client receives replies of up to
+// MessagePassingClientCache::kMaxReplySize, and the server of this instance receives messages of up to kMaxSendSize
+// (its ServiceProtocolConfig::max_send_size), so the former must not exceed the latter.
 static_assert(MessagePassingClientCache::kMaxReplySize <= kMaxSendSize,
-              "client receive size above server receive size");
+              "client receive size (cache reply size) above server receive size (instance send size)");
 static_assert(MessagePassingClientCache::kMaxSendSize <= kMaxSendSize,
               "client messages larger than the server accepts");
 

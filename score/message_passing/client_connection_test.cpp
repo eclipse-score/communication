@@ -847,16 +847,10 @@ TEST_F(ClientConnectionTest, ConnectionClosedByPeerBeforeSyncConnectReturnsStays
         "lobster-tracing", "MessagePassing.ClientConnectionMaintainsStateMachine MessagePassing.OsIpcFaultHandling");
     ::testing::Test::RecordProperty(
         "given", "a synchronous first connect whose connection the peer closes before the connecting thread continues");
-    ::testing::Test::RecordProperty("when", "the connecting thread reports the connection as ready");
-    ::testing::Test::RecordProperty("then", "the connection stays in ``kStopped`` with reason ``kClosedByPeer``");
-
-    // Given a connection that connects on the calling thread
     client_config_.sync_first_connect = true;
     auto connection = std::make_unique<detail::ClientConnection>(engine_, protocol_config_, client_config_);
     AtTryOpenCall_Return(kValidFd);
 
-    // and a callback thread that registers the endpoint and handles the disconnect by the peer before the connecting
-    // thread continues
     CatchPosixEndpointRegistration();
     AtProtocolReceive_Return(0, score::cpp::make_unexpected(score::os::Error::createFromErrno(EPIPE)));
     EXPECT_CALL(*engine_, UnregisterPosixEndpoint(_)).WillOnce([](auto& endpoint) {
@@ -872,10 +866,10 @@ TEST_F(ClientConnectionTest, ConnectionClosedByPeerBeforeSyncConnectReturnsStays
             on_callback_thread_ = false;
         });
 
-    // When connecting
+    ::testing::Test::RecordProperty("when", "the connecting thread reports the connection as ready");
     connection->Start(IClientConnection::StateCallback(), IClientConnection::NotifyCallback());
 
-    // Then the connection stays stopped
+    ::testing::Test::RecordProperty("then", "the connection stays in ``kStopped`` with reason ``kClosedByPeer``");
     EXPECT_EQ(connection->GetState(), State::kStopped);
     EXPECT_EQ(connection->GetStopReason(), StopReason::kClosedByPeer);
     if (connection->GetState() != State::kStopped)
