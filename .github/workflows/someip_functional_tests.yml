@@ -1,0 +1,92 @@
+# *******************************************************************************
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+# SOME/IP functional tests against an application that uses the mw::com SOME/IP binding.
+# See score/someip/test/functional/README.md.
+#
+# This workflow is separate from build_and_test_qnx.yml, because that one builds without --config=someip and its QEMU
+# guest has no tap device.
+
+name: SOME/IP functional tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+concurrency:
+  group: someip_functional_tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/00_infrastructure/prepare_bazel_environment
+        with:
+          disk-cache: build_and_test_host_experimental
+          # The job that owns this cache updates it.
+          cache-mode: read-only
+      - name: Run the tests
+        id: run-tests
+        run: bazel test --config=ci --config=someip //score/someip/test/functional:linux_ets
+      - name: Upload failed Bazel test logs
+        if: failure() && steps.run-tests.outcome == 'failure'
+        uses: ./.github/actions/00_infrastructure/upload_bazel_testlogs_on_failure
+        with:
+          artifact-name: bazel-testlogs-someip-functional-linux
+
+  qnx_x86_64_qemu:
+    name: QNX x86_64 (QEMU)
+    # The QNX secrets are not available to pull requests from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/00_infrastructure/setup_qnx_environment
+        with:
+          qnx-license: ${{ secrets.SCORE_QNX_LICENSE }}
+      - uses: ./.github/actions/00_infrastructure/prepare_bazel_environment
+        with:
+          disk-cache: build_and_test_qnx
+          # The job that owns this cache updates it.
+          cache-mode: read-only
+      - name: Create the tap device of the QEMU guest
+        run: bazel run --config=ci //quality/integration_testing/environments/qnx8_qemu:setup_tap
+      - name: Run the tests
+        id: run-tests
+        env:
+          SCORE_QNX_USER: ${{ secrets.SCORE_QNX_USER }}
+          SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
+          SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
+        run: bazel test --config=ci --config=qnx --config=someip //score/someip/test/functional:qnx_ets
+      - name: Upload failed Bazel test logs
+        if: failure() && steps.run-tests.outcome == 'failure'
+        uses: ./.github/actions/00_infrastructure/upload_bazel_testlogs_on_failure
+        with:
+          artifact-name: bazel-testlogs-someip-functional-qnx

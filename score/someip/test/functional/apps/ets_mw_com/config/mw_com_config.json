@@ -1,0 +1,36 @@
+{
+    "serviceTypes": [
+        {
+            "serviceTypeName": "/score/someip/EtsMwComService",
+            "version": {"major": 2, "minor": 1},
+            "bindings": [
+                {
+                    "binding": "SOMEIP",
+                    "serviceId": 259,
+                    "events": [{"eventName": "TestEventUINT8", "eventId": 32769}],
+                    "fields": [],
+                    "methods": [
+                        {"methodName": "triggerEventUINT8", "methodId": 3},
+                        {"methodName": "echoUINT8", "methodId": 8}
+                    ]
+                }
+            ]
+        }
+    ],
+    "serviceInstances": [
+        {
+            "instanceSpecifier": "score/someip/EtsMwComProvider",
+            "serviceTypeName": "/score/someip/EtsMwComService",
+            "version": {"major": 2, "minor": 1},
+            "instances": [
+                {
+                    "instanceId": 145,
+                    "asil-level": "QM",
+                    "binding": "SOMEIP",
+                    "events": [{"eventName": "TestEventUINT8", "numberOfSampleSlots": 5, "maxSubscribers": 5}],
+                    "fields": []
+                }
+            ]
+        }
+    ]
+}

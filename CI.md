@@ -204,6 +204,15 @@ Note: Not yet implemented, it will be done with https://github.com/eclipse-score
 
 Running integration tests on x86-64 QNX in addition to ARM64 QNX reduces the risk that the QNX only code that we have in our codebase, behaves different in an x86-64 architecture compared to an ARM64 architecture.
 
+#### Run SOME/IP functional tests (x86-64 linux, x86-64 QNX)
+
+Runs the SOME/IP functional tests over real UDP against an application that uses the mw::com SOME/IP binding. It supports SCOM-PG-05.
+The tests are expected failures until the binding can offer a service, see the [README](./score/someip/test/functional/README.md), which also gives the commands to reproduce a failure.
+
+The QNX job needs the QNX secrets, so it does not run for pull requests from forks.
+The Linux tests also run in the unit test and sanitizer jobs with all experimental features, because it is part of `//...`.
+The job is implemented in the [SOME/IP functional tests workflow](./.github/workflows/someip_functional_tests.yml).
+
 #### Run all C++ tests with the hardned standard library (libstdc++) (x86-64 linux)
 
 Note: Not yet implemented, it will be done with https://github.com/eclipse-score/communication/issues/788.
