@@ -65,6 +65,8 @@ class "lola::Skeleton" as lola_Skeleton {
 class "mw::com::impl::SkeletonEvent<SampleType>" as mw_com_impl_SkeletonEvent_SampleType {
   +Send(const SampleType&): Result<void>
   +Allocate(): Result<SampleAllocateePtr<SampleType>>
+  +SetReceiveHandlerRegistrationChangedHandler(score::cpp::callback<void(bool)> callback): Result<void>
+  +UnsetReceiveHandlerRegistrationChangedHandler(): Result<void>
 }
 
 abstract class "SkeletonEventBindingBase" as SkeletonEventBindingBase {
@@ -72,6 +74,8 @@ abstract class "SkeletonEventBindingBase" as SkeletonEventBindingBase {
   +{abstract} PrepareStopOffer() : void
   +{abstract} GetBindingType() : BindingType
   +{abstract} SetSkeletonEventTracingData(impl::tracing::SkeletonEventTracingData tracing_data) : void
+  +{abstract} SetReceiveHandlerRegistrationChangedHandler(score::cpp::callback<void(bool)> callback) : Result<void>
+  +{abstract} UnsetReceiveHandlerRegistrationChangedHandler() : Result<void>
 }
 
 abstract class "SkeletonEventBinding<SampleType>" as SkeletonEventBinding_SampleType
