@@ -16,6 +16,11 @@ load(
     "score_sphinx_toolchain",
 )
 
+exports_files(
+    ["template/conf.template.py"],
+    visibility = ["//visibility:public"],
+)
+
 # Sphinx toolchain
 #
 # Uses score_tooling's score_sphinx_toolchain() convenience macro (see

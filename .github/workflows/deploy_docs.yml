@@ -103,6 +103,49 @@ jobs:
         with:
           disk-cache: ${{ matrix.disk-cache }}
 
+      - name: Build mw/com traceability artefacts
+        if: matrix.variant == 'standard'
+        shell: bash
+        # Self-contained on purpose: deploy_docs can be triggered independently
+        # of the host build workflow, so it cannot assume that a same-SHA artifact
+        # from that workflow exists.
+        run: |
+          bazel query 'tests(//score/mw/com:unit_tests_default_config)' > "$PWD/mw-com-test-targets.txt"
+          set +e
+          bazel test --config=ci \
+            --build_event_json_file="$PWD/mw-com-bep.json" \
+            //score/mw/com:unit_tests_default_config \
+            --build_tests_only
+          set -e
+          allow_empty=""
+          if [[ ! -s "$PWD/mw-com-bep.json" ]]; then
+            allow_empty="--allow-no-test-results"
+            : > "$PWD/mw-com-bep.json"
+          fi
+          bazel build --config=ci //score/mw/com/dependability:needs_json
+          mkdir -p "$PWD/quality_artifacts"
+          cp bazel-bin/score/mw/com/dependability/needs.json "$PWD/quality_artifacts/needs.json"
+          bazel run --config=ci //tools/test_needs -- \
+            --requirements "$PWD/quality_artifacts/needs.json" \
+            --bep "$PWD/mw-com-bep.json" \
+            --expected-targets "$PWD/mw-com-test-targets.txt" \
+            ${allow_empty} \
+            --output "$PWD/quality_artifacts/test_needs.json"
+          if [[ -n "${allow_empty}" ]]; then
+            echo "MW_COM_ALLOW_NO_LINKED_TESTS=--allow-no-linked-tests" >> "$GITHUB_ENV"
+          else
+            echo "MW_COM_ALLOW_NO_LINKED_TESTS=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build mw/com traceability smoke page
+        if: matrix.variant == 'standard'
+        run: |
+          bazel run --config=ci //quality/test_traceability:smoke_test -- \
+            --requirements "$PWD/quality_artifacts/needs.json" \
+            --tests "$PWD/quality_artifacts/test_needs.json" \
+            ${MW_COM_ALLOW_NO_LINKED_TESTS} \
+            --output "$PWD/quality_traceability_html"
+
       - name: Build and package Sphinx documentation
         uses: ./.github/actions/10_docs/build_sphinx_package
         with:
@@ -113,6 +156,25 @@ jobs:
           experimental-features: ${{ matrix.experimental-features }}
           output-dir: docs_output
           archive-name: ${{ matrix.archive-name }}
+
+      - name: Add mw/com traceability page
+        if: matrix.variant == 'standard'
+        run: |
+          mkdir -p docs_output/quality
+          cp -r quality_traceability_html docs_output/quality/test_traceability
+          cp quality_artifacts/needs.json quality_artifacts/test_needs.json docs_output/quality/
+
+      - name: Repackage documentation with traceability page
+        if: matrix.variant == 'standard' && matrix.archive-name != ''
+        run: tar czf "${{ matrix.archive-name }}" -C docs_output .
+
+      - name: Upload mw/com needs artefacts
+        if: matrix.variant == 'standard' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mw-com-needs-${{ github.sha }}
+          path: quality_artifacts/
+          if-no-files-found: error
 
       - name: Upload documentation
         if: github.event_name != 'pull_request'

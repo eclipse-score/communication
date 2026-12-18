@@ -108,6 +108,107 @@ html_theme_options = {
 
 # Enable numref for cross-references
 numfig = True
+needs_types = [
+    {
+        "directive": "req",
+        "title": "Requirement",
+        "prefix": "R_",
+        "color": "#BFD8D2",
+        "style": "node",
+    },
+    {
+        "directive": "spec",
+        "title": "Specification",
+        "prefix": "S_",
+        "color": "#FEDCD2",
+        "style": "node",
+    },
+    {
+        "directive": "impl",
+        "title": "Implementation",
+        "prefix": "I_",
+        "color": "#DF744A",
+        "style": "node",
+    },
+    {
+        "directive": "test",
+        "title": "Test Case",
+        "prefix": "T_",
+        "color": "#DCB239",
+        "style": "node",
+    },
+    {
+        "directive": "need",
+        "title": "Need",
+        "prefix": "N_",
+        "color": "#9856A5",
+        "style": "node",
+    },
+    {
+        "directive": "stkh_req",
+        "title": "Stakeholder Requirement",
+        "prefix": "STKH_REQ_",
+        "color": "#DAE8FC",
+        "style": "node",
+    },
+    {
+        "directive": "feat_req",
+        "title": "Feature Requirement",
+        "prefix": "FEAT_REQ_",
+        "color": "#FFF2CC",
+        "style": "node",
+    },
+    {
+        "directive": "comp_req",
+        "title": "Component Requirement",
+        "prefix": "COMP_REQ_",
+        "color": "#D5E8D4",
+        "style": "node",
+    },
+    {
+        "directive": "aou_req",
+        "title": "Assumption of Use",
+        "prefix": "AOU_REQ_",
+        "color": "#E1D5E7",
+        "style": "node",
+    },
+    {
+        "directive": "testcase",
+        "title": "Test Case",
+        "prefix": "TESTCASE_",
+        "color": "#D5E8D4",
+        "style": "node",
+    },
+]
+needs_fields = {
+    "test_type": {"schema": {"type": "string"}},
+    "derivation_technique": {"schema": {"type": "string"}},
+    "result": {"schema": {"type": "string"}},
+    "result_text": {"schema": {"type": "string"}},
+    "file": {"schema": {"type": "string"}},
+    "line": {"schema": {"type": "string"}},
+    "test_result": {"schema": {"type": "string"}},
+    "requirement_coverage": {"schema": {"type": "string"}},
+    "safety": {"schema": {"type": "string"}},
+    "trlc_id": {"schema": {"type": "string"}},
+    "note": {"schema": {"type": "string"}},
+    "rationale": {"schema": {"type": "string"}},
+    "derived_from_versions": {
+        "schema": {"type": "array", "items": {"type": "string"}}
+    },
+    "version": {"schema": {"type": "integer"}},
+}
+needs_links = {
+    "derived_from": {
+        "incoming": "derives",
+        "outgoing": "derived_from",
+    },
+    "fully_verifies": {
+        "incoming": "fully_verified_by",
+        "outgoing": "fully_verifies",
+    }
+}
+needs_id_regex = r"^[A-Za-z0-9_.-]+$"
 
 # Needs external-needs loading and config logging are now handled by the
 # "sphinx_module_ext" extension registered above (see

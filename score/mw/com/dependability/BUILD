@@ -11,6 +11,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "dependable_element")
+load("//tools/trlc_to_needs:trlc_to_needs.bzl", "trlc_needs_json")
+
+trlc_needs_json(
+    name = "needs_json",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//score/dependability/assumed_system:assumed_system_requirements",
+        "//score/mw/com/dependability/requirements/component_requirements:component_requirements_ipc",
+        "//score/mw/com/dependability/requirements/feature_requirements:feature_requirements_ipc",
+        "//score/mw/com/dependability/safety_analysis:aous",
+    ],
+)
 
 component(
     name = "mw_com_component",
@@ -42,7 +54,10 @@ dependable_element(
         "//score/dependability/assumed_system:assumed_system_requirements",
     ],
     target_compatible_with = ["@platforms//os:linux"],
-    tests = [],
+    tests = select({
+        "@score_cpp_policies//sanitizers/flags:tsan_on": [],
+        "//conditions:default": ["//score/mw/com:unit_tests_default_config"],
+    }),
     visibility = ["//visibility:public"],
     deps = [
         "//third_party/score_baselibs:bitmanipulation",

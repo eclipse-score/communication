@@ -29,6 +29,22 @@ exports_files(
 
 sync_skills()
 
+# Quality-pack aggregate test entry points. See quality/quality.md.
+# These are test_suite wrappers (not aliases) because Bazel does not expand
+# a test_suite through an alias — `bazel test //:unit_tests` with an alias
+# resolves to zero tests.
+test_suite(
+    name = "unit_tests",
+    tests = ["//score/mw/com:unit_tests"],
+    visibility = ["//visibility:public"],
+)
+
+test_suite(
+    name = "component_tests",
+    tests = ["//score/mw/com:component_tests"],
+    visibility = ["//visibility:public"],
+)
+
 # Kept in the root package (rather than a .github/BUILD file) so that this
 # package doesn't become its own Bazel package: a BUILD file under .github
 # would create a package boundary there, causing the sync_skills.check

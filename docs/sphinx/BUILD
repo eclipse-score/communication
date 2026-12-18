@@ -123,6 +123,7 @@ sphinx_module(
         "//score/memory/shared/dependability:dependable_element_memory_shared_rst",
         "//:contributing_md",
         "//score/mw/com:readme_md",
+        "//score/mw/com/doc:architecture_overview_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
         "//score/mw/com/gateway/transport_layer:transport_h_doc",
     ] + if_someip_daemon_enabled([
