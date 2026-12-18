@@ -83,13 +83,32 @@ def parse_testcase(
     aliases = {
         need.get("trlc_id", need_id): need_id for need_id, need in requirements.items()
     }
-    unknown = [need_id for need_id in trace_ids if need_id not in aliases]
+    resolved = set()
+    unknown = []
+    for trace_id in trace_ids:
+        if trace_id in aliases:
+            resolved.add(aliases[trace_id])
+            continue
+        matches = (
+            [alias for alias in aliases if alias.rsplit(".", 1)[-1] == trace_id]
+            if "." not in trace_id
+            else []
+        )
+        if len(matches) > 1:
+            raise ValueError(
+                f"{xml_path}: testcase {testcase.get('name', '')} references ambiguous "
+                f"requirement ID {trace_id}: {', '.join(sorted(matches))}"
+            )
+        if matches:
+            resolved.add(aliases[matches[0]])
+        else:
+            unknown.append(trace_id)
     if unknown:
         raise ValueError(
             f"{xml_path}: testcase {testcase.get('name', '')} references unknown "
             f"requirement IDs: {', '.join(unknown)}"
         )
-    sphinx_trace_ids = sorted({aliases[need_id] for need_id in trace_ids})
+    sphinx_trace_ids = sorted(resolved)
 
     classname = testcase.get("classname", "")
     case_name = testcase.get("name", "")
