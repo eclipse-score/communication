@@ -59,6 +59,10 @@ runs:
           false) config=() ;;
           *) echo "::error::experimental-features must be true or false"; exit 1 ;;
         esac
+        if [[ "${EXPERIMENTAL_FEATURES}" == "false" ]]; then
+          python3 -I quality/test_aggregates/regenerate_test.py
+          python3 -I quality/test_aggregates/regenerate.py --check --bazel=bazel
+        fi
         bazel build "${config[@]}" //docs/sphinx:sphinx_doc \
           --define=DOCS_VERSION="${{ inputs.docs-version }}" \
           --define=DOCS_BASE_URL="${{ inputs.docs-base-url }}" \
