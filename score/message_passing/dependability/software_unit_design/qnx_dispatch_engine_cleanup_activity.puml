@@ -15,8 +15,8 @@
 title QnxDispatchEngine - owner cleanup
 
 start
-if (Entry is ProcessCleanup(owner)?) then (yes)
-    :Remove matching-owner endpoints from posix_endpoint_list_\nFor each, call UnselectEndpoint();
+if (Entry is driver ProcessCleanup(owner)?) then (yes)
+    :Invoke the engine's RemoveCommandsByOwner callback\nRemove matching endpoints and call UnselectEndpoint for each;
     note right
         UnselectEndpoint invalidates a found poll slot,
         unregisters its select/ping events and invokes
@@ -32,25 +32,26 @@ if (Entry is ProcessCleanup(owner)?) then (yes)
     :Unlock and return from ProcessCleanup;
     stop
 else (CleanUpOwner)
-    :Inspect the owner argument;
+    :Delegate to command_queue_.CleanUpOwner(owner,\nIsOnClientCallbackThread());
+    :Driver inspects the owner argument;
 endif
 
 if (owner is nullptr?) then (yes)
     :Return without touching endpoints or commands;
     stop
 else (non-null)
-    :Determine IsOnCallbackThread();
+    :Use the supplied client-worker context flag;
 endif
-if (Caller is on either engine dispatch thread?) then (yes)
-    :Invoke the ProcessCleanup(owner) procedure inline;
-    :Return to the callback-thread caller;
+if (Caller is on this engine's client worker?) then (yes)
+    :Invoke the driver's ProcessCleanup(owner) procedure inline;
+    :Return to the client-worker caller;
     stop
 else (other thread)
-    :Create a stack cleanup entry and NonAllocatingFuture\nusing the client runner mutex and cleanup_ready_condition_;
+    :Create a stack cleanup entry and NonAllocatingFuture\nusing the driver's cleanup_mutex_ and cleanup_condition_;
 endif
-:RegisterImmediateEntry with TimePoint{} and this owner\nContinuation calls ProcessCleanup(owner), then future.MarkReady();
-:WakeUpTimerQueue() to request client-thread dispatch;
-:future.Wait()\ncheck readiness under the client runner mutex\nWait on the condition variable while not ready;
+:Raw queue RegisterImmediateEntry with TimePoint{} and this owner\nContinuation calls driver ProcessCleanup(owner), then future.MarkReady();
+:Invoke WakeUpCommandQueue() to request client-worker dispatch;
+:future.Wait()\ncheck readiness under cleanup_mutex_\nWait on cleanup_condition_ while not ready;
 note right
     Waiting releases the mutex.
     MarkReady sets readiness and notifies under the same mutex.
@@ -63,6 +64,7 @@ legend
     No timeout is supplied for cleanup acknowledgement.
     The engine rejects null owners, whereas the queue helper treats
     nullptr as an ordinary matching key.
+    Server workers and foreign callers take the queued acknowledgement path.
     This is not a barrier against concurrent or reentrant submissions.
 endlegend
 

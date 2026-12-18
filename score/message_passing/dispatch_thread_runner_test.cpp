@@ -39,10 +39,11 @@ using DispatchThreadRunnerDeathTest = DispatchThreadRunnerTestFixture;
 
 TEST_F(DispatchThreadRunnerTestFixture, RunnerCreatedButNotStarted)
 {
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel and a DispatchThreadRunner referencing it
+    DispatchChannel channel(*channel_, *dispatch_);
+    DispatchThreadRunner runner(channel, *dispatch_, *signal_, nullptr);
 
-    // When Start() is not called
+    // When neither Start() is called
 
     // Then no activity is recorded by OSAL mocks
 }
@@ -51,22 +52,22 @@ TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_CreateChannel)
 {
     // Times(AnyNumber()) to satisfy death test logic
 
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel
+    DispatchChannel channel(*channel_, *dispatch_);
 
     // Expecting a failing dispatch_create_channel call
     EXPECT_CALL(*dispatch_, dispatch_create_channel).Times(AnyNumber()).WillOnce(Return(kFakeOsError));
 
-    // Then we terminate at Start() call
-    EXPECT_DEATH(runner.Start([] {}), "Unable to allocate dispatch handle");
+    // Then we terminate at Create() call
+    EXPECT_DEATH(channel.Create(), "Unable to allocate dispatch handle");
 }
 
 TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_ConnectSideChannel)
 {
     // Times(AnyNumber()) to satisfy death test logic
 
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel
+    DispatchChannel channel(*channel_, *dispatch_);
 
     const std::size_t index = kClientIndex;
     dispatch_t* const dispatch_ptr = reinterpret_cast<dispatch_t*>(&dispatches_[index]);
@@ -75,16 +76,16 @@ TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_ConnectSideChannel)
     EXPECT_CALL(*dispatch_, dispatch_create_channel).Times(AnyNumber()).WillOnce(Return(dispatch_ptr));
     EXPECT_CALL(*dispatch_, message_connect).Times(AnyNumber()).WillOnce(Return(kFakeOsError));
 
-    // Then we terminate at Start() call
-    EXPECT_DEATH(runner.Start([] {}), "Unable to create side channel");
+    // Then we terminate at Create() call
+    EXPECT_DEATH(channel.Create(), "Unable to create side channel");
 }
 
 TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_AttachQuitPulse)
 {
     // Times(AnyNumber()) to satisfy death test logic
 
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel
+    DispatchChannel channel(*channel_, *dispatch_);
 
     const std::size_t index = kClientIndex;
     dispatch_t* const dispatch_ptr = reinterpret_cast<dispatch_t*>(&dispatches_[index]);
@@ -97,38 +98,47 @@ TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_AttachQuitPulse)
         .Times(AnyNumber())
         .WillOnce(Return(kFakeOsError));
 
-    // Then we terminate at Start() call
-    EXPECT_DEATH(runner.Start([] {}), "Unable to attach quit pulse code");
+    // Then we terminate at Create() call
+    EXPECT_DEATH(channel.Create(), "Unable to attach quit pulse code");
 }
 
 TEST_F(DispatchThreadRunnerDeathTest, RunnerStart_AllocateContext)
 {
     // Times(AnyNumber()) to satisfy death test logic
 
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel that was already started successfully
+    DispatchChannel channel(*channel_, *dispatch_);
 
     const std::size_t index = kClientIndex;
     ResourceManagerMockHelper& helper = helpers_[index];
     dispatch_t* const dispatch_ptr = reinterpret_cast<dispatch_t*>(&dispatches_[index]);
     const auto coid = static_cast<std::int32_t>(index);
 
-    // Expecting a failing dispatch_context_alloc call
     EXPECT_CALL(*dispatch_, dispatch_create_channel).Times(AnyNumber()).WillOnce(Return(dispatch_ptr));
     EXPECT_CALL(*dispatch_, message_connect).Times(AnyNumber()).WillOnce(Return(coid));
     EXPECT_CALL(*dispatch_, pulse_attach(_, _, DispatchThreadRunner::kQuitPulseCode, _, _))
         .Times(AnyNumber())
         .WillOnce(Invoke(&helper, &ResourceManagerMockHelper::pulse_attach));
+    // channel survives to the end of the (parent) test process and gets torn down by its own destructor
+    EXPECT_CALL(*channel_, ConnectDetach).Times(AnyNumber());
+    EXPECT_CALL(*dispatch_, dispatch_destroy).Times(AnyNumber());
+    channel.Create();
+
+    // Given a DispatchThreadRunner referencing that channel
+    DispatchThreadRunner runner(channel, *dispatch_, *signal_, nullptr);
+
+    // Expecting a failing dispatch_context_alloc call
     EXPECT_CALL(*dispatch_, dispatch_context_alloc).Times(AnyNumber()).WillOnce(Return(kFakeOsError));
 
     // Then we terminate at Start() call
-    EXPECT_DEATH(runner.Start([] {}), "Unable to allocate context pointer");
+    EXPECT_DEATH(runner.Start(), "Unable to allocate context pointer");
 }
 
 TEST_F(DispatchThreadRunnerTestFixture, RunnerCreatedAndStarted)
 {
-    // Given a DispatchThreadRunner instance
-    DispatchThreadRunner runner(*channel_, *dispatch_, *signal_);
+    // Given a DispatchChannel and a DispatchThreadRunner referencing it
+    DispatchChannel channel(*channel_, *dispatch_);
+    DispatchThreadRunner runner(channel, *dispatch_, *signal_, nullptr);
 
     const std::size_t index = kClientIndex;
     ResourceManagerMockHelper& helper = helpers_[index];
@@ -159,13 +169,14 @@ TEST_F(DispatchThreadRunnerTestFixture, RunnerCreatedAndStarted)
         .Times(AnyNumber())
         .WillRepeatedly(Invoke(&helper, &ResourceManagerMockHelper::MsgSendPulse));
 
-    // When we call Start()
-    runner.Start([] {});
+    // When we call Create()/Start()
+    channel.Create();
+    runner.Start();
 
     EXPECT_CALL(*channel_, ConnectDetach).Times(1);
     EXPECT_CALL(*dispatch_, dispatch_destroy).Times(1);
     EXPECT_CALL(*dispatch_, dispatch_context_free).Times(1);
-    // And another set of OSAL calls when we destroy the runner
+    // And another set of OSAL calls when we destroy the runner and then the channel
 }
 
 }  // namespace

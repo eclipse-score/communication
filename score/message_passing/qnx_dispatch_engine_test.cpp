@@ -12,6 +12,7 @@
  ********************************************************************************/
 #include <gtest/gtest.h>
 
+#include "score/message_passing/qnx_dispatch/qnx_dispatch_client_factory.h"
 #include "score/message_passing/resource_manager_fixture_base.h"
 
 #include <array>
@@ -83,6 +84,7 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
         WithEngineRunningAndServerAttached(std::move(logger));
         ExpectConnectionOpen();
         ExpectConnectionAccepted();
+        EXPECT_CALL(connection_, ProcessDisconnect).Times(1);
         EXPECT_CALL(*server_, ProcessConnect)
             .Times(1)
             .WillOnce([this](resmgr_context_t* const ctp, io_open_t* const msg) {
@@ -103,6 +105,17 @@ class QnxDispatchEngineTestFixture : public ResourceManagerFixtureBase
 };
 
 using QnxDispatchEngineDeathTest = QnxDispatchEngineTestFixture;
+
+TEST_F(QnxDispatchEngineDeathTest, ServerStop_DetachFailure)
+{
+    EXPECT_DEATH(
+        {
+            WithEngineRunningAndServerAttached(GetCerrLogger());
+            EXPECT_CALL(*dispatch_, resmgr_detach).WillOnce(Return(kFakeOsError));
+            server_->Stop();
+        },
+        "QnxDispatchEngine: resmgr_detach failed");
+}
 
 TEST_F(QnxDispatchEngineDeathTest, EngineCreation_AttachTimerPulse)
 {
@@ -206,7 +219,62 @@ TEST_F(QnxDispatchEngineDeathTest, EngineCreation_MaximumUnsignedPayload)
                  "max_message_size exceeds the QNX receive size limit");
 }
 
-TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_RegisterNotOnCallbackThread)
+TEST_F(QnxDispatchEngineTestFixture, EngineCreation_ServerDisabled)
+{
+    EXPECT_CALL(*iofunc_, iofunc_func_init).Times(1);
+    testing::Sequence s;
+    ExpectClientRunnerStarted(s);
+
+    EngineConfig config{score::cpp::pmr::get_default_resource()};
+    config.server_thread_count = 0U;
+    QnxDispatchEngine engine(std::move(config), MoveMockOsResources());
+
+    std::shared_ptr<QnxDispatchEngine> non_owning_engine(&engine, [](QnxDispatchEngine*) {});
+    StrictMock<ResourceManagerServerMock> server{non_owning_engine};
+    QnxDispatchEngine::QnxResourcePath path{"fake_path"};
+    // StartServer must fail without touching resmgr_attach, since the server thread was never started
+    EXPECT_FALSE(server.Start(path));
+
+    EXPECT_CALL(*timer_, TimerDestroy).Times(1);
+    ExpectClientRunnerStopped();
+}
+
+TEST_F(QnxDispatchEngineTestFixture, EngineCreation_ClientDisabled)
+{
+    EXPECT_CALL(*iofunc_, iofunc_func_init).Times(1);
+    testing::Sequence s;
+    ExpectServerRunnerStarted(s);
+
+    EngineConfig config{score::cpp::pmr::get_default_resource()};
+    config.client_enabled = false;
+    QnxDispatchEngine engine(std::move(config), MoveMockOsResources());
+
+    ExpectServerRunnerStopped();
+}
+
+TEST_F(QnxDispatchEngineDeathTest, ClientFactory_RejectsEngineWithoutClientWorker)
+{
+    EXPECT_DEATH(
+        {
+            EngineConfig config{};
+            config.client_enabled = false;
+            auto engine = score::cpp::pmr::make_shared<QnxDispatchEngine>(config.memory_resource, std::move(config));
+            QnxDispatchClientFactory factory{std::move(engine)};
+        },
+        "QnxDispatchClientFactory: client functionality is disabled");
+}
+
+TEST_F(QnxDispatchEngineDeathTest, EngineCreation_InvalidConfig)
+{
+    EngineConfig config{score::cpp::pmr::get_default_resource()};
+    config.client_enabled = false;
+    config.server_thread_count = 0U;
+
+    std::optional<QnxDispatchEngine> engine;
+    EXPECT_DEATH(engine.emplace(std::move(config), MoveMockOsResources()), "invalid configuration");
+}
+
+TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_RegisterNotOnClientCallbackThread)
 {
     ExpectEngineConstructed();
     QnxDispatchEngine engine(score::cpp::pmr::get_default_resource(), MoveMockOsResources());
@@ -218,7 +286,7 @@ TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_RegisterNotOnCallbackThread)
     ExpectEngineDestructed();
 }
 
-TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_UnregisterNotOnCallbackThread)
+TEST_F(QnxDispatchEngineDeathTest, PosixEndpoint_UnregisterNotOnClientCallbackThread)
 {
     ExpectEngineConstructed();
     QnxDispatchEngine engine(score::cpp::pmr::get_default_resource(), MoveMockOsResources());
@@ -291,7 +359,7 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     WithEngineRunningAndServerAttached();
 
     ExpectConnectionOpen();
-    EXPECT_CALL(*iofunc_, iofunc_ocb_attach).Times(1);
+    ExpectConnectionAccepted();
 
     StrictMock<ResourceManagerConnectionMock> connection;
 
@@ -306,6 +374,11 @@ TEST_F(QnxDispatchEngineTestFixture, ServerOpenCheckSuccessConnectionAttached)
     server_helper_.HelperInsertIoOpen(score::cpp::blank{});
     EXPECT_EQ(server_helper_.promises_.open.get_future().get(), EOK);
     EXPECT_FALSE(server_helper_.HelperIsLocked());
+
+    EXPECT_CALL(connection, ProcessDisconnect).Times(1);
+    ExpectServerDetached();
+    server_->Stop();
+    server_.reset();
 }
 
 TEST_F(QnxDispatchEngineTestFixture, ServerWriteChecksFailure)
@@ -741,6 +814,68 @@ TEST_F(QnxDispatchEngineTestFixture, CleanupNonOwner)
 
     // purposedly cleans nothing on a callback thread
     engine_->CleanUpOwner(this);
+}
+
+TEST_F(QnxDispatchEngineTestFixture, BlockingCallPermittedOnForeignThread)
+{
+    WithEngineRunning();
+
+    EXPECT_FALSE(engine_->IsOnClientCallbackThread());
+    EXPECT_TRUE(engine_->TryBeginBlockingCall());
+    engine_->EndBlockingCall();
+}
+
+TEST_F(QnxDispatchEngineTestFixture, BlockingCallRefusedOnClientCallbackThread)
+{
+    WithEngineRunning();
+
+    struct Observation
+    {
+        bool on_client_callback_thread{false};
+        std::int32_t error_code{0};
+        std::promise<void> done;
+    } observation;
+    ISharedResourceEngine::CommandQueueEntry command;
+    engine_->EnqueueCommand(
+        command,
+        ISharedResourceEngine::TimePoint{},
+        [this, &observation](auto) noexcept {
+            observation.on_client_callback_thread = engine_->IsOnClientCallbackThread();
+            const auto result = engine_->TryBeginBlockingCall();
+            observation.error_code = result.has_value() ? 0 : result.error().GetOsDependentErrorCode();
+            observation.done.set_value();
+        },
+        this);
+    observation.done.get_future().wait();
+
+    EXPECT_TRUE(observation.on_client_callback_thread);
+    EXPECT_EQ(observation.error_code, EDEADLK);
+}
+
+TEST_F(QnxDispatchEngineTestFixture, BlockingCallRefusedOnTheOnlyServerThread)
+{
+    WithEngineRunningAndServerAttachedAndConnectionAccepted();
+
+    EXPECT_CALL(*iofunc_, iofunc_write_verify)
+        .Times(AnyNumber())
+        .WillRepeatedly(Invoke(&server_helper_, &ResourceManagerMockHelper::iofunc_write_verify));
+
+    bool on_client_callback_thread{true};
+    std::int32_t error_code{0};
+    EXPECT_CALL(connection_, ProcessInput)
+        .Times(1)
+        .WillOnce([&](const std::uint8_t, const score::cpp::span<const std::uint8_t>) noexcept {
+            on_client_callback_thread = engine_->IsOnClientCallbackThread();
+            const auto result = engine_->TryBeginBlockingCall();
+            error_code = result.has_value() ? 0 : result.error().GetOsDependentErrorCode();
+            return true;
+        });
+
+    server_helper_.HelperInsertIoWrite(score::cpp::blank{}, _IO_XTYPE_NONE, 4UL, 4UL);
+    EXPECT_EQ(server_helper_.promises_.write.get_future().get(), EOK);
+
+    EXPECT_FALSE(on_client_callback_thread);
+    EXPECT_EQ(error_code, EDEADLK);
 }
 
 }  // namespace

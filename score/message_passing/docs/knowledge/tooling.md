@@ -15,16 +15,24 @@
 
 Read when a schema, parser, generated report, or platform-analysis check fails.
 Scope: the repository's pinned `@score_tooling`; recheck on version updates.
-Evidence: public API and sequence checks rerun on 2026-11-30 with tooling 3.1.0.
+Evidence: public API and sequence checks rerun on 2026-12-14 with tooling 3.2.1.
+Earlier 3.1.0 experiments retain their separately dated scope.
 Other schema, activity and unit-analysis observations retain their dated scope.
 
 ## Resolve the Actual Dependency
 
-[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.1.0.
+[MODULE.bazel](../../../../MODULE.bazel) currently pins `score_tooling` 3.2.1.
 Its schema source is
 `bazel/rules/rules_score/trlc/config/score_requirements_model.rsl` inside the
 resolved `@score_tooling` repository. The rule implementations and validator
 specifications in that same dependency determine current behavior.
+
+The older observations below retain their dated scope, not blanket revalidation
+against 3.2.1. The [client type-comparison record](issues/tooling-client-connection-unit-design-types.md)
+owns the 2026-12-08 recheck: three helper-type qualification findings remain,
+compared with 12 findings on 3.1.0. The
+[standalone component report](issues/tooling-component-parent-trace-targets.md)
+still has 51 unresolved feature-parent trace targets.
 
 Use `bazel info output_base` to locate the active output base, then inspect its
 resolved external tooling checkout. Canonical external-directory names and
@@ -71,6 +79,12 @@ cache paths or commit generated rendering output.
 
 ## C++ Type Representation
 
+Tooling 3.1.0 reproduced an
+[ordinary method ref-qualifier gap](issues/tooling-class-method-ref-qualifiers.md);
+that exact notation still needs revalidation on 3.2.1.
+Preserve source lvalue constraints in selected-view notes/prose; do not alter
+C++ declarations or use mock-method syntax to make ordinary methods parse.
+
 Preserve implementation constness rather than changing declarations to satisfy
 a checker. [The unit-design type record](issues/tooling-client-connection-unit-design-types.md#parameter-constness-and-pointer-qualifiers)
 explains lint-required parameter constness, known pointer-qualifier limitations,
@@ -85,7 +99,7 @@ The full target has seven findings, all for the integration pilot's API-object
 lifelines and IPC calls. The five implementation sequences validate cleanly
 in strict mode after removing the outer-parenthesis bypasses.
 
-UML `in`/`inout`, abstract value/result types and callback `Invoke` operations
+UML `in`/`inout`, abstract value/result types and callback invocation operations
 parse, render and generate public API records. Invalid operation names,
 interface ownership and callback direction are rejected. Argument types and
 callable registration bindings are not checked; a deliberately invalid argument
@@ -94,6 +108,12 @@ generator's return-type-first formatting.
 
 The older 9/37-finding observations remain historical evidence. Rebuild and
 compare findings before claiming further improvements or regressions.
+
+The current public diagram names callable invocation `operator()`, not `Invoke`.
+On 2026-12-14 its migrated model parsed and rendered with 3.2.1, all five
+implementation sequences passed strict validation, and the full target retained
+only the seven known pilot findings. The historical 3.1.0 argument/binding probes
+above were not repeated; successful method-name checks do not extend their scope.
 
 Do not add external applications to the certified unit tree, copy public calls
 into private interfaces, or parenthesize calls merely to suppress method

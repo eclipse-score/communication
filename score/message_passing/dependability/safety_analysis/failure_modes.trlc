@@ -767,7 +767,8 @@ section "ConnectCallback" {
     // - The ConnectCallback will be invoked for each connection event that occurs for the associated IServer
     // - The returned UserData returned by this callback (based on the user's callback implementation) will be registered
     // - A potential error returned by this callback (based on the user's callback implementation) will be handled
-    // - The ConnectCallback invocations belonging to the same session are correctly sequenced: never reordered, duplicated, or overlapping/concurrent; invocations for different sessions may legitimately run concurrently
+    // - A server configured with exactly one worker thread serializes all its callbacks, including IConnectionHandler methods, across all its sessions
+    // - With multiple worker threads, callbacks may overlap even within one session; no general callback sequencing guarantee is provided
 
     ScoreReq.FailureMode UserDataReturnValueIsNotRegistered {
         guidewords = [ScoreReq.Guideword.Wrong]
@@ -798,9 +799,9 @@ section "ConnectCallback" {
 
     ScoreReq.FailureMode ConnectCallbackIsInvokedOutOfSequence {
         guidewords = [ScoreReq.Guideword.Wrong]
-        description = "The ConnectCallback is invoked in a way that violates the guaranteed sequencing."
-        failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
-        version = 1
+        description = "With exactly one server worker thread configured, the ConnectCallback runs concurrently with another callback belonging to the same IServer, violating its callback serialization guarantee."
+        failureeffect = "The application relies on single-worker callback serialization, but concurrent access to shared application state can corrupt it, causing incorrect behavior and degraded system functionality."
+        version = 2
         safety = ScoreReq.Asil.B
         interface = [message_passing_api.score_message_passing_ConnectCallback_operator_call]
     }
@@ -811,7 +812,8 @@ section "DisconnectCallback" {
 
     // Contracts
     // - The DisconnectCallback will be invoked for each disconnect event that occurs for the associated IServerConnection, where no IConnectionHandler is registered.
-    // - The DisconnectCallback invocations belonging to the same session are correctly sequenced: never reordered, duplicated, or overlapping/concurrent; invocations for different sessions may legitimately run concurrently
+    // - A server configured with exactly one worker thread serializes all its callbacks, including IConnectionHandler methods, across all its sessions
+    // - With multiple worker threads, callbacks may overlap even within one session; no general callback sequencing guarantee is provided
 
     ScoreReq.FailureMode DisconnectCallbackIsNotInvoked {
         guidewords = [ScoreReq.Guideword.LossOfFunction]
@@ -833,9 +835,9 @@ section "DisconnectCallback" {
 
     ScoreReq.FailureMode DisconnectCallbackIsInvokedOutOfSequence {
         guidewords = [ScoreReq.Guideword.Wrong]
-        description = "The DisconnectCallback is invoked in a way that violates the guaranteed sequencing."
-        failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
-        version = 1
+        description = "With exactly one server worker thread configured, the DisconnectCallback runs concurrently with another callback belonging to the same IServer, violating its callback serialization guarantee."
+        failureeffect = "The application relies on single-worker callback serialization, but concurrent access to shared application state can corrupt it, causing incorrect behavior and degraded system functionality."
+        version = 2
         safety = ScoreReq.Asil.B
         interface = [message_passing_api.score_message_passing_DisconnectCallback_operator_call]
     }
@@ -846,7 +848,8 @@ section "MessageCallback" {
 
     // Contracts
     // - The MessageCallback will be invoked for each message event that occurs for the associated IServerConnection, where no IConnectionHandler is registered.
-    // - The MessageCallback invocations belonging to the same session are correctly sequenced: never reordered, duplicated, or overlapping/concurrent; invocations for different sessions may legitimately run concurrently
+    // - A server configured with exactly one worker thread serializes all its callbacks, including IConnectionHandler methods, across all its sessions
+    // - With multiple worker threads, callbacks may overlap even within one session; no general callback sequencing guarantee is provided
 
     ScoreReq.FailureMode MessageCallbackIsNotInvoked {
         guidewords = [ScoreReq.Guideword.LossOfFunction]
@@ -868,9 +871,9 @@ section "MessageCallback" {
 
     ScoreReq.FailureMode MessageCallbackIsInvokedOutOfSequence {
           guidewords = [ScoreReq.Guideword.Wrong]
-          description = "The MessageCallback is invoked in a way that violates the guaranteed sequencing."
-          failureeffect = "When the callback is being processed the application state might not be correct, causing an incorrect behavior and degraded system functionality."
-          version = 1
+          description = "With exactly one server worker thread configured, the MessageCallback runs concurrently with another callback belonging to the same IServer, violating its callback serialization guarantee."
+          failureeffect = "The application relies on single-worker callback serialization, but concurrent access to shared application state can corrupt it, causing incorrect behavior and degraded system functionality."
+          version = 2
           safety = ScoreReq.Asil.B
           interface = [message_passing_api.score_message_passing_MessageCallback_operator_call]
     }

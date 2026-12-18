@@ -22,13 +22,19 @@ if (Message exceeds max_notify_size_?) then (yes)
 else (within bound)
     :Lock send_mutex_;
 endif
-if (Message is empty and a ping event is active?) then (yes)
-    :Recover server and MsgDeliverEvent(rcvid_, ping_event_)\nIgnore the result;
-    :Unlock and return success without queueing;
-    stop
-else (queued notification)
-    :Inspect notify_pool_;
+if (Message is empty?) then (yes)
+    :Lock inherited events_mutex_;
+    if (A ping event is active?) then (yes)
+        :Recover server and MsgDeliverEvent(rcvid_, ping_event_)\nIgnore the result;
+        :Unlock both mutexes and return success without queueing;
+        stop
+    else (not registered)
+        :Unlock events_mutex_;
+    endif
+else (non-empty)
+    :Continue with notification admission;
 endif
+:Inspect notify_pool_;
 if (No free notification record?) then (yes)
     :Unlock and return ENOBUFS;
     stop
@@ -36,12 +42,13 @@ else (record available)
     :Pop a record from notify_pool_;
 endif
 :Copy payload into the record and append it to send_queue_;
+:Lock inherited events_mutex_;
 if (A select event is active?) then (yes)
     :Recover server and MsgDeliverEvent(rcvid_, select_event_)\nIgnore the result;
 else (not registered)
     :Keep the record queued without a wakeup;
 endif
-:Unlock and return success;
+:Unlock events_mutex_ and send_mutex_ and return success;
 stop
 
 legend
@@ -49,6 +56,8 @@ legend
     Before event registration, queued notification admission needs no OCB lookup.
     A later engine event-registration handler can announce already-queued data.
     The queue mutex remains held through native event delivery.
+    Event-state reads and delivery hold the inherited event mutex.
+    Registration releases its event mutex before checking the FIFO, avoiding lock inversion.
     Success is local admission/attempted signaling, not confirmed receipt.
 endlegend
 

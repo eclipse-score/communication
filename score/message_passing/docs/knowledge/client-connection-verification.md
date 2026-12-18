@@ -25,6 +25,30 @@ evidence and review limits; it is not a requirement-coverage lock or acceptance.
 
 ## Test Boundaries and Recorded Runs
 
+On 2026-12-14, rebase validation with tooling 3.2.1 exposed stale pointer-token
+descriptions in the multiserver client design. The class view, construction,
+send/drain activities and retirement prose now match the existing numeric
+`ReplySlotId` owner and its counter; no runtime code changed. The owning unit
+and 21-view render target built, and the explicit client HTML test passed.
+The unit report retains only the three known helper-type qualification
+findings, rather than the additional reply-owner type mismatch.
+The full native dispatch aggregate also passed all 104 cases; that is not
+104 isolated client-unit cases or new callback/lifetime qualification.
+
+On 2026-12-08, the synchronized-main rebase adopted tooling 3.2.1 and preserved
+the upstream failure modes unchanged. The Linux aggregate passed all nine
+targets; fresh public QNX test logs identify OS 8.0 x86_64 and show all 59 facade
+cases passing. The owning unit/render build and explicit client HTML test pass,
+with three remaining helper-type qualification findings rather than the 12
+reported on 3.1.0. These results retain the callback/lifetime review limits below
+and do not qualify the deferred direct blocking-call path.
+
+The 2026-12-07 blocking-design synchronization changed no runtime code.
+The owning unit/render targets and explicit client HTML test passed, retaining
+all 21 views and navigation. The [blocking-design record](issues/architecture-client-blocking-call-design.md)
+owns this resolution; the 12 class-field representation findings and the
+historical runtime/qualification limits below remain separate.
+
 [Facade tests](../../client_connection_test.cpp) exercise the connection through
 `SharedResourceEngineMock`, not a native transport. The pilot reported 58 facade
 cases and separate [lifetime](../../client_connection_lifetime_test.cpp) and

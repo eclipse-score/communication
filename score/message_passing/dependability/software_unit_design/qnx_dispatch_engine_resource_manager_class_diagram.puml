@@ -25,6 +25,9 @@ namespace score::message_passing {
         --
         # engine_ : std::shared_ptr<QnxDispatchEngine>
         - resmgr_id_ : std::int32_t
+        - connections_mutex_ : std::mutex
+        - connections_closed_ : std::condition_variable
+        - connection_count_ : std::size_t
         --
         # {abstract} ProcessConnect(ctp : resmgr_context_t*, msg : io_open_t*) noexcept : std::int32_t
     }
@@ -35,6 +38,7 @@ namespace score::message_passing {
         # rcvid_ : rcvid_t
         # select_event_ : sigevent
         # ping_event_ : sigevent
+        # events_mutex_ : std::mutex
         --
         - {abstract} ProcessInput(code : std::uint8_t, message : score::cpp::span<const std::uint8_t>) noexcept : bool
         - {abstract} ProcessDisconnect() noexcept : void
@@ -48,12 +52,16 @@ Server --> Engine : retains shared engine_
 note bottom of Server
     Private extended_dev_attr_t base embeds native server attributes.
     Start/Stop delegate attachment to the engine.
+    Stop waits for tracked native connection closure after detaching,
+    without holding the shared attachment mutex or serializing callbacks.
     The concrete QnxDispatchServer supplies ProcessConnect.
 end note
 
 note bottom of Connection
     Private iofunc_ocb_t base provides the native OCB binding.
     GetServer follows that binding, without another shared engine pointer.
+    events_mutex_ protects the receive ID and select/ping events through delivery.
+    Native binding references exclude close while the same OCB's I/O group is live.
     Concrete ServerConnection supplies the private virtual callbacks.
     It owns reply/notification storage outside the engine unit.
 end note

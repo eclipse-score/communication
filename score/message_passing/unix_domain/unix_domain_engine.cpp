@@ -12,9 +12,9 @@
  ********************************************************************************/
 #include "score/message_passing/unix_domain/unix_domain_engine.h"
 
+#include "score/message_passing/log/log.h"
 #include "score/message_passing/unix_domain/unix_domain_socket_address.h"
 
-#include <future>
 #include <tuple>
 
 namespace score::message_passing
@@ -25,10 +25,24 @@ UnixDomainEngine::UnixDomainEngine(EngineConfig config) noexcept
       os_resources_{GetDefaultOsResources(config.memory_resource)},
       logger_{std::move(config.logger)},
       quit_flag_{false},
+      command_queue_{[this]() noexcept {
+                         WakeUpCommandQueue();
+                     },
+                     [this](const void* const owner) noexcept {
+                         RemoveCommandsByOwner(owner);
+                     }},
       poll_fds_{config.memory_resource},
       poll_endpoints_{config.memory_resource},
       posix_receive_buffer_{config.memory_resource}
 {
+    if (!config.client_enabled && (config.server_thread_count == 0U))
+    {
+        LogFatal(logger_, "UnixDomainEngine: invalid configuration, neither client nor server enabled");
+        std::terminate();
+    }
+    // multi-threaded servers are not yet supported; a single thread always serves client and/or server duties
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(config.server_thread_count <= 1U);
+
     std::ignore = os_resources_.unistd->pipe(pipe_fds_.data());
 
     // Normally, during the application lifecycle initialization, LifeCycleManager blocks the SIGTERM on the main
@@ -93,7 +107,7 @@ void UnixDomainEngine::CloseClientConnection(std::int32_t client_fd) noexcept
 
 void UnixDomainEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientCallbackThread());
 
     if (posix_receive_buffer_.size() < endpoint.max_receive_size)
     {
@@ -129,7 +143,7 @@ void UnixDomainEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexc
 
 void UnixDomainEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientCallbackThread());
 
     const auto found = std::find(poll_endpoints_.begin(), poll_endpoints_.end(), &endpoint);
     if (found != poll_endpoints_.end())
@@ -157,34 +171,21 @@ void UnixDomainEngine::EnqueueCommand(CommandQueueEntry& entry,
                                       CommandCallback callback,
                                       const void* const owner) noexcept
 {
-    timer_queue_.RegisterTimedEntry(entry, until, std::move(callback), owner);
-    SendPipeEvent(PipeEvent::TIMER);
+    command_queue_.Enqueue(entry, until, std::move(callback), owner);
 }
 
 void UnixDomainEngine::CleanUpOwner(const void* const owner) noexcept
 {
-    if (owner == nullptr)
+    command_queue_.CleanUpOwner(owner, IsOnClientCallbackThread());
+}
+
+score::cpp::expected_blank<score::os::Error> UnixDomainEngine::TryBeginBlockingCall() noexcept
+{
+    if (IsOnClientCallbackThread())
     {
-        return;
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
     }
-    if (IsOnCallbackThread())
-    {
-        ProcessCleanup(owner);
-    }
-    else
-    {
-        std::promise<void> done;  // TODO: maybe switch to NonAllocatingFuture
-        detail::TimedCommandQueue::Entry cleanup_command;
-        timer_queue_.RegisterImmediateEntry(
-            cleanup_command,
-            [this, owner, &done](auto) noexcept {
-                ProcessCleanup(owner);
-                done.set_value();
-            },
-            owner);
-        SendPipeEvent(PipeEvent::TIMER);
-        done.get_future().wait();
-    }
+    return {};
 }
 
 score::cpp::expected_blank<score::os::Error> UnixDomainEngine::SendProtocolMessage(
@@ -286,6 +287,11 @@ void UnixDomainEngine::SendPipeEvent(PipeEvent pipe_event) noexcept
     std::ignore = os_resources_.unistd->write(pipe_fds_[1], &pipe_event, sizeof(pipe_event));
 }
 
+void UnixDomainEngine::WakeUpCommandQueue() noexcept
+{
+    SendPipeEvent(PipeEvent::TIMER);
+}
+
 void UnixDomainEngine::ProcessPipeEvent() noexcept
 {
     PipeEvent pipe_event{PipeEvent::QUIT};
@@ -300,7 +306,7 @@ void UnixDomainEngine::ProcessPipeEvent() noexcept
     }
 }
 
-void UnixDomainEngine::ProcessCleanup(const void* const owner) noexcept
+void UnixDomainEngine::RemoveCommandsByOwner(const void* const owner) noexcept
 {
     for (std::size_t i = 0; i < poll_fds_.size(); ++i)
     {
@@ -313,7 +319,6 @@ void UnixDomainEngine::ProcessCleanup(const void* const owner) noexcept
             UnpollEndpoint(i);
         }
     }
-    timer_queue_.CleanUpOwner(owner);
 }
 
 void UnixDomainEngine::RunOnThread() noexcept
@@ -349,13 +354,12 @@ void UnixDomainEngine::RunOnThread() noexcept
 
 std::int32_t UnixDomainEngine::ProcessTimerQueue() noexcept
 {
-    const auto now = Clock::now();
-    const auto then = timer_queue_.ProcessQueue(now);
-    if (then == TimePoint{})
+    const auto wait = command_queue_.ProcessQueue(Clock::now());
+    if (!wait.has_value())
     {
         return -1;
     }
-    const auto distance_ms = std::chrono::duration_cast<std::chrono::milliseconds>(then - Clock::now()).count();
+    const auto distance_ms = std::chrono::duration_cast<std::chrono::milliseconds>(*wait).count();
     if (distance_ms >= INT32_MAX)
     {
         return INT32_MAX;

@@ -15,16 +15,14 @@
 title DispatchThreadRunner - caller-side startup and stopping
 
 start
-if (Entry is Start(init)?) then (yes)
+if (Entry is Start()?) then (yes)
     :Lock thread_mutex_;
-    if (dispatch_pointer_ is non-null?) then (yes)
+    if (context_pointer_ is non-null?) then (yes)
         :Unlock and return without duplicate initialization;
         stop
     else (not started)
-        :StartPreInit()\ncreate dispatch handle, connect side channel,\nattach QuitPulseCallback;
+        :Allocate context_pointer_ from the borrowed channel's dispatch handle;
     endif
-    :Invoke init() in the caller under thread_mutex_;
-    :StartPostInit()\nallocate dispatch context;
     note right
         Checked dispatch setup errors log and terminate.
         SIGTERM setup calls below have unchecked results.
@@ -34,27 +32,40 @@ if (Entry is Start(init)?) then (yes)
     :Restore the caller signal mask;
     :Unlock thread_mutex_ and return;
     stop
-else (Stop)
-    :Inspect dispatch_pointer_;
+else (stopping entry)
+    :Inspect context_pointer_;
 endif
 
-if (dispatch_pointer_ is null?) then (yes)
+if (context_pointer_ is null?) then (yes)
     :Return without teardown;
     stop
 else (started)
-    :SendQuitPulse()\nMsgSendPulse result is unchecked;
+    :Continue the requested stopping procedure;
+endif
+if (Entry is Stop() or RequestStop()?) then (yes)
+    :channel_.SendQuitPulse()\nMsgSendPulse result is unchecked;
+else (AwaitStop only)
+    :Do not send another quit pulse;
+endif
+if (Entry is RequestStop() only?) then (yes)
+    :Return without joining or releasing resources;
+    stop
+else (Stop or AwaitStop)
+    :Continue with AwaitStop();
 endif
 :Join thread_\nWait for the separate worker activity to finish;
-:Detach side channel, destroy dispatch handle,\nand free dispatch context\nOSAL results are unchecked;
-:Set dispatch_pointer_ to nullptr;
+:Free this runner's dispatch context\nOSAL result is unchecked;
+:Set context_pointer_ to nullptr;
 stop
 
 legend
-    Every action here runs in the Start/Stop caller, not the worker.
+    The borrowed DispatchChannel must already be created before Start.
+    Every action here runs in the Start/stopping caller, not the worker.
     Start returns without waiting for dispatch work.
     The worker receives the quit pulse and leaves its own loop.
     Only after joining does this caller free the dispatch context.
-    Stop does not acquire thread_mutex_ or impose a join timeout.
+    Channel handles remain owned by DispatchChannel after runner stopping.
+    RequestStop/AwaitStop do not acquire thread_mutex_ or impose a join timeout.
     Concurrent stopping and restart after Stop are not qualified here.
 endlegend
 

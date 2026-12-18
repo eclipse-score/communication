@@ -22,7 +22,7 @@ if (Entry is StartListening?) then (yes)
     :Return the engine's expected result;
     stop
 else (StopListening)
-    :ResourceManagerServer::Stop()\nDelegate native detachment to the shared engine;
+    :ResourceManagerServer::Stop()\nDelegate native detachment and connection-closure waiting to the shared engine;
 endif
 :Return without resetting the stored callback members;
 stop
@@ -32,6 +32,7 @@ legend
     Server construction copies configuration and leaves callbacks empty.
     The server destructor calls the same base Stop directly before member destruction.
     IServer forbids StopListening from server callbacks; stopping may block.
+    Native detach failure logs and terminates rather than returning success.
     Native request callbacks are separate from this caller-side control flow.
     No independent listening-state flag or duplicate-start guard is added here.
 endlegend
