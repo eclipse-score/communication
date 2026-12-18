@@ -15,7 +15,8 @@
 
 Read when changing PlantUML, API scope, unit/component boundaries, or wiring.
 Scope: message-passing architectural design.
-Public API and sequence evidence: tooling 3.1.0, rechecked 2026-11-30.
+Public API and sequence evidence: tooling 3.2.1, rechecked 2026-12-14.
+Earlier 3.1.0 experiments retain their separately dated scope.
 Other unit-design notes retain their separately dated evidence.
 
 ## Source Map
@@ -47,7 +48,7 @@ they do not introduce new C++ interfaces or a common server abstraction. See
 [the functionality map](functionality.md) for the actual source boundaries.
 
 The public view includes user-supplied callbacks as `<<callback>>` interfaces
-with UML `Invoke` operations. These abstract the C++ callable type aliases'
+with UML `operator()` invocation contracts. These abstract the C++ callable type aliases'
 `operator()`, not new virtual classes. Parameters use `in`/`inout`; `Message`
 and `Result<T>` abstract spans and fallible results, with storage and ownership
 in notes. Constructor names are retained; destruction remains lifecycle behavior.
@@ -199,3 +200,9 @@ successful exit is not zero findings. The separate render target checks the
 public API and all six sequences with real PlantUML; parser acceptance and
 renderer acceptance are independent checks.
 See [tooling](tooling.md) and [build and test](build-and-test.md).
+
+On 2026-12-14, the migrated public API and all six sequences parsed and the
+seven architectural diagrams rendered with the pinned tooling 3.2.1.
+Strict validation of the five implementation sequences passed without
+`--warn-on-errors`; the full target retained the seven API-object/IPC pilot
+findings. This is not argument-type, callback-binding or runtime qualification.

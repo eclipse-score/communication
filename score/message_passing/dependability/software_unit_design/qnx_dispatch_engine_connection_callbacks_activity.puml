@@ -15,7 +15,7 @@
 title QnxDispatchEngine - native connection callbacks
 
 start
-:Server dispatch_handler invokes io_open or io_close_ocb\non the server runner's background thread;
+:Native dispatch invokes io_open and native closure invokes io_close_ocb\non the server worker or detachment caller;
 if (Entry is io_open?) then (yes)
     :ResmgrHandleToServer(handle)\nRecover the server and its shared engine;
     :Lock the server's native attributes;
@@ -28,9 +28,9 @@ if (Entry is io_open?) then (yes)
         :Invoke server.ProcessConnect(ctp, msg);
         note right
             Concrete server policy supplies this callback.
-            It can call AttachConnection, which forwards
-            the supplied server and connection OCB
-            to iofunc_ocb_attach.
+            AttachConnection reserves a listener count before
+            publishing the supplied OCB through iofunc_ocb_attach.
+            Attachment failure rolls the reservation back.
         end note
     endif
     :Unlock server attributes;
@@ -40,18 +40,24 @@ else (io_close_ocb)
     :OcbToServer and OcbToConnection\nRecover the bound adapters and engine;
 endif
 
+:Lock connection.events_mutex_;
 :Attempt to deliver the stored select event;
+:Unlock events_mutex_ before native attribute locking;
 :Lock the OCB's server attributes;
 :iofunc_ocb_detach(ctp, ocb);
 :Unlock server attributes;
 :Invoke connection.ProcessDisconnect();
+:Lock the listener connection-count mutex\nDecrement connection_count_ and notify closure waiters;
+:Release the count mutex as the last server access;
 :Return EOK to native dispatch;
 stop
 
 legend
     Native requests use the server dispatch context's receive workspace.
-    This native request path runs on the server worker,
-    separately from the Start/Stop interface caller.
+    Open runs on the server worker. Native close can run on the detach caller.
+    Same-OCB native references defer close while established I/O is active.
+    Stopping waits for all tracked connections after successful detach.
+    The event mutex protects stored receive ID and events through delivery.
     Attribute-lock/unlock, event-delivery and detach results are unchecked.
     Other I/O callbacks and their guards are described in the callback table.
     Connection allocation and application policy belong to the server unit.

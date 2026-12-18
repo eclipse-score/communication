@@ -33,6 +33,7 @@
 #include "score/os/utils/signal_impl.h"
 
 #include <condition_variable>
+#include <cstddef>
 #include <mutex>
 #include <thread>
 
@@ -126,13 +127,18 @@ class QnxDispatchEngine final : public ISharedResourceEngine
 
       private:
         std::int32_t resmgr_id_;
+        std::mutex connections_mutex_;
+        std::condition_variable connections_closed_;
+        std::size_t connection_count_{0U};
     };
 
     // NOLINTNEXTLINE(score-struct-usage-compliance): controlled downcasting from a reference to plain C API datatype
     class ResourceManagerConnection : private iofunc_ocb_t
     {
       public:
-        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{} {}
+        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{}, events_mutex_{}
+        {
+        }
 
         virtual ~ResourceManagerConnection() = default;
 
@@ -150,6 +156,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         rcvid_t rcvid_;
         sigevent select_event_;
         sigevent ping_event_;
+        std::mutex events_mutex_;
 
       private:
         // Suppress "AUTOSAR C++14 A11-3-1" rule finding: "Friend declarations shall not be used."
