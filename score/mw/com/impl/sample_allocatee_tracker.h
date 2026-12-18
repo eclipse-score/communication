@@ -16,6 +16,8 @@
 #include "score/mw/com/impl/sample_allocatee_guard.h"
 
 #include <atomic>
+#include <cstddef>
+#include <string_view>
 
 namespace score::mw::com::impl
 {
@@ -23,8 +25,8 @@ namespace score::mw::com::impl
 /// \brief Tracks the number of outstanding SampleAllocateePtr instances for a SkeletonEvent.
 ///
 /// \details This class is used to ensure that all SampleAllocateePtr instances are released before the SkeletonEvent
-/// is destroyed. Similar to SampleReferenceTracker on the proxy side, but simpler since skeleton side doesn't need
-/// the same pre-allocation pattern, it just needs to track allocations.
+/// is stop offered or destroyed. Similar to SampleReferenceTracker on the proxy side, but simpler since skeleton side
+/// doesn't need the same pre-allocation pattern, it just needs to track allocations.
 class SampleAllocateeTracker final
 {
   public:
@@ -38,12 +40,18 @@ class SampleAllocateeTracker final
     /// \brief Aborts if any SampleAllocateePtr instances are still outstanding at destruction time.
     ~SampleAllocateeTracker() noexcept;
 
+    /// \brief Aborts if any SampleAllocateePtr instances are still outstanding when the SkeletonEvent is stop offered.
+    /// \details A SampleAllocateePtr points into memory that the binding releases on stop offer, so it must not
+    /// outlive the offer it was allocated in. Terminating here, before that memory is released, turns a later
+    /// use-after-free or slot corruption into a deterministic failure.
+    void TerminateIfAllocationsOutstandingAtStopOffer() const noexcept;
+
     /// \brief Creates a guard that tracks one allocated sample.
     /// \return A guard that will decrement the counter when destroyed.
     SampleAllocateeGuard Allocate();
 
     /// \brief Returns the number of currently allocated SampleAllocateeGuards.
-    std::size_t GetNumAllocated() const;
+    std::size_t GetNumAllocated() const noexcept;
 
   private:
     // SampleAllocateeGuard needs access to Deallocate().
@@ -53,6 +61,10 @@ class SampleAllocateeTracker final
     // preventing misuse by external callers.
     // coverity[autosar_cpp14_a11_3_1_violation]
     friend class SampleAllocateeGuard;
+
+    /// \brief Logs a fatal message naming the lifecycle event and terminates, if any SampleAllocateePtr instances are
+    /// still outstanding. Shared by the destructor and TerminateIfAllocationsOutstandingAtStopOffer().
+    void TerminateIfAllocationsOutstanding(std::string_view lifecycle_event) const noexcept;
 
     /// \brief Decrements allocated_count_ by one, called exclusively by SampleAllocateeGuard on destruction or
     /// move-assignment. Keeping this private ensures the count can never be decremented by any path other than the RAII

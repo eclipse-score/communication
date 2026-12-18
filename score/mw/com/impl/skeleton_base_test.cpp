@@ -714,6 +714,38 @@ TEST_F(SkeletonBaseStopOfferFixture, StopOfferServiceNotifiesRegisteredMethodsTh
     EXPECT_FALSE(method.IsServiceOffered());
 }
 
+using SkeletonBaseStopOfferDeathTest = SkeletonBaseFixture;
+TEST_F(SkeletonBaseStopOfferDeathTest, StopOfferServiceWhileHoldingSampleAllocateePtrOfEventTerminates)
+{
+    // Given a constructed Skeleton with a valid identifier with one event registered with the skeleton
+    CreateMinimalSkeleton(GetInstanceIdentifierWithValidBinding());
+
+    // Expecting that PrepareOffer and PrepareStopOffer get called on the skeleton binding and the event
+    ExpectMinimalOfferService();
+    ExpectMinimalStopOfferService();
+
+    // and that Allocate() is called once on the event binding, returning a ptr backed by a real tracker guard
+    EXPECT_CALL(*minimal_event_binding_mock__, Allocate(_)).WillOnce([](SampleAllocateeGuard guard) {
+        return MakeSampleAllocateePtr(mock_binding::SampleAllocateePtr{&test_sample_buffer_1, [](void*) noexcept {}},
+                                      std::move(guard));
+    });
+
+    // and the service has been offered
+    ASSERT_TRUE(simple_skeleton_->OfferService().has_value());
+
+    // and a slot of the event has been allocated and is still held
+    auto allocated_slot_result = simple_skeleton_->dummy_event.Allocate();
+    ASSERT_TRUE(allocated_slot_result.has_value());
+
+    // When the service is stop offered while the SampleAllocateePtr is still held
+    // Then the application terminates before the bindings release the memory the SampleAllocateePtr points to
+    EXPECT_DEATH(simple_skeleton_->StopOfferService(), "");
+
+    // and once the SampleAllocateePtr is released, stop offering the service succeeds
+    allocated_slot_result.value().reset();
+    simple_skeleton_->StopOfferService();
+}
+
 TEST_F(SkeletonBaseStopOfferFixture, SecondStopOfferServiceCallWorks)
 {
     // Given a constructed Skeleton with a valid identifier with one event registered with the skeleton
