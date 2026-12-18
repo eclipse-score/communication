@@ -773,10 +773,6 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStopOnServerThreadDuringCoidDeathPuls
         "given",
         "a ready client connection and a death pulse for its server, handled by the client thread and held just before "
         "the endpoint's input callback");
-    ::testing::Test::RecordProperty("when", "a server handler of the same engine stops the client connection");
-    ::testing::Test::RecordProperty(
-        "then",
-        "the endpoint stays registered until the client thread has used it, and the connection reaches kStopped");
 
     // The client thread logs "crash pulse" after it has found the endpoint and before it calls its input callback.
     // There it waits until the server thread has returned from Stop().
@@ -798,7 +794,6 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStopOnServerThreadDuringCoidDeathPuls
     };
     WithEngineRunningAndServerAttachedAndConnectionAccepted(std::move(logger));
 
-    // Given a ready client connection, whose endpoint the client thread has registered
     EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
     EXPECT_CALL(*channel_, MsgRegisterEvent).Times(2);
     EXPECT_CALL(*channel_, MsgSend).Times(1);
@@ -828,13 +823,12 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStopOnServerThreadDuringCoidDeathPuls
         IClientConnection::NotifyCallback{});
     ready.get_future().wait();
 
-    // and a death pulse for its server, held by the client thread just before the endpoint's input callback
     EXPECT_CALL(*channel_, ConnectServerInfo).WillOnce(Return(kTestCoid + 1));
     helpers_[kClientIndex].HelperInsertPulse(_PULSE_CODE_COIDDEATH, kTestCoid);
     ASSERT_EQ(in_window.get_future().wait_for(std::chrono::seconds{5}), std::future_status::ready)
         << "the client thread did not reach the death pulse handler";
 
-    // When a server handler of the same engine stops the client connection
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine stops the client connection");
     EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
     EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &stop_returned]() {
         connection.Stop();
@@ -844,7 +838,9 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStopOnServerThreadDuringCoidDeathPuls
     server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
     EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
 
-    // Then the client thread has used the endpoint, and the connection is stopped
+    ::testing::Test::RecordProperty(
+        "then",
+        "the endpoint stays registered until the client thread has used it, and the connection reaches kStopped");
     stopped.get_future().wait();
     EXPECT_EQ(connection.GetState(), IClientConnection::State::kStopped);
 }
@@ -877,8 +873,6 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStartOnServerThreadRegistersEndpointO
     // The QNX client factory does not offer a synchronous connect in callbacks (SupportsSyncConnectInCallback() is
     // false); this test only proves that the endpoint registration is routed to the client thread.
     ::testing::Test::RecordProperty("given", "a client connection configured for a synchronous first connect");
-    ::testing::Test::RecordProperty("when", "a server handler of the same engine starts it");
-    ::testing::Test::RecordProperty("then", "the client thread registers its POSIX endpoint, not the server thread");
     WithEngineRunningAndServerAttachedAndConnectionAccepted();
 
     // the client thread's id
@@ -916,13 +910,12 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStartOnServerThreadRegistersEndpointO
     EXPECT_CALL(*channel_, MsgUnregisterEvent).Times(2);
     EXPECT_CALL(*unistd_, close(kTestCoid)).Times(1);
 
-    // Given a client connection configured for a synchronous first connect
     std::promise<void> stopped{};
     detail::ClientConnection connection{engine_,
                                         ServiceProtocolConfig{"fake_client_path", 8U, 8U, 8U},
                                         IClientFactory::ClientConfig{0U, 0U, false, false, true}};
 
-    // When a server handler of the same engine starts it
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine starts it");
     EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
     EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &stopped]() {
         connection.Start(
@@ -938,7 +931,7 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStartOnServerThreadRegistersEndpointO
     server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
     EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
 
-    // Then the client thread registers the endpoint
+    ::testing::Test::RecordProperty("then", "the client thread registers its POSIX endpoint, not the server thread");
     registrations.done.get_future().wait();
     EXPECT_EQ(registrations.threads[0], probe.thread);
     EXPECT_EQ(registrations.threads[1], probe.thread);
@@ -950,8 +943,6 @@ TEST_F(QnxDispatchEngineTestFixture, ClientStartOnServerThreadRegistersEndpointO
 TEST_F(QnxDispatchEngineTestFixture, ClientSendWaitReplyOnServerThreadIsRefused)
 {
     ::testing::Test::RecordProperty("given", "a ready client connection on an engine with a server");
-    ::testing::Test::RecordProperty("when", "a server handler of the same engine calls ``SendWaitReply``");
-    ::testing::Test::RecordProperty("then", "the call returns ``EAGAIN`` without sending, so no engine thread waits");
     WithEngineRunningAndServerAttachedAndConnectionAccepted();
 
     EXPECT_CALL(*fcntl_, open(_, _)).WillOnce(Return(kTestCoid));
@@ -963,7 +954,6 @@ TEST_F(QnxDispatchEngineTestFixture, ClientSendWaitReplyOnServerThreadIsRefused)
     EXPECT_CALL(*sysuio_, writev).Times(0);
     ON_CALL(*sysuio_, writev).WillByDefault(Return(kFakeOsError));
 
-    // Given a ready client connection
     std::promise<void> ready{};
     std::promise<void> stopped{};
     detail::ClientConnection connection{engine_,
@@ -983,7 +973,7 @@ TEST_F(QnxDispatchEngineTestFixture, ClientSendWaitReplyOnServerThreadIsRefused)
         IClientConnection::NotifyCallback{});
     ready.get_future().wait();
 
-    // When a server handler of the same engine calls SendWaitReply
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine calls ``SendWaitReply``");
     std::int32_t error_code{0};
     EXPECT_CALL(*dispatch_, resmgr_msgget).WillOnce(Return(sizeof(SelectMessage)));
     EXPECT_CALL(connection_, HasSomethingToRead).WillOnce([&connection, &error_code]() {
@@ -996,7 +986,7 @@ TEST_F(QnxDispatchEngineTestFixture, ClientSendWaitReplyOnServerThreadIsRefused)
     server_helper_.HelperInsertIoMsg(kIomgrStickySelect);
     EXPECT_EQ(server_helper_.promises_.msg.get_future().get(), EOK);
 
-    // Then the call is refused with EAGAIN
+    ::testing::Test::RecordProperty("then", "the call returns ``EAGAIN`` without sending, so no engine thread waits");
     EXPECT_EQ(error_code, EAGAIN);
 
     connection.Stop();
@@ -1067,8 +1057,6 @@ TEST_F(ClientDestroyedOnServerThreadDeathTest, DestructorAssertsInDebugBuilds)
 TEST_F(ClientDestroyedOnServerThreadFixture, DestructorLogsAnErrorWithoutDebugAssertions)
 {
     ::testing::Test::RecordProperty("given", "a ready client connection and a free client thread");
-    ::testing::Test::RecordProperty("when", "a server handler of the same engine destroys it before it has stopped");
-    ::testing::Test::RecordProperty("then", "the destructor completes on the server thread and logs an error");
     std::atomic<bool> error_logged{false};
     WithEngineRunningAndServerAttachedAndConnectionAccepted([&error_logged](LogSeverity severity, LogItems items) {
         if ((severity == LogSeverity::kError) && (!items.empty()) &&
@@ -1080,7 +1068,9 @@ TEST_F(ClientDestroyedOnServerThreadFixture, DestructorLogsAnErrorWithoutDebugAs
     });
     bool on_server_thread{false};
     bool destroyed{false};
+    ::testing::Test::RecordProperty("when", "a server handler of the same engine destroys it before it has stopped");
     DestroyReadyClientOnServerThread(on_server_thread, destroyed);
+    ::testing::Test::RecordProperty("then", "the destructor completes on the server thread and logs an error");
     EXPECT_TRUE(on_server_thread);
     EXPECT_TRUE(destroyed);
     EXPECT_TRUE(error_logged);
