@@ -1,0 +1,88 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_sd_daemon_restart_sequence
+
+skinparam shadowing false
+skinparam NoteTextAlignment left
+
+participant "Application\n(SdClient)" as app
+participant "SD daemon\n(instance 1)" as sd1
+participant "SD daemon\n(instance 2)" as sd2
+participant "SOME/IP event module" as rm
+participant "Remote ECU\n(SOME/IP-SD)" as remote
+
+== Normal operation ==
+
+app -> sd1 : kRegister, kOfferService,\nkRequestService, kSubscribe
+sd1 -> rm : kAddLocalService, kAddRemoteService,\nkAddLocalSubscription
+sd1 -> remote : OfferService (cyclic), Subscribe (TTL)
+remote -> sd1 : OfferService (cyclic), SubscribeAck
+sd1 -> app : kAvailability(1), kSubscriptionState(1)
+
+== SD daemon terminates unexpectedly (SD control link and routing control link break) ==
+
+destroy sd1
+
+note over app
+  message_passing: kStopping, kStopped
+  GetStopReason() == kClosedByPeer
+  (Linux: socket EOF, QNX: peer closed)
+end note
+app -> app : enter Lost:\nclear available instances,\nsearch handlers(no instances),\nsubscription state handler(lost)
+app -> app : Restart(), stays in kStarting\n(connect retry 50 ms .. 5 s)
+
+note over rm
+  OnDisconnect without kShutdown:
+  "SD daemon disconnected unexpectedly"
+  queue cleared, RemoveAll
+  (LoLa instances of remote services withdrawn,
+  no more forwarding)
+end note
+
+note over remote
+  no more offers or subscription renewals;
+  offers and subscriptions of this ECU
+  expire after their TTL
+end note
+
+== SD daemon restarted by the launch manager ==
+
+note over sd2 : started by the launch manager
+sd2 -> rm : connect (RoutingControlClient)
+note over sd2, rm : both sides start with empty state,\nno replay needed on the routing control link
+sd2 -> remote : SD messages with reboot flag 1,\nsession id restarted
+note over remote : reboot detected: drops the state\nlearned from instance 1
+
+app -> sd2 : connect (kReady)
+app -> sd2 : kRegister (SendWithCallback)
+sd2 --> app : reply: new client id, daemon epoch
+
+group resync: replay of the intent registry
+  app -> sd2 : kOfferService (each offered instance)
+  app -> sd2 : kRequestService (each searched target)
+  app -> sd2 : kSubscribe (each subscribed eventgroup)
+end
+
+sd2 -> remote : OfferService, FindService
+remote -> sd2 : OfferService (unicast answer to FindService)
+sd2 -> app : kAvailability(1)
+sd2 -> rm : kAddRemoteService, kAddLocalService
+sd2 -> remote : Subscribe
+remote -> sd2 : SubscribeAck, Subscribe (to local offers)
+sd2 -> rm : kAddLocalSubscription, kAddRemoteSubscription
+sd2 -> app : kSubscriptionState(1)
+
+note over app : search handlers report the instances again,\nmw::com proxies reconnect to the LoLa instances\noffered by the SOME/IP event module
+
+@enduml
