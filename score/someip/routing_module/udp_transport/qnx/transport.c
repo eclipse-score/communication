@@ -39,8 +39,6 @@
 #include "score/someip/routing_module/udp_transport/qnx/transport.h"
 #include "score/someip/routing_module/udp_transport/qnx/wakeup_signal.h"
 
-MALLOC_DEFINE(M_SOMEIP_MODULE, "someip_module", "SOME/IP module");
-
 #define SOMEIP_HEADER_SIZE 16U
 #define MAX_PAYLOAD_FRAGMENTS 4U
 /* Bounds the work per socket and wakeup, so a busy socket cannot starve routing work. */
@@ -126,7 +124,7 @@ int someip_transport_open_udp_socket(unsigned short port, struct someip_transpor
         }
         return 0;
     }
-    struct someip_transport_socket* entry = malloc(sizeof(*entry), M_SOMEIP_MODULE, M_NOWAIT | M_ZERO);
+    struct someip_transport_socket* entry = malloc(sizeof(*entry), M_TEMP, M_NOWAIT | M_ZERO);
     if (entry == NULL)
     {
         someip_log(SOMEIP_LOG_ERROR, "allocating the socket entry for port %u failed", port);
@@ -151,7 +149,7 @@ int someip_transport_open_udp_socket(unsigned short port, struct someip_transpor
     if (ret != 0)
     {
         someip_log(SOMEIP_LOG_ERROR, "opening the UDP socket on port %u failed: %d", port, ret);
-        free(entry, M_SOMEIP_MODULE);
+        free(entry, M_TEMP);
         return ret;
     }
     entry->port = port;
