@@ -97,3 +97,11 @@ jobs:
       contents: read
       actions: write
       security-events: write
+
+  sbom:
+    name: SBOM
+    uses: ./.github/workflows/_sbom.yml
+    with:
+      cache-mode: ${{ inputs.cache-mode }}
+    permissions:
+      contents: read
