@@ -26,6 +26,7 @@ cc_unit_test(
     deps = [
         "//score/memory/shared:offset_ptr",
         "//score/memory/shared/test:offset_ptr_test_resources",
+        "@score_baselibs//score/mw/log",
     ],
 )
 
@@ -44,5 +45,6 @@ cc_unit_test(
         "//score/memory/shared:offset_ptr",
         "//score/memory/shared/test:bounds_check_memory_pool",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
+        "@score_baselibs//score/mw/log",
     ],
 )
