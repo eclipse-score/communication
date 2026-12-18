@@ -18,6 +18,7 @@
 #include "score/mw/com/impl/serialization/serializer_deleter.h"
 #include "score/mw/com/impl/serialization/typed_serializer.h"
 
+#include "score/os/dlfcn.h"
 #include "score/result/result.h"
 
 #include <memory>
@@ -42,8 +43,11 @@ class SerializerLibrary final
     ///         - kCreationFailed if the library cannot be loaded.
     ///         - kIncompatibleLibrary if the library exports no descriptor or one that differs from expected.
     ///           In the latter case the user message names the first field that differs.
+    /// \details dlfcn must outlive the library and every serializer created from it. Not thread-safe: the
+    ///          Runtime singleton opens all libraries during startup.
     static score::Result<SerializerLibrary> Open(const std::string& path,
-                                                 const SerializerAbiInfo& expected = MakeSerializerAbiInfo()) noexcept;
+                                                 const SerializerAbiInfo& expected = MakeSerializerAbiInfo(),
+                                                 const os::Dlfcn& dlfcn = SystemDlfcn()) noexcept;
 
     /// \brief Creates the serializer of the factory CreateSerializer_<symbol_suffix> for Sample.
     /// \return The serializer, or kCreationFailed if the library has no such factory or the factory fails.
@@ -59,13 +63,16 @@ class SerializerLibrary final
     }
 
   private:
-    SerializerLibrary(std::shared_ptr<void> handle, const DestroySerializerFn destroy) noexcept
-        : handle_{std::move(handle)}, destroy_{destroy}
+    SerializerLibrary(const os::Dlfcn& dlfcn, std::shared_ptr<void> handle, const DestroySerializerFn destroy) noexcept
+        : dlfcn_{&dlfcn}, handle_{std::move(handle)}, destroy_{destroy}
     {
     }
 
+    static const os::Dlfcn& SystemDlfcn() noexcept;
+
     score::Result<detail::SerializerPtr> CreateSerializer(std::string_view symbol_suffix) const noexcept;
 
+    const os::Dlfcn* dlfcn_;
     std::shared_ptr<void> handle_;
     DestroySerializerFn destroy_;
 };

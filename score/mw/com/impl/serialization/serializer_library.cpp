@@ -16,11 +16,9 @@
 #include "score/mw/com/impl/serialization/serializer_errc.h"
 
 #include "score/language/safecpp/string_view/zstring_view.h"
-
-#include <dlfcn.h>
+#include "score/os/dlfcn_impl.h"
 
 #include <tuple>
-#include <type_traits>
 
 namespace score::mw::com::impl::serialization
 {
@@ -28,44 +26,48 @@ namespace score::mw::com::impl::serialization
 namespace
 {
 
-void CloseLibrary(void* const handle) noexcept
-{
-    std::ignore = dlclose(handle);
-}
-
 // dlsym requires a null-terminated name, which safecpp::zstring_view guarantees and std::string_view does not.
-void* ResolveSymbol(void* const library, const safecpp::zstring_view symbol) noexcept
+void* ResolveSymbol(const os::Dlfcn& dlfcn, void* const library, const safecpp::zstring_view symbol) noexcept
 {
-    return dlsym(library, symbol.c_str());
+    const auto address = dlfcn.dlsym(library, symbol.c_str());
+    return address.has_value() ? address.value() : nullptr;
 }
 
+// The type is checked by the library with a static_assert on its side of the boundary.
 template <typename FunctionPointer>
-FunctionPointer ResolveFunction(void* const library, const safecpp::zstring_view symbol) noexcept
+FunctionPointer ResolveFunction(const os::Dlfcn& dlfcn,
+                                void* const library,
+                                const safecpp::zstring_view symbol) noexcept
 {
-    static_assert(std::is_pointer_v<FunctionPointer> && std::is_function_v<std::remove_pointer_t<FunctionPointer>>,
-                  "Only function pointers are resolved this way.");
-    // This is the only conversion from the void* returned by dlsym to a function pointer. POSIX requires it to
-    // work, which is why ISO C++ makes it conditionally supported. The type is checked by the library with a
-    // static_assert on its side of the boundary.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): see above
-    return reinterpret_cast<FunctionPointer>(ResolveSymbol(library, symbol));
+    const auto function = dlfcn.DlsymAs<FunctionPointer>(library, symbol.c_str());
+    return function.has_value() ? function.value() : nullptr;
 }
 
 }  // namespace
 
-score::Result<SerializerLibrary> SerializerLibrary::Open(const std::string& path,
-                                                         const SerializerAbiInfo& expected) noexcept
+const os::Dlfcn& SerializerLibrary::SystemDlfcn() noexcept
 {
-    void* const raw_handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (raw_handle == nullptr)
+    static const os::DlfcnImpl dlfcn{};
+    return dlfcn;
+}
+
+score::Result<SerializerLibrary> SerializerLibrary::Open(const std::string& path,
+                                                         const SerializerAbiInfo& expected,
+                                                         const os::Dlfcn& dlfcn) noexcept
+{
+    const auto opened = dlfcn.dlopen(path.c_str(), os::Dlfcn::DlOpenFlag::kNow | os::Dlfcn::DlOpenFlag::kLocal);
+    if (!opened.has_value() || (opened.value() == nullptr))
     {
         return MakeUnexpected(SerializerErrc::kCreationFailed, "library could not be loaded");
     }
+    void* const raw_handle = opened.value();
     // From here on, every return unloads the library again.
-    std::shared_ptr<void> handle{raw_handle, &CloseLibrary};
+    std::shared_ptr<void> handle{raw_handle, [&dlfcn](void* const library) noexcept {
+                                     std::ignore = dlfcn.dlclose(library);
+                                 }};
 
     const auto* const library_info =
-        static_cast<const SerializerAbiInfo*>(ResolveSymbol(raw_handle, kSerializerAbiInfoSymbol));
+        static_cast<const SerializerAbiInfo*>(ResolveSymbol(dlfcn, raw_handle, kSerializerAbiInfoSymbol));
     if (library_info == nullptr)
     {
         return MakeUnexpected(SerializerErrc::kIncompatibleLibrary, "library exports no ABI descriptor");
@@ -75,19 +77,19 @@ score::Result<SerializerLibrary> SerializerLibrary::Open(const std::string& path
         return MakeUnexpected(SerializerErrc::kIncompatibleLibrary, *mismatch);
     }
 
-    const auto destroy = ResolveFunction<DestroySerializerFn>(raw_handle, kDestroySerializerSymbol);
+    const auto destroy = ResolveFunction<DestroySerializerFn>(dlfcn, raw_handle, kDestroySerializerSymbol);
     if (destroy == nullptr)
     {
         return MakeUnexpected(SerializerErrc::kIncompatibleLibrary, "library exports no DestroySerializer");
     }
-    return SerializerLibrary{std::move(handle), destroy};
+    return SerializerLibrary{dlfcn, std::move(handle), destroy};
 }
 
 score::Result<detail::SerializerPtr> SerializerLibrary::CreateSerializer(
     const std::string_view symbol_suffix) const noexcept
 {
     const std::string symbol = std::string{kCreateSerializerSymbolPrefix}.append(symbol_suffix);
-    const auto create = ResolveFunction<CreateSerializerFn>(handle_.get(), symbol);
+    const auto create = ResolveFunction<CreateSerializerFn>(*dlfcn_, handle_.get(), symbol);
     if (create == nullptr)
     {
         return MakeUnexpected(SerializerErrc::kCreationFailed, "library has no factory for this datatype");

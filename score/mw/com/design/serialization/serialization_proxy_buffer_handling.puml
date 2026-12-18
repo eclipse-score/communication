@@ -1,0 +1,103 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml serialization_proxy_buffer_handling
+title "Buffer Handling - event creation, subscription, receiving and release"
+
+actor User
+participant "ProxyEvent<Sample>" as Event
+participant "SampleReferenceTracker" as Tracker
+participant "SerializerRegistry" as Registry
+participant "TypedDeserializerContext<Sample>" as TypedCtx
+participant "SerializerContext" as Ctx
+participant "ISerializer" as Ser
+participant "SamplePool<Sample>" as Pool
+participant "Binding" as Binding
+
+== Event creation ==
+note over Event, Binding : only on the SOME/IP binding; LoLa events have no TypedDeserializerContext
+Event -> Registry : GetSerializerContext(structural_hash, attribute_hash)
+Registry -> Registry : lock, find / create entry in serializer_contexts_
+Registry --> Event : SerializerContext&
+create TypedCtx
+Event -> TypedCtx : create(SerializerContext&)
+TypedCtx -> Ctx : GetMaxSerializedSize()
+Ctx -> Ser : GetMaxSerializedSize()
+Ser --> Ctx : size (bounded)
+Ctx --> TypedCtx : max_serialized_size
+TypedCtx -> TypedCtx : store max_serialized_size
+
+== Subscribe ==
+User -> Event : Subscribe(max_sample_count)
+Event -> Tracker : Reset(max_sample_count)
+Event -> TypedCtx : CreatePool(max_sample_count)
+create Pool
+TypedCtx -> Pool : create max_sample_count entries (Sample default-constructed)
+Event -> Binding : Subscribe(max_sample_count)
+
+== GetNewSamples ==
+note over Event, TypedCtx : Not thread-safe (AoU)
+User -> Event : GetNewSamples(receiver, max_num_samples)
+Event -> Tracker : GetNumAvailableGuards()
+Tracker --> Event : n
+Event -> Binding : GetNewSamples(raw_receiver, n)
+loop each received slot, at most n
+  Binding -> Event : raw_receiver(SamplePtr<void> (slot))
+  Event -> TypedCtx : Deserialize(SamplePtr<void>)
+  note right : payload = span{get(), max_serialized_size}
+  TypedCtx -> Pool : allocate entry
+  note right : always succeeds: n <= free guards and\nan entry is released before its guard
+  Pool --> TypedCtx : entry (Sample from previous use)
+  TypedCtx -> Ctx : Deserialize(payload, &sample)
+  Ctx -> Ser : Deserialize(payload, sample)
+  note right : overwrites the whole Sample
+  alt deserialization failed
+    Ser --> Ctx : error
+    Ctx --> TypedCtx : error
+    TypedCtx -> Pool : release entry
+    TypedCtx -> TypedCtx : destroy SamplePtr<void>
+    note right : slot freed in the binding
+    TypedCtx --> Event : error
+    Event -> Event : LogWarn, skip sample
+  else ok
+    Ser --> Ctx : ok
+    Ctx --> TypedCtx : ok
+    TypedCtx -> Pool : store SamplePtr<void> in entry
+    note right : slot held until the user\ndrops the SamplePtr
+    TypedCtx --> Event : entry
+    Event -> Tracker : TakeGuard()
+    Tracker --> Event : SampleReferenceGuard
+    Event -> User : receiver(SamplePtr (entry, guard))
+  end
+end
+Event --> User : number of samples delivered
+
+== Release (SamplePtr dropped, any thread) ==
+User -> TypedCtx : SamplePtr destroyed
+TypedCtx -> Pool : release entry (SamplePtr<void> destroyed,\nslot freed in the binding)
+User -> Tracker : SampleReferenceGuard destroyed
+note right : entry before guard, otherwise a concurrent\nGetNewSamples may find no free entry
+
+== Unsubscribe ==
+User -> Event : Unsubscribe()
+Event -> Binding : Unsubscribe()
+Event -> Tracker : IsUsed() (LogFatal if SamplePtr still alive)
+Event -> TypedCtx : DestroyPool()
+TypedCtx -> Pool : destroy
+destroy Pool
+
+== Event destruction ==
+Event -> Tracker : destroy (LogFatal if SamplePtr still alive)
+Event -> TypedCtx : destroy
+destroy TypedCtx
+@enduml
