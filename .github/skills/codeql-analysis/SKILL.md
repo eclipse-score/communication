@@ -192,10 +192,10 @@ is published). In CI (`_codeql.yml`) Linux and QNX each run as their own job on 
 parallel (both gated only on a tiny `determine-qnx` job that resolves secret availability); a final
 `merge` job waits on both and does the SARIF merge step below.
 
-**C0. Prerequisites** (same as any QNX build): a qnx.com account, an assigned QNX 8 license under
-`/opt/score_qnx/license/licenses`, and `~/.netrc` credentials (see the QNX section in `//.bazelrc`).
-`codeql_lint.py` runs `bazel build` with the ambient environment, so the QNX credential helper
-picks up `SCORE_QNX_USER` / `SCORE_QNX_PASSWORD` if exported (that is how CI passes them).
+**C0. Prerequisites** (same as any QNX build, see the QNX section in `//.bazelrc`): a GitHub token
+with read access to the QNX SDP package and a QNX 8 license under `/opt/score_qnx/license/licenses`.
+`codeql_lint.py` runs `bazel build` with the ambient environment, so an exported
+`SCORE_GITHUB_TOKEN` is picked up (that is how CI passes it).
 
 **C1. Build + analyze each config into a distinct output dir** (distinct `/var/tmp` DBs; §1 still
 applies to both). Each run only produces SARIF (no CSV):
