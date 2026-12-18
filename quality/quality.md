@@ -64,9 +64,9 @@ git add -p      # interactively stage hunks
 
 ## CodeQL (MISRA C++)
 
-CodeQL performs MISRA C++ compliance checking using the `codeql/misra-cpp-coding-standards` query pack (version pinned in [`quality/static_analysis/config.yaml`](static_analysis/config.yaml)). The analysis builds a CodeQL database from the Bazel build and runs the configured queries against it.
+CodeQL performs MISRA C++ compliance checking using the `codeql/misra-cpp-coding-standards` query pack pinned by `score_tools` in [`MODULE.bazel`](../MODULE.bazel). The analysis builds a CodeQL database from the Bazel build and runs the configured queries against it.
 
-The script supports two reusable phases that can be run independently:
+The shared `score_tools` analyzer supports two reusable phases that can be run independently:
 
 1. **Database creation** — compiles the codebase with CodeQL tracing and produces a reusable database.
 2. **Analysis** — runs CodeQL queries against an existing database.
@@ -98,7 +98,7 @@ build via `--build-config`:
 # see the QNX section in //.bazelrc).
 bazel run //quality/static_analysis:codeql_lint -- \
   --build-config qnx \
-  --output-dir /tmp/codeql-results/qnx --output-prefix codeql-nightly-qnx \
+  --output-dir /tmp/codeql-results/qnx --analysis-name codeql-nightly \
   --target //score/message_passing //score/mw/com
 ```
 
@@ -125,13 +125,13 @@ for the rules_lint pipeline:
 ```bash
 bazel run @sarif_multitool//:sarif_multitool_cli -- \
   merge /tmp/codeql-results/linux/codeql-nightly.sarif \
-        /tmp/codeql-results/qnx/codeql-nightly-qnx.sarif \
+        /tmp/codeql-results/qnx/codeql-nightly.sarif \
   --merge-empty-logs \
   --output-file /tmp/codeql-results/publish/codeql-nightly.sarif
 ```
 The Multitool binary itself (a self-contained linux-x64 .NET publish) is a
 pinned, sha256-verified Bazel dependency (`@sarif_multitool` in
-`MODULE.bazel`), fetched by URL like `@codeql_bundle` — NOT via `npx`/npm
+`MODULE.bazel`), fetched by URL, not via `npx`/npm
 at runtime — so this step needs no network access and is fully hermetic.
 `sarif merge` coalesces runs by tool name/version into one run per
 distinct tool, deduplicating identical results — so no hand-rolled dedup
@@ -171,13 +171,13 @@ Reports are automatically generated for all analysis modes:
 The complete pipeline creates:
 
 1. **CodeQL Database** — Analyzed code structure
-   - Location: `bazel-out/codeql_database/` (persistent)
+   - Temporary by default; pass `--database /var/tmp/codeql_databases/<name>` to keep it.
 
 2. **SARIF File** — Machine-readable analysis results (JSON)
    - Location: `bazel-out/codeql.sarif`
 
 3. **Markdown Reports** — Human-readable compliance documents (4 files)
-   - Location: `bazel-out/analysis_reports/`
+   - Location: `bazel-out/analysis_reports/codeql/` with the default analysis name.
 
 #### Run CodeQL with Automatic Reports (Recommended)
 
@@ -189,17 +189,16 @@ bazel run //quality/static_analysis:codeql_lint -- --target=//score/message_pass
 
 This single command automatically:
 1. Creates CodeQL database
-2. Generates SARIF file (JSON with 274+ findings)
+2. Generates a SARIF file
 3. Generates 4 Markdown reports from SARIF + database
 
-The markdown reports are written to `bazel-out/analysis_reports/` for local runs.
-When `--output-dir` is used, they are written to `<output-dir>/analysis_reports/` instead.
-In CI, the nightly workflow copies that directory into `/tmp/codeql-results/analysis_reports/`
-before publishing the artifact.
+The markdown reports are written to `<output-dir>/analysis_reports/<analysis-name>/`;
+the default output directory is `bazel info output_path` and the default analysis name is `codeql`.
+The nightly workflow publishes the Linux reports as an artifact.
 
 #### Generated Reports
 
-The following markdown files are automatically created in `bazel-out/analysis_reports/`:
+The following markdown files are automatically created in the reports directory:
 
 - **database_integrity_report.md** — Database validation
   - Extraction errors (if any)
