@@ -53,159 +53,17 @@ ScoreReq.RootCauseAssessment RequestedPermissionsSetByLibrary {
         MemoryShared.PassPermissionsToTypedMemoryProvider@1
     ]
     safety      = ScoreReq.Asil.B
-    rationale   = """The component requirements ensure that the requested permissions are applied for 
+    rationale   = """The component requirements ensure that the requested permissions are applied for
     regular shared memory and passed to the typed memory provider when typed memory is used."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrTargetBoundsChecked {
-    root_causes = [
-        memory_shared_fta.OffsetPtrTargetProvidedWithoutBoundsCheck,
-        memory_shared_fta.RC_MemoryBoundsLookupWithWrongAddress,
-        memory_shared_fta.OffsetPtrTargetSizeIncorrect
-    ]
-    measures    = [MemoryShared.OffsetPtrChecksTargetWithinObject@1, MemoryShared.OffsetPtrToVoidChecksExplicitSize@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """Component requirements and their tests ensure that every access via an OffsetPtr in a shared memory object checks the complete target,
-    with the size of the target type or the explicitly given size, against the bounds of the shared memory object containing the OffsetPtr."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrCopyTakesBoundsAlong {
-    root_causes = [memory_shared_fta.OffsetPtrCopyWithoutBounds]
-    measures    = [MemoryShared.OffsetPtrCopyKeepsBounds@1, MemoryShared.OffsetPtrSwapOnlyWithinObjects@1, MemoryShared.OffsetPtrBoundsCheckingNotDisabled@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """A copy taken out of a shared memory object while bounds checking is enabled keeps the bounds of that object;
-    the AoUs exclude swapping such a copy and taking it while bounds checking is disabled."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrStoredBoundsValid {
-    root_causes = [memory_shared_fta.OffsetPtrStoredBoundsStale]
-    measures    = [MemoryShared.OffsetPtrUsedOnlyWhileObjectMapped@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The AoU excludes using a copy of an OffsetPtr after its shared memory object is closed, so its stored bounds always belong to a mapped object."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrBoundsViolationTerminates {
-    root_causes = [memory_shared_fta.OffsetPtrBoundsViolationNotTerminating]
-    measures    = [MemoryShared.TerminateOnBoundsViolation@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The component requirement and its tests ensure that a failed bounds check terminates the process before the target is accessed."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrOffsetComputedCorrectly {
-    root_causes = [memory_shared_fta.OffsetPtrOffsetComputedIncorrectly]
-    measures    = [MemoryShared.OffsetPtrIsRelative@1, MemoryShared.TerminateOnTargetAddressOverflow@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """Component requirements ensure that an OffsetPtr stores the distance to its target, so that it refers to the same target at any mapping address,
-    and that an overflowing target address terminates the process."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrDataWrittenOnlyByAllowedElements {
-    root_causes = [memory_shared_fta.OffsetPtrStoredOffsetOverwritten]
-    measures    = [MemoryShared.RestrictedWriteAccessToSharedMemoryObjects@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """The AoU restricts write access to ASIL-B software elements that write only within memory allocated for their use,
-    so an OffsetPtr is only modified by its owner."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrIndexUsedWithinTarget {
-    root_causes = [memory_shared_fta.OffsetPtrIndexOutsideTarget]
-    measures    = [MemoryShared.OffsetPtrIndexWithinTarget@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The AoU excludes indices outside the pointed-to array, which the bounds check cannot detect within the shared memory object."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrValidTargetAccepted {
-    root_causes = [memory_shared_fta.OffsetPtrValidTargetRejected]
-    measures    = [MemoryShared.OffsetPtrChecksTargetWithinObject@1, MemoryShared.ObjectBoundsFromLocalMapping@1]
-    safety      = ScoreReq.Asil.QM
-    rationale   = """Component requirements ensure that the bounds check uses the complete mapping of the shared memory object as its bounds,
-    so a target within the object passes the check."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrArithmeticCorrect {
-    root_causes = [memory_shared_fta.OffsetPtrArithmeticIncorrect, memory_shared_fta.OffsetPtrArithmeticOverflowUndetected]
-    measures    = [MemoryShared.OffsetPtrArithmeticLikeRawPointer@1, MemoryShared.TerminateOnOffsetPtrArithmeticOverflow@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """Component requirements ensure that OffsetPtr arithmetic yields the same target as raw pointer arithmetic,
-    and that an overflow or a difference that is not a multiple of the element size terminates the process."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrNullStateReported {
-    root_causes = [memory_shared_fta.OffsetPtrNullStateDeterminedIncorrectly, memory_shared_fta.RC_ConstructionOfOffsetPtrFromNullptrIsBroken]
-    measures    = [MemoryShared.OffsetPtrReportsNullState@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """The component requirement ensures that an OffsetPtr is reported as null exactly when it was set to null,
-    and that a target that would collide with the null representation terminates the process."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrBoundsCheckingStateHandled {
-    root_causes = [memory_shared_fta.RC_BoundsCheckingFlagIncorrectlyUpdated, memory_shared_fta.RC_BoundsCheckingFlagIncorrectlyRead]
-    measures    = [MemoryShared.EnableOffsetPtrBoundsCheckingSetsState@1, MemoryShared.BoundsCheckingEnabledByDefault@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """Component requirements ensure that bounds checking is enabled by default and that EnableOffsetPtrBoundsChecking sets the requested state
-    and returns the state before the call."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment OffsetPtrBoundsCheckingUsedAsIntended {
-    root_causes = [memory_shared_fta.RC_BoundsCheckingDisabledByOtherPartInApplication, memory_shared_fta.RC_BoundsCheckingFlagConcurrentlyChanged]
-    measures    = [MemoryShared.OffsetPtrBoundsCheckingNotDisabled@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """The AoU excludes disabling bounds checking in a process in which a software element relies on it, and changing the state
-    concurrently with other calls or with the use of OffsetPtrs."""
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment AllocatorUsesItsMemoryResource {
-    root_causes = [memory_shared_fta.AllocatorUsesWrongProxy]
-    measures    = [MemoryShared.AllocatorReturnsOffsetPtr@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The component requirement and its tests ensure that the allocator allocates from the memory resource it was constructed with."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment RegistryReturnsRegisteredResource {
-    root_causes = [memory_shared_fta.RC_MemoryResourceRegistryBroken]
-    measures    = [MemoryShared.MemoryResourceRegistryReturnsResourceOfIdentifier@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The component requirement ensures that the registry returns the memory resource registered for an identifier and none for an unknown identifier."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment AllocatorConstructedForObject {
-    root_causes = [memory_shared_fta.AllocatorWithoutMemoryResourceUsesHeap]
-    measures    = [MemoryShared.AllocatorConstructedWithMemoryResource@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = "The AoU requires allocators for data in a shared memory object to be constructed from the memory resource of that object."
-    version     = 1
-}
-
-ScoreReq.RootCauseAssessment AllocatorRequestsElementSizeAndAlignment {
-    root_causes = [memory_shared_fta.AllocatorIncorrectlyForwardsRequestedSize, memory_shared_fta.AllocatorRequestsWrongAlignment]
-    measures    = [MemoryShared.AllocatorRequestsSizeAndAlignmentOfType@1]
-    safety      = ScoreReq.Asil.B
-    rationale   = """The component requirement ensures that the allocator requests the number of elements times the element size with the alignment
-    of the element type, and that an overflowing size terminates the process."""
     version     = 1
 }
 
 ScoreReq.RootCauseAssessment CreateRejectsExistingShmObject {
     root_causes = [memory_shared_fta.ShmObjectCreateExclusiveFlagNotPassed]
     measures    = [MemoryShared.CreateFailsIfObjectAlreadyExists@1]
-    safety = ScoreReq.Asil.B
-    rationale = "The ASIL-B requirement and tests ensure that Create returns an error without modifying an existing shm-object."
-    version = 1
+    safety      = ScoreReq.Asil.B
+    rationale   = "The ASIL-B requirement and tests ensure that Create returns an error without modifying an existing shm-object."
+    version     = 1
 }
 
 ScoreReq.RootCauseAssessment ObjectCreatedWithRequestedPath {
@@ -246,7 +104,7 @@ ScoreReq.RootCauseAssessment RequestedObjectProvided {
     root_causes = [memory_shared_fta.ShmObjectOpenWrongPathUsed]
     measures    = [MemoryShared.ReuseAlreadyOpenedObject@1, MemoryShared.OpenObjectOfRequestedName@1]
     safety      = ScoreReq.Asil.B
-    rationale = "ASIL-B component requirements and tests ensure that the library retrieves or opens the object identified by the requested name."
+    rationale   = "ASIL-B component requirements and tests ensure that the library retrieves or opens the object identified by the requested name."
     version     = 1
 }
 
@@ -268,20 +126,20 @@ ScoreReq.RootCauseAssessment OpenHonoursCreationLock {
 }
 
 ScoreReq.RootCauseAssessment ValidShmObjectCanBeOpened {
-    root_causes = [ memory_shared_fta.ShmObjectOpenValidObjectRejected, memory_shared_fta.ShmObjectOpenAllowedProviderRejected ]
+    root_causes = [memory_shared_fta.ShmObjectOpenValidObjectRejected, memory_shared_fta.ShmObjectOpenAllowedProviderRejected]
     measures    = [MemoryShared.OpenReturnsResourceOnSuccess@1]
-    safety = ScoreReq.Asil.QM
-    rationale = "A component requirement and its tests ensure that Open returns the SharedMemoryResource when the object has been opened and mapped and all requested checks have succeeded."
-    version = 1
+    safety      = ScoreReq.Asil.QM
+    rationale   = "A component requirement and its tests ensure that Open returns the SharedMemoryResource when the object has been opened and mapped and all requested checks have succeeded."
+    version     = 1
 }
 
 ScoreReq.RootCauseAssessment OperatingSystemOpensValidObject {
-    root_causes = [ memory_shared_fta.ShmObjectOpenOsFailure, memory_shared_fta.ShmObjectCreateOsFailure ]
+    root_causes = [memory_shared_fta.ShmObjectOpenOsFailure, memory_shared_fta.ShmObjectCreateOsFailure]
     // TODO SWP-295484: measures = [MemoryShared.ASR_QnxAsilBQualifiedImplementation@1] once an ASR can be referenced as a measure.
     measures    = []
-    safety = ScoreReq.Asil.QM
-    rationale = "The operating system calls that create, open and map the object are part of the qualified operating system."
-    version = 1
+    safety      = ScoreReq.Asil.QM
+    rationale   = "The operating system calls that create, open and map the object are part of the qualified operating system."
+    version     = 1
 }
 
 ScoreReq.RootCauseAssessment CreationLockAcquiredByCreate {
@@ -415,7 +273,7 @@ ScoreReq.RootCauseAssessment ValidShmObjectCanBeCreated {
 
 ScoreReq.RootCauseAssessment RemoveCalledWhileResourceHeld {
     root_causes = [memory_shared_fta.ShmObjectRemoveObjectNoLongerRegistered]
-    measures    = [MemoryShared.AoU_RemoveWhileResourceHeld@1]
+    measures    = [MemoryShared.RemoveWhileResourceHeld@1]
     safety      = ScoreReq.Asil.B
     rationale   = "The AoU ensures that the resource remains in the process-local registry when Remove is called, allowing Remove to unlink it as specified."
     version     = 1
@@ -533,8 +391,150 @@ ScoreReq.RootCauseAssessment SharedMemoryResourceProxyChecked {
         MemoryShared.MemoryResourceProxyBoundsCheckingNotDisabled@1
     ]
     safety      = ScoreReq.Asil.B
-    rationale   = """Before every allocation, the proxy is checked to be within the memory resource identified by the proxy. 
-    A proxy that refers to a memory resource other than the one it is located in fails this check, and the process terminates without allocating memory. 
+    rationale   = """Before every allocation, the proxy is checked to be within the memory resource identified by the proxy.
+    A proxy that refers to a memory resource other than the one it is located in fails this check, and the process terminates without allocating memory.
     Bounds checking is enabled by default, and the AoU prohibits disabling it."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrTargetBoundsChecked {
+    root_causes = [
+        memory_shared_fta.OffsetPtrTargetProvidedWithoutBoundsCheck,
+        memory_shared_fta.OffsetPtrBoundsLookedUpForWrongAddress,
+        memory_shared_fta.OffsetPtrTargetSizeIncorrect
+    ]
+    measures    = [MemoryShared.OffsetPtrChecksTargetWithinObject@1, MemoryShared.OffsetPtrToVoidChecksExplicitSize@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements and their tests ensure that every access via an OffsetPtr in a shared memory object checks the complete target,
+    with the size of the target type or the explicitly given size, against the bounds of the shared memory object containing the OffsetPtr."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrCopyTakesBoundsAlong {
+    root_causes = [memory_shared_fta.OffsetPtrCopyWithoutBounds]
+    measures    = [MemoryShared.OffsetPtrCopyKeepsBounds@1, MemoryShared.OffsetPtrSwapOnlyWithinObjects@1, MemoryShared.OffsetPtrBoundsCheckingNotDisabled@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """A copy taken out of a shared memory object while bounds checking is enabled keeps the bounds of that object;
+    the AoUs exclude swapping such a copy and taking it while bounds checking is disabled."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrStoredBoundsValid {
+    root_causes = [memory_shared_fta.OffsetPtrStoredBoundsStale]
+    measures    = [MemoryShared.OffsetPtrUsedOnlyWhileObjectMapped@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The AoU excludes using a copy of an OffsetPtr after its shared memory object is closed, so its stored bounds always belong to a mapped object."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrBoundsViolationTerminates {
+    root_causes = [memory_shared_fta.OffsetPtrBoundsViolationNotTerminating]
+    measures    = [MemoryShared.TerminateOnBoundsViolation@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The component requirement and its tests ensure that a failed bounds check terminates the process before the target is accessed."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrOffsetComputedCorrectly {
+    root_causes = [memory_shared_fta.OffsetPtrOffsetComputedIncorrectly]
+    measures    = [MemoryShared.OffsetPtrIsRelative@1, MemoryShared.TerminateOnTargetAddressOverflow@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements ensure that an OffsetPtr stores the distance to its target, so that it refers to the same target at any mapping address,
+    and that an overflowing target address terminates the process."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrDataWrittenOnlyByAllowedElements {
+    root_causes = [memory_shared_fta.OffsetPtrStoredOffsetOverwritten]
+    measures    = [MemoryShared.RestrictedWriteAccessToSharedMemoryObjects@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The AoU restricts write access to ASIL-B software elements that write only within memory allocated for their use,
+    so an OffsetPtr is only modified by its owner."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrIndexUsedWithinTarget {
+    root_causes = [memory_shared_fta.OffsetPtrIndexOutsideTarget]
+    measures    = [MemoryShared.OffsetPtrIndexWithinTarget@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The AoU excludes indices outside the pointed-to array, which the bounds check cannot detect within the shared memory object."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrValidTargetAccepted {
+    root_causes = [memory_shared_fta.OffsetPtrValidTargetRejected]
+    measures    = [MemoryShared.OffsetPtrChecksTargetWithinObject@1, MemoryShared.ObjectBoundsFromLocalMapping@1]
+    safety      = ScoreReq.Asil.QM
+    rationale   = """Component requirements ensure that the bounds check uses the complete mapping of the shared memory object as its bounds,
+    so a target within the object passes the check."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrArithmeticCorrect {
+    root_causes = [memory_shared_fta.OffsetPtrArithmeticIncorrect, memory_shared_fta.OffsetPtrArithmeticOverflowUndetected]
+    measures    = [MemoryShared.OffsetPtrArithmeticLikeRawPointer@1, MemoryShared.TerminateOnOffsetPtrArithmeticOverflow@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements ensure that OffsetPtr arithmetic yields the same target as raw pointer arithmetic,
+    and that an overflow or a difference that is not a multiple of the element size terminates the process."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrNullStateReported {
+    root_causes = [memory_shared_fta.OffsetPtrNullStateDeterminedIncorrectly, memory_shared_fta.OffsetPtrNullRepresentationStoredIncorrectly]
+    measures    = [MemoryShared.OffsetPtrReportsNullState@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The component requirement ensures that an OffsetPtr is reported as null exactly when it was set to null,
+    and that a target that would collide with the null representation terminates the process."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrBoundsCheckingStateHandled {
+    root_causes = [memory_shared_fta.OffsetPtrBoundsCheckingStateNotSet, memory_shared_fta.OffsetPtrBoundsCheckingPreviousStateIncorrect]
+    measures    = [MemoryShared.EnableOffsetPtrBoundsCheckingSetsState@1, MemoryShared.BoundsCheckingEnabledByDefault@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """Component requirements ensure that bounds checking is enabled by default and that EnableOffsetPtrBoundsChecking sets the requested state
+    and returns the state before the call."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment OffsetPtrBoundsCheckingUsedAsIntended {
+    root_causes = [memory_shared_fta.OffsetPtrBoundsCheckingDisabledByOtherSoftwareElement, memory_shared_fta.OffsetPtrBoundsCheckingStateChangedConcurrently]
+    measures    = [MemoryShared.OffsetPtrBoundsCheckingNotDisabled@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The AoU excludes disabling bounds checking in a process in which a software element relies on it, and changing the state
+    concurrently with other calls or with the use of OffsetPtrs."""
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment AllocatorUsesItsMemoryResource {
+    root_causes = [memory_shared_fta.AllocatorUsesWrongProxy]
+    measures    = [MemoryShared.AllocatorReturnsOffsetPtr@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The component requirement and its tests ensure that the allocator allocates from the memory resource it was constructed with."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment MemoryResourceRegistryReturnsRegisteredResource {
+    root_causes = [memory_shared_fta.MemoryResourceRegistryReturnsWrongResource]
+    measures    = [MemoryShared.MemoryResourceRegistryReturnsResourceOfIdentifier@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The component requirement ensures that the registry returns the memory resource registered for an identifier and none for an unknown identifier."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment AllocatorConstructedForObject {
+    root_causes = [memory_shared_fta.AllocatorWithoutMemoryResourceUsesHeap]
+    measures    = [MemoryShared.AllocatorConstructedWithMemoryResource@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = "The AoU requires allocators for data in a shared memory object to be constructed from the memory resource of that object."
+    version     = 1
+}
+
+ScoreReq.RootCauseAssessment AllocatorRequestsElementSizeAndAlignment {
+    root_causes = [memory_shared_fta.AllocatorRequestsWrongSize, memory_shared_fta.AllocatorRequestsWrongAlignment]
+    measures    = [MemoryShared.AllocatorRequestsSizeAndAlignmentOfType@1]
+    safety      = ScoreReq.Asil.B
+    rationale   = """The component requirement ensures that the allocator requests the number of elements times the element size with the alignment
+    of the element type, and that an overflowing size terminates the process."""
     version     = 1
 }

@@ -19,6 +19,6 @@ $FailureMode("Allocator fails to allocate available memory", "MemoryShared.Alloc
 
 $OrGate("Gate1", "MemoryShared.AllocatorFailsToAllocateAvailableMemory")
 $TransferInGate("MemoryShared.SharedMemoryResourceFailsToAllocateAvailableMemory", "Gate1")
-$RootCause("memory_shared requests a size other than the number of requested elements times the element size", "AllocatorIncorrectlyForwardsRequestedSize", "Gate1")
+$RootCause("memory_shared requests a size other than the number of requested elements times the element size", "AllocatorRequestsWrongSize", "Gate1")
 
 @enduml

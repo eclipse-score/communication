@@ -15,9 +15,9 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("OffsetPtr provides access to a target outside the shm-object", "MemoryShared.TargetAccessDoneWithoutCheckingBounds")
+$FailureMode("OffsetPtr provides access to a target outside the shm-object", "MemoryShared.OffsetPtrAccessesTargetOutsideObject")
 
-$OrGate("Gate1", "MemoryShared.TargetAccessDoneWithoutCheckingBounds")
+$OrGate("Gate1", "MemoryShared.OffsetPtrAccessesTargetOutsideObject")
 
 $IntermediateEvent("Bounds check is not performed although bounds checking is enabled", "MemoryShared.OffsetPtrBoundsCheckNotPerformed", "Gate1")
 $IntermediateEvent("Bounds check uses wrong bounds or a wrong target size", "MemoryShared.OffsetPtrBoundsCheckUsesWrongBounds", "Gate1")
@@ -27,10 +27,10 @@ $RootCause("memory_shared does not terminate the process when the bounds check f
 $OrGate("Gate2", "MemoryShared.OffsetPtrBoundsCheckNotPerformed")
 $RootCause("memory_shared provides the target of an OffsetPtr without performing the bounds check", "OffsetPtrTargetProvidedWithoutBoundsCheck", "Gate2")
 $RootCause("OffsetPtr outside any shm-object has not kept the bounds of the shm-object it was copied from", "OffsetPtrCopyWithoutBounds", "Gate2")
-$TransferInGate("MemoryShared.BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall", "Gate2")
+$TransferInGate("MemoryShared.OffsetPtrBoundsCheckingNotEnabled", "Gate2")
 
 $OrGate("Gate3", "MemoryShared.OffsetPtrBoundsCheckUsesWrongBounds")
-$RootCause("memory_shared looks up the bounds for an address other than the address of the OffsetPtr", "RC_MemoryBoundsLookupWithWrongAddress", "Gate3")
+$RootCause("memory_shared looks up the bounds for an address other than the address of the OffsetPtr", "OffsetPtrBoundsLookedUpForWrongAddress", "Gate3")
 $RootCause("memory_shared checks the target with a size other than the size of the target", "OffsetPtrTargetSizeIncorrect", "Gate3")
 $RootCause("User accesses an OffsetPtr copied out of a shm-object after the shm-object was closed", "OffsetPtrStoredBoundsStale", "Gate3")
 

@@ -20,7 +20,7 @@ $FailureMode("Allocator allocates from a memory resource other than its own", "M
 $OrGate("Gate1", "MemoryShared.AllocatorAllocatesFromWrongMemoryResource")
 $TransferInGate("MemoryShared.SharedMemoryResourceProvidesProxyOfOtherResource", "Gate1")
 $RootCause("memory_shared allocates via a memory resource proxy other than the one the allocator was constructed with", "AllocatorUsesWrongProxy", "Gate1")
-$RootCause("MemoryResourceRegistry returns a memory resource other than the one registered for the identifier", "RC_MemoryResourceRegistryBroken", "Gate1")
+$RootCause("MemoryResourceRegistry returns a memory resource other than the one registered for the identifier", "MemoryResourceRegistryReturnsWrongResource", "Gate1")
 $RootCause("User allocates data for the shm-object with a default-constructed allocator, which uses the process heap", "AllocatorWithoutMemoryResourceUsesHeap", "Gate1")
 
 @enduml

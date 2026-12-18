@@ -101,6 +101,7 @@ section "factory_resources" {
         }
 
         section "Open" {
+
             ScoreReq.FailureMode OpenShmObjectOfNotAllowedProvider {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
                 description = "The shared memory library returns a SharedMemoryResource although the provider of the shared memory object is not one of the allowed providers specified by the caller."
@@ -109,6 +110,7 @@ section "factory_resources" {
                 interface = [memory_shared_api.score_memory_shared_SharedMemoryFactory_Open, memory_shared_api.score_memory_shared_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
             }
+
             ScoreReq.FailureMode OpenShmObjectWithWrongPath {
                 guidewords = [ ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction ]
                 description = "The shared memory library returns a SharedMemoryResource of a shared memory object other than the one identified by the requested path."
@@ -139,6 +141,7 @@ section "factory_resources" {
         }
 
         section "CreateOrOpen" {
+
             ScoreReq.FailureMode CreateOrOpenExecutesInitializerForExistingObject {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
                 description = "The shared memory library executes the initializer for an existing shared memory object."
@@ -147,10 +150,10 @@ section "factory_resources" {
                 interface = [memory_shared_api.score_memory_shared_SharedMemoryFactory_CreateOrOpen]
                 safety = ScoreReq.Asil.B
             }
-
         }
 
         section "Remove" {
+
             ScoreReq.FailureMode RemoveShmObjectWithWrongPath {
                 guidewords = [ ScoreReq.Guideword.Wrong, ScoreReq.Guideword.UnintendedFunction ]
                 description = "The shared memory library unlinks a shared memory object other than the one identified by the requested path."
@@ -159,7 +162,7 @@ section "factory_resources" {
                 interface = [memory_shared_api.score_memory_shared_SharedMemoryFactory_Remove]
                 safety = ScoreReq.Asil.B
             }
-            
+
             ScoreReq.FailureMode RemoveDoesNotUnlinkObject {
                 guidewords = [ ScoreReq.Guideword.LossOfFunction ]
                 description = "The shared memory library does not unlink the shared memory object identified by the requested path although the object can be removed."
@@ -310,7 +313,7 @@ section "allocator_pointer" {
 
         section "DoPointerTargetAccess" {
 
-            ScoreReq.FailureMode TargetAccessDoneWithoutCheckingBounds {
+            ScoreReq.FailureMode OffsetPtrAccessesTargetOutsideObject {
                 guidewords = [ ScoreReq.Guideword.ExceedingFunction, ScoreReq.Guideword.Corrupted ]
                 description = """The shared memory library provides access to a target of an OffsetPtr that is not completely contained in the shared memory object
                 the OffsetPtr is located in or was copied from, although bounds checking is enabled."""
@@ -343,7 +346,7 @@ section "allocator_pointer" {
 
         section "IsValid" {
 
-            ScoreReq.FailureMode OffsetPtrIsValidReturnsTrueForInvalidPointer {
+            ScoreReq.FailureMode OffsetPtrReportsWrongNullState {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
                 description = "The shared memory library reports an OffsetPtr that was set to null as not null, or an OffsetPtr that was set to a target as null."
                 failureeffect = "A caller accesses a target via a null OffsetPtr, or treats existing data as absent, causing invalid memory to be accessed or data to be processed incompletely."
@@ -355,7 +358,7 @@ section "allocator_pointer" {
 
         section "EnableOffsetPtrBoundsChecking" {
 
-            ScoreReq.FailureMode BoundsCheckingNotEnabledAfterEnableOffsetPtrBoundsCheckingCall {
+            ScoreReq.FailureMode OffsetPtrBoundsCheckingNotEnabled {
                 guidewords = [ ScoreReq.Guideword.Corrupted ]
                 description = "The shared memory library does not perform the bounds checks of OffsetPtr although bounds checking has been enabled."
                 failureeffect = "An access via an OffsetPtr to a target outside its shared memory object is not detected, causing unexpected or corrupted data to be read or other data to be corrupted."
@@ -364,7 +367,7 @@ section "allocator_pointer" {
                 safety = ScoreReq.Asil.B
             }
 
-            ScoreReq.FailureMode EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState {
+            ScoreReq.FailureMode OffsetPtrBoundsCheckingReturnsWrongPreviousState {
                 guidewords = [ ScoreReq.Guideword.Wrong ]
                 description = "The shared memory library returns a state other than the bounds checking state before the call when bounds checking is enabled or disabled."
                 failureeffect = """A caller that restores the previous state leaves bounds checking disabled, so that accesses outside the shared memory object are not detected,

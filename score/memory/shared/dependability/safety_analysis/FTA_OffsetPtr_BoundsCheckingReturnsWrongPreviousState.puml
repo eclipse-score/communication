@@ -15,10 +15,10 @@
 
 !include fta_metamodel.puml
 
-$FailureMode("EnableOffsetPtrBoundsChecking returns a wrong previous state", "MemoryShared.EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState")
+$FailureMode("EnableOffsetPtrBoundsChecking returns a wrong previous state", "MemoryShared.OffsetPtrBoundsCheckingReturnsWrongPreviousState")
 
-$OrGate("Gate1", "MemoryShared.EnableOffsetPtrBoundsCheckingCallDoesReturnTheWrongPreviousState")
-$RootCause("memory_shared returns a state other than the bounds checking state before the call", "RC_BoundsCheckingFlagIncorrectlyRead", "Gate1")
-$RootCause("Concurrent calls of EnableOffsetPtrBoundsChecking overwrite each other's update of the unsynchronized bounds checking state", "RC_BoundsCheckingFlagConcurrentlyChanged", "Gate1")
+$OrGate("Gate1", "MemoryShared.OffsetPtrBoundsCheckingReturnsWrongPreviousState")
+$RootCause("memory_shared returns a state other than the bounds checking state before the call", "OffsetPtrBoundsCheckingPreviousStateIncorrect", "Gate1")
+$RootCause("Concurrent calls of EnableOffsetPtrBoundsChecking overwrite each other's update of the unsynchronized bounds checking state", "OffsetPtrBoundsCheckingStateChangedConcurrently", "Gate1")
 
 @enduml
