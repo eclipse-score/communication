@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@score_tooling//bazel/rules/rules_score:rules_score.bzl", "component", "unit")
 load("//quality/unit_testing:unit_testing.bzl", "cc_unit_test")
 load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
@@ -43,4 +44,32 @@ cc_unit_test(
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:errno",
     ],
+)
+
+unit(
+    name = "sd_client_unit",
+    design_name = "SdClient",
+    maturity = "development",
+    scope = ["//score/someip/sd_client:__subpackages__"],
+    target_compatible_with = ["@platforms//os:linux"],
+    test_specs = [],
+    tests = [":sd_client_test_linux"],
+    unit_design = [],
+    visibility = ["//score/someip/dependability:__subpackages__"],
+    implementation = [":sd_client"],
+)
+
+component(
+    name = "sd_client_component",
+    components = [":sd_client_unit"],
+    design_name = "SDClient",
+    requirements = [
+        "//score/someip/sd_client/requirements/component_requirements:component_requirements",
+        "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_client",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    test_case_coverage_lock = "test_case_coverage.lock.yaml",
+    tests = [],
+    visibility = ["//score/someip/dependability:__pkg__"],
 )
