@@ -26,12 +26,15 @@ on:
         default: "false"
       upload-code-scanning:
         description: >-
-          Upload the merged SARIF to GitHub Code Scanning (category
-          codeql-nightly). Code Scanning keeps only the latest upload per
-          category/ref, so only the authoritative nightly (Linux ∪ QNX) may
-          publish; it has to opt in by passing "true".
+          Upload the merged SARIF to GitHub Code Scanning in a category
+          specific to this quality variant. Category identity separates
+          standard and experimental analyses on each ref.
+        type: boolean
+        default: false
+      quality-variant:
+        description: "Configuration variant to analyze (standard or experimental)."
         type: string
-        default: "false"
+        default: "standard"
     secrets:
       SCORE_QNX_LICENSE:
         required: false
@@ -67,7 +70,7 @@ jobs:
   # Linux analysis runs on its own runner so it can proceed concurrently
   # with the QNX analysis below rather than waiting on it.
   codeql-linux:
-    name: Run CodeQL analysis (Linux)
+    name: Run CodeQL analysis (Linux, ${{ inputs.quality-variant }})
     needs: [determine-qnx]
     runs-on: ubuntu-24.04
     permissions:
@@ -91,7 +94,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          BUILD_CONFIG_ARGS=()
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            BUILD_CONFIG_ARGS+=(--build-config activate_all_experimental_features)
+          fi
+
           bazel run --config=ci //quality/static_analysis:codeql_lint -- \
+            "${BUILD_CONFIG_ARGS[@]}" \
             --output-dir /tmp/codeql-results/linux \
             --output-prefix codeql-nightly \
             --target //score/message_passing //score/mw/com
@@ -100,7 +109,7 @@ jobs:
         if: inputs.fetch-only != 'true' && steps.run-codeql.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: codeql-sarif-linux
+          name: codeql-sarif-linux${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/linux/codeql-nightly.sarif
           retention-days: 1
 
@@ -108,7 +117,7 @@ jobs:
         if: ${{ !cancelled() && inputs.fetch-only != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: codeql-misra-reports
+          name: codeql-misra-reports${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/linux/analysis_reports/
           retention-days: 30
           if-no-files-found: warn
@@ -116,7 +125,7 @@ jobs:
   # QNX analysis runs in parallel with codeql-linux (both only need
   # determine-qnx); the merge job below waits on both.
   codeql-qnx:
-    name: Run CodeQL analysis (QNX, --config=qnx)
+    name: Run CodeQL analysis (QNX, ${{ inputs.quality-variant }})
     needs: [determine-qnx]
     if: inputs.fetch-only != 'true' && needs.determine-qnx.outputs.available == 'true'
     runs-on: ubuntu-24.04
@@ -145,8 +154,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          BUILD_CONFIG_ARGS=(--build-config qnx)
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            BUILD_CONFIG_ARGS+=(--build-config activate_all_experimental_features)
+          fi
+
           bazel run --config=ci //quality/static_analysis:codeql_lint -- \
-            --build-config qnx \
+            "${BUILD_CONFIG_ARGS[@]}" \
             --output-dir /tmp/codeql-results/qnx \
             --output-prefix codeql-nightly-qnx \
             --target //score/message_passing //score/mw/com
@@ -155,7 +169,7 @@ jobs:
         if: steps.run-codeql-qnx.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: codeql-sarif-qnx
+          name: codeql-sarif-qnx${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/qnx/codeql-nightly-qnx.sarif
           retention-days: 1
 
@@ -169,7 +183,7 @@ jobs:
   # skipped) since it is now the only place that produces the published
   # SARIF.
   merge:
-    name: Merge & deduplicate findings (Linux ∪ QNX union)
+    name: Merge findings (${{ inputs.quality-variant }}, Linux ∪ QNX)
     needs: [determine-qnx, codeql-linux, codeql-qnx]
     if: ${{ !cancelled() && inputs.fetch-only != 'true' && needs.codeql-linux.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -188,14 +202,14 @@ jobs:
       - name: Download Linux SARIF
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: codeql-sarif-linux
+          name: codeql-sarif-linux${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/linux
 
       - name: Download QNX SARIF
         if: needs.codeql-qnx.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: codeql-sarif-qnx
+          name: codeql-sarif-qnx${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/qnx
 
       # A missing QNX result would silently publish a Linux-only SARIF
@@ -225,17 +239,17 @@ jobs:
       # and QNX findings (or just the deduplicated Linux findings when QNX was
       # not run).
       - name: Upload SARIF to GitHub Code Scanning
-        if: ${{ !cancelled() && steps.merge-codeql.outcome == 'success' && inputs.upload-code-scanning == 'true' }}
+        if: ${{ !cancelled() && steps.merge-codeql.outcome == 'success' && inputs.upload-code-scanning }}
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4.39.2
         with:
           sarif_file: /tmp/codeql-results/publish/codeql-nightly.sarif
-          category: codeql-nightly
+          category: codeql-nightly${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
 
       - name: Upload SARIF results
         if: ${{ !cancelled() && steps.merge-codeql.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: codeql-sarif-results
+          name: codeql-sarif-results${{ inputs.quality-variant == 'experimental' && '-experimental' || '' }}
           path: /tmp/codeql-results/publish/codeql-nightly.sarif
           retention-days: 30

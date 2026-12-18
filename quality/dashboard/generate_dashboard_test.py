@@ -181,12 +181,114 @@ class GenerateDashboardTest(unittest.TestCase):
         self.assertEqual(codeql["findings"][0]["severity"], "error")
         self.assertEqual(codeql["findings"][1]["severity"], "warning")
 
-    def test_main_generates_dashboard_from_clang_tidy_and_clippy_sarif(self) -> None:
+    def test_compare_codeql_findings_classifies_variant_differences(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            standard_path = pathlib.Path(tmp_dir) / "standard.sarif"
+            experimental_path = pathlib.Path(tmp_dir) / "experimental.sarif"
+
+            def write_sarif(path: pathlib.Path, fingerprints: list[str]) -> None:
+                path.write_text(
+                    json.dumps(
+                        {
+                            "version": "2.1.0",
+                            "runs": [
+                                {
+                                    "tool": {"driver": {"name": "CodeQL"}},
+                                    "results": [
+                                        {
+                                            "ruleId": "cpp/misra/example",
+                                            "partialFingerprints": {
+                                                "primaryLocationLineHash": "same-line-content",
+                                                "primaryLocationStartColumnFingerprint": fingerprint,
+                                            },
+                                            "message": {"text": "finding " + fingerprint},
+                                            "locations": [
+                                                {
+                                                    "physicalLocation": {
+                                                        "artifactLocation": {"uri": "src/example.cc"},
+                                                        "region": {"startLine": 10},
+                                                    },
+                                                },
+                                            ],
+                                        }
+                                        for fingerprint in fingerprints
+                                    ],
+                                },
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            write_sarif(standard_path, ["shared", "standard-only"])
+            write_sarif(experimental_path, ["shared", "experimental-only"])
+
+            comparison = generate_dashboard.compare_codeql_findings(standard_path, experimental_path)
+
+        self.assertEqual(comparison["shared"], 1)
+        self.assertEqual(comparison["standard_only"], 1)
+        self.assertEqual(comparison["experimental_only"], 1)
+        self.assertEqual(comparison["total_standard"], 2)
+        self.assertEqual(comparison["total_experimental"], 2)
+
+    def test_comparison_dashboard_shows_both_configurations_and_codeql_delta(self) -> None:
+        standard = {
+            "label": "Standard",
+            "coverage": {
+                "line_pct": 75.0,
+                "lines": "3/4",
+                "func_pct": 50.0,
+                "funcs": "1/2",
+                "branch_pct": 25.0,
+                "branches": "1/4",
+            },
+            "clang_tidy": {"errors": 1, "warnings": 2, "total": 3},
+            "clippy": {"errors": 0, "warnings": 1, "total": 1},
+            "codeql": {"errors": 1, "warnings": 0, "recommendations": 0, "total": 1},
+        }
+        experimental = {
+            "label": "Experimental",
+            "coverage": {
+                "line_pct": 80.0,
+                "lines": "4/5",
+                "func_pct": 60.0,
+                "funcs": "3/5",
+                "branch_pct": 50.0,
+                "branches": "2/4",
+            },
+            "clang_tidy": {"errors": 2, "warnings": 2, "total": 4},
+            "clippy": {"errors": 0, "warnings": 2, "total": 2},
+            "codeql": {"errors": 1, "warnings": 1, "recommendations": 0, "total": 2},
+        }
+        codeql_comparison = {
+            "shared": 1,
+            "standard_only": 0,
+            "experimental_only": 1,
+            "total_standard": 1,
+            "total_experimental": 2,
+        }
+
+        html = generate_dashboard.render_comparison_dashboard(
+            standard,
+            experimental,
+            codeql_comparison,
+            "2026-01-01 00:00 UTC",
+        )
+
+        self.assertIn("Standard configuration", html)
+        self.assertIn("Experimental configuration", html)
+        self.assertIn("75.0%", html)
+        self.assertIn("80.0%", html)
+        self.assertIn("Experimental-only CodeQL findings", html)
+        self.assertIn("not proof that experimental code caused the finding", html)
+
+    def test_main_generates_dashboard_from_linter_and_codeql_sarif(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_path = pathlib.Path(tmp_dir)
             lcov_path = tmp_path / "coverage.dat"
             clang_tidy_path = tmp_path / "clang-tidy.sarif"
             clippy_path = tmp_path / "clippy.sarif"
+            ruff_path = tmp_path / "ruff.sarif"
             codeql_path = tmp_path / "codeql.sarif"
             html_path = tmp_path / "index.html"
             history_path = tmp_path / "history.json"
@@ -347,6 +449,34 @@ class GenerateDashboardTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            ruff_path.write_text(
+                json.dumps(
+                    {
+                        "version": "2.1.0",
+                        "runs": [
+                            {
+                                "tool": {"driver": {"name": "ruff"}},
+                                "results": [
+                                    {
+                                        "ruleId": "F401",
+                                        "level": "warning",
+                                        "message": {"text": "unused import"},
+                                        "locations": [
+                                            {
+                                                "physicalLocation": {
+                                                    "artifactLocation": {"uri": "quality/example.py"},
+                                                    "region": {"startLine": 3},
+                                                },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
             codeql_path.write_text(
                 json.dumps(
                     {
@@ -396,6 +526,8 @@ class GenerateDashboardTest(unittest.TestCase):
                 str(clang_tidy_path),
                 "--clippy",
                 str(clippy_path),
+                "--ruff",
+                str(ruff_path),
                 "--codeql",
                 str(codeql_path),
                 "--html",
@@ -421,6 +553,7 @@ class GenerateDashboardTest(unittest.TestCase):
 
         self.assertIn("Clang-Tidy", html)
         self.assertIn("Clippy", html)
+        self.assertIn("Ruff", html)
         self.assertIn("Total Findings", html)
         self.assertIn("### Clippy", summary)
         self.assertIn("**2**", summary)
@@ -429,6 +562,7 @@ class GenerateDashboardTest(unittest.TestCase):
         self.assertEqual(history[-1]["clippy_errors"], 0)
         self.assertEqual(history[-1]["clippy_warnings"], 1)
         self.assertEqual(history[-1]["clippy_total"], 2)
+        self.assertEqual(history[-1]["ruff_warnings"], 1)
 
 
 if __name__ == "__main__":
