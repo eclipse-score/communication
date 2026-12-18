@@ -33,7 +33,7 @@
 #include "score/message_passing/mock/client_connection_mock.h"
 #include "score/message_passing/mock/client_factory_mock.h"
 #include "score/os/errno.h"
-#include "score/someip/sd_protocol/sd_protocol.h"
+#include "score/someip/sd_control_protocol/sd_control_protocol.h"
 
 #include <score/expected.hpp>
 #include <score/memory.hpp>
@@ -60,8 +60,8 @@ using score::message_passing::ClientConnectionMock;
 using score::message_passing::ClientConnectionMockFacade;
 using score::message_passing::ClientFactoryMock;
 using score::message_passing::IClientConnection;
-using score::someip_sd::protocol::Message;
-using score::someip_sd::protocol::Opcode;
+using score::someip::sd_control_protocol::Message;
+using score::someip::sd_control_protocol::Opcode;
 using ::testing::_;
 using ::testing::DoDefault;
 using ::testing::Eq;
@@ -136,7 +136,7 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
                 Message message{};
                 message.opcode = Opcode::kRegister;
                 message.client_id = 7U;
-                const auto buffer = score::someip_sd::protocol::Encode(message);
+                const auto buffer = score::someip::sd_control_protocol::Encode(message).value();
                 std::copy(buffer.cbegin(), buffer.cend(), reply.begin());
                 return score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error>{
                     score::cpp::span<const std::uint8_t>{reply.data(), buffer.size()}};
@@ -148,7 +148,7 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
             state_callback(IClientConnection::State::kStopped);
         });
         ON_CALL(connection_mock_, Send(_)).WillByDefault([this](score::cpp::span<const std::uint8_t> data) {
-            const auto message = score::someip_sd::protocol::Decode(data.data(), data.size());
+            const auto message = score::someip::sd_control_protocol::Decode(data);
             EXPECT_TRUE(message.has_value());
             if (message.has_value())
             {
@@ -181,7 +181,7 @@ class SomeIpServiceDiscoveryClientFixture : public ::testing::Test
         message.service = service;
         message.instance = instance;
         message.flag = available ? 1U : 0U;
-        const auto buffer = score::someip_sd::protocol::Encode(message);
+        const auto buffer = score::someip::sd_control_protocol::Encode(message).value();
         ASSERT_FALSE(notify_callback_.empty());
         notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     }
@@ -382,7 +382,7 @@ TEST_F(SomeIpServiceDiscoveryClientFixture, FailedRegistrationClosesTheConnectio
         .WillOnce([](score::cpp::span<const std::uint8_t>, score::cpp::span<std::uint8_t> reply) {
             Message message{};
             message.opcode = Opcode::kAvailability;
-            const auto buffer = score::someip_sd::protocol::Encode(message);
+            const auto buffer = score::someip::sd_control_protocol::Encode(message).value();
             std::copy(buffer.cbegin(), buffer.cend(), reply.begin());
             return score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error>{
                 score::cpp::span<const std::uint8_t>{reply.data(), buffer.size()}};

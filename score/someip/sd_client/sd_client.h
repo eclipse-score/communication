@@ -13,7 +13,7 @@
 #ifndef SCORE_SOMEIP_SD_CLIENT_SD_CLIENT_H
 #define SCORE_SOMEIP_SD_CLIENT_SD_CLIENT_H
 
-#include "score/someip/sd_protocol/sd_protocol.h"
+#include "score/someip/sd_control_protocol/sd_control_protocol.h"
 
 #include "score/message_passing/i_client_connection.h"
 #include "score/message_passing/i_client_factory.h"
@@ -98,7 +98,7 @@ class SdClient final
 
     [[nodiscard]] bool EnsureConnected();
     [[nodiscard]] bool Connect(std::chrono::milliseconds timeout = kDefaultConnectTimeout);
-    [[nodiscard]] bool SendIfConnected(const protocol::Message& message);
+    [[nodiscard]] bool SendIfConnected(const score::someip::sd_control_protocol::Message& message);
     [[nodiscard]] bool RequestService(std::uint16_t service,
                                       std::uint16_t instance,
                                       std::uint8_t major,
@@ -120,7 +120,7 @@ class SdClient final
     [[nodiscard]] bool SendRegistrationRequest();
     /// Caller must hold state_mutex_. True only when the connection is ready and registered with the daemon.
     [[nodiscard]] bool IsConnected() const;
-    [[nodiscard]] bool Send(const protocol::Message& message);
+    [[nodiscard]] bool Send(const score::someip::sd_control_protocol::Message& message);
     void OnNotify(score::cpp::span<const std::uint8_t> data);
     void CloseConnection() noexcept;
     [[nodiscard]] bool IsDispatchingHandlerOnCurrentThread() const;

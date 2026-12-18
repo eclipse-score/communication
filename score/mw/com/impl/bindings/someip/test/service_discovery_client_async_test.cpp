@@ -33,7 +33,7 @@
 #include "score/message_passing/mock/client_connection_mock.h"
 #include "score/message_passing/mock/client_factory_mock.h"
 #include "score/os/errno.h"
-#include "score/someip/sd_protocol/sd_protocol.h"
+#include "score/someip/sd_control_protocol/sd_control_protocol.h"
 
 #include <score/callback.hpp>
 #include <score/expected.hpp>
@@ -67,8 +67,8 @@ using score::message_passing::ClientConnectionMock;
 using score::message_passing::ClientConnectionMockFacade;
 using score::message_passing::ClientFactoryMock;
 using score::message_passing::IClientConnection;
-using score::someip_sd::protocol::Message;
-using score::someip_sd::protocol::Opcode;
+using score::someip::sd_control_protocol::Message;
+using score::someip::sd_control_protocol::Opcode;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::NiceMock;
@@ -200,7 +200,7 @@ class SomeIpServiceDiscoveryClientAsyncFixture : public ::testing::Test
         ON_CALL(connection_mock_, SendWaitReply(_, _))
             .WillByDefault([this](score::cpp::span<const std::uint8_t> request, score::cpp::span<std::uint8_t> reply) {
                 const bool ready_at_registration = connection_ready_.load(std::memory_order_acquire);
-                const auto decoded = score::someip_sd::protocol::Decode(request.data(), request.size());
+                const auto decoded = score::someip::sd_control_protocol::Decode(request);
                 EXPECT_TRUE(decoded.has_value());
                 if (decoded.has_value())
                 {
@@ -215,7 +215,7 @@ class SomeIpServiceDiscoveryClientAsyncFixture : public ::testing::Test
                 Message message{};
                 message.opcode = Opcode::kRegister;
                 message.client_id = 7U;
-                const auto buffer = score::someip_sd::protocol::Encode(message);
+                const auto buffer = score::someip::sd_control_protocol::Encode(message).value();
                 std::copy(buffer.cbegin(), buffer.cend(), reply.begin());
                 return score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error>{
                     score::cpp::span<const std::uint8_t>{reply.data(), buffer.size()}};
@@ -223,7 +223,7 @@ class SomeIpServiceDiscoveryClientAsyncFixture : public ::testing::Test
         ON_CALL(connection_mock_, Send(_)).WillByDefault([this](score::cpp::span<const std::uint8_t> data) {
             // Capture at the first test-controlled point within the send, before decoding or locking.
             const bool exit_action_seen = handler_exit_action_reached_.load(std::memory_order_acquire);
-            const auto message = score::someip_sd::protocol::Decode(data.data(), data.size());
+            const auto message = score::someip::sd_control_protocol::Decode(data);
             EXPECT_TRUE(message.has_value());
             if (message.has_value())
             {
@@ -398,7 +398,7 @@ class SomeIpServiceDiscoveryClientAsyncFixture : public ::testing::Test
         message.service = kServiceId;
         message.instance = kInstanceId;
         message.flag = available ? 1U : 0U;
-        const auto buffer = score::someip_sd::protocol::Encode(message);
+        const auto buffer = score::someip::sd_control_protocol::Encode(message).value();
         notify_callback_(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()});
     }
 
@@ -491,8 +491,8 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, RegistrationProbeRejectsRequest
     EXPECT_CALL(connection_mock_, SendWaitReply(_, _)).Times(1);
     Message request{};
     request.opcode = Opcode::kRegister;
-    const auto buffer = score::someip_sd::protocol::Encode(request);
-    score::someip_sd::protocol::Buffer reply{};
+    const auto buffer = score::someip::sd_control_protocol::Encode(request).value();
+    score::someip::sd_control_protocol::Buffer reply{};
 
     // WHEN a synthetic registration round-trip bypasses the client.
     const auto result =
@@ -528,7 +528,7 @@ TEST_F(SomeIpServiceDiscoveryClientAsyncFixture, ReleaseProbeDetectsSendBeforeHa
     release_during_handler.opcode = Opcode::kReleaseService;
     release_during_handler.service = kServiceId;
     release_during_handler.instance = kInstanceId;
-    const auto buffer = score::someip_sd::protocol::Encode(release_during_handler);
+    const auto buffer = score::someip::sd_control_protocol::Encode(release_during_handler).value();
     ASSERT_TRUE(connection_mock_.Send(score::cpp::span<const std::uint8_t>{buffer.data(), buffer.size()}).has_value());
     // THEN the send probe records that the handler's exit action has not happened.
     const auto messages_during_handler = SentMessages();

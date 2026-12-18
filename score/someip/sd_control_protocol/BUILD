@@ -21,7 +21,10 @@ cc_library(
     srcs = ["sd_control_protocol.cpp"],
     hdrs = ["sd_control_protocol.h"],
     target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
-    visibility = ["//score/someip:__subpackages__"],
+    visibility = [
+        "//score/mw/com/impl/bindings/someip/test:__pkg__",
+        "//score/someip:__subpackages__",
+    ],
     deps = [
         "//score/someip/little_endian",
         "@score_baselibs//score/language/futurecpp",

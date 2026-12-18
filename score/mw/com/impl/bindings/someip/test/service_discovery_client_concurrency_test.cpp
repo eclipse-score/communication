@@ -33,7 +33,7 @@
 #include "score/mw/com/impl/instance_specifier.h"
 #include "score/os/errno.h"
 #include "score/result/result.h"
-#include "score/someip/sd_protocol/sd_protocol.h"
+#include "score/someip/sd_control_protocol/sd_control_protocol.h"
 
 #include <score/expected.hpp>
 #include <score/memory.hpp>
@@ -72,8 +72,8 @@ using score::message_passing::ClientConnectionMock;
 using score::message_passing::ClientConnectionMockFacade;
 using score::message_passing::ClientFactoryMock;
 using score::message_passing::IClientConnection;
-using score::someip_sd::protocol::Message;
-using score::someip_sd::protocol::Opcode;
+using score::someip::sd_control_protocol::Message;
+using score::someip::sd_control_protocol::Opcode;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::NiceMock;
@@ -240,7 +240,7 @@ class FifoPeer final
 
     score::cpp::expected_blank<score::os::Error> Send(const score::cpp::span<const std::uint8_t> data)
     {
-        const auto message = score::someip_sd::protocol::Decode(data.data(), data.size());
+        const auto message = score::someip::sd_control_protocol::Decode(data);
         EXPECT_TRUE(message.has_value());
         if (!message.has_value())
         {
@@ -328,7 +328,7 @@ class FifoPeer final
   private:
     struct Notification final
     {
-        score::someip_sd::protocol::Buffer buffer{};
+        score::someip::sd_control_protocol::Buffer buffer{};
         bool gated{false};
     };
 
@@ -341,7 +341,7 @@ class FifoPeer final
         message.instance = kInstanceId;
         message.flag = available ? 1U : 0U;
         auto& gated = available ? gate_available_ : gate_withdrawal_;
-        pending_.push_back(Notification{score::someip_sd::protocol::Encode(message), gated});
+        pending_.push_back(Notification{score::someip::sd_control_protocol::Encode(message).value(), gated});
         gated = false;
         queued_.push_back(available);
     }
@@ -467,7 +467,7 @@ class SomeIpServiceDiscoveryConcurrencyFixture : public ::testing::Test
         ON_CALL(connection_, SendWaitReply(_, _))
             .WillByDefault(
                 [this](const score::cpp::span<const std::uint8_t> request, const score::cpp::span<std::uint8_t> reply) {
-                    const auto decoded = score::someip_sd::protocol::Decode(request.data(), request.size());
+                    const auto decoded = score::someip::sd_control_protocol::Decode(request);
                     EXPECT_TRUE(decoded.has_value());
                     if (!peer_.Ready() || !decoded.has_value() || (decoded->opcode != Opcode::kRegister))
                     {
@@ -477,7 +477,7 @@ class SomeIpServiceDiscoveryConcurrencyFixture : public ::testing::Test
                     Message response{};
                     response.opcode = Opcode::kRegister;
                     response.client_id = 7U;
-                    const auto buffer = score::someip_sd::protocol::Encode(response);
+                    const auto buffer = score::someip::sd_control_protocol::Encode(response).value();
                     std::copy(buffer.cbegin(), buffer.cend(), reply.begin());
                     return score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error>{
                         score::cpp::span<const std::uint8_t>{reply.data(), buffer.size()}};
