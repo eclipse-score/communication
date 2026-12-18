@@ -63,6 +63,9 @@ runs:
           --define=DOCS_VERSION="${{ inputs.docs-version }}" \
           --define=DOCS_BASE_URL="${{ inputs.docs-base-url }}" \
           --define=LOBSTER_SOURCE_ROOT="${{ inputs.lobster-source-root }}"
+        bazel test "${config[@]}" \
+          //score/mw/com/doc:architecture_local_links_test \
+          //score/mw/com/doc:architecture_linkcheck_test
 
     - name: Prepare documentation output
       shell: bash
