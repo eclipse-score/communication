@@ -620,3 +620,11 @@ ScoreReq.CompReq AllocationsDoNotOverlap {
     derived_from = [MemoryShared.FEAT_AllocationWithinSharedMemoryObject@1]
     version = 1
 }
+
+ScoreReq.CompReq PointerOffsetCalculationOverflowChecks {
+    description = """The shared memory library shall do overflow/underflow checks, when calculating a target address based on offset addition/subtraction."""
+    safety = ScoreReq.Asil.B
+    derived_from = [MemoryShared.FEAT_PointerArithmetic@1]
+    version = 1
+}
+
