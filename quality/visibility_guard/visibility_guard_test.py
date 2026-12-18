@@ -98,7 +98,7 @@ def main():
             sbom_content = f.read()
     sbom_ok = check_content(
         sbom_content,
-        render_sbom_product_targets_bzl(get_sbom_product_targets(repo_root)),
+        render_sbom_product_targets_bzl(*get_sbom_product_targets(repo_root)),
         "OK: SBOM product targets match product_targets.bzl.",
         "FAIL: SBOM product targets have changed!",
         "product_targets.bzl (expected)",

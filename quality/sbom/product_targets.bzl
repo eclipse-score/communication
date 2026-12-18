@@ -53,5 +53,8 @@ SBOM_PRODUCT_TARGETS = [
     "//score/mw/service:proxy_future",
     "//score/mw/service:service",
     "//score/mw/service:single_instance_holder",
+]
+
+SBOM_EXPERIMENTAL_TARGETS = [
     "//score/someip:someip",
 ]
