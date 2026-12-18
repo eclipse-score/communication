@@ -1,0 +1,146 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml sequence_lazy_inotify_instance
+
+participant User
+participant Runtime
+participant ServiceDiscoveryClient
+participant WorkerThread
+participant LazyInotifyInstance
+participant InotifyInstanceImpl
+participant OS
+participant Filesystem
+
+== Runtime start, every process using mw::com ==
+
+Runtime -> ServiceDiscoveryClient : ServiceDiscoveryClient(executor)
+activate ServiceDiscoveryClient
+ServiceDiscoveryClient -> LazyInotifyInstance : create
+note right of LazyInotifyInstance
+  Previously an InotifyInstanceImpl was created here,
+  which opened an inotify fd and required fsevmgr on QNX.
+end note
+ServiceDiscoveryClient -> WorkerThread : submit worker loop
+ServiceDiscoveryClient --> Runtime
+deactivate ServiceDiscoveryClient
+
+WorkerThread -> LazyInotifyInstance : Read()
+activate LazyInotifyInstance
+note right of LazyInotifyInstance
+  Blocks on a condition variable until the first AddWatch().
+  No fd is open and nothing depends on fsevmgr.
+end note
+
+== Provider: OfferService and StopOfferService ==
+
+User -> ServiceDiscoveryClient : OfferService(instance)
+activate ServiceDiscoveryClient
+ServiceDiscoveryClient -> Filesystem : create flag files
+ServiceDiscoveryClient --> User : Result<void>
+deactivate ServiceDiscoveryClient
+note over User, Filesystem
+  Unchanged: offering never used inotify.
+  A process that only offers, such as the Launch Manager, never creates an inotify instance.
+end note
+
+== Consumer: FindService ==
+
+User -> ServiceDiscoveryClient : FindService(instance)
+activate ServiceDiscoveryClient
+ServiceDiscoveryClient -> Filesystem : crawl flag files
+ServiceDiscoveryClient --> User : handles
+deactivate ServiceDiscoveryClient
+note over User, Filesystem
+  Unchanged: FindService crawls without adding a watch.
+end note
+
+== Consumer: first StartFindService ==
+
+User -> ServiceDiscoveryClient : StartFindService(handler, instance)
+activate ServiceDiscoveryClient
+ServiceDiscoveryClient -> LazyInotifyInstance : AddWatch(path, mask) via FlagFileCrawler
+LazyInotifyInstance -> InotifyInstanceImpl : create
+activate InotifyInstanceImpl
+InotifyInstanceImpl -> OS : inotify_init1(IN_CLOEXEC)
+LazyInotifyInstance -> LazyInotifyInstance : wake waiting Read()
+LazyInotifyInstance -> InotifyInstanceImpl : AddWatch(path, mask)
+
+alt inotify available
+    InotifyInstanceImpl -> OS : inotify_add_watch()
+    InotifyInstanceImpl --> LazyInotifyInstance : watch descriptor
+    LazyInotifyInstance --> ServiceDiscoveryClient : watch descriptor
+    ServiceDiscoveryClient -> Filesystem : crawl flag files
+    opt instances already offered
+        ServiceDiscoveryClient -> User : handler(handles)
+    end
+    ServiceDiscoveryClient --> User : Result<void>
+else inotify not available, e.g. fsevmgr not running
+    InotifyInstanceImpl --> LazyInotifyInstance : error, instance invalid
+    LazyInotifyInstance --> ServiceDiscoveryClient : error
+    ServiceDiscoveryClient --> User : ComErrc::kBindingFailure
+    note over User, InotifyInstanceImpl
+      Same result as before: an InotifyInstanceImpl created at runtime start was invalid
+      as well, so its AddWatch() failed in the same StartFindService call.
+    end note
+end
+deactivate ServiceDiscoveryClient
+
+LazyInotifyInstance -> InotifyInstanceImpl : Read()
+note right of LazyInotifyInstance
+  If the real instance is valid, the blocked Read() of the worker thread now delegates to it.
+  If construction failed, that cannot be retried, so Read() keeps blocking instead of
+  busy-failing on every call; Close() unblocks it, same as before the first AddWatch().
+end note
+
+== Further StartFindService calls and events ==
+
+User -> ServiceDiscoveryClient : StartFindService(handler, instance)
+ServiceDiscoveryClient -> LazyInotifyInstance : AddWatch(path, mask)
+LazyInotifyInstance -> InotifyInstanceImpl : AddWatch(path, mask)
+note right of LazyInotifyInstance : the real instance is created only once and reused
+
+OS -> InotifyInstanceImpl : flag file created or removed
+InotifyInstanceImpl --> LazyInotifyInstance : events
+LazyInotifyInstance --> WorkerThread : events
+WorkerThread -> User : handler(handles)
+
+== Shutdown ==
+
+Runtime -> ServiceDiscoveryClient : ~ServiceDiscoveryClient()
+activate ServiceDiscoveryClient
+ServiceDiscoveryClient -> WorkerThread : request stop
+ServiceDiscoveryClient -> LazyInotifyInstance : Close()
+note right of ServiceDiscoveryClient
+  Called by the worker's stop callback,
+  on the thread that requests the stop.
+end note
+alt a search was started
+    LazyInotifyInstance -> InotifyInstanceImpl : Close()
+    deactivate InotifyInstanceImpl
+else no search was ever started
+    LazyInotifyInstance -> LazyInotifyInstance : wake waiting Read()
+end
+LazyInotifyInstance --> WorkerThread : Read() returns
+deactivate LazyInotifyInstance
+WorkerThread --> ServiceDiscoveryClient : worker loop ends
+deactivate ServiceDiscoveryClient
+
+note over User, Filesystem
+  What a user observes is unchanged: OfferService, FindService and StartFindService return the same
+  results and the same handlers are called. Only the point in time at which the inotify instance is
+  created moves, from runtime start to the first StartFindService. A process that never calls
+  StartFindService never creates one.
+end note
+
+@enduml

@@ -21,6 +21,14 @@
 
 #include <type_traits>
 
+#if defined(__linux__)
+#include <fcntl.h>
+
+#include <filesystem>
+#include <set>
+#include <string>
+#endif
+
 namespace score::message_passing
 {
 namespace
@@ -127,6 +135,55 @@ TEST(UnixDomainServerTest, RunningServersWithSameId)
     };
     EXPECT_TRUE(server1->StartListening(connect_callback).has_value());
     EXPECT_FALSE(server2->StartListening(connect_callback).has_value());
+}
+#endif
+
+#if defined(__linux__)
+std::set<std::int32_t> OpenFileDescriptors()
+{
+    std::set<std::int32_t> fds{};
+    for (const auto& entry : std::filesystem::directory_iterator{"/proc/self/fd"})
+    {
+        fds.insert(std::stoi(entry.path().filename().string()));
+    }
+    return fds;
+}
+
+TEST(UnixDomainServerTest, EngineServerAndClientDescriptorsAreCloseOnExec)
+{
+    const auto fds_before = OpenFileDescriptors();
+
+    EngineConfig config{};
+    auto engine = score::cpp::pmr::make_shared<UnixDomainEngine>(config.memory_resource, std::move(config));
+    UnixDomainServerFactory factory{engine};
+    std::string identifier{"cloexec_" + std::to_string(::getpid())};
+    ServiceProtocolConfig protocol_config{identifier, 0U, 0U, 0U};
+    auto server = factory.Create(protocol_config, {});
+    ASSERT_TRUE(server);
+    const auto connect_callback = [](IServerConnection&) {
+        return score::cpp::make_unexpected(score::os::Error::createUnspecifiedError());
+    };
+    ASSERT_TRUE(server->StartListening(connect_callback).has_value());
+    const auto client_fd = engine->TryOpenClientConnection(identifier);
+    ASSERT_TRUE(client_fd.has_value());
+
+    for (const auto fd : OpenFileDescriptors())
+    {
+        if (fds_before.count(fd) != 0U)
+        {
+            continue;
+        }
+        // NOLINTNEXTLINE(score-banned-function) inspecting descriptor flags in a test
+        const auto flags = ::fcntl(fd, F_GETFD);
+        // The descriptor of the /proc/self/fd listing, or an accepted connection, may already be closed.
+        if (flags != -1)
+        {
+            EXPECT_NE(flags & FD_CLOEXEC, 0) << "file descriptor " << fd << " is inherited across exec()";
+        }
+    }
+
+    engine->CloseClientConnection(client_fd.value());
+    server->StopListening();
 }
 #endif
 

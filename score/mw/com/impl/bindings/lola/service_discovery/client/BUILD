@@ -21,6 +21,7 @@ cc_library(
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl/bindings/lola:__subpackages__"],
     deps = [
+        ":lazy_inotify_instance",
         "//score/mw/com/impl:error",
         "//score/mw/com/impl:i_service_discovery_client",
         "//score/mw/com/impl/bindings/lola/service_discovery:flag_file",
@@ -33,6 +34,28 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os/utils/inotify:inotify_instance",
         "@score_baselibs//score/os/utils/inotify:inotify_instance_impl",
+    ],
+)
+
+cc_library(
+    name = "lazy_inotify_instance",
+    srcs = ["lazy_inotify_instance.cpp"],
+    hdrs = ["lazy_inotify_instance.h"],
+    tags = ["FFI"],
+    visibility = ["//score/mw/com/impl/bindings/lola/service_discovery/client:__pkg__"],
+    deps = [
+        "@score_baselibs//score/os:errno",
+        "@score_baselibs//score/os/utils/inotify:inotify_instance",
+        "@score_baselibs//score/os/utils/inotify:inotify_instance_impl",
+    ],
+)
+
+cc_unit_test(
+    name = "lazy_inotify_instance_test",
+    srcs = ["lazy_inotify_instance_test.cpp"],
+    deps = [
+        ":lazy_inotify_instance",
+        "@score_baselibs//score/os/utils/inotify:inotify_instance_mock",
     ],
 )
 

@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <future>
 #include <memory>
 #include <optional>
@@ -115,6 +116,37 @@ TEST(ServiceDiscoveryClientConstructorTest, CanConstructWithBasicConstructor)
     // Then we don't crash
     // And the ServiceDiscoveryClient can be destroyed without hanging
 }
+
+#if defined(__linux__)
+TEST(ServiceDiscoveryClientConstructorTest, BasicConstructorOpensNoInotifyInstanceUntilFirstWatchedSearch)
+{
+    const auto count_inotify_fds = []() {
+        std::size_t count{0U};
+        for (const auto& entry : std::filesystem::directory_iterator{"/proc/self/fd"})
+        {
+            std::error_code error{};
+            if (std::filesystem::read_symlink(entry.path(), error).string() == "anon_inode:inotify")
+            {
+                ++count;
+            }
+        }
+        return count;
+    };
+    const auto inotify_fds_before = count_inotify_fds();
+
+    concurrency::LongRunningThreadsContainer long_running_threads_container{};
+    ServiceDiscoveryClient service_discovery_client{long_running_threads_container};
+
+    // A pure provider never starts a search, so it must not depend on inotify.
+    EXPECT_EQ(count_inotify_fds(), inotify_fds_before);
+
+    const FindServiceHandle handle{make_FindServiceHandle(1U)};
+    score::cpp::ignore = service_discovery_client.StartFindService(
+        handle, [](auto, auto) noexcept {}, EnrichedInstanceIdentifier{kConfigStoreQm1.GetInstanceIdentifier()});
+    EXPECT_EQ(count_inotify_fds(), inotify_fds_before + 1U);
+    score::cpp::ignore = service_discovery_client.StopFindService(handle);
+}
+#endif
 
 TEST_F(ServiceDiscoveryClientWorkerThreadFixture, StartsReadingInotifyInstanceOnConstruction)
 {
