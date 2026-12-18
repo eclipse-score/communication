@@ -185,6 +185,7 @@ cc_test(
         "@score_cpp_policies//sanitizers/constraints:no_tsan",
     ],  # @todo: Test works also under QNX, but in rare cases timeout of cc_unit_test is too strict. Timeouts when building with tsan. Should be reenabled after https://github.com/eclipse-score/communication/issues/712 has been fixed.
     visibility = [
+        "//score/mw/com:__pkg__",
         "//score/mw/com/gateway:__subpackages__",
     ],
     deps = [
