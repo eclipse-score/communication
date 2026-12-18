@@ -186,8 +186,8 @@ TEST_F(UnixDomainEngineConnectTest, ServerWithFullListenQueueDoesNotBlockCallbac
         },
         &command);
 
-    ::testing::Test::RecordProperty("then",
-                                    "the command runs, and the connection becomes ready once the server accepts");
+    ::testing::Test::RecordProperty(
+        "then", "the command runs while the connection is still starting, and it is ready once the server accepts");
     auto command_executed = executed.get_future();
     EXPECT_EQ(command_executed.wait_for(kTimeout), std::future_status::ready);
     EXPECT_EQ(client->GetState(), IClientConnection::State::kStarting);
