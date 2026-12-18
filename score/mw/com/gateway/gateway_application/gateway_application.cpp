@@ -134,6 +134,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
     if (handles.empty())
     {
         score::mw::log::LogInfo() << "GatewayApplication: Service disappeared: " << specifier_str;
+        available_services_.erase(specifier_str);
         OnServiceUnavailable(specifier_str);
         return;
     }
@@ -143,6 +144,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
         // Proxy kept alive from a previous cycle (see OnServiceUnavailable). Re-propagate so
         // the remote gateway recreates its skeleton.
         score::mw::log::LogInfo() << "GatewayApplication: Service re-found, re-propagating: " << specifier_str;
+        available_services_.insert(specifier_str);
         PropagateService(specifier_str);
         return;
     }
@@ -157,6 +159,7 @@ void GatewayApplication::OnServiceAvailabilityChanged(const std::string& specifi
     }
 
     proxies_.emplace(specifier_str, std::move(proxy_result).value());
+    available_services_.insert(specifier_str);
     PropagateService(specifier_str);
 }
 
@@ -212,14 +215,25 @@ void GatewayApplication::PropagateService(const std::string& specifier_str)
     if (!provide_result.has_value())
     {
         score::mw::log::LogError() << "GatewayApplication: ProvideService failed for " << specifier_str
-                                   << ", will retry on next discovery";
-        // Next time the service instance gets found again, proxy will get recreated and PropagateService
-        // will be retried.
-        proxies_.erase(specifier_str);
+                                   << ", will retry on reconnect or next discovery";
+        // Keep the proxy: PropagateService gets retried either when the remote gateway (re-)connects (see
+        // OnRemoteGatewayConnected) or when the service instance gets found again.
         return;
     }
 
     score::mw::log::LogInfo() << "GatewayApplication: Propagated service " << specifier_str;
+}
+
+void GatewayApplication::OnRemoteGatewayConnected()
+{
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    // The remote gateway may have been restarted and lost its skeletons. Since the local service discovery won't
+    // report our (unchanged) local services again, we have to re-propagate them explicitly.
+    for (const auto& specifier_str : available_services_)
+    {
+        score::mw::log::LogInfo() << "GatewayApplication: Remote gateway connected, re-propagating: " << specifier_str;
+        PropagateService(specifier_str);
+    }
 }
 
 void GatewayApplication::RegisterEventReceiveHandlerCallback(score::mw::com::GenericSkeleton& skeleton,
@@ -340,6 +354,31 @@ void GatewayApplication::ReRegisterActiveEventSubscriptions(const std::string& s
     }
 }
 
+void GatewayApplication::UnregisterStaleUpdateNotification(
+    const score::mw::com::InstanceSpecifier& service_instance_specifier,
+    const std::string& specifier_str,
+    impl::ServiceElementType element_type,
+    const std::string& element_name)
+{
+    const auto sub_it = active_event_subscriptions_.find(specifier_str);
+    if ((sub_it != active_event_subscriptions_.cend()) && (sub_it->second.count(element_name) > 0U))
+    {
+        return;
+    }
+
+    score::mw::log::LogInfo() << "GatewayApplication: Received update for " << element_name << " of " << specifier_str
+                              << " without active local subscription, unregistering at source gateway";
+
+    auto result =
+        transport_layer_->UnregisterUpdateNotification(service_instance_specifier, element_type, element_name);
+    if (!result.has_value())
+    {
+        // Not critical: the next stale update triggers another attempt.
+        score::mw::log::LogWarn() << "GatewayApplication: Failed to unregister stale update notification for "
+                                  << element_name << " of " << specifier_str;
+    }
+}
+
 score::Result<void> GatewayApplication::ProvideService(score::mw::com::InstanceSpecifier service_instance_specifier,
                                                        std::vector<score::mw::com::EventInfo> service_elements)
 {
@@ -357,21 +396,20 @@ score::Result<void> GatewayApplication::ProvideService(score::mw::com::InstanceS
     auto existing_it = skeletons_.find(service_instance_specifier_str);
     if (existing_it != skeletons_.end())
     {
-        // NOTE: This part of code never gets executed, it left here for future reference!
-
-        // A skeleton for this specifier is already offered (this is a re-discovery/re-propagation, not a
-        // restart — StopOfferService() below always erases the skeleton, so if it had been stopped this
-        // branch would not be reached). Reuse it: creating a new one here would do placement-new on the
-        // SHM EventSubscriptionControl while the still-offered skeleton's local consumer proxy holds an
-        // active subscription — a fatal Unsubscribe assertion crash at shutdown. Re-register event
-        // subscriptions so the (re-started) source gateway knows which events have active consumers.
+        // A skeleton for this specifier already exists. Since StopOfferService() below always erases the skeleton,
+        // it is still offered: this is a re-propagation after a connection loss or a source gateway restart (see
+        // OnRemoteGatewayConnected()), not a restart of the service. Reuse it: creating a new one here would do
+        // placement-new on the SHM EventSubscriptionControl while the still-offered skeleton's local consumer proxy
+        // holds an active subscription — a fatal Unsubscribe assertion crash at shutdown. OfferSkeletonIfNotOffered()
+        // makes sure the already offered skeleton is not offered a second time. Re-register event subscriptions so
+        // the (re-started) source gateway knows which events have active consumers.
         score::mw::log::LogInfo() << "GatewayApplication: Reusing existing skeleton for " << service_instance_specifier;
 
-        auto offer_result = existing_it->second.OfferService();
+        auto offer_result = OfferSkeletonIfNotOffered(service_instance_specifier_str, existing_it->second);
         if (!offer_result.has_value())
         {
             score::mw::log::LogWarn() << "GatewayApplication: OfferService on reused skeleton returned error for "
-                                      << service_instance_specifier << " (may already be offered)";
+                                      << service_instance_specifier;
         }
 
         ReRegisterActiveEventSubscriptions(service_instance_specifier_str);
@@ -400,7 +438,7 @@ score::Result<void> GatewayApplication::ProvideService(score::mw::com::InstanceS
         RegisterEventReceiveHandlerCallback(skeleton, service_instance_specifier_str, std::string{element.name});
     }
 
-    auto offer_result = skeleton.OfferService();
+    auto offer_result = OfferSkeletonIfNotOffered(service_instance_specifier_str, skeleton);
     if (!offer_result.has_value())
     {
         score::mw::log::LogError() << "GatewayApplication: Failed to offer service for " << service_instance_specifier;
@@ -443,6 +481,7 @@ void GatewayApplication::StopOfferService(score::mw::com::InstanceSpecifier serv
     // only recreates it once the usage marker file flock is genuinely free — which can only happen once
     // no live Proxy could still call Unsubscribe() against it. ProvideService() creates a fresh skeleton
     // if/when the source side re-offers.
+    offered_skeletons_.erase(service_instance_specifier_str);
     skeletons_.erase(it);
     score::mw::log::LogInfo() << "GatewayApplication: Stopped offering and reset skeleton for "
                               << service_instance_specifier;
@@ -460,7 +499,7 @@ score::Result<void> GatewayApplication::OfferService(score::mw::com::InstanceSpe
         return MakeUnexpected(GatewayErrorc::kSkeletonOfferFailed);
     }
 
-    auto offer_result = it->second.OfferService();
+    auto offer_result = OfferSkeletonIfNotOffered(specifier_str, it->second);
     if (!offer_result.has_value())
     {
         score::mw::log::LogError() << "GatewayApplication: Failed to offer service for " << service_instance_specifier;
@@ -468,6 +507,25 @@ score::Result<void> GatewayApplication::OfferService(score::mw::com::InstanceSpe
     }
 
     score::mw::log::LogInfo() << "GatewayApplication: Offered skeleton service for " << service_instance_specifier;
+    return {};
+}
+
+score::Result<void> GatewayApplication::OfferSkeletonIfNotOffered(const std::string& specifier_str,
+                                                                  score::mw::com::GenericSkeleton& skeleton)
+{
+    if (offered_skeletons_.count(specifier_str) > 0U)
+    {
+        score::mw::log::LogDebug() << "GatewayApplication: Skeleton for " << specifier_str
+                                   << " is already offered, skipping OfferService";
+        return {};
+    }
+
+    auto offer_result = skeleton.OfferService();
+    if (!offer_result.has_value())
+    {
+        return offer_result;
+    }
+    offered_skeletons_.insert(specifier_str);
     return {};
 }
 
@@ -571,6 +629,18 @@ score::Result<void> GatewayApplication::NotifyUpdate(score::mw::com::InstanceSpe
                                                      std::string updated_element_name)
 {
     auto specifier_str = std::string(service_instance_specifier.ToString());
+
+    {
+        // Locked, so that checking active_event_subscriptions_ and sending a stale-unregistration is serialized
+        // with OnSubscriptionStateChanged. Otherwise a stale UnregisterUpdateNotification could overtake a
+        // concurrent RegisterUpdateNotification for the same event. Not held while notifying below: Notify() may
+        // wait up to LoLa's connect timeout for the connection to a new consumer, which LoLa's message passing
+        // thread establishes - the thread that calls OnSubscriptionStateChanged and would be blocked on this lock
+        // meanwhile. skeletons_ needs no lock: it is only used from the transport's dispatch thread.
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        UnregisterStaleUpdateNotification(
+            service_instance_specifier, specifier_str, updated_element_type, updated_element_name);
+    }
 
     auto it = skeletons_.find(specifier_str);
     if (it == skeletons_.end())
