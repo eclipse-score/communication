@@ -54,9 +54,71 @@ using namespace std::chrono_literals;
 
 constexpr auto kConfigurationPath{"/opt/someip_sd/etc/mw_com_config.json"};
 
-// mw::com instance specifiers, see someip_sd_config/mw_com_config.json.
-constexpr auto kRemoteServiceSpecifier{"someip_sd/remote_service"};
-constexpr auto kProvidedServiceSpecifier{"someip_sd/provided_service"};
+// SOME/IP service instances of the mw::com SOME/IP binding as serialized InstanceIdentifiers (see
+// InstanceIdentifier::ToString()). They are not part of someip_sd_config/mw_com_config.json, since the configuration
+// validation of mw::com does not accept service instances with a SOME/IP binding yet. Creating an InstanceIdentifier
+// from its serialized form adds the service type and instance deployment to the configuration of the runtime. The
+// otherwise unused SOME/IP service type /someip_sd/someip_binding in mw_com_config.json makes the runtime create the
+// SOME/IP binding runtime.
+constexpr auto kRemoteServiceInstance{R"({
+    "serializationVersion": 1,
+    "serviceInstanceDeployment": {
+        "asilLevel": "kASIL_QM",
+        "bindingInfo": {
+            "events": {
+                "event_8001": {"enforceMaxSamples": true, "maxConcurrentAllocations": 1, "maxSubscribers": 1,
+                               "numberOfSampleSlots": 4, "serializationVersion": 1}
+            },
+            "fields": {},
+            "instanceId": {"instanceId": 1, "serializationVersion": 1},
+            "serializationVersion": 1
+        },
+        "bindingInfoIndex": 1,
+        "instanceSpecifier": "someip_sd/remote_service",
+        "serializationVersion": 2,
+        "service": {
+            "serializationVersion": 1,
+            "serviceType": "/someip_sd/remote_service",
+            "version": {"majorVersion": 1, "minorVersion": 0, "serializationVersion": 1}
+        }
+    },
+    "serviceTypeDeployment": {
+        "bindingInfo": {
+            "events": {"event_8001": 32769},
+            "fields": {},
+            "methods": {},
+            "serializationVersion": 1,
+            "serviceId": 4660
+        },
+        "bindingInfoIndex": 1,
+        "serializationVersion": 2
+    }
+})"};
+constexpr auto kProvidedServiceInstance{R"({
+    "serializationVersion": 1,
+    "serviceInstanceDeployment": {
+        "asilLevel": "kASIL_QM",
+        "bindingInfo": {
+            "events": {},
+            "fields": {},
+            "instanceId": {"instanceId": 1, "serializationVersion": 1},
+            "serializationVersion": 1
+        },
+        "bindingInfoIndex": 1,
+        "instanceSpecifier": "someip_sd/provided_service",
+        "serializationVersion": 2,
+        "service": {
+            "serializationVersion": 1,
+            "serviceType": "/someip_sd/provided_service",
+            "version": {"majorVersion": 1, "minorVersion": 0, "serializationVersion": 1}
+        }
+    },
+    "serviceTypeDeployment": {
+        "bindingInfo": {"events": {}, "fields": {}, "methods": {}, "serializationVersion": 1, "serviceId": 22136},
+        "bindingInfoIndex": 1,
+        "serializationVersion": 2
+    }
+})"};
 // LoLa service instance of the event module for the remote service instance (someip/<service>/<instance>, one event per
 // SOME/IP event: event_<event id>), see probe/mw_com_config.json.
 constexpr auto kEventModuleLolaSpecifier{"someip/1234/0001"};
@@ -408,6 +470,30 @@ com::InstanceSpecifier Specifier(const char* const specifier)
 void InitializeRuntime()
 {
     com::runtime::InitializeRuntime(com::runtime::RuntimeConfiguration{score::filesystem::Path{kConfigurationPath}});
+    // The runtime is created lazily on its first use. Create it now, since InstanceIdentifier::Create needs it.
+    Require(com::runtime::ResolveInstanceIDs(Specifier(kEventModuleLolaSpecifier)).has_value(),
+            "resolving the LoLa service instance failed");
+}
+
+/// Requires an initialized runtime. Each serialized InstanceIdentifier may only be deserialized once per process,
+/// since adding an already existing service type deployment to the configuration terminates.
+com::InstanceIdentifier CreateInstanceIdentifier(const char* const serialized)
+{
+    auto result = com::InstanceIdentifier::Create(std::string{serialized});
+    Require(result.has_value(), "invalid instance identifier");
+    return std::move(result).value();
+}
+
+const com::InstanceIdentifier& RemoteServiceInstance()
+{
+    static const com::InstanceIdentifier instance{CreateInstanceIdentifier(kRemoteServiceInstance)};
+    return instance;
+}
+
+const com::InstanceIdentifier& ProvidedServiceInstance()
+{
+    static const com::InstanceIdentifier instance{CreateInstanceIdentifier(kProvidedServiceInstance)};
+    return instance;
 }
 
 /// Observes the remote service instance through an asynchronous mw::com search with the SOME/IP binding.
@@ -420,7 +506,7 @@ class RemoteServiceSearch
             [this](const com::ServiceHandleContainer<com::HandleType>& handles, com::FindServiceHandle) noexcept {
                 OnHandles(handles.size());
             },
-            Specifier(kRemoteServiceSpecifier));
+            RemoteServiceInstance());
         Require(handle.has_value(), "StartFindService failed");
         handle_.emplace(handle.value());
     }
@@ -495,7 +581,7 @@ class RemoteServiceSearch
 
 std::size_t FindRemoteService()
 {
-    const auto handles = com::GenericProxy::FindService(Specifier(kRemoteServiceSpecifier));
+    const auto handles = com::GenericProxy::FindService(RemoteServiceInstance());
     Require(handles.has_value(), "FindService of the SOME/IP service instance failed");
     return handles.value().size();
 }
@@ -626,7 +712,7 @@ void RunTxProvidedServiceOffer()
 {
     InitializeRuntime();
     Peer peer{};
-    auto skeleton = ProvidedSkeleton::Create(Specifier(kProvidedServiceSpecifier));
+    auto skeleton = ProvidedSkeleton::Create(ProvidedServiceInstance());
     Require(skeleton.has_value(), "creating the SOME/IP skeleton failed");
     Require(peer.ProvidedServiceIsNotOffered(1s), "provided service instance offered before OfferService");
 
@@ -655,7 +741,7 @@ void RunTxProviderCrash()
     {
         static_cast<void>(::close(offered_pipe[0]));
         InitializeRuntime();
-        auto skeleton = ProvidedSkeleton::Create(Specifier(kProvidedServiceSpecifier));
+        auto skeleton = ProvidedSkeleton::Create(ProvidedServiceInstance());
         const char result = (skeleton.has_value() && skeleton.value().OfferService().has_value()) ? '1' : '0';
         static_cast<void>(::write(offered_pipe[1], &result, 1U));
         while (true)

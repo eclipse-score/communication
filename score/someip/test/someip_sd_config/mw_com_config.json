@@ -20,7 +20,7 @@
             ]
         },
         {
-            "serviceTypeName": "/someip_sd/remote_service",
+            "serviceTypeName": "/someip_sd/someip_binding",
             "version": {
                 "major": 1,
                 "minor": 0
@@ -28,26 +28,7 @@
             "bindings": [
                 {
                     "binding": "SOMEIP",
-                    "serviceId": 4660,
-                    "events": [
-                        {
-                            "eventName": "event_8001",
-                            "eventId": 32769
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "serviceTypeName": "/someip_sd/provided_service",
-            "version": {
-                "major": 1,
-                "minor": 0
-            },
-            "bindings": [
-                {
-                    "binding": "SOMEIP",
-                    "serviceId": 22136,
+                    "serviceId": 65278,
                     "events": []
                 }
             ]
@@ -73,44 +54,6 @@
                             "maxSubscribers": 1
                         }
                     ]
-                }
-            ]
-        },
-        {
-            "instanceSpecifier": "someip_sd/remote_service",
-            "serviceTypeName": "/someip_sd/remote_service",
-            "version": {
-                "major": 1,
-                "minor": 0
-            },
-            "instances": [
-                {
-                    "instanceId": 1,
-                    "asil-level": "QM",
-                    "binding": "SOMEIP",
-                    "events": [
-                        {
-                            "eventName": "event_8001",
-                            "numberOfSampleSlots": 4,
-                            "maxSubscribers": 1
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "instanceSpecifier": "someip_sd/provided_service",
-            "serviceTypeName": "/someip_sd/provided_service",
-            "version": {
-                "major": 1,
-                "minor": 0
-            },
-            "instances": [
-                {
-                    "instanceId": 1,
-                    "asil-level": "QM",
-                    "binding": "SOMEIP",
-                    "events": []
                 }
             ]
         }
