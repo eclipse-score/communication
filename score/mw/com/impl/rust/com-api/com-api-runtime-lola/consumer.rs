@@ -883,10 +883,9 @@ where
         let instance_specifier_lola = bridge_ffi_rs::InstanceSpecifier::try_from(self.instance_specifier.as_ref())
             .map_err(|_| Error::ServiceError(ServiceFailedReason::InstanceSpecifierInvalid))?;
 
-        let service_handle = self
-            .bridge
-            .find_service(instance_specifier_lola)
-            .map_err(|_| Error::ServiceError(ServiceFailedReason::ServiceNotFound))?;
+        let service_handle = self.bridge.find_service(instance_specifier_lola).map_err(|e| match e {
+            bridge_ffi_rs::Error::ServiceNotFound => Error::ServiceError(ServiceFailedReason::ServiceNotFound),
+        })?;
 
         let service_handle_arc = Arc::new(service_handle);
         let available_instances = (0..service_handle_arc.len())
