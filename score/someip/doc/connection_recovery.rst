@@ -46,7 +46,6 @@ the code). On QNX it runs as io-sock module, on Linux as a standalone process.
 
 This concept answers three questions for both links:
 
-#. How is a broken connection detected?
 #. How do both sides proceed while it is broken?
 #. How is consistent state restored afterwards, and can messages (for example service discovery messages) be
    replayed for that?
