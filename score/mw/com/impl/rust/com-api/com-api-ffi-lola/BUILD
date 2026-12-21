@@ -30,6 +30,19 @@ cc_library(
 )
 
 rust_library(
+    name = "bridge_ffi_error_rs",
+    srcs = ["error/error.rs"],
+    crate_root = "error/error.rs",
+    visibility = [
+        "//score/mw/com:__subpackages__",
+    ],
+    deps = [
+        "@score_baselibs//score/log_rust/score_log",
+        "@score_communication_crate_index//:thiserror",
+    ],
+)
+
+rust_library(
     name = "bridge_ffi_rs",
     srcs = [
         "bridge_ffi.rs",
@@ -40,6 +53,7 @@ rust_library(
         "//score/mw/com:__subpackages__",
     ],
     deps = [
+        ":bridge_ffi_error_rs",
         ":registry_bridge_macro_cpp",
         "//score/mw/com/impl/plumbing/rust:sample_ptr_rs",
     ],
