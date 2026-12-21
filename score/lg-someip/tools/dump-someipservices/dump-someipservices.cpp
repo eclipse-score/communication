@@ -30,19 +30,16 @@
 #include <string>
 #include <vector>
 
-#if defined(QNX)
+#if !defined(QNX)
+#define SOMEIP_DAEMON_UDS_NAME "/tmp/someip/someip-0000"
+#define DUMP_SOMEIPSERVICES_UDS_NAME "/tmp/someip/dump-someipservices"
+#else
 #include <libgen.h>
 #include <sys/dispatch.h>
 #include <sys/iofunc.h>
 #include <sys/iomsg.h>
 #include <sys/neutrino.h>
 #include <queue>
-#endif
-
-#define SOMEIP_DAEMON_UDS_NAME "/tmp/someip/someip-0000"
-#define DUMP_SOMEIPSERVICES_UDS_NAME "/tmp/someip/dump-someipservices"
-
-#if defined(QNX)
 #define SOMEIP_DAEMON_MESSAGEPASSING_CHANNEL_NAME "someip/someip-0000"
 #endif
 
