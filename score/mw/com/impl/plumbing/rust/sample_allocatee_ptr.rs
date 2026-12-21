@@ -29,17 +29,6 @@ struct SampleAllocateeGuard {
     _tracker: *mut SampleAllocateeTracker,
 }
 
-#[repr(C)]
-struct MockBinding<T> {
-    _deleter: CustomDeleter,
-    _ptr: *mut T,
-}
-
-#[repr(C)]
-union MockBindingVariant<T> {
-    _variant: ManuallyDrop<MockBinding<T>>,
-}
-
 /// Opaque, correctly sized/aligned mirror of `lola::ProviderEventDataControlLocalView<>`, which is now stored
 /// by value inside `lola::EventDataControlComposite` (instead of being referenced through a pointer).
 #[repr(C, align(8))]
@@ -62,8 +51,15 @@ struct LolaSampleAllocateePtrBinding<T> {
     _consumer_data_control_local_: *mut ConsumerEventDataControlLocalView,
 }
 
+#[repr(C)]
+struct MockBinding<T> {
+    _deleter: CustomDeleter,
+    _ptr: *mut T,
+}
+
 /// Mirror of `someip::SampleAllocateePtr`. Unlike the LoLa counterpart it is not templated on the sample type on
 /// the C++ side, but the generic parameter is kept here so that all alternatives of the variant share one shape.
+#[cfg(feature = "someip_binding")]
 #[repr(C)]
 struct SomeIpSampleAllocateePtrBinding<T> {
     _managed_object: *mut T,
@@ -71,10 +67,17 @@ struct SomeIpSampleAllocateePtrBinding<T> {
     _slot_allocation_control: *mut core::ffi::c_void,
 }
 
+#[cfg(feature = "someip_binding")]
 #[repr(C)]
 union SomeIpSampleAllocateePtrVariant<T> {
     _variant: ManuallyDrop<SomeIpSampleAllocateePtrBinding<T>>,
-    _mock_binding: ManuallyDrop<MockBindingVariant<T>>,
+}
+
+#[repr(C)]
+union MockBindingVariant<T> {
+    _variant: ManuallyDrop<MockBinding<T>>,
+    #[cfg(feature = "someip_binding")]
+    _someip: ManuallyDrop<SomeIpSampleAllocateePtrVariant<T>>,
 }
 
 #[repr(C)]
@@ -87,8 +90,17 @@ union LolaSampleAllocateePtrVariant<T> {
 union BlankVariant<T> {
     _variant: ManuallyDrop<BlankBinding>,
     _other: ManuallyDrop<LolaSampleAllocateePtrVariant<T>>,
-    _someip: ManuallyDrop<SomeIpSampleAllocateePtrVariant<T>>,
 }
+
+// Must match the alternative order of
+// std::variant<score::cpp::blank, lola::SampleAllocateePtr, mock_binding::SampleAllocateePtr
+//              [, someip::SampleAllocateePtr]>
+// in score/mw/com/impl/plumbing/sample_allocatee_ptr.h.
+const VARIANT_INDEX_BLANK: u8 = 0;
+const VARIANT_INDEX_LOLA: u8 = 1;
+const VARIANT_INDEX_MOCK: u8 = 2;
+#[cfg(feature = "someip_binding")]
+const VARIANT_INDEX_SOMEIP: u8 = 3;
 
 #[repr(C)]
 struct AllocationVariant<T> {
@@ -108,16 +120,12 @@ unsafe impl<T> Send for SampleAllocateePtr<T> {}
 
 impl<T> Debug for SampleAllocateePtr<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        // Must match the alternative order of
-        // std::variant<score::cpp::blank, lola::SampleAllocateePtr, mock_binding::SampleAllocateePtr
-        //              [, someip::SampleAllocateePtr]>
-        // in score/mw/com/impl/plumbing/sample_allocatee_ptr.h. The SOME/IP alternative only exists if the
-        // SOME/IP binding is enabled (feature flag experimental_enable_someip_binding).
         let state = match self._internal._index {
-            0 => "Blank",
-            1 => "LolaSampleAllocateePtr",
-            2 => "UniquePtr",
-            3 => "SomeIpSampleAllocateePtr",
+            VARIANT_INDEX_BLANK => "Blank",
+            VARIANT_INDEX_LOLA => "LolaSampleAllocateePtr",
+            VARIANT_INDEX_MOCK => "UniquePtr",
+            #[cfg(feature = "someip_binding")]
+            VARIANT_INDEX_SOMEIP => "SomeIpSampleAllocateePtr",
             _ => "Unknown",
         };
 
@@ -168,6 +176,17 @@ mod tests {
             LolaSampleAllocateePtrBinding<i32>,
             cpp_size,
             "LolaSampleAllocateePtrBinding<i32>"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "someip_binding")]
+    fn test_someip_sample_allocatee_ptr_size() {
+        let cpp_size = SampleAllocateePtrLola::get_someip_sample_allocatee_ptr_size();
+        verify_size_and_align!(
+            SomeIpSampleAllocateePtrBinding<i32>,
+            cpp_size,
+            "SomeIpSampleAllocateePtrBinding<i32>"
         );
     }
 
