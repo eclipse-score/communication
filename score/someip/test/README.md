@@ -78,3 +78,13 @@ ROUTING_INSTALL_ROOT=/opt/someip_routing
 mount -T io-sock "$ROUTING_INSTALL_ROOT/bin/mods-someip-routing.so"
 "$ROUTING_INSTALL_ROOT/bin/routing_probe"
 ```
+
+# SD Daemon Component Integration
+
+`sd_daemon_tester` runs the SD daemon and plays both of its `score::message_passing` peers: local clients via the SD control protocol and the routing module via the routing control protocol.
+Neither the routing module nor a remote SOME/IP-SD node is involved, so the same scenarios in `sd_daemon_component_test.py` run on Linux and QNX:
+
+```sh
+bazel test --config=someip //score/someip/test:linux_sd_daemon_component_test
+bazel test --config=someip --config=qnx_x86_64 //score/someip/test:qnx_sd_daemon_component_test
+```

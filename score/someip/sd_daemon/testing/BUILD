@@ -14,7 +14,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
-# Test doubles and test data shared by the unit tests of the SD daemon.
+# Test doubles and test data shared by the unit tests of the SD daemon. sd_daemon_test_config.json also configures the
+# SD daemon in its component integration test, see //score/someip/test:sd_daemon_tester.
 
 exports_files(
     [
@@ -23,7 +24,10 @@ exports_files(
         "sd_daemon_test_config_many_events.json",
         "sd_daemon_test_config_unknown_address.json",
     ],
-    visibility = ["//score/someip/sd_daemon:__subpackages__"],
+    visibility = [
+        "//score/someip/sd_daemon:__subpackages__",
+        "//score/someip/test:__pkg__",
+    ],
 )
 
 cc_library(
