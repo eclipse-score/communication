@@ -22,6 +22,7 @@
 #include "score/mw/com/impl/plumbing/skeleton_method_binding_factory.h"
 #include "score/mw/com/impl/runtime.h"
 #include "score/mw/com/impl/service_element_map_view_factory.h"
+#include "score/mw/com/impl/service_element_type.h"
 #include "score/mw/com/impl/skeleton_binding.h"
 
 #include <score/overload.hpp>
@@ -35,15 +36,27 @@ namespace score::mw::com::impl
 
 namespace
 {
-// Helper to fetch the stable event name from the Configuration
-std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_view search_name)
+// Helper to fetch stable names from the Configuration
+template<ServiceElementType service_element_type>
+std::string_view GetStableName(const InstanceIdentifier& identifier, std::string_view search_name)
 {
+    static_assert(service_element_type != ServiceElementType::INVALID);
     const auto& service_type_deployment = InstanceIdentifierView{identifier}.GetServiceTypeDeployment();
+    const auto select_names = [](const auto& deployment) -> const auto& {
+        if constexpr (service_element_type == ServiceElementType::EVENT) {
+            return deployment.events_;
+        } else if constexpr (service_element_type == ServiceElementType::FIELD) {
+            return deployment.fields_;
+        } else {
+            return deployment.methods_;
+        }
+    };
 
     auto visitor = score::cpp::overload(
         [&](const LolaServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.events_.find(std::string{search_name});
-            if (it != deployment.events_.end())
+            const auto& names = select_names(deployment);
+            const auto it = names.find(std::string{search_name});
+            if (it != names.cend())
             {
                 return it->first;  // Return the stable address of the Key from the Config Map
             }
@@ -51,38 +64,9 @@ std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_
         },
 #if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [&](const SomeIpServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.events_.find(std::string{search_name});
-            if (it != deployment.events_.end())
-            {
-                return it->first;  // Return the stable address of the Key from the Config Map
-            }
-            return {};
-        },
-#endif
-        [](const score::cpp::blank&) noexcept -> std::string_view {
-            return {};
-        });
-
-    return std::visit(visitor, service_type_deployment.binding_info_);
-}
-// TODO: avoid duplication
-std::string_view GetMethodName(const InstanceIdentifier& identifier, std::string_view search_name)
-{
-    const auto& service_type_deployment = InstanceIdentifierView{identifier}.GetServiceTypeDeployment();
-
-    auto visitor = score::cpp::overload(
-        [&](const LolaServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.methods_.find(std::string{search_name});
-            if (it != deployment.methods_.end())
-            {
-                return it->first;  // Return the stable address of the Key from the Config Map
-            }
-            return {};
-        },
-#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
-        [&](const SomeIpServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.methods_.find(std::string{search_name});
-            if (it != deployment.methods_.end())
+            const auto& names = select_names(deployment);
+            const auto it = names.find(std::string{search_name});
+            if (it != names.cend())
             {
                 return it->first;  // Return the stable address of the Key from the Config Map
             }
@@ -136,7 +120,7 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
         }
 
         // 1. Fetch the STABLE Name from Configuration
-        std::string_view stable_name = GetEventName(identifier, info.name);
+        std::string_view stable_name = GetStableName<ServiceElementType::EVENT>(identifier, info.name);
 
         if (stable_name.empty())
         {
@@ -179,7 +163,6 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
         // COV_JUSTIFIED_STOP
     }
 
-    // TODO: can we avoid duplication here?
     // 3. Create methods directly in the map
     for (const auto& info : in.methods)
     {
@@ -198,7 +181,7 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
         }
 
         // 1. Fetch the STABLE Name from Configuration
-        std::string_view stable_name = GetMethodName(identifier, info.name);
+        std::string_view stable_name = GetStableName<ServiceElementType::METHOD>(identifier, info.name);
 
         if (stable_name.empty())
         {
@@ -219,13 +202,11 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
                                       std::forward_as_tuple(stable_name),
                                       std::forward_as_tuple(skeleton, stable_name, std::move(method_binding_ptr), info.type));
 
-        // COV_JUSTIFIED_START generic-skeleton-method-emplace-failure-unreachable
         if (!emplace_result.second)
         {
             score::mw::log::LogError("GenericSkeleton") << "Failed to emplace method in map: " << info.name;
             return MakeUnexpected(ComErrc::kBindingFailure);
         }
-        // COV_JUSTIFIED_STOP
     }
 
     return skeleton;

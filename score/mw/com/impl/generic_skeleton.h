@@ -33,7 +33,7 @@ namespace score::mw::com::impl
 struct EventInfo
 {
     std::string_view name;
-    DataTypeMetaInfo data_type_meta_info; // TODO: this has to be replaced
+    DataTypeMetaInfo data_type_meta_info;
 };
 
 struct MethodInfo
