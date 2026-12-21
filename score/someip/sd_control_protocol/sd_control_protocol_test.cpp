@@ -17,7 +17,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -127,6 +129,39 @@ TEST(SdControlProtocolTest, EveryMessageRoundTrips)
     }
 }
 
+TEST(SdControlProtocolTest, MaximumFieldValuesRoundTrip)
+{
+    Trace("SdControlProtocol.CR_SdControlProtocol_Lossless",
+          "a subscription state notification with every integer field at its maximum value and flag 1",
+          "the message is encoded and the result is decoded",
+          "the decoded message equals the encoded one");
+
+    Message message{};
+    message.opcode = Opcode::kSubscriptionState;
+    message.service = std::numeric_limits<std::uint16_t>::max();
+    message.instance = std::numeric_limits<std::uint16_t>::max();
+    message.major = std::numeric_limits<std::uint8_t>::max();
+    message.flag = 1U;
+    message.minor = std::numeric_limits<std::uint32_t>::max();
+    message.eventgroup = std::numeric_limits<std::uint16_t>::max();
+    message.client_id = std::numeric_limits<std::uint16_t>::max();
+
+    const auto decoded = DecodeVector(EncodeToVector(message));
+
+    ASSERT_TRUE(decoded.has_value());
+    ExpectEqual(decoded.value(), message);
+}
+
+TEST(SdControlProtocolTest, ServiceIdentifierIsSomeipSd)
+{
+    Trace("SdControlProtocol.CR_SdControlProtocol_ServiceIdentifier",
+          "the SD control protocol service identifier",
+          "its value is inspected",
+          "it equals someip_sd");
+
+    EXPECT_EQ(kServiceIdentifier, std::string_view{"someip_sd"});
+}
+
 TEST(SdControlProtocolTest, OnlyRequestsAreClientOpcodes)
 {
     Trace("SdControlProtocol.CR_SdControlProtocol_Messages",
@@ -153,10 +188,11 @@ TEST(SdControlProtocolTest, MessageIsEncodedInWireLayout)
           "the 16 bytes match the little-endian wire layout starting with version and opcode");
 
     Message message = Notification(Opcode::kSubscriptionState, 1U);
+    message.major = 0x0AU;
     message.minor = 0x0A0B0C0DU;
     message.client_id = 0x0102U;
     const std::vector<std::uint8_t> expected{
-        0x01U, 0x82U, 0x34U, 0x12U, 0x78U, 0x56U, 0x01U, 0x01U, 0x0DU, 0x0CU, 0x0BU, 0x0AU, 0x65U, 0x44U, 0x02U, 0x01U};
+        0x01U, 0x82U, 0x34U, 0x12U, 0x78U, 0x56U, 0x0AU, 0x01U, 0x0DU, 0x0CU, 0x0BU, 0x0AU, 0x65U, 0x44U, 0x02U, 0x01U};
 
     EXPECT_EQ(EncodeToVector(message), expected);
     EXPECT_EQ(expected.size(), kMessageSize);
