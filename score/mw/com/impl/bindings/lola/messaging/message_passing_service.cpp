@@ -34,7 +34,7 @@ namespace
 
 constexpr std::size_t kNumberOfLocalThreads = 2U;
 
-constexpr auto kLocalThreadPoolName = "mw::com MessageReceiver";
+constexpr auto kLocalThreadPoolName = "mw-com-msg-rx";
 
 }  // namespace
 
