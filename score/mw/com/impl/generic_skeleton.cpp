@@ -15,10 +15,14 @@
 #include "score/mw/com/impl/com_error.h"
 #include "score/mw/com/impl/configuration/lola_service_type_deployment.h"
 #include "score/mw/com/impl/data_type_meta_info.h"
+#include "score/mw/com/impl/generic_skeleton_method.h"
+#include "score/mw/com/impl/method_type.h"
 #include "score/mw/com/impl/plumbing/skeleton_binding_factory.h"
 #include "score/mw/com/impl/plumbing/skeleton_event_binding_factory.h"
+#include "score/mw/com/impl/plumbing/skeleton_method_binding_factory.h"
 #include "score/mw/com/impl/runtime.h"
 #include "score/mw/com/impl/service_element_map_view_factory.h"
+#include "score/mw/com/impl/service_element_type.h"
 #include "score/mw/com/impl/skeleton_binding.h"
 
 #include <score/overload.hpp>
@@ -32,15 +36,32 @@ namespace score::mw::com::impl
 
 namespace
 {
-// Helper to fetch the stable event name from the Configuration
-std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_view search_name)
+// Helper to fetch stable names from the Configuration
+template <ServiceElementType service_element_type>
+std::string_view GetStableName(const InstanceIdentifier& identifier, std::string_view search_name)
 {
+    static_assert(service_element_type != ServiceElementType::INVALID);
     const auto& service_type_deployment = InstanceIdentifierView{identifier}.GetServiceTypeDeployment();
+    const auto select_names = [](const auto& deployment) -> const auto& {
+        if constexpr (service_element_type == ServiceElementType::EVENT)
+        {
+            return deployment.events_;
+        }
+        else if constexpr (service_element_type == ServiceElementType::FIELD)
+        {
+            return deployment.fields_;
+        }
+        else
+        {
+            return deployment.methods_;
+        }
+    };
 
     auto visitor = score::cpp::overload(
         [&](const LolaServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.events_.find(std::string{search_name});
-            if (it != deployment.events_.end())
+            const auto& names = select_names(deployment);
+            const auto it = names.find(std::string{search_name});
+            if (it != names.cend())
             {
                 return it->first;  // Return the stable address of the Key from the Config Map
             }
@@ -48,8 +69,9 @@ std::string_view GetEventName(const InstanceIdentifier& identifier, std::string_
         },
 #if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
         [&](const SomeIpServiceTypeDeployment& deployment) -> std::string_view {
-            const auto it = deployment.events_.find(std::string{search_name});
-            if (it != deployment.events_.end())
+            const auto& names = select_names(deployment);
+            const auto it = names.find(std::string{search_name});
+            if (it != names.cend())
             {
                 return it->first;  // Return the stable address of the Key from the Config Map
             }
@@ -103,7 +125,7 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
         }
 
         // 1. Fetch the STABLE Name from Configuration
-        std::string_view stable_name = GetEventName(identifier, info.name);
+        std::string_view stable_name = GetStableName<ServiceElementType::EVENT>(identifier, info.name);
 
         if (stable_name.empty())
         {
@@ -146,6 +168,56 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
         // COV_JUSTIFIED_STOP
     }
 
+    // 3. Create methods directly in the map
+    for (const auto& info : in.methods)
+    {
+        // First reject if it's not a proper type
+        if (info.type != MethodType::kMethod)
+        {
+            score::mw::log::LogError("GenericSkeleton") << "Not a kMethod type: " << static_cast<int>(info.type);
+            return MakeUnexpected(ComErrc::kBindingFailure);
+        }
+
+        // Check for duplicates
+        if (skeleton.methods_->find(info.name) != skeleton.methods_->cend())
+        {
+            score::mw::log::LogError("GenericSkeleton") << "Duplicate method name provided: " << info.name;
+            return MakeUnexpected(ComErrc::kServiceElementAlreadyExists);
+        }
+
+        // 1. Fetch the STABLE Name from Configuration
+        std::string_view stable_name = GetStableName<ServiceElementType::METHOD>(identifier, info.name);
+
+        if (stable_name.empty())
+        {
+            score::mw::log::LogError("GenericSkeleton") << "Method name not found in configuration: " << info.name;
+            return MakeUnexpected(ComErrc::kBindingFailure);
+        }
+
+        auto method_binding_ptr = SkeletonMethodBindingFactory::Create(identifier,
+                                                                       SkeletonBaseView{skeleton}.GetBinding(),
+                                                                       info.name,
+                                                                       info.type,
+                                                                       info.in_arg_type_info,
+                                                                       info.return_type_info);
+
+        if (!method_binding_ptr)
+        {
+            return MakeUnexpected(ComErrc::kBindingFailure);
+        }
+
+        const auto emplace_result = skeleton.methods_->emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(stable_name),
+            std::forward_as_tuple(skeleton, stable_name, std::move(method_binding_ptr), info.type));
+
+        if (!emplace_result.second)
+        {
+            score::mw::log::LogError("GenericSkeleton") << "Failed to emplace method in map: " << info.name;
+            return MakeUnexpected(ComErrc::kBindingFailure);
+        }
+    }
+
     return skeleton;
 }
 
@@ -154,9 +226,15 @@ GenericSkeleton::EventMapView GenericSkeleton::GetEvents() const noexcept
     return ServiceElementMapViewFactory<GenericSkeletonEvent>::Create(*events_);
 }
 
+ServiceElementMapView<GenericSkeletonMethod> GenericSkeleton::GetMethods() const noexcept
+{
+    return ServiceElementMapViewFactory<GenericSkeletonMethod>::Create(*methods_);
+}
+
 GenericSkeleton::GenericSkeleton(const InstanceIdentifier& identifier, std::unique_ptr<SkeletonBinding> binding)
     : SkeletonBase(std::move(binding), identifier),
-      events_(std::make_unique<std::map<std::string_view, GenericSkeletonEvent>>())
+      events_(std::make_unique<std::map<std::string_view, GenericSkeletonEvent>>()),
+      methods_(std::make_unique<std::map<std::string_view, GenericSkeletonMethod>>())
 {
 }
 

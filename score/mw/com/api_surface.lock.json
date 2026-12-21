@@ -1240,6 +1240,12 @@
       "signature": "GetEvents : EventMapView () const noexcept [[nodiscard]]"
     },
     {
+      "name": "GetMethods",
+      "qualified_name": "score::mw::com::GenericSkeleton::GetMethods",
+      "kind": "method",
+      "signature": "GetMethods : MethodMapView () const noexcept [[nodiscard]]"
+    },
+    {
       "name": "InjectMock",
       "qualified_name": "score::mw::com::GenericSkeleton::InjectMock",
       "kind": "method",
@@ -1286,6 +1292,12 @@
       "qualified_name": "score::mw::com::GenericSkeletonServiceElementInfo::events",
       "kind": "field",
       "signature": "events : score::cpp::span<const EventInfo>"
+    },
+    {
+      "name": "methods",
+      "qualified_name": "score::mw::com::GenericSkeletonServiceElementInfo::methods",
+      "kind": "field",
+      "signature": "methods : score::cpp::span<const MethodInfo>"
     },
     {
       "name": "Allocate",
