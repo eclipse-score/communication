@@ -98,6 +98,33 @@ TEST(SampleAllocateeTrackerDeathTest, TerminatesWhenDestroyedWithOutstandingAllo
     EXPECT_DEATH(tracker.reset(), "");
 }
 
+TEST_F(SampleAllocateeTrackerTest, StopOfferCheckDoesNotTerminateWhenAllAllocationsWereReleased)
+{
+    {
+        // Given a SampleAllocateeTracker whose guards have all been released
+        SampleAllocateeGuard guard = tracker_.Allocate();
+        EXPECT_EQ(tracker_.GetNumAllocated(), 1U);
+    }
+
+    // When checking for outstanding allocations at stop offer
+    tracker_.TerminateIfAllocationsOutstandingAtStopOffer();
+
+    // Then the application does not terminate and the counter is unchanged
+    EXPECT_EQ(tracker_.GetNumAllocated(), 0U);
+}
+
+TEST(SampleAllocateeTrackerDeathTest, StopOfferCheckTerminatesWithOutstandingAllocations)
+{
+    // Given a SampleAllocateeTracker with an outstanding guard
+    SampleAllocateeTracker tracker{};
+    SampleAllocateeGuard guard = tracker.Allocate();
+    EXPECT_EQ(tracker.GetNumAllocated(), 1U);
+
+    // When checking for outstanding allocations at stop offer while the guard is still alive
+    // Then the application should terminate
+    EXPECT_DEATH(tracker.TerminateIfAllocationsOutstandingAtStopOffer(), "");
+}
+
 }  // namespace
 
 }  // namespace score::mw::com::impl
