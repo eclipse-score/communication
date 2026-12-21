@@ -18,6 +18,7 @@ import pytest
 from score.someip.test.someip_sd_scenario import SD_DAEMON, SD_DAEMON_CONFIG
 from score.someip.test.someip_sd_scenario import test_rx_peer_offer_then_search as test_rx_peer_offer_then_search
 from score.someip.test.someip_sd_scenario import test_rx_peer_offer_ttl_expiry as test_rx_peer_offer_ttl_expiry
+from score.someip.test.someip_sd_scenario import test_rx_search_never_offered as test_rx_search_never_offered
 from score.someip.test.someip_sd_scenario import test_rx_search_then_peer_offer as test_rx_search_then_peer_offer
 from score.someip.test.someip_sd_scenario import test_tx_provided_service_offer as test_tx_provided_service_offer
 from score.someip.test.someip_sd_scenario import test_tx_provider_crash as test_tx_provider_crash

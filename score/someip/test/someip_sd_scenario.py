@@ -29,6 +29,25 @@ def run_app(sd_daemon, scenario):
     assert exit_code == 0, f"{output.decode(errors='replace')}\nSD daemon output:\n{daemon.get_output()}"
 
 
+def test_rx_search_never_offered(sd_daemon, record_property):
+    record_property(
+        "lobster-tracing",
+        "SomeipSdDaemon.CR_SdDaemon_ClientInterface,SomeipSdDaemon.CR_SdDaemon_ClientRegistration,"
+        "SomeipSdDaemon.CR_SdDaemon_RequestService,SomeipSdDaemon.CR_SdDaemon_ReleaseService",
+    )
+    record_property(
+        "given",
+        "an SD daemon on top of the event module and an mw::com consumer searching a SOME/IP service instance",
+    )
+    record_property("when", "no peer offers the service instance and the consumer stops its search")
+    record_property(
+        "then",
+        "the consumer's find service handler is not called, FindService returns no service instance, the event "
+        "module does not offer the service instance in LoLa, and the search is stopped successfully",
+    )
+    run_app(sd_daemon, "rx-search-never-offered")
+
+
 def test_rx_search_then_peer_offer(sd_daemon, record_property):
     record_property(
         "lobster-tracing",

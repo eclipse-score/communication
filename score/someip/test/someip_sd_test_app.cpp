@@ -632,6 +632,18 @@ void RequireRemoteServiceLost(RemoteServiceSearch& search, const std::chrono::mi
 // Scenarios
 // ---------------------------------------------------------------------------------------------------------------------
 
+/// RX: a consumer searches a service instance which no peer offers: the find service handler is not called, FindService
+/// returns no handles, the event module does not offer the service instance in LoLa and the search can be stopped.
+void RunRxSearchNeverOffered()
+{
+    InitializeRuntime();
+    RemoteServiceSearch search{};
+    Require(search.NoHandlerCall(3s), "find service handler was called for a service instance nobody offers");
+    Require(FindRemoteService() == 0U, "FindService returns a service instance nobody offers");
+    Require(!IsOfferedInLola(), "event module offers a service instance nobody offers in LoLa");
+    search.Stop();
+}
+
 /// RX: a consumer searches before the peer offers: the offer is reported to the find service handler and the event
 /// module offers the service instance in LoLa; a stop offer and a renewed offer are reported as well. After the search
 /// was stopped, the handler is no longer called.
@@ -780,7 +792,11 @@ void RunTxProviderCrash()
 
 void Run(const std::string_view scenario)
 {
-    if (scenario == "rx-search-then-peer-offer")
+    if (scenario == "rx-search-never-offered")
+    {
+        RunRxSearchNeverOffered();
+    }
+    else if (scenario == "rx-search-then-peer-offer")
     {
         RunRxSearchThenPeerOffer();
     }
