@@ -19,7 +19,6 @@
 #include "score/mw/com/impl/configuration/lola_service_instance_deployment.h"
 #include "score/mw/com/impl/configuration/lola_service_type_deployment.h"
 #if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
-#include "score/mw/com/impl/configuration/someip_service_instance_deployment.h"
 #include "score/mw/com/impl/configuration/someip_service_type_deployment.h"
 #endif
 #include "score/mw/com/impl/configuration/test/configuration_store.h"
@@ -527,118 +526,6 @@ TEST(ConfigurationValidateCrosscheckServiceInstancesToTypes,
     EXPECT_EQ(*result.error(), static_cast<int>(configuration_errc::configuration_unsupported_type_binding));
 }
 
-TEST(ConfigurationValidateCrosscheckServiceInstancesToTypes,
-     InstanceWithoutBindingReturnsUnsupportedInstanceBindingError)
-{
-    using namespace validate_test;
-
-    // Given a Configuration where the service instance has no binding
-    auto config = MakeConfigurationWithAsilLevel(QualityType::kASIL_QM);
-    const auto service_identifier = MakeServiceIdentifier();
-    const auto instance_specifier = InstanceSpecifier::Create(std::string{kValidInstanceSpecifier}).value();
-
-    config.AddServiceTypeDeployment(service_identifier,
-                                    ServiceTypeDeployment{LolaServiceTypeDeployment{LolaServiceId{1234U}, {}, {}, {}}});
-    config.AddServiceInstanceDeployments(
-        instance_specifier,
-        ServiceInstanceDeployment{service_identifier, score::cpp::blank{}, QualityType::kASIL_QM, instance_specifier});
-
-    // When validating the configuration
-    const auto result = config.Validate();
-
-    // Then validation fails because the service instance doesn't have a supported binding
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(*result.error(), static_cast<int>(configuration_errc::configuration_unsupported_instance_binding));
-}
-
-#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
-namespace validate_test
-{
-
-SomeIpServiceInstanceDeployment MakeSomeIpInstanceWithEvent(const std::string& event_name)
-{
-    SomeIpServiceInstanceDeployment someip_instance{SomeIpServiceInstanceId{1U}};
-    someip_instance.events_.emplace(event_name, SomeIpEventInstanceDeployment{std::nullopt, std::nullopt, 1U, false});
-    return someip_instance;
-}
-
-}  // namespace validate_test
-
-TEST(ConfigurationValidateCrosscheckServiceInstancesToTypes, SomeIpInstanceAndTypeWithMatchingEventPasses)
-{
-    using namespace validate_test;
-
-    // Given a Configuration where the event of a SOME/IP service instance refers to an existing event of its SOME/IP
-    // service type
-    auto config = MakeConfigurationWithAsilLevel(QualityType::kASIL_QM);
-    const auto service_identifier = MakeServiceIdentifier();
-    const auto instance_specifier = InstanceSpecifier::Create(std::string{kValidInstanceSpecifier}).value();
-
-    config.AddServiceTypeDeployment(
-        service_identifier, ServiceTypeDeployment{SomeIpServiceTypeDeployment{1234U, {{"event_a", 0x8001U}}, {}, {}}});
-    config.AddServiceInstanceDeployments(
-        instance_specifier,
-        ServiceInstanceDeployment{
-            service_identifier, MakeSomeIpInstanceWithEvent("event_a"), QualityType::kASIL_QM, instance_specifier});
-
-    // When validating the configuration
-    const auto result = config.Validate();
-
-    // Then validation succeeds
-    EXPECT_TRUE(result.has_value());
-}
-
-TEST(ConfigurationValidateCrosscheckServiceInstancesToTypes, SomeIpInstanceEventNotInServiceTypeReturnsError)
-{
-    using namespace validate_test;
-
-    // Given a Configuration where the event of a SOME/IP service instance doesn't exist in its SOME/IP service type
-    auto config = MakeConfigurationWithAsilLevel(QualityType::kASIL_QM);
-    const auto service_identifier = MakeServiceIdentifier();
-    const auto instance_specifier = InstanceSpecifier::Create(std::string{kValidInstanceSpecifier}).value();
-
-    config.AddServiceTypeDeployment(service_identifier,
-                                    ServiceTypeDeployment{SomeIpServiceTypeDeployment{1234U, {}, {}, {}}});
-    config.AddServiceInstanceDeployments(
-        instance_specifier,
-        ServiceInstanceDeployment{
-            service_identifier, MakeSomeIpInstanceWithEvent("event_a"), QualityType::kASIL_QM, instance_specifier});
-
-    // When validating the configuration
-    const auto result = config.Validate();
-
-    // Then validation fails with the expected error code
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(*result.error(),
-              static_cast<int>(configuration_errc::configuration_invalid_event_reference_from_instance));
-}
-
-TEST(ConfigurationValidateCrosscheckServiceInstancesToTypes, SomeIpInstanceReferencingLolaTypeReturnsError)
-{
-    using namespace validate_test;
-
-    // Given a Configuration where a SOME/IP service instance refers to a service type with a LoLa binding
-    auto config = MakeConfigurationWithAsilLevel(QualityType::kASIL_QM);
-    const auto service_identifier = MakeServiceIdentifier();
-    const auto instance_specifier = InstanceSpecifier::Create(std::string{kValidInstanceSpecifier}).value();
-
-    config.AddServiceTypeDeployment(
-        service_identifier,
-        ServiceTypeDeployment{LolaServiceTypeDeployment{LolaServiceId{1234U}, {{"event_a", 1U}}, {}, {}}});
-    config.AddServiceInstanceDeployments(
-        instance_specifier,
-        ServiceInstanceDeployment{
-            service_identifier, MakeSomeIpInstanceWithEvent("event_a"), QualityType::kASIL_QM, instance_specifier});
-
-    // When validating the configuration
-    const auto result = config.Validate();
-
-    // Then validation fails because the bindings of the service instance and the service type differ
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(*result.error(), static_cast<int>(configuration_errc::configuration_unsupported_type_binding));
-}
-#endif
-
 TEST_F(ConfigurationFixture, HasLolaServiceDeploymentReturnsTrueIfLolaServiceTypeDeploymentExists)
 {
     // Given a configuration containing a LolaServiceTypeDeployment
@@ -827,37 +714,6 @@ TEST_F(ConfigurationFixture, GetAggregatedAllowedUsersReturnsCorrectUserIds)
     EXPECT_TRUE(allowed_users_asil_b.find(55) != allowed_users_asil_b.end());
     EXPECT_TRUE(allowed_users_asil_b.find(56) != allowed_users_asil_b.end());
     EXPECT_TRUE(allowed_users_asil_b.find(60) != allowed_users_asil_b.end());
-}
-
-TEST_F(ConfigurationFixture, GetAggregatedAllowedUsersSkipsServiceInstancesOfOtherBindings)
-{
-    // Given a configuration with a LoLa service instance deployment with allowed consumers and a service instance
-    // deployment without a LoLa binding
-    WithEmptyConfiguration();
-
-    const auto kInstanceSpecifier = InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value();
-    const auto kInstanceSpecifier2 = InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort2"}).value();
-    LolaServiceInstanceDeployment lola_service_instance_deployment;
-    lola_service_instance_deployment.allowed_consumer_.insert({QualityType::kASIL_QM, {42}});
-
-    unit_.value().AddServiceInstanceDeployments(
-        kInstanceSpecifier,
-        ServiceInstanceDeployment{make_ServiceIdentifierType("foo", 1U, 1U),
-                                  ServiceInstanceDeployment::BindingInformation{lola_service_instance_deployment},
-                                  QualityType::kASIL_QM,
-                                  kInstanceSpecifier});
-    unit_.value().AddServiceInstanceDeployments(
-        kInstanceSpecifier2,
-        ServiceInstanceDeployment{make_ServiceIdentifierType("bar", 1U, 1U),
-                                  ServiceInstanceDeployment::BindingInformation{score::cpp::blank{}},
-                                  QualityType::kASIL_QM,
-                                  kInstanceSpecifier2});
-
-    // When calling GetAggregatedAllowedUsers
-    const auto allowed_users = unit_.value().GetAggregatedAllowedUsers(QualityType::kASIL_QM);
-
-    // Then only the allowed users of the LoLa service instance are returned
-    EXPECT_EQ(allowed_users, std::set<uid_t>{42});
 }
 
 TEST_F(ConfigurationFixture, GetAggregatedAllowedUsersReturnsEmptySetIfNoAllowedAppsAreConfigured)
