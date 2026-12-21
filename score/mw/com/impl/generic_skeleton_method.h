@@ -13,7 +13,6 @@
 #ifndef SCORE_MW_COM_IMPL_GENERIC_SKELETON_METHOD_H_
 #define SCORE_MW_COM_IMPL_GENERIC_SKELETON_METHOD_H_
 
-
 #include "score/mw/com/impl/com_error.h"
 #include "score/mw/com/impl/configuration/quality_type.h"
 #include "score/mw/com/impl/methods/skeleton_method_base.h"
@@ -28,29 +27,29 @@ class GenericSkeletonMethod : public SkeletonMethodBase
 {
   public:
     GenericSkeletonMethod(SkeletonBase& skeleton_base,
-                         const std::string_view method_name,
-                         std::unique_ptr<SkeletonMethodBinding> binding,
-                         MethodType method_type);
+                          const std::string_view method_name,
+                          std::unique_ptr<SkeletonMethodBinding> binding,
+                          MethodType method_type);
 
-    template<typename Callable>
+    template <typename Callable>
     Result<void> RegisterHandler(Callable callable);
 
-    template<typename CallableWithQuality>
+    template <typename CallableWithQuality>
     Result<void> RegisterHandlerWithQuality(CallableWithQuality callable);
 };
 
-template<typename Callable>
+template <typename Callable>
 Result<void> GenericSkeletonMethod::RegisterHandler(Callable callable)
 {
     return RegisterHandlerWithQuality(
-            [cb = std::move(callable)](QualityType,
-                                                    std::optional<score::cpp::span<std::byte>> in_args,
-                                                    std::optional<score::cpp::span<std::byte>> ret) mutable {
-                cb(in_args, ret);
-            });
+        [cb = std::move(callable)](QualityType,
+                                   std::optional<score::cpp::span<std::byte>> in_args,
+                                   std::optional<score::cpp::span<std::byte>> ret) mutable {
+            cb(in_args, ret);
+        });
 }
 
-template<typename CallableWithQuality>
+template <typename CallableWithQuality>
 Result<void> GenericSkeletonMethod::RegisterHandlerWithQuality(CallableWithQuality callable)
 {
     if (IsServiceOffered())
@@ -58,9 +57,12 @@ Result<void> GenericSkeletonMethod::RegisterHandlerWithQuality(CallableWithQuali
         return MakeUnexpected(ComErrc::kRegisterHandlerNotAllowedWhileOffered);
     }
 
-    return binding_->RegisterHandler([cb = std::move(callable)](QualityType q, std::optional<score::cpp::span<std::byte>> in, std::optional<score::cpp::span<std::byte>> ret) mutable {
+    return binding_->RegisterHandler(
+        [cb = std::move(callable)](QualityType q,
+                                   std::optional<score::cpp::span<std::byte>> in,
+                                   std::optional<score::cpp::span<std::byte>> ret) mutable {
             cb(q, in, ret);
-            });
+        });
 }
 
 }  // namespace score::mw::com::impl

@@ -37,17 +37,22 @@ namespace score::mw::com::impl
 namespace
 {
 // Helper to fetch stable names from the Configuration
-template<ServiceElementType service_element_type>
+template <ServiceElementType service_element_type>
 std::string_view GetStableName(const InstanceIdentifier& identifier, std::string_view search_name)
 {
     static_assert(service_element_type != ServiceElementType::INVALID);
     const auto& service_type_deployment = InstanceIdentifierView{identifier}.GetServiceTypeDeployment();
     const auto select_names = [](const auto& deployment) -> const auto& {
-        if constexpr (service_element_type == ServiceElementType::EVENT) {
+        if constexpr (service_element_type == ServiceElementType::EVENT)
+        {
             return deployment.events_;
-        } else if constexpr (service_element_type == ServiceElementType::FIELD) {
+        }
+        else if constexpr (service_element_type == ServiceElementType::FIELD)
+        {
             return deployment.fields_;
-        } else {
+        }
+        else
+        {
             return deployment.methods_;
         }
     };
@@ -189,18 +194,22 @@ Result<GenericSkeleton> GenericSkeleton::Create(const InstanceIdentifier& identi
             return MakeUnexpected(ComErrc::kBindingFailure);
         }
 
-        auto method_binding_ptr = SkeletonMethodBindingFactory::Create(
-            identifier, SkeletonBaseView{skeleton}.GetBinding(), info.name, info.type, info.in_arg_type_info, info.return_type_info);
+        auto method_binding_ptr = SkeletonMethodBindingFactory::Create(identifier,
+                                                                       SkeletonBaseView{skeleton}.GetBinding(),
+                                                                       info.name,
+                                                                       info.type,
+                                                                       info.in_arg_type_info,
+                                                                       info.return_type_info);
 
         if (!method_binding_ptr)
         {
             return MakeUnexpected(ComErrc::kBindingFailure);
         }
 
-        const auto emplace_result =
-            skeleton.methods_->emplace(std::piecewise_construct,
-                                      std::forward_as_tuple(stable_name),
-                                      std::forward_as_tuple(skeleton, stable_name, std::move(method_binding_ptr), info.type));
+        const auto emplace_result = skeleton.methods_->emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(stable_name),
+            std::forward_as_tuple(skeleton, stable_name, std::move(method_binding_ptr), info.type));
 
         if (!emplace_result.second)
         {

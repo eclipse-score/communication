@@ -388,7 +388,8 @@ TEST_F(GenericSkeletonTest, CreateWithMethodsInitializesMethodBindings)
     GenericSkeletonServiceElementInfo params;
     params.methods = method_storage;
 
-    EXPECT_CALL(skeleton_method_binding_factory_mock_, Create(identifier, _, method_name, MethodType::kMethod, meta_info_arg, meta_info_ret))
+    EXPECT_CALL(skeleton_method_binding_factory_mock_,
+                Create(identifier, _, method_name, MethodType::kMethod, meta_info_arg, meta_info_ret))
         .WillOnce(Return(ByMove(std::make_unique<NiceMock<mock_binding::SkeletonMethod>>())));
 
     // When creating the skeleton
@@ -440,7 +441,8 @@ TEST_F(GenericSkeletonTest, CreateWithDuplicateMethodNamesFails)
     params.methods = method_storage;
 
     // Expecting at least one attempt to create an method binding
-    EXPECT_CALL(skeleton_method_binding_factory_mock_, Create(identifier, _, method_name, MethodType::kMethod, meta_info,_))
+    EXPECT_CALL(skeleton_method_binding_factory_mock_,
+                Create(identifier, _, method_name, MethodType::kMethod, meta_info, _))
         .WillRepeatedly(Return(ByMove(std::make_unique<NiceMock<mock_binding::SkeletonMethod>>())));
 
     // When creating the skeleton
@@ -500,7 +502,7 @@ TEST_F(GenericSkeletonTest, CreateWithSomeIpBindingResolvesMethodNameFromConfigu
     const auto instance_specifier = InstanceSpecifier::Create(std::string{"/someip_generic_skeleton_test"}).value();
     const auto service_identifier = make_ServiceIdentifierType("SomeIpGenericSkeletonTestService", 1U, 0U);
     const ServiceTypeDeployment service_type_deployment{
-        SomeIpServiceTypeDeployment{SomeIpServiceId{1U}, {}, {},  {{method_name, SomeIpMethodId{2U}}}}};
+        SomeIpServiceTypeDeployment{SomeIpServiceId{1U}, {}, {}, {{method_name, SomeIpMethodId{2U}}}}};
     const ServiceInstanceDeployment service_instance_deployment{
         service_identifier,
         SomeIpServiceInstanceDeployment{SomeIpServiceInstanceId{3U}},
@@ -536,7 +538,7 @@ TEST_F(GenericSkeletonTest, CreateWithSomeIpBindingMissingMethodInConfigurationF
     const auto instance_specifier = InstanceSpecifier::Create(std::string{"/someip_generic_skeleton_test"}).value();
     const auto service_identifier = make_ServiceIdentifierType("SomeIpGenericSkeletonTestService", 1U, 0U);
     const ServiceTypeDeployment service_type_deployment{
-        SomeIpServiceTypeDeployment{SomeIpServiceId{1U}, {}, {},{{"other_method", SomeIpMethodId{2U}}}}};
+        SomeIpServiceTypeDeployment{SomeIpServiceId{1U}, {}, {}, {{"other_method", SomeIpMethodId{2U}}}}};
     const ServiceInstanceDeployment service_instance_deployment{
         service_identifier,
         SomeIpServiceInstanceDeployment{SomeIpServiceInstanceId{3U}},

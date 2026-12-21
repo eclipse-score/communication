@@ -55,7 +55,8 @@ InstanceIdentifier DummyInstanceIdentifierBuilder::CreateValidLolaInstanceIdenti
 
 InstanceIdentifier DummyInstanceIdentifierBuilder::CreateValidLolaInstanceIdentifierWithMethod()
 {
-    return CreateValidLolaInstanceIdentifierWithMethod({{"test_method", LolaMethodInstanceDeployment{std::nullopt, true}}});
+    return CreateValidLolaInstanceIdentifierWithMethod(
+        {{"test_method", LolaMethodInstanceDeployment{std::nullopt, true}}});
 }
 
 InstanceIdentifier DummyInstanceIdentifierBuilder::CreateValidLolaInstanceIdentifierWithEvent(

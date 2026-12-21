@@ -84,6 +84,7 @@ class GenericSkeleton : public SkeletonBase
     [[nodiscard]] EventMapView GetEvents() const noexcept;
 
     [[nodiscard]] MethodMapView GetMethods() const noexcept;
+
   private:
     // Private constructor, only callable by static Create methods.
     GenericSkeleton(const InstanceIdentifier& identifier, std::unique_ptr<SkeletonBinding> binding);

@@ -18,12 +18,11 @@ namespace score::mw::com::impl
 {
 
 GenericSkeletonMethod::GenericSkeletonMethod(SkeletonBase& skeleton_base,
-                                           const std::string_view method_name,
-                                           std::unique_ptr<SkeletonMethodBinding> binding,
-                                           MethodType method_type)
+                                             const std::string_view method_name,
+                                             std::unique_ptr<SkeletonMethodBinding> binding,
+                                             MethodType method_type)
     : SkeletonMethodBase(method_name, std::move(binding), method_type)
 {
     SkeletonBaseView{skeleton_base}.RegisterMethod(method_name_, GetReferenceToMoveable());
 }
 }  // namespace score::mw::com::impl
-

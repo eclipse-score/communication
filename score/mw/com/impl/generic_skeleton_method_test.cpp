@@ -80,7 +80,8 @@ class GenericSkeletonMethodFixture : public ::testing::Test
 
         method_ = std::make_unique<GenericSkeletonMethod>(
             empty_skeleton_, method_name_, std::move(mock_method_binding_ptr), method_type_);
-        EXPECT_EQ(&SkeletonBaseView{empty_skeleton_}.GetMethods().at(method_name_).get().Get(), static_cast<SkeletonMethodBase*>(method_.get()));
+        EXPECT_EQ(&SkeletonBaseView{empty_skeleton_}.GetMethods().at(method_name_).get().Get(),
+                  static_cast<SkeletonMethodBase*>(method_.get()));
         return *this;
     }
 
@@ -114,7 +115,8 @@ TEST_F(GenericSkeletonMethodFixture, AlreadyOfferedServiceFailsRegistrationWithQ
 
     method_->SetServiceOffered(true);
 
-    auto method = [](QualityType, std::optional<score::cpp::span<std::byte>>, std::optional<score::cpp::span<std::byte>>) {};
+    auto method =
+        [](QualityType, std::optional<score::cpp::span<std::byte>>, std::optional<score::cpp::span<std::byte>>) {};
     auto result = method_->RegisterHandlerWithQuality(method);
 
     EXPECT_FALSE(result.has_value());
@@ -127,23 +129,23 @@ TEST_F(GenericSkeletonMethodFixture, SpansPassThroughUnchanged)
 
     std::optional<SkeletonMethodBinding::TypeErasedHandler> captured_handler{};
     EXPECT_CALL(mock_method_binding_, RegisterHandler(_)).WillOnce(Invoke([&captured_handler](auto handler) {
-                    captured_handler = std::move(handler);
-                    return Result<void>();
-                }));
+        captured_handler = std::move(handler);
+        return Result<void>();
+    }));
 
     std::optional<score::cpp::span<std::byte>> received_in{};
     std::optional<score::cpp::span<std::byte>> received_ret{};
     ASSERT_TRUE(method_->RegisterHandler([&received_in, &received_ret](auto in, auto ret) {
-                    received_in = in;
-                    received_ret = ret;
-                    (*ret)[0] = std::byte{0x10};
-                }));
+        received_in = in;
+        received_ret = ret;
+        (*ret)[0] = std::byte{0x10};
+    }));
 
     std::array<std::byte, kDummySize> in_buffer{};
     std::array<std::byte, kDummySize> ret_buffer{};
     captured_handler.value()(QualityType::kASIL_QM,
-                            score::cpp::span<std::byte>{in_buffer.data(), in_buffer.size()},
-                            score::cpp::span<std::byte>{ret_buffer.data(), ret_buffer.size()});
+                             score::cpp::span<std::byte>{in_buffer.data(), in_buffer.size()},
+                             score::cpp::span<std::byte>{ret_buffer.data(), ret_buffer.size()});
 
     ASSERT_TRUE(received_in.has_value());
     EXPECT_EQ(received_in->data(), in_buffer.data());
@@ -160,20 +162,18 @@ TEST_F(GenericSkeletonMethodFixture, NoInNoRetMethodRegisters)
 
     std::optional<SkeletonMethodBinding::TypeErasedHandler> captured_handler{};
     EXPECT_CALL(mock_method_binding_, RegisterHandler(_)).WillOnce(Invoke([&captured_handler](auto handler) {
-                    captured_handler = std::move(handler);
-                    return Result<void>();
-                }));
+        captured_handler = std::move(handler);
+        return Result<void>();
+    }));
 
     std::optional<score::cpp::span<std::byte>> received_in{};
     std::optional<score::cpp::span<std::byte>> received_ret{};
     ASSERT_TRUE(method_->RegisterHandler([&received_in, &received_ret](auto in, auto ret) {
-                    received_in = in;
-                    received_ret = ret;
-                }));
+        received_in = in;
+        received_ret = ret;
+    }));
 
-    captured_handler.value()(QualityType::kASIL_QM,
-                            std::nullopt,
-                            std::nullopt);
+    captured_handler.value()(QualityType::kASIL_QM, std::nullopt, std::nullopt);
 
     ASSERT_FALSE(received_in.has_value());
     ASSERT_FALSE(received_ret.has_value());
@@ -185,21 +185,20 @@ TEST_F(GenericSkeletonMethodFixture, InNoRetMethodRegisters)
 
     std::optional<SkeletonMethodBinding::TypeErasedHandler> captured_handler{};
     EXPECT_CALL(mock_method_binding_, RegisterHandler(_)).WillOnce(Invoke([&captured_handler](auto handler) {
-                    captured_handler = std::move(handler);
-                    return Result<void>();
-                }));
+        captured_handler = std::move(handler);
+        return Result<void>();
+    }));
 
     std::optional<score::cpp::span<std::byte>> received_in{};
     std::optional<score::cpp::span<std::byte>> received_ret{};
     ASSERT_TRUE(method_->RegisterHandler([&received_in, &received_ret](auto in, auto ret) {
-                    received_in = in;
-                    received_ret = ret;
-                }));
+        received_in = in;
+        received_ret = ret;
+    }));
 
     std::array<std::byte, kDummySize> in_buffer{};
-    captured_handler.value()(QualityType::kASIL_QM,
-                            score::cpp::span<std::byte>{in_buffer.data(), in_buffer.size()},
-                            std::nullopt);
+    captured_handler.value()(
+        QualityType::kASIL_QM, score::cpp::span<std::byte>{in_buffer.data(), in_buffer.size()}, std::nullopt);
 
     ASSERT_TRUE(received_in.has_value());
     EXPECT_EQ(received_in->data(), in_buffer.data());
@@ -213,22 +212,21 @@ TEST_F(GenericSkeletonMethodFixture, NoInRetMethodRegisters)
 
     std::optional<SkeletonMethodBinding::TypeErasedHandler> captured_handler{};
     EXPECT_CALL(mock_method_binding_, RegisterHandler(_)).WillOnce(Invoke([&captured_handler](auto handler) {
-                    captured_handler = std::move(handler);
-                    return Result<void>();
-                }));
+        captured_handler = std::move(handler);
+        return Result<void>();
+    }));
 
     std::optional<score::cpp::span<std::byte>> received_in{};
     std::optional<score::cpp::span<std::byte>> received_ret{};
     ASSERT_TRUE(method_->RegisterHandler([&received_in, &received_ret](auto in, auto ret) {
-                    received_in = in;
-                    received_ret = ret;
-                    (*ret)[0] = std::byte{0x10};
-                }));
+        received_in = in;
+        received_ret = ret;
+        (*ret)[0] = std::byte{0x10};
+    }));
 
     std::array<std::byte, kDummySize> ret_buffer{};
-    captured_handler.value()(QualityType::kASIL_QM,
-                            std::nullopt,
-                            score::cpp::span<std::byte>{ret_buffer.data(), ret_buffer.size()});
+    captured_handler.value()(
+        QualityType::kASIL_QM, std::nullopt, score::cpp::span<std::byte>{ret_buffer.data(), ret_buffer.size()});
 
     ASSERT_FALSE(received_in.has_value());
     ASSERT_TRUE(received_ret.has_value());
