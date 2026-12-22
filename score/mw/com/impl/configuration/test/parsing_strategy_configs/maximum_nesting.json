@@ -109,7 +109,7 @@
                             "eventName": "CurrentPressureFrontLeft",
                             "numberOfSampleSlots": 50,
                             "maxSubscribers": 5,
-                            "enforceMaxSamples": true,
+                            "enforceNumberOfSampleSlots": true,
                             "numberOfIpcTracingSlots": 1
                         },
                         {
@@ -123,7 +123,7 @@
                             "fieldName": "CurrentTemperatureFrontLeft",
                             "numberOfSampleSlots": 60,
                             "maxSubscribers": 7,
-                            "enforceMaxSamples": true,
+                            "enforceNumberOfSampleSlots": true,
                             "numberOfIpcTracingSlots": 2,
                             "useGetIfAvailable": true,
                             "useSetIfAvailable": false

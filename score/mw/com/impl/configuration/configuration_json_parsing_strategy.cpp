@@ -85,14 +85,15 @@ constexpr auto kMethodEnabledKey = "use"sv;
 constexpr auto kMethodEnabledDefaultValue = true;
 constexpr auto kUseGetIfAvailableDefaultValue = true;
 constexpr auto kUseSetIfAvailableDefaultValue = true;
+constexpr auto kEnforceNumberOfSampleSlotsDefaultValue = true;
 constexpr auto kEventNumberOfSampleSlotsKey = "numberOfSampleSlots"sv;
 constexpr auto kEventMaxSubscribersKey = "maxSubscribers"sv;
-constexpr auto kEventEnforceMaxSamplesKey = "enforceMaxSamples"sv;
+constexpr auto kEnforceNumberOfSampleSlotsKey = "enforceNumberOfSampleSlots"sv;
+constexpr auto kEnforceMaxSamplesKey = "enforceMaxSamples"sv;
 constexpr auto kEventMaxConcurrentAllocationsKey = "maxConcurrentAllocations"sv;
 constexpr auto kMaxConcurrentAllocationsDefault = static_cast<std::uint8_t>(1U);
 constexpr auto kFieldNumberOfSampleSlotsKey = "numberOfSampleSlots"sv;
 constexpr auto kFieldMaxSubscribersKey = "maxSubscribers"sv;
-constexpr auto kFieldEnforceMaxSamplesKey = "enforceMaxSamples"sv;
 constexpr auto kFieldMaxConcurrentAllocationsKey = "maxConcurrentAllocations"sv;
 constexpr auto kFieldUseGetIfAvailableKey = "useGetIfAvailable"sv;
 constexpr auto kFieldUseSetIfAvailableKey = "useSetIfAvailable"sv;
@@ -368,6 +369,31 @@ class ServiceElementInstanceDeploymentParser
         return RetrieveJsonElement<SampleSlotCountType>(number_of_sample_slots_it);
     }
 
+    /// \brief Returns whether numberOfSampleSlots is enforced for the event or field with the given name.
+    ///
+    /// Falls back to the deprecated enforceMaxSamples and terminates, if both properties are configured.
+    bool GetEnforceNumberOfSampleSlots(const std::string_view service_element_name)
+    {
+        const auto enforce_number_of_sample_slots = RetrieveJsonElement<bool>(kEnforceNumberOfSampleSlotsKey);
+        const auto deprecated_enforce_max_samples = RetrieveJsonElement<bool>(kEnforceMaxSamplesKey);
+        if (!deprecated_enforce_max_samples.has_value())
+        {
+            return enforce_number_of_sample_slots.value_or(kEnforceNumberOfSampleSlotsDefaultValue);
+        }
+
+        if (enforce_number_of_sample_slots.has_value())
+        {
+            score::mw::log::LogFatal("lola")
+                << "Both <enforceNumberOfSampleSlots> and the deprecated <enforceMaxSamples> are configured for"
+                << service_element_name << ". Use only <enforceNumberOfSampleSlots>. Terminating.";
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
+        }
+
+        score::mw::log::LogWarn("lola") << "<enforceMaxSamples> property configured for" << service_element_name
+                                        << "is DEPRECATED! Use <enforceNumberOfSampleSlots> instead.";
+        return deprecated_enforce_max_samples.value();
+    }
+
   private:
     const score::json::Object& json_object_;
     using SampleSlotCountType = LolaEventInstanceDeployment::SampleSlotCountType;
@@ -407,8 +433,7 @@ auto ParseLolaEventInstanceDeployment(const score::json::Object& json_map, LolaS
         const auto max_subscribers =
             deployment_parser.RetrieveJsonElement<LolaEventInstanceDeployment::SubscriberCountType>(
                 kEventMaxSubscribersKey);
-        const auto enforce_max_samples =
-            deployment_parser.RetrieveJsonElement<bool>(kEventEnforceMaxSamplesKey).value_or(true);
+        const auto enforce_max_samples = deployment_parser.GetEnforceNumberOfSampleSlots(event_name_value);
 
         const auto number_of_tracing_slots =
             deployment_parser.RetrieveJsonElement<NumberOfIpcTracingSlots_t>(kNumberOfIpcTracingSlotsKey)
@@ -459,8 +484,7 @@ auto ParseLolaFieldInstanceDeployment(const score::json::Object& json_map, LolaS
         const auto max_subscribers =
             deployment_parser.RetrieveJsonElement<LolaEventInstanceDeployment::SubscriberCountType>(
                 kFieldMaxSubscribersKey);
-        const auto enforce_max_samples =
-            deployment_parser.RetrieveJsonElement<bool>(kFieldEnforceMaxSamplesKey).value_or(true);
+        const auto enforce_max_samples = deployment_parser.GetEnforceNumberOfSampleSlots(field_name_value);
         const auto number_of_tracing_slots =
             deployment_parser.RetrieveJsonElement<NumberOfIpcTracingSlots_t>(kNumberOfIpcTracingSlotsKey)
                 .value_or(kNumberOfIpcTracingSlotsDefault);
@@ -627,8 +651,7 @@ auto ParseSomeIpEventInstanceDeployment(const score::json::Object& json_map, Som
         const auto max_subscribers =
             deployment_parser.RetrieveJsonElement<SomeIpEventInstanceDeployment::SubscriberCountType>(
                 kEventMaxSubscribersKey);
-        const auto enforce_max_samples =
-            deployment_parser.RetrieveJsonElement<bool>(kEventEnforceMaxSamplesKey).value_or(true);
+        const auto enforce_max_samples = deployment_parser.GetEnforceNumberOfSampleSlots(event_name_value);
 
         auto event_deployment = SomeIpEventInstanceDeployment(
             number_of_sample_slots, max_subscribers, kMaxConcurrentAllocationsDefault, enforce_max_samples);
@@ -670,8 +693,7 @@ auto ParseSomeIpFieldInstanceDeployment(const score::json::Object& json_map, Som
         const auto max_subscribers =
             deployment_parser.RetrieveJsonElement<SomeIpEventInstanceDeployment::SubscriberCountType>(
                 kFieldMaxSubscribersKey);
-        const auto enforce_max_samples =
-            deployment_parser.RetrieveJsonElement<bool>(kFieldEnforceMaxSamplesKey).value_or(true);
+        const auto enforce_max_samples = deployment_parser.GetEnforceNumberOfSampleSlots(field_name_value);
 
         auto field_deployment = SomeIpFieldInstanceDeployment(SomeIpEventInstanceDeployment(
             number_of_sample_slots, max_subscribers, kMaxConcurrentAllocationsDefault, enforce_max_samples));

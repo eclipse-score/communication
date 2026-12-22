@@ -20,15 +20,19 @@
 #include "score/mw/com/impl/configuration/someip_service_instance_deployment.h"
 #include "score/mw/com/impl/configuration/someip_service_type_deployment.h"
 #endif
+#include "score/mw/log/logging.h"
+#include "score/mw/log/recorder_mock.h"
 #include "score/quality/compiler_warnings/warnings.h"
 
 #include <score/assert_support.hpp>
+#include <score/utility.hpp>
 
 #include "gmock/gmock.h"
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -51,6 +55,8 @@ namespace
 
 using std::string_view_literals::operator""sv;
 
+using ::testing::_;
+using ::testing::AnyNumber;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::StrEq;
@@ -149,6 +155,36 @@ INSTANTIATE_TEST_SUITE_P(AllStrategies,
 class ConfigurationJsonOnlyParsingTest : public ::testing::Test
 {
 };
+
+/// \brief Replaces the log recorder by a mock, so that the warnings logged while parsing can be checked.
+class ConfigurationParsingStrategyLoggingTest : public ConfigurationParsingStrategyTest
+{
+  public:
+    void SetUp() override
+    {
+        EXPECT_CALL(recorder_, StartRecord(_, _)).Times(AnyNumber());
+        score::mw::log::SetLogRecorder(&recorder_);
+    }
+
+    void TearDown() override
+    {
+        score::mw::log::SetLogRecorder(nullptr);
+    }
+
+    void ExpectDeprecationWarningFor(const std::string_view service_element_name)
+    {
+        EXPECT_CALL(recorder_, LogStringView(kWarnSlot, _)).Times(AnyNumber());
+        EXPECT_CALL(recorder_, LogStringView(kWarnSlot, service_element_name)).Times(1);
+    }
+
+    const score::mw::log::SlotHandle kWarnSlot{42};
+    NiceMock<score::mw::log::RecorderMock> recorder_{};
+};
+
+INSTANTIATE_TEST_SUITE_P(AllStrategies,
+                         ConfigurationParsingStrategyLoggingTest,
+                         ::testing::ValuesIn(kStrategies),
+                         StrategyName);
 
 TEST_P(ConfigurationParsingStrategyTest, ParseExampleJson)
 {
@@ -354,6 +390,46 @@ TEST_P(ConfigurationParsingStrategyTest, ParseSomeIpBinding)
     const auto& event_instance_deployment = someip_service_instance_deployment->events_.at("CurrentPressureFrontLeft");
     EXPECT_EQ(event_instance_deployment.GetNumberOfSampleSlots().value(), 50U);
     EXPECT_EQ(event_instance_deployment.max_subscribers_.value(), 5U);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, SomeIpOptionalEnforceNumberOfSampleSlots)
+{
+    // Given a JSON where an event and a field of a SOME/IP binding set `enforceNumberOfSampleSlots` to false
+
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "someip_enforce_number_of_sample_slots_false");
+
+    // Then the number of sample slots is enforced neither for the event nor for the field
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+
+    const auto* const someip_deployment = std::get_if<SomeIpServiceInstanceDeployment>(&deployment.bindingInfo_);
+    ASSERT_NE(someip_deployment, nullptr);
+    EXPECT_FALSE(someip_deployment->events_.at("CurrentPressureFrontLeft").enforce_max_samples_);
+    EXPECT_FALSE(someip_deployment->fields_.at("CurrentTemperatureFrontLeft")
+                     .someip_event_instance_deployment_.enforce_max_samples_);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, SomeIpDeprecatedEnforceMaxSamplesGetsRecognized)
+{
+    // Given a JSON where an event and a field of a SOME/IP binding set the deprecated `enforceMaxSamples` to false
+
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "someip_enforce_max_samples_false");
+
+    // Then the number of sample slots is enforced neither for the event nor for the field
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+
+    const auto* const someip_deployment = std::get_if<SomeIpServiceInstanceDeployment>(&deployment.bindingInfo_);
+    ASSERT_NE(someip_deployment, nullptr);
+    EXPECT_FALSE(someip_deployment->events_.at("CurrentPressureFrontLeft").enforce_max_samples_);
+    EXPECT_FALSE(someip_deployment->fields_.at("CurrentTemperatureFrontLeft")
+                     .someip_event_instance_deployment_.enforce_max_samples_);
 }
 #else
 TEST_P(ConfigurationParsingStrategyTest, SomeIpBindingWithoutSomeIpSupportWillDie)
@@ -789,12 +865,14 @@ TEST_F(ConfigurationJsonOnlyParsingTest, LolaFieldOptionalMaxConcurrentAllocatio
 TEST_P(ConfigurationParsingStrategyTest, LolaEventOptionalEnforceMaxSamples)
 {
     RecordProperty("Verifies", "SCR-7088394");
-    RecordProperty("Description", "Checks whether optional 'enforceMaxSamples' configuration can be read at runtime");
+    RecordProperty(
+        "Description",
+        "Checks whether the deprecated optional 'enforceMaxSamples' configuration can still be read at runtime");
     RecordProperty("TestType", "Requirements-based test");
     RecordProperty("Priority", "1");
     RecordProperty("DerivationTechnique", "Analysis of requirements");
 
-    // Given a JSON with optional attribute `enforceMaxSamples` for SHM-Binding Info
+    // Given a JSON with the deprecated optional attribute `enforceMaxSamples` for SHM-Binding Info
     const auto config = Parse(GetParam(), "event_enforce_max_samples_false");
 
     const auto& deployment =
@@ -808,7 +886,7 @@ TEST_P(ConfigurationParsingStrategyTest, LolaEventOptionalEnforceMaxSamples)
 
 TEST_P(ConfigurationParsingStrategyTest, LolaFieldOptionalEnforceMaxSamples)
 {
-    // Given a JSON with optional attribute `enforceMaxSamples` for SHM-Binding Info
+    // Given a JSON with the deprecated optional attribute `enforceMaxSamples` for SHM-Binding Info
     const auto config = Parse(GetParam(), "field_enforce_max_samples_false");
 
     const auto& deployment =
@@ -820,6 +898,125 @@ TEST_P(ConfigurationParsingStrategyTest, LolaFieldOptionalEnforceMaxSamples)
     EXPECT_EQ(
         deploymentInfo.fields_.at("CurrentTemperatureFrontLeft").lola_event_instance_deployment_.enforce_max_samples_,
         false);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, LolaDeprecatedEnforceMaxSamplesSetToTrue)
+{
+    // Given a JSON where an event and a field set the deprecated optional attribute `enforceMaxSamples` to true
+
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "event_and_field_enforce_max_samples_true");
+
+    // Then the number of sample slots is enforced for the event and the field
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+
+    const auto deploymentInfo = std::get<LolaServiceInstanceDeployment>(deployment.bindingInfo_);
+    EXPECT_TRUE(deploymentInfo.events_.at("CurrentPressureFrontLeft").enforce_max_samples_);
+    EXPECT_TRUE(
+        deploymentInfo.fields_.at("CurrentTemperatureFrontLeft").lola_event_instance_deployment_.enforce_max_samples_);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, LolaEventOptionalEnforceNumberOfSampleSlots)
+{
+    RecordProperty("Verifies", "SCR-7088394");
+    RecordProperty("Description",
+                   "Checks whether optional 'enforceNumberOfSampleSlots' configuration can be read at runtime");
+    RecordProperty("TestType", "Requirements-based test");
+    RecordProperty("Priority", "1");
+    RecordProperty("DerivationTechnique", "Analysis of requirements");
+
+    // Given a JSON where an event sets the optional attribute `enforceNumberOfSampleSlots` to false
+
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "event_enforce_number_of_sample_slots_false");
+
+    // Then the number of sample slots is not enforced for the event
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+
+    const auto deploymentInfo = std::get<LolaServiceInstanceDeployment>(deployment.bindingInfo_);
+    EXPECT_FALSE(deploymentInfo.events_.at("CurrentPressureFrontLeft").enforce_max_samples_);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, LolaFieldOptionalEnforceNumberOfSampleSlots)
+{
+    // Given a JSON where a field sets the optional attribute `enforceNumberOfSampleSlots` to false
+
+    // When parsing the JSON
+    const auto config = Parse(GetParam(), "field_enforce_number_of_sample_slots_false");
+
+    // Then the number of sample slots is not enforced for the field
+    const auto& deployment =
+        config.GetServiceInstanceDeployment(InstanceSpecifier::Create(std::string{"abc/abc/TirePressurePort"}).value())
+            .value()
+            .get();
+
+    const auto deploymentInfo = std::get<LolaServiceInstanceDeployment>(deployment.bindingInfo_);
+    EXPECT_FALSE(
+        deploymentInfo.fields_.at("CurrentTemperatureFrontLeft").lola_event_instance_deployment_.enforce_max_samples_);
+}
+
+TEST_P(ConfigurationParsingStrategyTest, EventEnforceMaxSamplesAndEnforceNumberOfSampleSlotsCausesTermination)
+{
+    // Given a JSON where an event configures both `enforceNumberOfSampleSlots` and the deprecated `enforceMaxSamples`,
+    // each with its default value
+
+    // When parsing the JSON
+    // That the application will terminate
+    SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(
+        Parse(GetParam(), "event_enforce_max_samples_and_number_of_sample_slots"));
+}
+
+TEST_P(ConfigurationParsingStrategyTest, FieldEnforceMaxSamplesAndEnforceNumberOfSampleSlotsCausesTermination)
+{
+    // Given a JSON where a field configures both `enforceNumberOfSampleSlots` and the deprecated `enforceMaxSamples`,
+    // each with its default value
+
+    // When parsing the JSON
+    // That the application will terminate
+    SCORE_LANGUAGE_FUTURECPP_EXPECT_CONTRACT_VIOLATED(
+        Parse(GetParam(), "field_enforce_max_samples_and_number_of_sample_slots"));
+}
+
+TEST_P(ConfigurationParsingStrategyLoggingTest, EventDeprecatedEnforceMaxSamplesLogsWarning)
+{
+    // Given a JSON where an event configures the deprecated attribute `enforceMaxSamples`
+
+    // Expecting that exactly one warning is logged, which names the event
+    EXPECT_CALL(recorder_, StartRecord(_, score::mw::log::LogLevel::kWarn)).WillOnce(Return(kWarnSlot));
+    ExpectDeprecationWarningFor("CurrentPressureFrontLeft");
+
+    // When parsing the JSON
+    score::cpp::ignore = Parse(GetParam(), "event_enforce_max_samples_false");
+}
+
+TEST_P(ConfigurationParsingStrategyLoggingTest, FieldDeprecatedEnforceMaxSamplesLogsWarning)
+{
+    // Given a JSON where a field configures the deprecated attribute `enforceMaxSamples`
+
+    // Expecting that exactly one warning is logged, which names the field
+    EXPECT_CALL(recorder_, StartRecord(_, score::mw::log::LogLevel::kWarn)).WillOnce(Return(kWarnSlot));
+    ExpectDeprecationWarningFor("CurrentTemperatureFrontLeft");
+
+    // When parsing the JSON
+    score::cpp::ignore = Parse(GetParam(), "field_enforce_max_samples_false");
+}
+
+TEST_P(ConfigurationParsingStrategyLoggingTest, EnforceNumberOfSampleSlotsDoesNotLogWarning)
+{
+    // Given JSONs where an event respectively a field configures `enforceNumberOfSampleSlots`
+
+    // Expecting that no warning is logged
+    EXPECT_CALL(recorder_, StartRecord(_, score::mw::log::LogLevel::kWarn)).Times(0);
+
+    // When parsing the JSONs
+    score::cpp::ignore = Parse(GetParam(), "event_enforce_number_of_sample_slots_false");
+    score::cpp::ignore = Parse(GetParam(), "field_enforce_number_of_sample_slots_false");
 }
 
 TEST_P(ConfigurationParsingStrategyTest, LolaFieldUseGetIfAvailableSetToFalse)

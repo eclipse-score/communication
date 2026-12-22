@@ -264,6 +264,33 @@ auto ParseEventNumberOfSampleSlots(const fbs::InstanceEvent& event) -> std::opti
     return NarrowOrFatal<SampleSlotCountType>(number_of_sample_slots, "numberOfSampleSlots");
 }
 
+/// \brief Returns whether numberOfSampleSlots is enforced for the given event or field.
+///
+/// Falls back to the deprecated enforceMaxSamples and terminates, if both properties are configured.
+template <typename FbsServiceElementInstance>
+auto ParseEnforceNumberOfSampleSlots(const FbsServiceElementInstance& service_element,
+                                     const std::string_view service_element_name) -> bool
+{
+    const auto enforce_number_of_sample_slots = ToOptional(service_element.enforceNumberOfSampleSlots());
+    const auto deprecated_enforce_max_samples = ToOptional(service_element.enforceMaxSamples());
+    if (!deprecated_enforce_max_samples.has_value())
+    {
+        return enforce_number_of_sample_slots.value_or(true);
+    }
+
+    if (enforce_number_of_sample_slots.has_value())
+    {
+        score::mw::log::LogFatal("lola")
+            << "Both <enforceNumberOfSampleSlots> and the deprecated <enforceMaxSamples> are configured for"
+            << service_element_name << ". Use only <enforceNumberOfSampleSlots>. Terminating.";
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(false);
+    }
+
+    score::mw::log::LogWarn("lola") << "<enforceMaxSamples> property configured for" << service_element_name
+                                    << "is DEPRECATED! Use <enforceNumberOfSampleSlots> instead.";
+    return deprecated_enforce_max_samples.value();
+}
+
 auto ParseLolaEventInstanceDeployment(const fbs::ServiceInstanceBinding& deployment,
                                       LolaServiceInstanceDeployment& service) -> void
 {
@@ -283,11 +310,12 @@ auto ParseLolaEventInstanceDeployment(const fbs::ServiceInstanceBinding& deploym
             ToOptional(event->maxSubscribers()), "maxSubscribers");
         const auto number_of_tracing_slots =
             NarrowOrFatal<NumberOfIpcTracingSlots_t>(event->numberOfIpcTracingSlots(), "numberOfIpcTracingSlots");
+        const auto enforce_max_samples = ParseEnforceNumberOfSampleSlots(*event, event_name);
 
         auto event_deployment = LolaEventInstanceDeployment(number_of_sample_slots,
                                                             max_subscribers,
                                                             static_cast<std::uint8_t>(1U),
-                                                            event->enforceMaxSamples(),
+                                                            enforce_max_samples,
                                                             number_of_tracing_slots);
 
         EmplaceOrFatal(service.events_, std::move(event_name), event_deployment, "An event instance");
@@ -313,11 +341,12 @@ auto ParseLolaFieldInstanceDeployment(const fbs::ServiceInstanceBinding& deploym
             ToOptional(field->maxSubscribers()), "maxSubscribers");
         const auto number_of_tracing_slots =
             NarrowOrFatal<NumberOfIpcTracingSlots_t>(field->numberOfIpcTracingSlots(), "numberOfIpcTracingSlots");
+        const auto enforce_max_samples = ParseEnforceNumberOfSampleSlots(*field, field_name);
 
         auto field_deployment = LolaFieldInstanceDeployment(LolaEventInstanceDeployment(number_of_sample_slots,
                                                                                         max_subscribers,
                                                                                         static_cast<std::uint8_t>(1U),
-                                                                                        field->enforceMaxSamples(),
+                                                                                        enforce_max_samples,
                                                                                         number_of_tracing_slots),
                                                             field->useGetIfAvailable(),
                                                             field->useSetIfAvailable());
@@ -453,9 +482,10 @@ auto ParseSomeIpEventInstanceDeployment(const fbs::ServiceInstanceBinding& deplo
             ParseEventNumberOfSampleSlots<SomeIpEventInstanceDeployment::SampleSlotCountType>(*event);
         const auto max_subscribers = NarrowOrFatal<SomeIpEventInstanceDeployment::SubscriberCountType>(
             ToOptional(event->maxSubscribers()), "maxSubscribers");
+        const auto enforce_max_samples = ParseEnforceNumberOfSampleSlots(*event, event_name);
 
         auto event_deployment = SomeIpEventInstanceDeployment(
-            number_of_sample_slots, max_subscribers, static_cast<std::uint8_t>(1U), event->enforceMaxSamples());
+            number_of_sample_slots, max_subscribers, static_cast<std::uint8_t>(1U), enforce_max_samples);
 
         EmplaceOrFatal(service.events_, std::move(event_name), event_deployment, "An event instance");
     }
@@ -478,9 +508,10 @@ auto ParseSomeIpFieldInstanceDeployment(const fbs::ServiceInstanceBinding& deplo
             ToOptional(field->numberOfSampleSlots()), "numberOfSampleSlots");
         const auto max_subscribers = NarrowOrFatal<SomeIpEventInstanceDeployment::SubscriberCountType>(
             ToOptional(field->maxSubscribers()), "maxSubscribers");
+        const auto enforce_max_samples = ParseEnforceNumberOfSampleSlots(*field, field_name);
 
         auto field_deployment = SomeIpFieldInstanceDeployment(SomeIpEventInstanceDeployment(
-            number_of_sample_slots, max_subscribers, static_cast<std::uint8_t>(1U), field->enforceMaxSamples()));
+            number_of_sample_slots, max_subscribers, static_cast<std::uint8_t>(1U), enforce_max_samples));
         EmplaceOrFatal(service.fields_, std::move(field_name), field_deployment, "A field instance");
     }
 }

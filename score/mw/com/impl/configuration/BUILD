@@ -797,6 +797,7 @@ cc_unit_test(
         ":configuration_json_parsing_strategy",
         "//score/mw/com/flags:flatbuffers_feature",
         "@score_baselibs//score/language/futurecpp:futurecpp_test_support",
+        "@score_baselibs//score/mw/log:recorder_mock",
     ] + if_flatbuffers_enabled([":configuration_flatbuffer_parsing_strategy"]),
 )
 

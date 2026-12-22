@@ -63,7 +63,7 @@ Result<impl::SampleAllocateePtr<void>> SkeletonEvent::Allocate(SampleAllocateeGu
         if (!event_properties_.enforce_max_samples)
         {
             ::score::mw::log::LogError("someip")
-                << "SkeletonEvent: Allocation of event slot failed. Hint: enforceMaxSamples was "
+                << "SkeletonEvent: Allocation of event slot failed. Hint: enforceNumberOfSampleSlots was "
                    "disabled by config. Might be the root cause!";
         }
         return MakeUnexpected(ComErrc::kBindingFailure);
