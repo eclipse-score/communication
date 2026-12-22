@@ -134,11 +134,16 @@ def render(unit: list[str], unit_default: list[str], component: list[str]) -> st
         body += "]\n"
         return body
 
+    incompatible = sorted(set(unit) - set(unit_default))
     return (
         HEADER
         + emit("UNIT_TESTS", unit)
         + "\n"
-        + emit("UNIT_TESTS_DEFAULT_CONFIG", unit_default)
+        + emit("_UNIT_TESTS_INCOMPATIBLE_DEFAULT_CONFIG", incompatible)
+        + "\n"
+        + "UNIT_TESTS_DEFAULT_CONFIG = [\n"
+        + "    test for test in UNIT_TESTS if test not in _UNIT_TESTS_INCOMPATIBLE_DEFAULT_CONFIG\n"
+        + "]\n"
         + "\n"
         + emit("COMPONENT_TESTS", component)
     )
