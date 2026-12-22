@@ -1,0 +1,80 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_application_restart_sequence
+
+skinparam shadowing false
+skinparam NoteTextAlignment left
+
+participant "Application\n(instance 1)" as app1
+participant "Application\n(instance 2)" as app2
+participant "SD daemon\n(SdFacade, ServiceManager)" as sd
+participant "SOME/IP event module" as em
+participant "Remote ECU" as remote
+
+== Normal operation (client id 1) ==
+
+app1 -> sd : kOfferService, kRequestService, kSubscribe
+sd -> em : kAddLocalService, kAddRemoteService,\nkAddLocalSubscription
+sd -> remote : OfferService, Subscribe
+remote -> sd : Subscribe (to the local offer), SubscribeAck
+sd -> em : kAddRemoteSubscription
+
+== Application terminates ==
+
+destroy app1
+
+note over sd
+  OnDisconnect(client id 1), HandleClientDisconnect on the message loop:
+  * stop offer (TTL 0) for every offer of client 1
+  * ClientState of client 1 erased
+  * ServiceManager::on_disconnected_application(1):
+    unsubscribe (TTL 0), find requests removed
+end note
+sd -> remote : StopOfferService,\nStopSubscribeEventgroup (if last local subscriber)
+sd -> em : kRemoveLocalService,\nkRemoveLocalSubscription (if last local subscriber)
+
+note over em
+  TX: held samples released, events unsubscribed,
+  GenericProxy on the provider skeleton destroyed.
+  RX: the LoLa instance of the remote service stays
+  offered while the remote service is available.
+end note
+note over remote : drops the subscriptions to the stopped offer
+
+== Application restarted (normal startup, no resync) ==
+
+app2 -> sd : connect, kRegister
+sd --> app2 : reply: new client id 2
+app2 -> sd : kOfferService, kRequestService, kSubscribe
+sd -> remote : OfferService
+sd -> em : kAddLocalService
+sd -> app2 : kAvailability(1)
+remote -> sd : Subscribe (to the new offer)
+sd -> em : kAddRemoteSubscription
+sd -> remote : Subscribe
+remote -> sd : SubscribeAck
+sd -> em : kAddLocalSubscription
+sd -> app2 : kSubscriptionState(1)
+
+group race: restart faster than the disconnect processing (G10)
+  note over sd
+    The connection callbacks post to the message loop
+    from message_passing threads. If kOfferService of
+    client 2 is handled before the disconnect of client 1,
+    the stop offer of client 1 can withdraw the offer of client 2.
+    Fix: stop an offer only while client 1 still owns it.
+  end note
+end
+
+@enduml

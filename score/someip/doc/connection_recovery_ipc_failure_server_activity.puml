@@ -1,0 +1,56 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_ipc_failure_server_activity
+
+title Server side: SdFacade (SD control link) and RoutingManager (routing control link)
+
+start
+:DisconnectCallback
+(peer closed, I/O error,
+own RequestDisconnect());
+if (announced shutdown\n(kShutdown)?) then (yes)
+  :cleanup immediately;
+  stop
+else (no)
+endif
+if (peer process still exists?\n(pid from GetClientIdentity())) then (no)
+  :crash: cleanup immediately
+  (stop offers / RemoveAll);
+  stop
+else (yes)
+endif
+if (Option B?) then (no)
+  :cleanup immediately
+  (Option A, like a crash);
+  stop
+else (yes)
+endif
+:IPC break: keep the state
+and keep forwarding,
+start T_linger / T_grace;
+if (peer resynchronized in time?) then (yes)
+  :kRegister(previous id) / kSyncBegin:
+  mark all entries unconfirmed;
+  :apply the snapshot:
+  identical entries are confirmed
+  without touching LoLa or the network;
+  :kResyncDone / kSyncEnd:
+  remove unconfirmed entries;
+else (no)
+  :cleanup
+  (stop offers, unsubscribe / RemoveAll);
+endif
+stop
+
+@enduml

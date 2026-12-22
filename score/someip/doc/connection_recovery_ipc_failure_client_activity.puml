@@ -1,0 +1,58 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_ipc_failure_client_activity
+
+title Client side: SdClient (SD control link) and RoutingControlClient (routing control link)
+
+start
+:message_passing reports a failure
+(state callback, Send() error,
+error in the reply callback);
+if (kPermission, kShutdown or\nprotocol version mismatch?) then (yes)
+  :Failed: report the error,
+  no automatic retry;
+  stop
+else (no)
+endif
+if (failure while kReady\n(Send() / reply error)?) then (yes)
+  :Stop() (fail loud, P4);
+else (no)
+endif
+:Lost, or Suspect with Option B;
+repeat
+  if (connection was closed\nright after kReady?) then (yes)
+    :wait own backoff
+    (50 ms, growing up to 5 s);
+  else (no)
+  endif
+  :Restart()
+  (message_passing retries while
+  the server is not reachable);
+  if (not synchronized within T_escalate\nor more than N_breaks per minute?) then (yes)
+    :report to the platform
+    health monitoring;
+    note right
+      SD daemon: terminates itself on a
+      broken routing control link, the
+      launch manager restarts it
+    end note
+  else (no)
+  endif
+repeat while (connected and registered?) is (no) not (yes)
+:resync
+(resume with Option B, otherwise full);
+:reset own backoff;
+stop
+
+@enduml
