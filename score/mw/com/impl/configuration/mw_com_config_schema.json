@@ -356,11 +356,16 @@
                                                 "title": "Maximum subscribers",
                                                 "description": "Mandatory LoLa specific provider/skeleton side setting, how many subscribers shall be supported at max."
                                             },
+                                            "enforceNumberOfSampleSlots": {
+                                                "type": "boolean",
+                                                "title": "Enforce number of sample slots",
+                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected. Must not be combined with the deprecated <enforceMaxSamples>.",
+                                                "default": true
+                                            },
                                             "enforceMaxSamples": {
                                                 "type": "boolean",
                                                 "title": "Enforce maximum samples",
-                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected.",
-                                                "default": true
+                                                "description": "DEPRECATED! Use <enforceNumberOfSampleSlots> instead. Has the same meaning and must not be combined with it."
                                             },
                                             "numberOfIpcTracingSlots": {
                                                 "type": "integer",
@@ -403,10 +408,16 @@
                                                 "title": "Maximum subscribers",
                                                 "description": "Mandatory LoLa specific provider/skeleton side setting, how many subscribers shall be supported at max. For a field with Notifier disabled, this value is ignored."
                                             },
+                                            "enforceNumberOfSampleSlots": {
+                                                "type": "boolean",
+                                                "title": "Enforce number of sample slots",
+                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected. Must not be combined with the deprecated <enforceMaxSamples>.",
+                                                "default": true
+                                            },
                                             "enforceMaxSamples": {
                                                 "type": "boolean",
                                                 "title": "Enforce maximum samples",
-                                                "description": "Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected."
+                                                "description": "DEPRECATED! Use <enforceNumberOfSampleSlots> instead. Has the same meaning and must not be combined with it."
                                             },
                                             "numberOfIpcTracingSlots": {
                                                 "type": "integer",
