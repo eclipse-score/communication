@@ -70,27 +70,41 @@ Fault Model
      - Visible through
    * - Peer process terminates
      - Crash, ``SIGKILL``, restart by the launch manager, io-sock restart on QNX
-     - Server: ``DisconnectCallback``; client: state ``kStopping``/``kStopped`` with ``kClosedByPeer``
+     - SD control link: application terminates → SD daemon (``SdFacade``) gets ``DisconnectCallback``; SD daemon
+       terminates → application (``SdClient``) gets ``kStopping``/``kStopped`` with ``kClosedByPeer``.
+       Routing control link: SD daemon terminates → SOME/IP event module (``RoutingManager``) gets
+       ``DisconnectCallback``; SOME/IP event module terminates → SD daemon (``RoutingControlClient``) gets
+       ``kStopping``/``kStopped`` with ``kClosedByPeer``
    * - Transport error on a live connection
      - Unexpected ``errno``, corrupted framing, ``ENOMEM``; both processes keep running
-     - ``kStopped`` with ``kIoError`` or ``kClosedByPeer``, ``DisconnectCallback``, ``Send()`` error
+     - Client side (application ``SdClient``, SD daemon ``RoutingControlClient``): ``kStopped`` with ``kIoError`` or
+       ``kClosedByPeer``, ``Send()`` error. Server side (SD daemon ``SdFacade``, SOME/IP event module
+       ``RoutingManager``): ``DisconnectCallback``
    * - Message lost without disconnect
-     - Client send queue full, ``Notify()`` error in ``SdFacade``, ``RoutingManager`` command queue full
-       (``kCommandQueueCapacity``)
-     - Only a log entry today
+     - SD control link: send queue of the application (``SdClient``) full, ``Notify()`` error in the SD daemon
+       (``SdFacade``). Routing control link: command queue of the SOME/IP event module (``RoutingManager``,
+       ``kCommandQueueCapacity``) full
+     - Only a log entry in the component that drops the message today
    * - Connection refused by a running server
-     - ``RoutingManager`` rejects a second connection (``EBUSY``) while the old one is still registered; connection
-       limit of the server reached
-     - ``kReady`` followed by ``kStopped`` right away
+     - Routing control link: SOME/IP event module (``RoutingManager``) rejects a second connection of the SD daemon
+       (``EBUSY``) while the old one is still registered. SD control link: connection limit of the SD daemon
+       (``SdFacade``) reached
+     - Client (SD daemon ``RoutingControlClient`` or application ``SdClient``): ``kReady`` followed by ``kStopped``
+       right away
    * - Stall of a peer or of message_passing
-     - Deadlock in a callback, blocked engine thread, blocked message loop
-     - Not visible on the transport; the connection stays ``kReady``
+     - Deadlock in a callback, blocked engine thread, blocked message loop in the application, the SD daemon or the
+       SOME/IP event module
+     - Not visible on the transport; the connection stays ``kReady`` for both ``SdClient`` and
+       ``RoutingControlClient``
    * - Protocol version mismatch
-     - Client and server built with a different protocol version
-     - ``Decode()`` fails; ``kRegister`` rejected with ``EINVAL``
+     - Application and SD daemon, or SD daemon and SOME/IP event module, built with a different protocol version
+     - SD control link: SD daemon (``SdFacade``) rejects ``kRegister`` of the application (``SdClient``) with
+       ``EINVAL``. Routing control link: ``Decode()`` fails in the SOME/IP event module (``RoutingManager``), the
+       command is discarded with a log entry
    * - Peer started later than its client
-     - SOME/IP event module started after the SD daemon
-     - Client stays in ``kStarting``
+     - SOME/IP event module started after the SD daemon; SD daemon started after the application
+     - Routing control link: SD daemon (``RoutingControlClient``) stays in ``kStarting``. SD control link:
+       application (``SdClient``) stays in ``kStarting``; its first API call fails after the 1 s wait
 
 ``message_passing`` delivers messages reliably and in order while a connection is ``kReady``
 (``fully_ordered`` is set on both links). It neither buffers nor replays messages across a reconnect. A connection
@@ -209,11 +223,11 @@ Gaps
      - Every disconnect triggers ``RemoveAll``. A broken connection with a running SD daemon interrupts the complete
        data path until the resync is done.
    * - G15
-     - Both
+     - SD control, Routing control
      - A stall (``kReady`` without progress) is not detected: ``SendWaitReply`` has no timeout and there is no
        liveness check.
    * - G16
-     - Both
+     - SD control, Routing control
      - ``Restart()`` resets the connect retry delay to 50 ms. A connection that a running server closes right away
        (``EBUSY``, connection limit) is restarted in a tight loop unless the user adds its own backoff.
    * - G17
@@ -224,7 +238,7 @@ Gaps
      - While the SOME/IP event module is gone, the SD daemon keeps offering local services and subscribing to remote
        eventgroups. Remote consumers stay subscribed to offers whose data path does not exist.
    * - G19
-     - Both
+     - SD control, Routing control
      - The state containers (``searches_`` in ``SdClient``, ``ClientState`` in ``SdFacade``, the sets of
        ``SdOnlyRouter``) are unbounded standard containers that allocate at runtime.
 
@@ -272,38 +286,63 @@ Detection and Classification
 
 .. list-table::
    :header-rows: 1
-   :widths: 22 30 18 30
+   :widths: 30 30 12 28
 
    * - Failure
      - Detected by
      - Class
      - Reaction
-   * - Peer process terminated
-     - ``kClosedByPeer`` or ``DisconnectCallback``; the peer process no longer exists
+   * - Peer process terminated: the process at the other end of the link has exited (crash, ``SIGKILL``, restart by
+       the launch manager, io-sock restart on QNX). SD control link: the application or the SD daemon. Routing
+       control link: the SD daemon or the SOME/IP event module
+     - Client side (``SdClient``, ``RoutingControlClient``): ``kStopping``/``kStopped`` with ``kClosedByPeer``.
+       Server side (``SdFacade``, ``RoutingManager``): ``DisconnectCallback``. The pid check shows that the peer
+       process no longer exists
      - Crash
      - Restart scenario: immediate cleanup on the server side, reconnect and resync on the client side
-   * - Connection broken, peer running
-     - ``kClosedByPeer``/``kIoError`` or ``DisconnectCallback``; the peer process still exists
+   * - Connection broken, peer running: message_passing closes the connection although both processes are still
+       alive, for example after an unexpected ``errno``, corrupted framing or ``ENOMEM`` in the client or server
+       connection of either link
+     - Client side (``SdClient``, ``RoutingControlClient``): ``kStopped`` with ``kClosedByPeer`` or ``kIoError``.
+       Server side (``SdFacade``, ``RoutingManager``): ``DisconnectCallback``. The pid check shows that the peer
+       process still exists
      - IPC break
      - Reconnect with own backoff and resync; optionally keep the state for a grace period (Option B of each link)
-   * - Message not delivered while ``kReady``
-     - ``Send()``/``Notify()`` error, error passed to the reply callback
+   * - Message not delivered while ``kReady``: the connection stays up but a single message is lost. SD control
+       link: send queue of ``SdClient`` full (16 queued sends), ``Notify()`` of ``SdFacade`` fails. Routing control
+       link: send queue of ``RoutingControlClient`` full (64 queued sends), command queue of ``RoutingManager`` full
+       (``kCommandQueueCapacity``)
+     - ``Send()`` error in ``SdClient`` or ``RoutingControlClient``; error passed to the reply callback of
+       ``SdClient``; ``Notify()`` error in ``SdFacade``; full command queue in ``RoutingManager``
      - IPC break (P4)
      - ``Stop()`` on the client, ``RequestDisconnect()`` on the server, then as above
-   * - Connection refused by a running server
-     - ``kStopped`` right after ``kReady``
+   * - Connection refused by a running server: the server accepts the transport connection and closes it right
+       away. Routing control link: ``RoutingManager`` rejects a second connection of the SD daemon with ``EBUSY``
+       while the old one is still registered. Either link: connection limit of ``SdFacade`` or ``RoutingManager``
+       reached
+     - Client side (``SdClient``, ``RoutingControlClient``): ``kStopped`` right after ``kReady``
      - Transient
      - Own backoff before ``Restart()`` (fixes G16), escalation after ``T_escalate``
-   * - Server not reachable
-     - Client stays in ``kStarting``
+   * - Server not reachable: the server process is not started yet or does not listen on its service identifier.
+       SD control link: SD daemon missing (``someip_sd``). Routing control link: SOME/IP event module missing
+       (``someip_routing_module``)
+     - Client side (``SdClient``, ``RoutingControlClient``) stays in ``kStarting``; message_passing retries the
+       connect on ``ECONNREFUSED``, ``ENOENT`` or ``EAGAIN``
      - Peer not started or not listening
      - message_passing connect retry; escalation after ``T_escalate``
-   * - Permission or protocol version mismatch
-     - ``kPermission``; ``kRegister`` rejected; ``Decode()`` error
+   * - Permission or protocol version mismatch: the client is not allowed to connect, or both sides were built with a
+       different protocol version. SD control link: application and SD daemon. Routing control link: SD daemon and
+       SOME/IP event module
+     - Permission: client side (``SdClient``, ``RoutingControlClient``) gets ``kStopped`` with ``kPermission``.
+       Version, SD control link: ``SdFacade`` rejects ``kRegister`` with ``EINVAL``. Version, routing control link:
+       ``Decode()`` error in ``RoutingManager``
      - Configuration error
      - ``Failed``: no retry, error reported (fixes G17)
-   * - Stall
-     - Missed health monitoring checkpoint; optional liveness probe without answer within ``T_probe``
+   * - Stall: a process stops making progress while its connections stay ``kReady``, for example a deadlock in a
+       message_passing callback, a blocked engine thread of message_passing, or a blocked message loop of the SD
+       daemon or poll loop of the SOME/IP event module
+     - Missed health monitoring checkpoint of the stalled process; optional liveness probe (``SdClient`` towards
+       ``SdFacade``, ``RoutingControlClient`` towards ``RoutingManager``) without answer within ``T_probe``
      - Stall
      - ``Stop()`` and reconnect; the health monitoring restarts the stalled process
 
