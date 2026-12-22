@@ -39,6 +39,8 @@ unsafe extern "C" {
     safe fn ffi_get_event_data_control_composite_size() -> SizeInfo;
     safe fn ffi_get_std_unique_ptr_size() -> SizeInfo;
     safe fn ffi_get_sample_allocatee_ptr_size() -> SizeInfo;
+    #[cfg(feature = "someip_binding")]
+    safe fn ffi_get_someip_sample_allocatee_ptr_size() -> SizeInfo;
 }
 
 /// C++ size provider for SampleAllocateePtr types
@@ -71,6 +73,11 @@ impl SampleAllocateePtrLola {
 
     pub fn get_sample_allocatee_ptr_size() -> SizeInfo {
         ffi_get_sample_allocatee_ptr_size()
+    }
+
+    #[cfg(feature = "someip_binding")]
+    pub fn get_someip_sample_allocatee_ptr_size() -> SizeInfo {
+        ffi_get_someip_sample_allocatee_ptr_size()
     }
 }
 
