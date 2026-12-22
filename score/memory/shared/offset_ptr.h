@@ -465,15 +465,6 @@ auto OffsetPtr<PointedType>::CalculatePointerFromOffset(const difference_type of
         return nullptr;
     }
 
-    // Suppress AUTOSAR C++14 M6-4-1 rule finding. This rule states: "An if ( condition ) construct shall be followed
-    // by a compound statement. The else keyword shall be followed by either a compound statement, or another if
-    // statement.".
-    // Suppress "AUTOSAR C++14 A7-1-8" rule finding. This rule states: "A class, structure, or enumeration shall not
-    // be declared in the definition of its type.".
-    // Rationale: These are false positives: "if constexpr" is a valid statement since C++17 which coverity apparently
-    // does not properly handle.
-    // coverity[autosar_cpp14_m6_4_1_violation]
-    // coverity[autosar_cpp14_a7_1_8_violation]
     if constexpr (std::is_const_v<PointedType>)
     {
         // NOLINTNEXTLINE(score-banned-function) See justification above class.

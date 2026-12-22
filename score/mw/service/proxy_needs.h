@@ -78,11 +78,6 @@ class RequestedProxies
     /// @return A ProxyContainer with the created proxies according to their build specification.
     [[nodiscard]] Container GetProxyContainer()
     {
-        // This a false-positive, fold over operator&& using the pack
-        // A bug ticket has been created to track this: [Ticket-165315](broken_link_j/Ticket-165315)
-        // coverity[autosar_cpp14_a5_2_6_violation : FALSE] see above justification
-        // coverity[autosar_cpp14_a7_1_8_violation] False positive, constexpr is not part of a decl here but C++17 "if"
-        // coverity[autosar_cpp14_m6_4_1_violation] False positive, statement is a compound statement
         if constexpr (((details::ProxySpecTraits<ProxySpec>::IsMandatory::value) || ...))
         {
             static_assert(not(details::ProxySpecTraits<ProxySpec>::IsMandatory::value || ...),
