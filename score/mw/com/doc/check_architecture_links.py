@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 class ArchitectureLocalLinksTest(unittest.TestCase):
     def test_relative_links_exist(self) -> None:
-        source = pathlib.Path(__file__).with_name("architecture_overview.md")
+        source = pathlib.Path(__file__).resolve().with_name("architecture_overview.md")
         markdown = re.sub(
             r"```.*?```",
             lambda match: "\n" * match.group(0).count("\n"),

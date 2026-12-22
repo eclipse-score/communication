@@ -27,5 +27,6 @@ py_test(
         "test_needs.py",
         "test_needs_test.py",
     ],
+    imports = ["."],
     main = "test_needs_test.py",
 )

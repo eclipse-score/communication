@@ -134,7 +134,7 @@ def parse_testcase(
             "result_text": result_text,
             "test_result": result,
             "requirement_coverage": "covered",
-            "fully_verifies": sphinx_trace_ids,
+            "traces": sphinx_trace_ids,
             "docname": "quality/test_traceability",
             "lineno": 1,
         },
@@ -145,6 +145,7 @@ def parse_testcase(
 def missing_needs(
     requirements: dict[str, dict[str, Any]],
     covered: set[str],
+    incomplete_results: bool = False,
 ) -> list[dict[str, Any]]:
     missing = []
     for need_id, requirement in sorted(requirements.items()):
@@ -158,9 +159,12 @@ def missing_needs(
                 "name": need_id,
                 "result": "not_applicable",
                 "test_result": "not_applicable",
-                "result_text": "No testcase with lobster-tracing references this requirement.",
-                "requirement_coverage": "uncovered",
-                "fully_verifies": [need_id],
+                "result_text": (
+                    "Test results are incomplete; traceability cannot be determined."
+                    if incomplete_results
+                    else "No testcase with lobster-tracing references this requirement."
+                ),
+                "requirement_coverage": "unknown" if incomplete_results else "uncovered",
                 "docname": "quality/test_traceability",
                 "lineno": 1,
             }
@@ -169,8 +173,7 @@ def missing_needs(
 
 
 def read_bep_manifest(path: Path) -> tuple[list[tuple[str, Path]], set[str]]:
-    xml_results: dict[str, Path] = {}
-    seen_targets = set()
+    attempts: dict[tuple[str, str, int, int], tuple[int, Path | None]] = {}
     with path.open(encoding="utf-8") as stream:
         for line in stream:
             if not line.strip():
@@ -183,14 +186,19 @@ def read_bep_manifest(path: Path) -> tuple[list[tuple[str, Path]], set[str]]:
             target = result_id.get("label")
             if not target:
                 continue
-            seen_targets.add(target)
+            key = (
+                target,
+                result_id.get("configuration", {}).get("id", ""),
+                result_id.get("run", 0),
+                result_id.get("shard", 0),
+            )
+            attempt = result_id.get("attempt", 0)
             xml_outputs = [
                 output
                 for output in test_result.get("testActionOutput", [])
                 if output.get("name") == "test.xml"
             ]
-            if not xml_outputs:
-                continue
+            xml_path = None
             for output in xml_outputs:
                 parsed = urlparse(output.get("uri", ""))
                 if parsed.scheme != "file":
@@ -198,10 +206,21 @@ def read_bep_manifest(path: Path) -> tuple[list[tuple[str, Path]], set[str]]:
                         f"BEP test.xml output for {target} is not a local file URI: "
                         f"{output.get('uri', '')}"
                     )
-                xml_path = Path(unquote(parsed.path))
-                if xml_path.is_file():
-                    xml_results[target] = xml_path
-    return sorted(xml_results.items()), seen_targets - set(xml_results)
+                candidate = Path(unquote(parsed.path))
+                if candidate.is_file():
+                    xml_path = candidate
+                    break
+            if key not in attempts or attempt > attempts[key][0]:
+                attempts[key] = (attempt, xml_path)
+    xml_results = [
+        (key[0], xml_path)
+        for key, (_, xml_path) in attempts.items()
+        if xml_path is not None
+    ]
+    missing_targets = {
+        key[0] for key, (_, xml_path) in attempts.items() if xml_path is None
+    }
+    return sorted(xml_results), missing_targets
 
 
 def read_expected_targets(path: Path) -> list[str]:
@@ -265,7 +284,10 @@ def build_document(
                 testcase_needs.append(need)
                 covered.update(trace_ids)
 
-    testcase_needs.extend(missing_needs(requirement_ids, covered))
+    incomplete_results = bool(
+        not xml_results or set(expected_targets) - xml_targets or bep_targets_without_xml
+    )
+    testcase_needs.extend(missing_needs(requirement_ids, covered, incomplete_results))
     testcase_needs.extend(
         missing_xml_needs(
             set(expected_targets), xml_targets, bep_targets_without_xml

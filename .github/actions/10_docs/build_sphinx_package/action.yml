@@ -45,6 +45,10 @@ inputs:
     description: Build documentation with all experimental features enabled.
     required: false
     default: "false"
+  test-needs-repository:
+    description: Optional absolute path to the Bazel repository containing current-run test_needs.json.
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -53,23 +57,28 @@ runs:
       shell: bash
       env:
         EXPERIMENTAL_FEATURES: ${{ inputs.experimental-features }}
+        TEST_NEEDS_REPOSITORY: ${{ inputs.test-needs-repository }}
       run: |
         case "${EXPERIMENTAL_FEATURES}" in
           true) config=(--config=activate_all_experimental_features) ;;
           false) config=() ;;
           *) echo "::error::experimental-features must be true or false"; exit 1 ;;
         esac
+        if [[ -n "${TEST_NEEDS_REPOSITORY}" ]]; then
+          config+=("--override_repository=+results+mw_com_test_results=${TEST_NEEDS_REPOSITORY}")
+        fi
         if [[ "${EXPERIMENTAL_FEATURES}" == "false" ]]; then
           python3 -I quality/test_aggregates/regenerate_test.py
           python3 -I quality/test_aggregates/regenerate.py --check --bazel=bazel
         fi
-        bazel build "${config[@]}" //docs/sphinx:sphinx_doc \
+        bazel build "${config[@]}" //docs/sphinx:sphinx_doc //docs/sphinx:sphinx_doc_needs //docs/sphinx:metrics_json \
           --define=DOCS_VERSION="${{ inputs.docs-version }}" \
           --define=DOCS_BASE_URL="${{ inputs.docs-base-url }}" \
           --define=LOBSTER_SOURCE_ROOT="${{ inputs.lobster-source-root }}"
         bazel test "${config[@]}" \
           //score/mw/com/doc:architecture_local_links_test \
-          //score/mw/com/doc:architecture_linkcheck_test
+          //score/mw/com/doc:architecture_linkcheck_test \
+          //score/mw/com/doc:render_architecture_test
 
     - name: Prepare documentation output
       shell: bash

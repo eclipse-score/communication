@@ -15,6 +15,7 @@ load("//tools/trlc_to_needs:trlc_to_needs.bzl", "trlc_needs_json")
 
 trlc_needs_json(
     name = "needs_json",
+    testonly = True,
     visibility = ["//visibility:public"],
     deps = [
         "//score/dependability/assumed_system:assumed_system_requirements",

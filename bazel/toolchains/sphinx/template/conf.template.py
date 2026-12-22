@@ -181,6 +181,7 @@ needs_types = [
     },
 ]
 needs_fields = {
+    "name": {"schema": {"type": "string"}},
     "test_type": {"schema": {"type": "string"}},
     "derivation_technique": {"schema": {"type": "string"}},
     "result": {"schema": {"type": "string"}},
@@ -191,6 +192,7 @@ needs_fields = {
     "requirement_coverage": {"schema": {"type": "string"}},
     "safety": {"schema": {"type": "string"}},
     "trlc_id": {"schema": {"type": "string"}},
+    "trlc_description": {"schema": {"type": "string"}, "parse_dynamic_functions": False},
     "note": {"schema": {"type": "string"}},
     "rationale": {"schema": {"type": "string"}},
     "derived_from_versions": {
@@ -206,9 +208,33 @@ needs_links = {
     "fully_verifies": {
         "incoming": "fully_verified_by",
         "outgoing": "fully_verifies",
+    },
+    "traces": {
+        "incoming": "traced_by",
+        "outgoing": "traces",
     }
 }
 needs_id_regex = r"^[A-Za-z0-9_.-]+$"
+
+if tags.has("mw_com_metamodel"):
+    from python.runfiles import runfiles
+
+    score_metamodel_yaml = runfiles.Create().Rlocation(
+        "_main/tools/trlc_to_needs/metamodel.yaml", source_repo=""
+    )
+    external_needs_source = "[]"
+    needs_json_remove_defaults = False
+    extensions += ["score_metamodel", "score_metrics"]
+    needs_types = []
+
+    def setup(app):
+        def restore_fields(_app, config):
+            config.needs_fields["derived_from_versions"] = {
+                "schema": {"type": "array", "items": {"type": "string"}}
+            }
+            config.needs_fields["trlc_description"]["parse_dynamic_functions"] = False
+
+        app.connect("config-inited", restore_fields, priority=100)
 
 # Needs external-needs loading and config logging are now handled by the
 # "sphinx_module_ext" extension registered above (see

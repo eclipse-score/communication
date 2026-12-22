@@ -11,13 +11,34 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//python:defs.bzl", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@rules_python//sphinxdocs:sphinx_docs_library.bzl", "sphinx_docs_library")
+load(":render_architecture.bzl", "render_architecture")
+
+py_binary(
+    name = "render_architecture",
+    srcs = ["render_architecture.py"],
+)
+
+py_test(
+    name = "render_architecture_test",
+    srcs = [
+        "render_architecture.py",
+        "render_architecture_test.py",
+    ],
+    imports = ["."],
+)
+
+render_architecture(
+    name = "architecture_sphinx_source",
+    src = "architecture_overview.md",
+)
 
 sphinx_docs_library(
     name = "architecture_overview_md",
-    srcs = ["architecture_overview.md"],
+    srcs = [":architecture_sphinx_source"],
     prefix = "score/mw/com/doc/",
+    strip_prefix = "score/mw/com/doc/sphinx_source/",
     visibility = ["//docs/sphinx:__pkg__"],
 )
 
@@ -28,7 +49,10 @@ py_test(
     name = "architecture_local_links_test",
     size = "small",
     srcs = ["check_architecture_links.py"],
+    main = "check_architecture_links.py",
     data = ["architecture_overview.md"],
+    # Links refer to the checkout, which is not a declared runfiles tree.
+    tags = ["external", "local"],
 )
 
 py_test(
@@ -39,6 +63,7 @@ py_test(
         "architecture_overview.md",
         "//bazel/toolchains/sphinx:template/conf.template.py",
     ],
+    tags = ["requires-network"],
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         "@score_communication_pip//breathe:pkg",

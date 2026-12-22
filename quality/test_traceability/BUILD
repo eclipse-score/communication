@@ -11,7 +11,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+
+py_binary(
+    name = "verify_integrated",
+    srcs = ["verify_integrated.py"],
+    main = "verify_integrated.py",
+)
+
+py_test(
+    name = "verify_integrated_test",
+    size = "small",
+    srcs = [
+        "verify_integrated.py",
+        "verify_integrated_test.py",
+    ],
+    imports = ["."],
+    main = "verify_integrated_test.py",
+)
 
 py_binary(
     name = "smoke_test",

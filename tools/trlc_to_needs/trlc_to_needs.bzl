@@ -18,7 +18,7 @@ def _trlc_needs_json_impl(ctx):
     args = ctx.actions.args()
     args.add("--output", output.path)
     args.add("--project", ctx.attr.project)
-    args.add_all("--input", trlc_files)
+    args.add_all(trlc_files, before_each = "--input")
 
     ctx.actions.run(
         inputs = trlc_files,

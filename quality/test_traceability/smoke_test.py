@@ -82,8 +82,8 @@ class LinkTableParser(HTMLParser):
             row_has_testcase = any(
                 testcase_id in value
                 for classes, values in row
-                if "needs_fully_verifies_back" in classes
-                   or "needs_fully_verified_by" in classes
+                if "needs_traces_back" in classes
+                   or "needs_traced_by" in classes
                 for value in values
             )
             if row_has_requirement and row_has_testcase:
@@ -144,7 +144,7 @@ def main() -> int:
             need
             for version in tests["versions"].values()
             for need in version.get("needs", {}).values()
-            if need.get("fully_verifies")
+            if need.get("traces")
         ]
         if not linked_tests:
             if args.allow_no_linked_tests:
@@ -157,7 +157,7 @@ def main() -> int:
         parser = LinkTableParser()
         parser.feed(html)
         if not parser.has_backlink(
-            linked_test["fully_verifies"][0], linked_test["id"]
+            linked_test["traces"][0], linked_test["id"]
         ):
             print(
                 "Traceability smoke test failed: the component requirement row "

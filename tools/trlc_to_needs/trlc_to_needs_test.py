@@ -43,6 +43,42 @@ class Symbols:
 
 
 class LinksTest(unittest.TestCase):
+    def test_rendered_content_preserves_lists_and_resolves_known_references(self) -> None:
+        renderer = SimpleNamespace(
+            field_value_for=lambda _id, _field: (
+                "* An item wraps\nonto the next line\nand another\n"
+                "  * Nested\n    continuation\n\n"
+                ":requirement:upstream-ref:`Parent <Communication.Parent>`\n"
+                ":requirement:upstream-ref:`Other <External.Other>`"
+            )
+        )
+        content = trlc_to_needs._render_content(
+            renderer, "Communication.REQ_TEST", {"Communication.Parent"}
+        )
+        self.assertIn("* An item wraps\n  onto the next line\n  and another", content)
+        self.assertIn("  * Nested\n    continuation", content)
+        self.assertIn(":need:`Parent <Communication__Parent>`", content)
+        self.assertIn(":requirement:upstream-ref:`Other <External.Other>`", content)
+
+    def test_rendered_content_rejects_missing_description(self) -> None:
+        renderer = SimpleNamespace(field_value_for=lambda _id, _field: None)
+        with self.assertRaisesRegex(ValueError, "Missing description"):
+            trlc_to_needs._render_content(renderer, "Communication.REQ_TEST", set())
+
+    def test_rendered_content_preserves_directives_after_a_list(self) -> None:
+        rendered = (
+            "* Item\nwrapped text\n\n"
+            ".. image:: images/diagram.svg\n"
+            "   :alt: Diagram\n\n"
+            ".. note::\n\n"
+            "   Additional detail."
+        )
+        renderer = SimpleNamespace(field_value_for=lambda _id, _field: rendered)
+        self.assertEqual(
+            trlc_to_needs._render_content(renderer, "Communication.REQ_TEST", set()),
+            rendered.replace("* Item\nwrapped text", "* Item\n  wrapped text"),
+        )
+
     def test_versioned_links_are_preserved(self) -> None:
         self.assertEqual(
             trlc_to_needs._links(

@@ -1,0 +1,141 @@
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# Mapping for TRLC-origin needs. Fields absent from the TRLC model are optional;
+# no security, requirement-type, validity-date, or architecture claims are inferred.
+needs_types_base_options:
+  optional_options:
+    tags: ^.*$
+    template: ^.*$
+    trlc_id: ^.*$
+    source_need_id: ^.*$
+    trlc_description: ^[\s\S]*$
+    derived_from_versions: ^.*$
+    note: ^[\s\S]*$
+    source_code_link: ^https://github.com/.*
+    testlink: ^https://github.com/.*
+    bazel_target: ^.*$
+    bazel_type: ^.*$
+
+prohibited_words_checks:
+  title_check:
+    title: []
+  content_check:
+    content: []
+
+needs_types:
+  stkh_req:
+    title: Stakeholder Requirement
+    color: "#DAE8FC"
+    mandatory_options:
+      version: ^[0-9]+(\.[0-9]+)*$
+      safety: ^(QM|ASIL_B|ASIL_D)$
+      status: ^(valid|invalid|valid_inspected)$
+    optional_options:
+      reqtype: ^(Functional|Interface|Process|Non-Functional)$
+      security: ^(YES|NO)$
+      valid_from: ^v.*$
+      rationale: ^.*$
+      testcovered: ^(YES|NO)$
+      hash: ^.*$
+    tags: [requirement]
+    parts: 3
+
+  feat_req:
+    title: Feature Requirement
+    color: "#FFF2CC"
+    style: node
+    mandatory_options:
+      version: ^[0-9]+(\.[0-9]+)*$
+      safety: ^(QM|ASIL_B|ASIL_D)$
+      status: ^(valid|invalid|valid_inspected)$
+      content: ^[\s\S]+$
+    optional_options:
+      reqtype: ^(Functional|Interface|Process|Non-Functional)$
+      security: ^(YES|NO)$
+      valid_from: ^v.*$
+      testcovered: ^(YES|NO)$
+      hash: ^.*$
+    optional_links:
+      satisfied_by: ANY
+      derived_from: stkh_req
+      covers: aou_req
+      traces: ANY
+    tags: [requirement]
+    parts: 3
+
+  comp_req:
+    title: Component Requirement
+    color: "#D5E8D4"
+    mandatory_options:
+      version: ^[0-9]+(\.[0-9]+)*$
+      safety: ^(QM|ASIL_B|ASIL_D)$
+      status: ^(valid|invalid|valid_inspected)$
+      content: ^[\s\S]+$
+    optional_options:
+      reqtype: ^(Functional|Interface|Process|Non-Functional)$
+      security: ^(YES|NO)$
+      valid_from: ^v.*$
+      testcovered: ^(YES|NO)$
+      hash: ^.*$
+    optional_links:
+      satisfied_by: ANY
+      derived_from: feat_req, stkh_req, aou_req
+      covers: aou_req
+      traces: ANY
+    tags: [requirement]
+    parts: 3
+
+  aou_req:
+    title: Assumption of Use Requirement
+    color: "#FCFCFC"
+    mandatory_options:
+      version: ^[0-9]+(\.[0-9]+)*$
+      safety: ^(QM|ASIL_B|ASIL_D)$
+      status: ^(valid|invalid|valid_inspected)$
+      content: ^[\s\S]+$
+    optional_options:
+      reqtype: ^(Functional|Interface|Process|Non-Functional)$
+      security: ^(YES|NO)$
+      testcovered: ^(YES|NO)$
+      hash: ^.*$
+    tags: [requirement]
+    parts: 3
+
+  testcase:
+    title: Testcase
+    optional_options:
+      version: ^[0-9]+(\.[0-9]+)*$
+      name: ^.*$
+      file: ^.*$
+      line: ^.*$
+      test_type: ^.*$
+      derivation_technique: ^.*$
+      result: ^.*$
+      result_text: ^[\s\S]*$
+      test_result: ^.*$
+      requirement_coverage: ^.*$
+    optional_links:
+      traces: ANY
+      fully_verifies: ANY
+      partially_verifies: ANY
+
+needs_extra_links:
+  derived_from:
+    incoming: derives
+    outgoing: derived from
+  covers:
+    incoming: covered by
+    outgoing: covers
+  satisfied_by:
+    incoming: satisfies
+    outgoing: satisfied by
+  fully_verifies:
+    incoming: fully_verified_by
+    outgoing: fully_verifies
+  partially_verifies:
+    incoming: partially_verified_by
+    outgoing: partially_verifies
+  traces:
+    incoming: traced_by
+    outgoing: traces

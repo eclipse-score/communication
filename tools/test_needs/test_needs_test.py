@@ -52,7 +52,8 @@ class TestNeedsTest(unittest.TestCase):
         self.assertIsNotNone(need)
         self.assertEqual(need["test_result"], "passed")
         self.assertEqual(need["requirement_coverage"], "covered")
-        self.assertEqual(need["fully_verifies"], ["Communication__ReqCovered"])
+        self.assertEqual(need["traces"], ["Communication__ReqCovered"])
+        self.assertNotIn("fully_verifies", need)
         self.assertEqual(traced, ["Communication__ReqCovered"])
 
     def test_failure_error_and_skip_results_are_distinct(self) -> None:
@@ -74,7 +75,7 @@ class TestNeedsTest(unittest.TestCase):
         )
         need, traced = test_needs.parse_testcase(testcase, Path("test.xml"), self.requirements)
         self.assertEqual(traced, ["Communication__ReqCovered"])
-        self.assertEqual(need["fully_verifies"], traced)
+        self.assertEqual(need["traces"], traced)
 
     def test_ambiguous_short_requirement_id_fails_but_qualified_id_resolves(self) -> None:
         self.requirements["Other__ReqCovered"] = {
@@ -122,9 +123,8 @@ class TestNeedsTest(unittest.TestCase):
         self.assertEqual(len(missing), 1)
         self.assertEqual(missing[0]["requirement_coverage"], "uncovered")
         self.assertEqual(missing[0]["test_result"], "not_applicable")
-        self.assertEqual(
-            missing[0]["fully_verifies"], ["Communication__ReqMissing"]
-        )
+        self.assertNotIn("traces", missing[0])
+        self.assertNotIn("fully_verifies", missing[0])
 
     def test_missing_xml_needs_are_reported(self) -> None:
         missing = test_needs.missing_xml_needs(
@@ -135,6 +135,13 @@ class TestNeedsTest(unittest.TestCase):
         self.assertEqual(len(missing), 1)
         self.assertEqual(missing[0]["test_result"], "missing_xml")
         self.assertEqual(missing[0]["requirement_coverage"], "unknown")
+
+    def test_no_test_results_cannot_establish_missing_coverage(self) -> None:
+        document = test_needs.build_document(
+            {"versions": {"0": {"needs": self.requirements}}}, [], [], set()
+        )
+        needs = document["versions"]["0.0.0"]["needs"].values()
+        self.assertTrue(all(need["requirement_coverage"] == "unknown" for need in needs))
 
     def test_bep_selects_only_manifest_xml_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -215,7 +222,52 @@ class TestNeedsTest(unittest.TestCase):
                 missing_targets, {"//score/mw/com:b", "//score/mw/com:c", "//score/mw/com:d"}
             )
             covered = [need for need in needs if need["test_result"] == "passed"]
-            self.assertEqual(covered[0]["fully_verifies"], ["Communication__ReqCovered"])
+            self.assertEqual(covered[0]["traces"], ["Communication__ReqCovered"])
+            untraced = [need for need in needs if need["name"] == "Communication__ReqMissing"]
+            self.assertEqual(untraced[0]["requirement_coverage"], "unknown")
+
+    def test_bep_includes_all_shards_and_uses_latest_attempt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            shard_one = directory / "shard_one.xml"
+            shard_two = directory / "shard_two.xml"
+            old_attempt = directory / "old_attempt.xml"
+            for path in (shard_one, shard_two, old_attempt):
+                path.write_text("<testsuite/>", encoding="utf-8")
+
+            def event(shard, attempt, xml_path):
+                return {
+                    "id": {"testResult": {
+                        "label": "//score/mw/com:a",
+                        "run": 1,
+                        "shard": shard,
+                        "attempt": attempt,
+                    }},
+                    "testResult": {"testActionOutput": [
+                        {"name": "test.xml", "uri": xml_path.as_uri()}
+                    ]},
+                }
+
+            bep = directory / "bep.json"
+            bep.write_text(
+                "".join(json.dumps(item) + "\n" for item in [
+                    event(1, 2, shard_one),
+                    event(2, 1, shard_two),
+                    event(1, 1, old_attempt),
+                    event(3, 1, directory / "missing.xml"),
+                ]),
+                encoding="utf-8",
+            )
+            results, missing = test_needs.read_bep_manifest(bep)
+            self.assertEqual(results, [
+                ("//score/mw/com:a", shard_one),
+                ("//score/mw/com:a", shard_two),
+            ])
+            self.assertEqual(missing, {"//score/mw/com:a"})
+            missing_needs = test_needs.missing_xml_needs(
+                {"//score/mw/com:a"}, {"//score/mw/com:a"}, missing
+            )
+            self.assertEqual(missing_needs[0]["test_result"], "missing_xml")
 
 
 if __name__ == "__main__":

@@ -18,11 +18,13 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
 from trlc.errors import Message_Handler
 from trlc.trlc import Source_Manager
+from trlc_rst import TRLCParseError, TRLCRST
 
 TYPE_MAP = {
     "AssumedSystemReq": "stkh_req",
@@ -86,8 +88,38 @@ def _docname(file_name: str) -> str:
     return path.as_posix()
 
 
-def records_to_needs(symbols) -> dict[str, dict[str, Any]]:
+def _render_content(renderer: TRLCRST, trlc_id: str, exported_ids: set[str]) -> str:
+    content = renderer.field_value_for(trlc_id, "description")
+    if content is None:
+        raise ValueError(f"Missing description for {trlc_id}")
+
+    def need_ref(match: re.Match[str]) -> str:
+        title, target = match.groups()
+        if target not in exported_ids:
+            return match.group(0)
+        return f":need:`{title} <{sphinx_id(target)}>`"
+
+    content = re.sub(r":requirement:upstream-ref:`([^`<>]+) <([^`<>]+)>`", need_ref, content)
+    lines = content.splitlines()
+    list_indent = None
+    for index, line in enumerate(lines):
+        bullet = re.match(r"^(\s*)[*+-]\s+", line)
+        if bullet:
+            list_indent = len(bullet.group(0))
+        elif not line.strip():
+            list_indent = None
+        elif list_indent is not None and not line[0].isspace():
+            lines[index] = " " * list_indent + line
+    return "\n".join(lines)
+
+
+def records_to_needs(symbols, renderer: TRLCRST | None = None) -> dict[str, dict[str, Any]]:
     needs = {}
+    exported_ids = {
+        record.fully_qualified_name()
+        for record in symbols.iter_record_objects()
+        if record.n_typ.name in TYPE_MAP
+    }
     for record in symbols.iter_record_objects():
         need_type = TYPE_MAP.get(record.n_typ.name)
         if need_type is None:
@@ -103,13 +135,15 @@ def records_to_needs(symbols) -> dict[str, dict[str, Any]]:
             "trlc_id": trlc_id,
             "type": need_type,
             "title": record.name,
-            "content": values["description"],
+            "content": _render_content(renderer, trlc_id, exported_ids) if renderer else values["description"],
             "version": values["version"],
             "status": values["status"],
             "safety": _safety(values.get("safety")),
             "docname": _docname(record.location.file_name),
             "lineno": record.location.line_no or 1,
         }
+        if renderer:
+            need["trlc_description"] = values["description"]
         if values.get("rationale"):
             need["rationale"] = values["rationale"]
         if values.get("note"):
@@ -123,12 +157,14 @@ def records_to_needs(symbols) -> dict[str, dict[str, Any]]:
 
 
 def export_needs(project: str, input_paths: list[str]) -> dict[str, Any]:
+    renderer = TRLCRST(dep_files=input_paths)
+    renderer.parse_trlc_files()
     return {
-        "current_version": "0.0.0",
+        "current_version": "1.0",
         "project": project,
         "versions": {
-            "0.0.0": {
-                "needs": records_to_needs(_parse_inputs(input_paths)),
+            "1.0": {
+                "needs": records_to_needs(_parse_inputs(input_paths), renderer),
             }
         },
     }
@@ -149,7 +185,7 @@ def main() -> int:
             json.dumps(document, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-    except ValueError as exc:
+    except (ValueError, TRLCParseError) as exc:
         print(f"TRLC needs export failed: {exc}", file=sys.stderr)
         return 1
     return 0

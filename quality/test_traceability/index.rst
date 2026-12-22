@@ -9,7 +9,7 @@ Requirements
 ------------
 
 .. needimport:: needs.json
-   :version: 0.0.0
+   :version: 1.0
    :hide:
 
 Test results
@@ -19,20 +19,22 @@ Test results
    :version: 0.0.0
    :hide:
 
-Requirements covered by tests
------------------------------
+Requirements traced by tests
+----------------------------
+
+A trace records an annotation, not a claim of full or partial verification.
 
 .. needtable::
-   :filter: type == "comp_req" and fully_verifies_back
-   :columns: ID;trlc_id;TITLE;SAFETY;VERSION;fully_verifies_back
+   :filter: type == "comp_req" and traces_back
+   :columns: ID;trlc_id;TITLE;SAFETY;VERSION;traces_back
 
 Test outcomes
 -------------
 
 .. needtable::
    :filter: type == "testcase"
-   :columns: ID;TITLE;test_result;requirement_coverage;fully_verifies
+   :columns: ID;TITLE;test_result;requirement_coverage;traces
 
 .. needflow::
-   :filter: type == "comp_req" and fully_verifies_back
-   :link_types: fully_verifies
+   :filter: type == "comp_req" and traces_back
+   :link_types: traces

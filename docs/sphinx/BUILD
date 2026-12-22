@@ -48,6 +48,32 @@ onto LoLa services.""",
     template = "index.rst.in",
 )
 
+genrule(
+    name = "traceability_page",
+    srcs = ["traceability.rst.in"],
+    outs = ["traceability.rst"],
+    cmd = "cp $< $@",
+)
+
+genrule(
+    name = "traceability_data",
+    testonly = True,
+    srcs = [
+        "//score/mw/com/dependability:needs_json",
+        "@mw_com_test_results//:test_needs.json",
+    ],
+    outs = [
+        "traceability_requirements.json",
+        "traceability_tests.json",
+    ],
+    cmd = "$(location //tools/trlc_to_needs:native_needs)" +
+          " --requirements $(location //score/mw/com/dependability:needs_json)" +
+          " --tests $(location @mw_com_test_results//:test_needs.json)" +
+          " --requirements-output $(location traceability_requirements.json)" +
+          " --tests-output $(location traceability_tests.json)",
+    tools = ["//tools/trlc_to_needs:native_needs"],
+)
+
 py_test(
     name = "someip_documentation_test",
     srcs = ["someip_documentation_test.py"],
@@ -105,6 +131,7 @@ filter_execpath(
 sphinx_module(
     name = "sphinx_doc",
     testonly = True,
+    sphinx_tags = ["mw_com_metamodel"],
     srcs =
         [
             "lola.rst",
@@ -116,6 +143,8 @@ sphinx_module(
             ":index_rst",
             ":quality_links",
             ":static_assets",
+            ":traceability_page",
+            ":traceability_data",
         ] + if_someip_daemon_enabled(["someip.rst"]),
     docs_library_deps = [
         "//score/mw/com/dependability:mw_com_rst",
@@ -143,4 +172,13 @@ sphinx_module(
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/message_passing/dependability/software_unit_design:__pkg__"],
     deps = [],
+)
+
+genrule(
+    name = "metrics_json",
+    testonly = True,
+    srcs = [":sphinx_doc"],
+    outs = ["metrics.json"],
+    cmd = "cp $(location :sphinx_doc)/metrics.json $@",
+    visibility = ["//visibility:public"],
 )

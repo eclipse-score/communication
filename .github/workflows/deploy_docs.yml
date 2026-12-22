@@ -110,15 +110,17 @@ jobs:
         # of the host build workflow, so it cannot assume that a same-SHA artifact
         # from that workflow exists.
         run: |
-          bazel query 'tests(//score/mw/com:unit_tests_default_config)' > "$PWD/mw-com-test-targets.txt"
-          set +e
-          bazel test --config=ci \
+          bazel query 'tests(//score/mw/com:unit_tests_default_config + //score/mw/com:component_tests)' > "$PWD/mw-com-test-targets.txt"
+          if ! bazel test --config=ci --keep_going \
             --build_event_json_file="$PWD/mw-com-bep.json" \
             //score/mw/com:unit_tests_default_config \
-            --build_tests_only
-          set -e
+            //score/mw/com:component_tests \
+            --build_tests_only; then
+            echo "::warning::Some mw/com tests failed or could not run; see test results and missing-result entries."
+          fi
           allow_empty=""
           if [[ ! -s "$PWD/mw-com-bep.json" ]]; then
+            echo "::warning::No mw/com test events were produced; traceability is unknown."
             allow_empty="--allow-no-test-results"
             : > "$PWD/mw-com-bep.json"
           fi
@@ -131,40 +133,40 @@ jobs:
             --expected-targets "$PWD/mw-com-test-targets.txt" \
             ${allow_empty} \
             --output "$PWD/quality_artifacts/test_needs.json"
-          if [[ -n "${allow_empty}" ]]; then
-            echo "MW_COM_ALLOW_NO_LINKED_TESTS=--allow-no-linked-tests" >> "$GITHUB_ENV"
-          else
-            echo "MW_COM_ALLOW_NO_LINKED_TESTS=" >> "$GITHUB_ENV"
-          fi
-
-      - name: Build mw/com traceability smoke page
-        if: matrix.variant == 'standard'
-        run: |
-          bazel run --config=ci //quality/test_traceability:smoke_test -- \
-            --requirements "$PWD/quality_artifacts/needs.json" \
-            --tests "$PWD/quality_artifacts/test_needs.json" \
-            ${MW_COM_ALLOW_NO_LINKED_TESTS} \
-            --output "$PWD/quality_traceability_html"
+          mkdir -p "$PWD/mw-com-test-results"
+          cp "$PWD/quality_artifacts/test_needs.json" "$PWD/mw-com-test-results/test_needs.json"
+          printf 'exports_files(["test_needs.json"])\n' > "$PWD/mw-com-test-results/BUILD.bazel"
+          printf '# Current test run\n' > "$PWD/mw-com-test-results/REPO.bazel"
 
       - name: Build and package Sphinx documentation
         uses: ./.github/actions/10_docs/build_sphinx_package
         with:
           docs-version: ${{ matrix.version }}
           docs-base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          lobster-source-root: https://github.com/${{ github.repository }}/blob/main/
+          lobster-source-root: https://github.com/${{ github.repository }}/blob/${{ matrix.ref }}/
           repository-name: ${{ github.event.repository.name }}
           experimental-features: ${{ matrix.experimental-features }}
+          test-needs-repository: ${{ matrix.variant == 'standard' && format('{0}/mw-com-test-results', github.workspace) || '' }}
           output-dir: docs_output
           archive-name: ${{ matrix.archive-name }}
 
-      - name: Add mw/com traceability page
+      - name: Add integrated needs inventory
         if: matrix.variant == 'standard'
         run: |
+          python3 -I quality/test_traceability/verify_integrated.py \
+            --requirements quality_artifacts/needs.json \
+            --tests quality_artifacts/test_needs.json \
+            --integrated bazel-bin/docs/sphinx/sphinx_doc_needs/needs.json \
+            --metrics bazel-bin/docs/sphinx/metrics.json \
+            --html docs_output/traceability.html
           mkdir -p docs_output/quality
-          cp -r quality_traceability_html docs_output/quality/test_traceability
           cp quality_artifacts/needs.json quality_artifacts/test_needs.json docs_output/quality/
+          cp bazel-bin/docs/sphinx/sphinx_doc_needs/needs.json quality_artifacts/integrated_needs.json
+          cp quality_artifacts/integrated_needs.json docs_output/quality/integrated_needs.json
+          cp bazel-bin/docs/sphinx/metrics.json quality_artifacts/metrics.json
+          cp quality_artifacts/metrics.json docs_output/quality/metrics.json
 
-      - name: Repackage documentation with traceability page
+      - name: Repackage documentation with needs inventories
         if: matrix.variant == 'standard' && matrix.archive-name != ''
         run: tar czf "${{ matrix.archive-name }}" -C docs_output .
 

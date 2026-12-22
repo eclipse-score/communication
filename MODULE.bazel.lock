@@ -1360,6 +1360,19 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//tools/test_needs:results_repository.bzl%results": {
+      "general": {
+        "bzlTransitiveDigest": "DUyZ2mmzKwN95I4zFpRkCVXMhqg8fNLuVtpEw8gqptg=",
+        "usagesDigest": "RVCEcG0a6QXv+EEh92YOXNQXUHyWgfIqbOTIW4WU3GU=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "mw_com_test_results": {
+            "repoRuleId": "@@//tools/test_needs:results_repository.bzl%results_repository",
+            "attributes": {}
+          }
+        }
+      }
+    },
     "@@aspect_rules_esbuild+//esbuild:extensions.bzl%esbuild": {
       "general": {
         "bzlTransitiveDigest": "SThuDYPWUECqjEP9AoypaFvcKriIHeXs+icIsg5yX3Y=",
@@ -5095,7 +5108,7 @@
         "bzlTransitiveDigest": "yMILe7GNX3N4kgmmSNIrsQpVM1BLB+E8wku7GCXr+Cs=",
         "usagesDigest": "4T8ZFBvo1CRoYvNXBTVgGUJA4eM6zJuR+gNFIQUfjYU=",
         "recordedInputs": [
-          "FILE:@@//MODULE.bazel bfd481cb2d83996e50977056f07683817fc6401215b1533bacc7bccc0a2fd2df",
+          "FILE:@@//MODULE.bazel 235cb1d197517379a3e10c641c45a9243ccb153a6feac7211c04fc046fa0b49c",
           "FILE:@@score_sbom+//MODULE.bazel ff2d05391eeb8fdb5a9825ebc8c25d852a25e870b374c5a2c1ce96e3666fcf17"
         ],
         "generatedRepoSpecs": {
