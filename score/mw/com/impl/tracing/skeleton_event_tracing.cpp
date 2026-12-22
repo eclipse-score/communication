@@ -90,19 +90,10 @@ std::uint8_t GetNumberOfTracingSlots(const InstanceIdentifier& instance_identifi
     }();
 
     const auto& service_instance_map = [&lola_service_instance_deployment]() {
-        // Deviation from equivalent Rules A7-1-8 and  M6-4-1:
-        // - A non-type specifier shall be placed before a type specifier in a declaration.
-        // - An if ( condition ) construct shall be followed by a compound statement.
-        // Justification:
-        // - This is a false positive because "if constexpr" is a valid statement since C++17.
-        // coverity[autosar_cpp14_a7_1_8_violation : FALSE]
-        // coverity[autosar_cpp14_m6_4_1_violation : FALSE]
         if constexpr (service_element_type == ServiceElementType::EVENT)
         {
             return lola_service_instance_deployment.events_;
         }
-        // coverity[autosar_cpp14_a7_1_8_violation : FALSE]
-        // coverity[autosar_cpp14_m6_4_1_violation : FALSE]
         else if constexpr (service_element_type == ServiceElementType::FIELD)
         {
             return lola_service_instance_deployment.fields_;

@@ -41,9 +41,6 @@ template <typename T>
 // coverity[autosar_cpp14_a0_1_3_violation : FALSE] see above justification
 constexpr bool IsValidPortIdentifierType() noexcept
 {
-    // Rationale: This is a false positive because "if constexpr" is a valid statement since C++17.
-    // coverity[autosar_cpp14_a7_1_8_violation] see above justification
-    // coverity[autosar_cpp14_m6_4_1_violation] false-positive, if-statement is followed by compound statement
     if constexpr (details::CanInvokeGet<T>::value)
     {
         return std::is_convertible_v<decltype(T::Get()), std::string>;
