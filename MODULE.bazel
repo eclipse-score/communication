@@ -214,7 +214,7 @@ sysroot_from_lock(
     lock = "@ubuntu24_04_sysroot_resolve//:lock.json",
 )
 
-bazel_dep(name = "toolchains_llvm", version = "1.8.0", dev_dependency = True)
+bazel_dep(name = "toolchains_llvm", version = "1.11.3", dev_dependency = True)
 
 llvm = use_extension(
     "@toolchains_llvm//toolchain/extensions:llvm.bzl",
@@ -244,7 +244,7 @@ llvm.toolchain(
         # This is the agreed way to ensure linking for targets using std::atomic operations.
         "-latomic",
     ]},
-    llvm_version = "22.1.7",
+    llvm_version = "23.1.3",
     stdlib = {"": "stdc++"},
 )
 llvm.sysroot(
