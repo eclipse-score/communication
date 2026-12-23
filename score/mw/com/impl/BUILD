@@ -687,11 +687,14 @@ cc_library(
         ":subscription_state_change_handler",
         "//score/mw/com/flags:e2e_feature",
         "//score/mw/com/impl/configuration",
+        "//score/mw/com/impl/e2e:e2e_health_tracker_configuration",
         "//score/mw/com/impl/plumbing:sample_ptr",
         "//score/mw/com/impl/tracing:i_tracing_runtime",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
-    ] + if_e2e_enabled(["//score/mw/com/impl/e2e:e2e_result"]),
+    ] + if_e2e_enabled([
+        "//score/mw/com/impl/e2e:e2e_result",
+    ]),
 )
 
 cc_library(
@@ -1390,6 +1393,7 @@ cc_unit_test(
         ":generic_proxy_event",
         ":proxy_event",
         "//score/mw/com/impl/bindings/mock_binding",
+        "//score/mw/com/impl/test:proxy_resources",
     ],
 )
 

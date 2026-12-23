@@ -26,6 +26,7 @@
 
 #include <exception>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace score::mw::com::impl
@@ -48,9 +49,19 @@ ProxyEventBase::ProxyEventBase(std::string_view event_name,
       tracker_{std::make_unique<SampleReferenceTracker>()},
       tracing_data_{},
       proxy_event_base_mock_{nullptr},
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+      health_tracker_{std::nullopt},
+#endif
       is_subscribed_flag_{false},
       receive_handler_scope_{}
 {
+    const auto health_tracker_configuration =
+        (binding_ != nullptr) ? binding_->GetHealthTrackerConfiguration() : std::nullopt;
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+    health_tracker_ = e2e::HealthTracker{health_tracker_configuration};
+#else
+    static_cast<void>(health_tracker_configuration);
+#endif
 }
 
 ProxyEventBase::~ProxyEventBase() noexcept
@@ -85,6 +96,9 @@ Result<void> ProxyEventBase::Subscribe(const std::size_t max_sample_count)
     if (current_state == SubscriptionState::kNotSubscribed)
     {
         tracker_->Reset(max_sample_count);
+#if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
+        health_tracker_.Reset();
+#endif
         const auto subscribe_result = binding_->Subscribe(max_sample_count);
         if (!subscribe_result.has_value())
         {
