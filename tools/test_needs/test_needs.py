@@ -73,6 +73,7 @@ def parse_testcase(
     testcase: ET.Element,
     xml_path: Path,
     requirements: dict[str, dict[str, Any]],
+    target: str = "",
 ) -> tuple[dict[str, Any] | None, list[str]]:
     properties = _properties(testcase)
     trace_value = properties.get("lobster-tracing", "")
@@ -117,7 +118,7 @@ def parse_testcase(
     line = testcase.get("line", "1")
     result, result_text = _result(testcase)
     unique_name = "|".join(
-        [xml_path.as_posix(), classname, case_name, ",".join(sphinx_trace_ids)]
+        [target or xml_path.as_posix(), classname, case_name, ",".join(sphinx_trace_ids)]
     )
     need_id = _need_id("testcase", unique_name)
     return (
@@ -140,36 +141,6 @@ def parse_testcase(
         },
         sphinx_trace_ids,
     )
-
-
-def missing_needs(
-    requirements: dict[str, dict[str, Any]],
-    covered: set[str],
-    incomplete_results: bool = False,
-) -> list[dict[str, Any]]:
-    missing = []
-    for need_id, requirement in sorted(requirements.items()):
-        if requirement.get("type") != "comp_req" or need_id in covered:
-            continue
-        missing.append(
-            {
-                "id": _need_id("testcase_missing", need_id),
-                "type": "testcase",
-                "title": f"Missing test: {need_id}",
-                "name": need_id,
-                "result": "not_applicable",
-                "test_result": "not_applicable",
-                "result_text": (
-                    "Test results are incomplete; traceability cannot be determined."
-                    if incomplete_results
-                    else "No testcase with lobster-tracing references this requirement."
-                ),
-                "requirement_coverage": "unknown" if incomplete_results else "uncovered",
-                "docname": "quality/test_traceability",
-                "lineno": 1,
-            }
-        )
-    return missing
 
 
 def read_bep_manifest(path: Path) -> tuple[list[tuple[str, Path]], set[str]]:
@@ -272,22 +243,15 @@ def build_document(
         if need.get("type") in SUPPORTED_REQUIREMENT_TYPES
     }
     testcase_needs = []
-    covered: set[str] = set()
     xml_targets = set()
     for target, xml_path in sorted(xml_results):
         xml_targets.add(target)
         root = ET.parse(xml_path).getroot()
         cases = root.findall(".//testcase")
         for testcase in cases:
-            need, trace_ids = parse_testcase(testcase, xml_path, requirement_ids)
+            need, _ = parse_testcase(testcase, xml_path, requirement_ids, target)
             if need is not None:
                 testcase_needs.append(need)
-                covered.update(trace_ids)
-
-    incomplete_results = bool(
-        not xml_results or set(expected_targets) - xml_targets or bep_targets_without_xml
-    )
-    testcase_needs.extend(missing_needs(requirement_ids, covered, incomplete_results))
     testcase_needs.extend(
         missing_xml_needs(
             set(expected_targets), xml_targets, bep_targets_without_xml

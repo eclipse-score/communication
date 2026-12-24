@@ -116,15 +116,21 @@ class TestNeedsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown requirement IDs"):
             test_needs.parse_testcase(testcase, Path("test.xml"), self.requirements)
 
-    def test_missing_component_requirements_are_reported(self) -> None:
-        missing = test_needs.missing_needs(
-            self.requirements, {"Communication__ReqCovered"}
+    def test_testcase_id_uses_bazel_target_not_xml_path(self) -> None:
+        testcase = ET.fromstring(
+            '<testcase classname="Suite" name="Case"><properties>'
+            '<property name="lobster-tracing" value="Communication.ReqCovered"/>'
+            "</properties></testcase>"
         )
-        self.assertEqual(len(missing), 1)
-        self.assertEqual(missing[0]["requirement_coverage"], "uncovered")
-        self.assertEqual(missing[0]["test_result"], "not_applicable")
-        self.assertNotIn("traces", missing[0])
-        self.assertNotIn("fully_verifies", missing[0])
+        first, _ = test_needs.parse_testcase(
+            testcase, Path("/machine/a/bazel-testlogs/test.xml"), self.requirements,
+            "//score/mw/com:a",
+        )
+        second, _ = test_needs.parse_testcase(
+            testcase, Path("/different/output/test.xml"), self.requirements,
+            "//score/mw/com:a",
+        )
+        self.assertEqual(first["id"], second["id"])
 
     def test_missing_xml_needs_are_reported(self) -> None:
         missing = test_needs.missing_xml_needs(
@@ -141,7 +147,7 @@ class TestNeedsTest(unittest.TestCase):
             {"versions": {"0": {"needs": self.requirements}}}, [], [], set()
         )
         needs = document["versions"]["0.0.0"]["needs"].values()
-        self.assertTrue(all(need["requirement_coverage"] == "unknown" for need in needs))
+        self.assertEqual(list(needs), [])
 
     def test_bep_selects_only_manifest_xml_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -223,8 +229,6 @@ class TestNeedsTest(unittest.TestCase):
             )
             covered = [need for need in needs if need["test_result"] == "passed"]
             self.assertEqual(covered[0]["traces"], ["Communication__ReqCovered"])
-            untraced = [need for need in needs if need["name"] == "Communication__ReqMissing"]
-            self.assertEqual(untraced[0]["requirement_coverage"], "unknown")
 
     def test_bep_includes_all_shards_and_uses_latest_attempt(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

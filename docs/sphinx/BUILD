@@ -49,13 +49,6 @@ onto LoLa services.""",
 )
 
 genrule(
-    name = "traceability_page",
-    srcs = ["traceability.rst.in"],
-    outs = ["traceability.rst"],
-    cmd = "cp $< $@",
-)
-
-genrule(
     name = "traceability_data",
     testonly = True,
     srcs = [
@@ -143,7 +136,7 @@ sphinx_module(
             ":index_rst",
             ":quality_links",
             ":static_assets",
-            ":traceability_page",
+            "traceability.rst",
             ":traceability_data",
         ] + if_someip_daemon_enabled(["someip.rst"]),
     docs_library_deps = [
@@ -152,7 +145,6 @@ sphinx_module(
         "//score/memory/shared/dependability:dependable_element_memory_shared_rst",
         "//:contributing_md",
         "//score/mw/com:readme_md",
-        "//score/mw/com/doc:architecture_overview_md",
         "//score/mw/com/doc/tutorial:tutorial_rst",
         "//score/mw/com/gateway/transport_layer:transport_h_doc",
     ] + if_someip_daemon_enabled([

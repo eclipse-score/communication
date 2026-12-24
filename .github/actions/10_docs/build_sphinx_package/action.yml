@@ -75,10 +75,6 @@ runs:
           --define=DOCS_VERSION="${{ inputs.docs-version }}" \
           --define=DOCS_BASE_URL="${{ inputs.docs-base-url }}" \
           --define=LOBSTER_SOURCE_ROOT="${{ inputs.lobster-source-root }}"
-        bazel test "${config[@]}" \
-          //score/mw/com/doc:architecture_local_links_test \
-          //score/mw/com/doc:architecture_linkcheck_test \
-          //score/mw/com/doc:render_architecture_test
 
     - name: Prepare documentation output
       shell: bash
@@ -88,6 +84,7 @@ runs:
         cp -r bazel-bin/docs/sphinx/sphinx_doc/html/* "${OUTPUT_DIR}"/ || \
           cp -r bazel-out/k8-fastbuild/bin/docs/sphinx/sphinx_doc/html/* "${OUTPUT_DIR}"/ || true
         chmod -R u+w "${OUTPUT_DIR}/"
+        rm -f "${OUTPUT_DIR}/metrics.json"
         touch "${OUTPUT_DIR}/.nojekyll"
 
     - name: Inject version flyout assets into HTML

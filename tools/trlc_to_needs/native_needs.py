@@ -29,6 +29,17 @@ def current_needs(document):
     return document["versions"][document["current_version"]]["needs"]
 
 
+def native_id(old_id, need):
+    name = need.get("trlc_id", need.get("title", old_id)).rsplit(".", 1)[-1]
+    name = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "need"
+    prefix = f'{need["type"]}__trace__'
+    digest = hashlib.sha256(old_id.encode("utf-8")).hexdigest()[:12]
+    available = 45 - len(prefix) - len(digest) - 1
+    if available < 1:
+        raise ValueError(f"Need type is too long for a native ID: {need['type']}")
+    return f"{prefix}{name[:available].rstrip('_') or 'n'}_{digest}"
+
+
 def map_documents(requirements, tests):
     documents = [deepcopy(requirements), deepcopy(tests)]
     source_needs = [current_needs(document) for document in documents]
@@ -38,8 +49,7 @@ def map_documents(requirements, tests):
         for old_id, need in entries.items():
             if old_id in ids or need["id"] != old_id:
                 raise ValueError(f"Duplicate or inconsistent source need ID: {old_id}")
-            digest = hashlib.sha256(old_id.encode("utf-8")).hexdigest()[:16]
-            new_id = f'{need["type"]}__traceability__{digest}'
+            new_id = native_id(old_id, need)
             if new_id in reverse_ids:
                 raise ValueError(f"Mapped need ID collision: {old_id} and {reverse_ids[new_id]}")
             ids[old_id] = new_id

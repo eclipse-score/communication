@@ -3,6 +3,8 @@
 #
 # Mapping for TRLC-origin needs. Fields absent from the TRLC model are optional;
 # no security, requirement-type, validity-date, or architecture claims are inferred.
+# Prohibited-word checks are disabled because their wording targets
+# score_docs_as_code-authored records, not this communication-owned TRLC import.
 needs_types_base_options:
   optional_options:
     tags: ^.*$

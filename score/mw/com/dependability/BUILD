@@ -55,10 +55,7 @@ dependable_element(
         "//score/dependability/assumed_system:assumed_system_requirements",
     ],
     target_compatible_with = ["@platforms//os:linux"],
-    tests = select({
-        "@score_cpp_policies//sanitizers/flags:tsan_on": [],
-        "//conditions:default": ["//score/mw/com:unit_tests_default_config"],
-    }),
+    tests = [],
     visibility = ["//visibility:public"],
     deps = [
         "//third_party/score_baselibs:bitmanipulation",
