@@ -22,8 +22,6 @@ import re
 import sys
 from typing import Any
 
-from trlc.errors import Message_Handler
-from trlc.trlc import Source_Manager
 from trlc_rst import TRLCParseError, TRLCRST
 
 TYPE_MAP = {
@@ -32,28 +30,6 @@ TYPE_MAP = {
     "CompReq": "comp_req",
     "AoU": "aou_req",
 }
-
-
-def _parse_inputs(paths: list[str]):
-    message_handler = Message_Handler()
-    source_manager = Source_Manager(
-        mh=message_handler,
-        lint_mode=False,
-        parse_trlc=True,
-        verify_mode=False,
-        error_recovery=False,
-    )
-    registered: set[str] = set()
-    for raw_path in paths:
-        path = str(Path(raw_path))
-        if path not in registered:
-            if not source_manager.register_file(path):
-                raise ValueError(f"TRLC could not register input: {path}")
-            registered.add(path)
-    symbols = source_manager.process()
-    if symbols is None:
-        raise ValueError("TRLC parsing failed")
-    return symbols
 
 
 def _safety(value: str | None) -> str | None:
@@ -113,14 +89,17 @@ def _render_content(renderer: TRLCRST, trlc_id: str, exported_ids: set[str]) -> 
     return "\n".join(lines)
 
 
-def records_to_needs(symbols, renderer: TRLCRST | None = None) -> dict[str, dict[str, Any]]:
+def records_to_needs(records, renderer: TRLCRST | None = None) -> dict[str, dict[str, Any]]:
+    if hasattr(records, "iter_record_objects"):
+        records = records.iter_record_objects()
+    records = list(records)
     needs = {}
     exported_ids = {
         record.fully_qualified_name()
-        for record in symbols.iter_record_objects()
+        for record in records
         if record.n_typ.name in TYPE_MAP
     }
-    for record in symbols.iter_record_objects():
+    for record in records:
         need_type = TYPE_MAP.get(record.n_typ.name)
         if need_type is None:
             continue
@@ -164,7 +143,7 @@ def export_needs(project: str, input_paths: list[str]) -> dict[str, Any]:
         "project": project,
         "versions": {
             "1.0": {
-                "needs": records_to_needs(_parse_inputs(input_paths), renderer),
+                "needs": records_to_needs(renderer.objects_by_fqn().values(), renderer),
             }
         },
     }

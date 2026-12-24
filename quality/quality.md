@@ -265,9 +265,11 @@ The official metrics count the native requirements and test needs, but their
 verification-link counts use `fully_verifies` and `partially_verifies`, not
 neutral `traces`. They must not be interpreted as counts of annotations or as
 evidence that a requirement has been verified. The test-need count also
-includes placeholders for missing results and untraced requirements; it is not
-the number of tests executed. For these reasons, metrics are used only for
-internal inventory checks and are not published with the documentation.
+includes entries for expected targets without test-result XML; it is not the
+number of tests executed. Untraced requirements are shown in the requirements
+table without `traces_back`, not as synthetic testcase needs. For these reasons,
+metrics are used only for internal inventory checks and are not published with
+the documentation.
 
 Classification follows the `unit` and `integration-test` tags, not target names:
 a target named `component_test` remains a unit test if it carries the `unit` tag.
