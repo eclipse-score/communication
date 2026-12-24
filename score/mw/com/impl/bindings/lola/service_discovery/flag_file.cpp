@@ -132,16 +132,17 @@ auto GetQualityTypeString(QualityType quality_type) noexcept -> std::string_view
 
 auto GetSearchPathForIdentifier(const EnrichedInstanceIdentifier& enriched_instance_identifier) -> filesystem::Path
 {
-// path variables are made static to not have to construct them on every call
+// No static object here: the service discovery worker calls this during static destruction, after a function-local
+// static first built on the worker would already be destroyed.
 #ifdef __QNXNTO__
-    static const filesystem::Path TMP_PATH{"/tmp_discovery/mw_com_lola/service_discovery"};
+    constexpr const char* kTmpPath{"/tmp_discovery/mw_com_lola/service_discovery"};
 #else
-    static const filesystem::Path TMP_PATH{"/tmp/mw_com_lola/service_discovery"};
+    constexpr const char* kTmpPath{"/tmp/mw_com_lola/service_discovery"};
 #endif
 
     const auto service_id =
         enriched_instance_identifier.GetBindingSpecificServiceId<LolaServiceTypeDeployment>().value();
-    auto search_path = TMP_PATH / std::to_string(static_cast<std::uint32_t>(service_id));
+    auto search_path = filesystem::Path{kTmpPath} / std::to_string(static_cast<std::uint32_t>(service_id));
 
     const auto lola_instance_id_result =
         enriched_instance_identifier.GetBindingSpecificInstanceId<LolaServiceInstanceId>();

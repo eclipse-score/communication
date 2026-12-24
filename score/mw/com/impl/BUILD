@@ -1238,6 +1238,23 @@ cc_unit_test(
 )
 
 cc_unit_test(
+    name = "runtime_static_destruction_test",
+    srcs = ["runtime_static_destruction_test.cpp"],
+    # writes a flag file under the real discovery folder
+    tags = ["exclusive"],
+    deps = [
+        ":find_service_handle",
+        ":find_service_handler",
+        ":handle_type",
+        ":impl",
+        ":instance_specifier",
+        ":runtime",
+        "//score/mw/com:runtime_configuration",
+        "@score_baselibs//score/filesystem",
+    ],
+)
+
+cc_unit_test(
     name = "service_discovery_test",
     srcs = ["service_discovery_test.cpp"],
     deps = [
