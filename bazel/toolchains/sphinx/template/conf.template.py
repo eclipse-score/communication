@@ -109,6 +109,26 @@ html_theme_options = {
 # Enable numref for cross-references
 numfig = True
 
+if tags.has("mw_com_metamodel"):
+    from python.runfiles import runfiles
+
+    score_metamodel_yaml = runfiles.Create().Rlocation(
+        "_main/tools/trlc_to_needs/metamodel.yaml", source_repo=""
+    )
+    external_needs_source = "[]"
+    needs_json_remove_defaults = False
+    extensions += ["score_metamodel", "score_metrics"]
+    needs_types = []
+
+    def setup(app):
+        def restore_fields(_app, config):
+            config.needs_fields["derived_from_versions"] = {
+                "schema": {"type": "array", "items": {"type": "string"}}
+            }
+            config.needs_fields["trlc_description"]["parse_dynamic_functions"] = False
+
+        app.connect("config-inited", restore_fields, priority=100)
+
 # Needs external-needs loading and config logging are now handled by the
 # "sphinx_module_ext" extension registered above (see
 # @score_tooling//bazel/rules/rules_score:src/sphinx_module_ext.py) instead of

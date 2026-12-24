@@ -60,5 +60,6 @@ provides the shared-memory-safe pointer and allocator abstractions
    memory_shared
 @SOMEIP_TOCTREE@
    quality_reports
+   traceability
    CONTRIBUTING
 
