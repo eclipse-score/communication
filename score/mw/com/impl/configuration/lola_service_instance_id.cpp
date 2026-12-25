@@ -13,6 +13,7 @@
 #include "score/mw/com/impl/configuration/lola_service_instance_id.h"
 
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
+#include "score/mw/com/impl/configuration/to_hex_with_padding.h"
 
 #include "score/json/json_parser.h"
 #include "score/language/safecpp/safe_math/safe_math.h"
@@ -37,7 +38,7 @@ constexpr auto kSerializationVersionKeyLolaSerInstID = "serializationVersion";
 // Justification: This constructor is used by other constructors for delegation.
 // coverity[autosar_cpp14_a12_1_5_violation]
 LolaServiceInstanceId::LolaServiceInstanceId(InstanceId instance_id) noexcept
-    : id_{instance_id}, hash_string_{ToHashStringImpl(id_, hashStringSize)}
+    : id_{instance_id}, hash_string_{to_hex_with_padding(id_, static_cast<std::uint32_t>(hashStringSize))}
 {
 }
 
