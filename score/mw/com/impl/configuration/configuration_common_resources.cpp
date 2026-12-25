@@ -12,6 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
 
+#include "score/mw/com/impl/configuration/to_hex_with_padding.h"
+
 namespace score::mw::com::impl
 {
 
@@ -19,15 +21,7 @@ namespace score::mw::com::impl
 // coverity[autosar_cpp14_a2_10_4_violation] False positive, see above
 std::string ToHashStringImpl(const std::uint16_t instance_id, const std::size_t hash_string_size) noexcept
 {
-    /// \todo When we can use C++17 features, use std::to_chars so that we can convert from an int to a hex string
-    /// with no dynamic allocations.
-    std::stringstream stream;
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(hash_string_size <= static_cast<std::size_t>(std::numeric_limits<int>::max()));
-    // Passing std::hex to std::stringstream object with the stream operator follows the idiomatic way that both
-    // features in conjunction were designed in the C++ standard.
-    // coverity[autosar_cpp14_m8_4_4_violation] See above
-    stream << std::setfill('0') << std::setw(static_cast<int>(hash_string_size)) << std::hex << instance_id;
-    return stream.str();
+    return to_hex_with_padding(instance_id, static_cast<std::uint32_t>(hash_string_size));
 }
 
 // Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall not be called

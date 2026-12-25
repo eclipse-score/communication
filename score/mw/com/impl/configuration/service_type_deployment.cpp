@@ -13,12 +13,12 @@
 #include "score/mw/com/impl/configuration/service_type_deployment.h"
 
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
+#include "score/mw/com/impl/configuration/to_hex_with_padding.h"
 
 #include "score/json/json_parser.h"
 
 #include <score/overload.hpp>
 #include <limits>
-#include <sstream>
 #include <utility>
 
 namespace score::mw::com::impl
@@ -58,15 +58,7 @@ std::string ToHashStringImpl(const ServiceTypeDeployment::BindingInformation& bi
     static_assert(std::variant_size<ServiceTypeDeployment::BindingInformation>::value <= 0xFU,
                   "BindingInformation variant size should be less than 16");
     // coverity[autosar_cpp14_a4_7_1_violation] Static assert ensures that only uint8_t values are used
-    auto binding_info_index = static_cast<int>(binding_info.index());
-
-    /// \todo When we can use C++17 features, use std::to_chars so that we can convert from an int to a hex string
-    /// with no dynamic allocations.
-    std::stringstream binding_index_string_stream;
-    // Passing std::hex to std::stringstream object with the stream operator follows the idiomatic way that both
-    // features in conjunction were designed in the C++ standard.
-    // coverity[autosar_cpp14_m8_4_4_violation] See above
-    binding_index_string_stream << std::hex << binding_info_index;
+    const auto binding_info_index = static_cast<std::uint32_t>(binding_info.index());
 
     auto visitor = score::cpp::overload(
         [](const LolaServiceTypeDeployment& service_type_deployment) noexcept -> std::string_view {
@@ -85,7 +77,7 @@ std::string ToHashStringImpl(const ServiceTypeDeployment::BindingInformation& bi
     const auto binding_service_type_deployment_hash_string_view = std::visit(visitor, binding_info);
     std::string binding_service_type_deployment_hash_string{binding_service_type_deployment_hash_string_view};
 
-    std::string combined_hash_string = binding_index_string_stream.str() + binding_service_type_deployment_hash_string;
+    std::string combined_hash_string = to_hex_with_padding(binding_info_index, 1U) + binding_service_type_deployment_hash_string;
     return combined_hash_string;
 }
 

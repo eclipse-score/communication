@@ -635,6 +635,7 @@ cc_library(
     name = "service_instance_id",
     srcs = ["service_instance_id.cpp"],
     hdrs = ["service_instance_id.h"],
+    implementation_deps = [":to_hex_with_padding"],
     tags = ["FFI"],
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
@@ -651,6 +652,7 @@ cc_library(
     srcs = ["service_type_deployment.cpp"],
     hdrs = ["service_type_deployment.h"],
     implementation_deps = [
+        ":to_hex_with_padding",
         "@score_baselibs//score/language/futurecpp",
     ],
     tags = ["FFI"],
@@ -687,6 +689,7 @@ cc_library(
     tags = ["FFI"],
     deps = [
         ":configuration_common_resources",
+        ":to_hex_with_padding",
         "//score/mw/com/flags:e2e_feature",
         "//score/mw/com/impl:binding_type",
         "//score/mw/com/impl:service_element_type",
@@ -715,6 +718,7 @@ cc_library(
     name = "configuration_common_resources",
     srcs = ["configuration_common_resources.cpp"],
     hdrs = ["configuration_common_resources.h"],
+    implementation_deps = [":to_hex_with_padding"],
     tags = ["FFI"],
     deps = [
         "@score_baselibs//score/json",
@@ -900,6 +904,19 @@ cc_unit_test(
         ":lola_event_instance_deployment",
         "//score/mw/com/impl/configuration/test:configuration_test_resources",
     ],
+)
+
+cc_library(
+    name = "to_hex_with_padding",
+    srcs = ["to_hex_with_padding.cpp"],
+    hdrs = ["to_hex_with_padding.h"],
+    tags = ["FFI"],
+)
+
+cc_unit_test(
+    name = "to_hex_with_padding_test",
+    srcs = ["to_hex_with_padding_test.cpp"],
+    deps = [":to_hex_with_padding"],
 )
 
 cc_unit_test(
