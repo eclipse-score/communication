@@ -139,12 +139,6 @@ inline auto ConvertJsonToE2EEventMap(const json::Object& json_object)
 }
 #endif
 
-template <typename ServiceIdType>
-std::string ToHashStringImpl(const ServiceIdType service_id, const std::size_t hash_string_size) noexcept
-{
-    return to_hex_with_padding(service_id, static_cast<std::uint32_t>(hash_string_size));
-}
-
 }  // namespace detail
 
 template <typename EventIdType,
@@ -169,7 +163,7 @@ BindingServiceTypeDeployment<EventIdType, FieldIdType, MethodIdType, ServiceIdTy
 #if defined(SCORE_MW_COM_E2E_PROTECTION_ENABLED)
       e2e_events_{std::move(e2e_events)},
 #endif
-      hash_string_{detail::ToHashStringImpl(service_id_, hashStringSize)}
+      hash_string_{to_hex_with_padding(service_id_, static_cast<std::uint32_t>(hashStringSize))}
 {
 }
 

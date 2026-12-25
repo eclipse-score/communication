@@ -526,6 +526,7 @@ cc_library(
     hdrs = ["someip_service_instance_id.h"],
     implementation_deps = [
         ":configuration_common_resources",
+        ":to_hex_with_padding",
         "@score_baselibs//score/language/safecpp/safe_math",
     ],
     tags = ["FFI"],
@@ -591,6 +592,7 @@ cc_library(
     hdrs = ["lola_service_instance_id.h"],
     implementation_deps = [
         ":configuration_common_resources",
+        ":to_hex_with_padding",
         "@score_baselibs//score/language/safecpp/safe_math",
     ],
     tags = ["FFI"],
@@ -718,7 +720,6 @@ cc_library(
     name = "configuration_common_resources",
     srcs = ["configuration_common_resources.cpp"],
     hdrs = ["configuration_common_resources.h"],
-    implementation_deps = [":to_hex_with_padding"],
     tags = ["FFI"],
     deps = [
         "@score_baselibs//score/json",

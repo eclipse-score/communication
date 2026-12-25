@@ -77,7 +77,8 @@ std::string ToHashStringImpl(const ServiceTypeDeployment::BindingInformation& bi
     const auto binding_service_type_deployment_hash_string_view = std::visit(visitor, binding_info);
     std::string binding_service_type_deployment_hash_string{binding_service_type_deployment_hash_string_view};
 
-    std::string combined_hash_string = to_hex_with_padding(binding_info_index, 1U) + binding_service_type_deployment_hash_string;
+    std::string combined_hash_string =
+        to_hex_with_padding(binding_info_index, 1U) + binding_service_type_deployment_hash_string;
     return combined_hash_string;
 }
 

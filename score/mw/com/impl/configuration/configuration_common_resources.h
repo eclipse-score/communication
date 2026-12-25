@@ -32,9 +32,6 @@ constexpr auto kSerializationVersionKey = "serializationVersion";
 constexpr auto kBindingInfoKey = "bindingInfo";
 constexpr auto kBindingInfoIndexKey = "bindingInfoIndex";
 
-// There is a template-method in service_type_deployment.cpp with the same signature, but different due to template use
-// coverity[autosar_cpp14_a2_10_4_violation] False positive, see above
-std::string ToHashStringImpl(const std::uint16_t instance_id, const std::size_t hash_string_size) noexcept;
 std::string ToStringImpl(const json::Object& serialized_json_object);
 
 /// \brief Helper function to get a value from a json object.

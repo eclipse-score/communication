@@ -12,17 +12,8 @@
  ********************************************************************************/
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
 
-#include "score/mw/com/impl/configuration/to_hex_with_padding.h"
-
 namespace score::mw::com::impl
 {
-
-// There is a template-method in service_type_deployment.cpp with the same signature, but different due to template use
-// coverity[autosar_cpp14_a2_10_4_violation] False positive, see above
-std::string ToHashStringImpl(const std::uint16_t instance_id, const std::size_t hash_string_size) noexcept
-{
-    return to_hex_with_padding(instance_id, static_cast<std::uint32_t>(hash_string_size));
-}
 
 // Suppress "AUTOSAR C++14 A15-5-3" rule finding. This rule states: "The std::terminate() function shall not be called
 //                                                                   implicitly"
