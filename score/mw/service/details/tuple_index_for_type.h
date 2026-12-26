@@ -49,12 +49,7 @@ class TupleIndexForType<TypeToFind, number_of_occurrence_of_type, std::tuple<Ele
         // algorithm.
         Data data{};
 
-        // We need make this workaround, since C++17 fold-expressions are not there yet for us.
-        // What do we do here? We call the std::initializer_list constructor for an integer array, in that we use the
-        // parameter pack expansion to then call `Iterate` for each parameter within the pack.
-        // coverity[autosar_cpp14_a8_5_3_violation] False positive: Variable not of type auto anymore
-        const std::initializer_list<int> only_needed_for_expansion{0, (FindIndex<ElementsInTuple>(data), 0)...};
-        static_cast<void>(only_needed_for_expansion);
+        (FindIndex<ElementsInTuple>(data), ...);
 
         // At the end we return the found index
         return data.type_found_at_index;
@@ -73,29 +68,23 @@ class TupleIndexForType<TypeToFind, number_of_occurrence_of_type, std::tuple<Ele
         std::size_t type_found_at_index{kInvalidIndex};
     };
 
-    // We don't have constexpr-if yet (comes with C++17), thus we have to use SFINAE as static if
-    // In this case the type we are looking for, matches the one expanded in the parameter pack
-    template <typename T, std::enable_if_t<std::is_same<T, TypeToFind>::value, bool> = true>
+    template <typename T>
     constexpr static void FindIndex(Data& data) noexcept
     {
-        if (number_of_occurrence_of_type == data.current_number_of_types_found)
+        if constexpr (std::is_same_v<T, TypeToFind>)
         {
-            data.type_found_at_index = data.current_index_in_tuple;
+            if (number_of_occurrence_of_type == data.current_number_of_types_found)
+            {
+                data.type_found_at_index = data.current_index_in_tuple;
+            }
+            data.current_number_of_types_found++;
         }
-        data.current_number_of_types_found++;
-        data.current_index_in_tuple++;
-    }
-
-    // We don't have constexpr-if yet (comes with C++17), thus we have to use SFINAE as static if
-    // In this case the type we are looking for does _not_ match the one we are looking for
-    template <typename T, std::enable_if_t<!std::is_same<T, TypeToFind>::value, bool> = true>
-    constexpr static void FindIndex(Data& data) noexcept
-    {
-        static_assert(std::tuple_size_v<std::tuple<ElementsInTuple...>> <
-                          std::numeric_limits<decltype(data.current_index_in_tuple)>::max(),
-                      "Too many tuple elements.");
-        // The static_assert above ensures that current_index_in_tuple does not exceed its maximum value.
-        // coverity[autosar_cpp14_a4_7_1_violation] see above justification
+        else
+        {
+            static_assert(std::tuple_size_v<std::tuple<ElementsInTuple...>> <
+                              std::numeric_limits<decltype(data.current_index_in_tuple)>::max(),
+                          "Too many tuple elements.");
+        }
         data.current_index_in_tuple++;
     }
 };
