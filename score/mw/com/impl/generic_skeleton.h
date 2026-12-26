@@ -14,6 +14,7 @@
 #define SCORE_MW_COM_IMPL_GENERIC_SKELETON_H_
 
 #include "score/mw/com/impl/data_type_meta_info.h"
+#include "score/mw/com/impl/flag_owner.h"
 #include "score/mw/com/impl/generic_skeleton_event.h"
 #include "score/mw/com/impl/instance_identifier.h"
 #include "score/mw/com/impl/instance_specifier.h"
@@ -68,6 +69,17 @@ class GenericSkeleton : public SkeletonBase
     [[nodiscard]] static Result<GenericSkeleton> Create(const InstanceSpecifier& specifier,
                                                         const GenericSkeletonServiceElementInfo& in);
 
+    /// \brief Stops the offer of the service, if this instance offers it (SCR-6093144).
+    ~GenericSkeleton() override;
+
+    GenericSkeleton(const GenericSkeleton&) = delete;
+    GenericSkeleton& operator=(const GenericSkeleton&) & = delete;
+
+    GenericSkeleton(GenericSkeleton&& other) noexcept = default;
+
+    /// \brief Stops the offer of this instance, if it offers it, before taking over the other instance.
+    GenericSkeleton& operator=(GenericSkeleton&& other) & noexcept;
+
     /// \brief Returns a read-only view to the name-keyed map of events.
     /// \note The returned view is valid as long as the GenericSkeleton lives.
     [[nodiscard]] EventMapView GetEvents() const noexcept;
@@ -81,6 +93,9 @@ class GenericSkeleton : public SkeletonBase
     /// GenericSkeleton. This is required as we hand out views to this map (see GetEvents()), which need to be valid
     /// even after the GenericSkeleton instance has been moved.
     std::unique_ptr<ServiceElementMapViewFactory<GenericSkeletonEvent>::map_type> events_;
+
+    /// \brief Set while this instance owns the service, cleared in a moved-from instance.
+    FlagOwner is_service_owner_;
 };
 }  // namespace score::mw::com::impl
 

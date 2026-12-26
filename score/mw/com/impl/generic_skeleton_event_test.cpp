@@ -140,10 +140,6 @@ class GenericSkeletonEventTest : public ::testing::Test
     }
 
   protected:
-    std::unique_ptr<GenericSkeleton> skeleton_;
-    GenericSkeletonEvent* event_;
-    mock_binding::GenericSkeletonEvent* mock_event_binding_ptr_;
-
     // Mocks
     NiceMock<SkeletonEventBindingFactoryMock> skeleton_event_binding_factory_mock_;
     RuntimeMockGuard runtime_mock_guard_{};
@@ -155,6 +151,11 @@ class GenericSkeletonEventTest : public ::testing::Test
     // Pointers and Helpers
     mock_binding::Skeleton* skeleton_binding_mock_{nullptr};
     DummyInstanceIdentifierBuilder dummy_instance_identifier_builder_;
+
+    // Declared after the mocks, so that it is destroyed first: its destructor stops the offer through them.
+    std::unique_ptr<GenericSkeleton> skeleton_;
+    GenericSkeletonEvent* event_;
+    mock_binding::GenericSkeletonEvent* mock_event_binding_ptr_;
 };
 
 TEST_F(GenericSkeletonEventTest, AllocateBeforeOfferReturnsError)

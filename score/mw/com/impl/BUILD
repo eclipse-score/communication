@@ -244,6 +244,7 @@ cc_library(
     ],
     deps = [
         ":data_type_meta_info",
+        ":flag_owner",
         ":generic_skeleton_event",
         ":instance_identifier",
         ":instance_specifier",
@@ -1422,6 +1423,7 @@ cc_unit_test(
         ":runtime_mock",
         ":service_discovery_client_mock",
         ":service_discovery_mock",
+        "//score/mw/com/impl/mocking:skeleton_base_mock",
         "//score/mw/com/impl/test:binding_factory_resources",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
         "//score/mw/com/impl/test:runtime_mock_guard",
