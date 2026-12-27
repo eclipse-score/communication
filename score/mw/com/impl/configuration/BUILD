@@ -911,6 +911,7 @@ cc_library(
     name = "to_hex_with_padding",
     srcs = ["to_hex_with_padding.cpp"],
     hdrs = ["to_hex_with_padding.h"],
+    implementation_deps = ["@score_baselibs//score/language/futurecpp"],
     tags = ["FFI"],
 )
 
