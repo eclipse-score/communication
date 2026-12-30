@@ -45,7 +45,7 @@ merge pipeline but only in the nightly pipeline.
 
 Below is the list of supported configurations:
 
-|              | GCC 12.2 + libstdc++ | GCC 15 + libstdc++   | QCC (GCC 12.2) + libc++ | Clang 22 + libc++    |
+|              | GCC 12.2 + libstdc++ | GCC 15 + libstdc++   | QCC (GCC 12.2) + libc++ | Clang 23 + libc++    |
 |--------------|----------------------|----------------------|-------------------------|----------------------|
 | x86-64 linux | Only for development | Only for development | NA*                     | Only for development |
 | ARM64 linux  | Only for development | Only for development | NA*                     | Only for development |
@@ -56,10 +56,10 @@ Note: Configuration marked as "NA" are considered as not applicable because the 
 
 And this is the list of bazel `--config=` for the supported configurations:
 
-|              | GCC 12.2 + libstdc++ | GCC 15 + libstdc++                         | QCC (GCC 12.2) + libc++           | Clang 22 + libc++         |
+|              | GCC 12.2 + libstdc++ | GCC 15 + libstdc++                         | QCC (GCC 12.2) + libc++           | Clang 23 + libc++         |
 |--------------|----------------------|--------------------------------------------|-----------------------------------|---------------------------|
-| x86-64 linux | linux_x64_gcc_12     | (default) / linux_x64_gcc_15 / linux_x64   | NA                                | linux_x64_clang_22 /clang |
-| ARM64 linux  | linux_arm64_gcc_12   | linux_arm64_gcc_15 / linux_arm64           | NA                                | linux_arm64_clang_22      |
+| x86-64 linux | linux_x64_gcc_12     | (default) / linux_x64_gcc_15 / linux_x64   | NA                                | linux_x64_clang_23 /clang |
+| ARM64 linux  | linux_arm64_gcc_12   | linux_arm64_gcc_15 / linux_arm64           | NA                                | linux_arm64_clang_23      |
 | x86-64 QNX   | NA                   | NA                                         | qnx_x64_qcc_12 / qnx_x64          | NA                        |
 | ARM64 QNX    | NA                   | NA                                         | qnx_arm64_qcc_12 / qnx_arm64 /qnx | NA                        |
 
