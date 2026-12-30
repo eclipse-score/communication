@@ -42,6 +42,14 @@ write_file(
 sphinx_docs_library(
     name = "someip_doc_rst",
     srcs = [
+        "connection_recovery.rst",
+        "connection_recovery_application_restart_sequence.puml",
+        "connection_recovery_event_module_restart_sequence.puml",
+        "connection_recovery_ipc_failure_client_activity.puml",
+        "connection_recovery_ipc_failure_server_activity.puml",
+        "connection_recovery_overview.puml",
+        "connection_recovery_sd_client_states.puml",
+        "connection_recovery_sd_daemon_restart_sequence.puml",
         "index.rst",
         ":dependable_element_link",
         ":dependable_element_toctree",

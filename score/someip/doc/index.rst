@@ -65,6 +65,14 @@ Current Limitations
 * No SOME/IP-TP and no multicast eventgroups.
 * No methods; events and fields only.
 
+Concepts
+--------
+
+.. toctree::
+   :maxdepth: 1
+
+   connection_recovery
+
 Dependable Element
 ------------------
 

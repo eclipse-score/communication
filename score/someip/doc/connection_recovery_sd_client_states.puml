@@ -1,0 +1,51 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_sd_client_states
+
+hide empty description
+
+state Idle : no connection, intent registry empty
+state Connecting : message_passing kStarting\nconnect retry 50 ms, growing up to 5 s
+state Registering : SendWithCallback(kRegister)\nno blocking SendWaitReply
+state Resyncing : replay intent registry under intent mutex:\nkOfferService* -> kRequestService* -> kSubscribe*
+state Synced : live operation\nAPI calls update registry and are sent
+state Lost : clear available instances\ncall search handlers with no instances\nreport subscriptions as lost\nkeep intent registry\nown backoff before Restart() after a\nconnection closed right after kReady\nescalate after T_escalate
+state Suspect : Option B: IPC break suspected\nkeep availability, no handler calls\nreconnect, kRegister(previous id, epoch)\nresync ends with kResyncDone
+state Failed : kPermission, kShutdown or\nprotocol version mismatch\nlog error, no automatic retry
+
+[*] --> Idle
+Idle --> Connecting : first intent\n(StartSearch, OfferService, Subscribe)
+Connecting --> Registering : kReady
+Connecting --> Failed : kStopped(kPermission)
+Registering --> Resyncing : reply carries client id\n(and daemon epoch)
+Registering --> Lost : kStopped or reply error
+Registering --> Failed : protocol version mismatch
+Resyncing --> Synced : all intents sent
+Resyncing --> Lost : kStopped or Send() error
+Synced --> Lost : kStopping / kStopped\n(kClosedByPeer, kIoError)\nor Send() error
+Synced --> Suspect : same, Option B
+Suspect --> Resyncing : resumed\n(same id, flag 1)
+Suspect --> Lost : not resumed or\nT_linger expired
+Lost --> Connecting : Restart()\n(from the Stopped callback\nor after own backoff)
+Lost --> Idle : intent registry empty
+Synced --> [*] : SdClient destroyed
+Failed --> [*] : SdClient destroyed
+
+note right of Connecting
+  API calls in Connecting, Registering and
+  Resyncing only update the intent registry;
+  they are sent by the next resync.
+end note
+
+@enduml

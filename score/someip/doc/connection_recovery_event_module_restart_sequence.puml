@@ -1,0 +1,100 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml connection_recovery_event_module_restart_sequence
+
+skinparam shadowing false
+skinparam NoteTextAlignment left
+
+participant "lg-someip\nServiceManager" as sm
+participant "SdOnlyRouter\n(route table)" as router
+participant "RoutingControlClient" as rcc
+participant "SOME/IP event module\n(instance 1)" as rm1
+participant "SOME/IP event module\n(instance 2)" as rm2
+participant "Remote ECU" as remote
+
+== Normal operation ==
+
+sm -> router : add_route / add_subscribe_route
+router -> router : store complete command in route table
+router -> rcc : Forward(command)
+rcc -> rm1 : Send(command)
+
+== SOME/IP event module terminates unexpectedly ==
+
+destroy rm1
+
+note over rcc
+  message_passing: kStopping, kStopped
+  GetStopReason() == kClosedByPeer
+end note
+rcc -> router : Post(OnRoutingLinkLost) to the message loop
+rcc -> rcc : Restart(), stays in kStarting
+
+note over remote
+  outage shorter than T_grace: SOME/IP-SD is not
+  affected, only the event data path has a gap
+end note
+
+sm -> router : add_route / remove_route / ... (while disconnected)
+router -> router : update route table only,\nno send, no loss
+
+group not synchronized within T_grace: data path gating
+  router -> sm : suspend the SOME/IP side
+  sm -> remote : StopOfferService (local offers),\nStopSubscribeEventgroup (remote eventgroups)
+  note over sm
+    applications: kAvailability(0), kSubscriptionState(0);
+    their intents and the route table are kept
+  end note
+end
+
+== SOME/IP event module restarted ==
+
+note over rm2 : started again
+rcc -> rm2 : connect
+rm2 --> rcc : kReady
+rcc -> router : Post(Resync) to the message loop
+
+group resync on the message loop thread: replay of the route table snapshot
+  router -> rcc : kAddLocalService (each local service)
+  rcc -> rm2
+  router -> rcc : kAddRemoteService (each remote service)
+  rcc -> rm2
+  router -> rcc : kAddLocalSubscription (each subscribed event)
+  rcc -> rm2
+  router -> rcc : kAddRemoteSubscription (each remote subscriber)
+  rcc -> rm2
+end
+
+note over router
+  Live commands are produced on the same
+  message loop thread, so they follow the
+  snapshot in order.
+end note
+
+rm2 -> remote : notifications (data path restored,\nfield initial values sent again)
+
+opt SOME/IP side was suspended
+  router -> sm : resume
+  sm -> remote : OfferService, Subscribe
+  remote -> sm : Subscribe, SubscribeAck
+end
+
+alt command queue overflow during the resync
+  rm2 -> rm2 : RequestDisconnect()\n(fail loud instead of dropping)
+  rm2 -> rm2 : OnDisconnect: RemoveAll
+  rcc -> rcc : kStopped, Restart() with backoff
+  note over router : next kReady triggers a complete resync again
+end
+
+@enduml
