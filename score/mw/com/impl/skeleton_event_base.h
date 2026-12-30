@@ -76,6 +76,8 @@ class SkeletonEventBase : public EnableReferenceToMoveableFromThis<SkeletonEvent
     {
         if (service_offered_flag_.IsSet())
         {
+            // The binding releases the memory that a SampleAllocateePtr points to, so check before dispatching.
+            sample_allocatee_tracker_->TerminateIfAllocationsOutstandingAtStopOffer();
             binding_->PrepareStopOffer();
             service_offered_flag_.Clear();
         }
@@ -104,8 +106,10 @@ class SkeletonEventBase : public EnableReferenceToMoveableFromThis<SkeletonEvent
     FlagOwner service_offered_flag_;
     /// \brief Tracker for outstanding SampleAllocateePtr instances.
     /// \details This tracker ensures that all SampleAllocateePtr instances created via Allocate() are destroyed
-    /// before the SkeletonEvent is destroyed. If any SampleAllocateePtr outlives the SkeletonEvent, the destructor
-    /// will terminate the application (symmetric with ProxyEventBase behavior for SamplePtr).
+    /// before the SkeletonEvent is stop offered or destroyed. If any SampleAllocateePtr outlives the offer,
+    /// PrepareStopOffer() terminates the application before the binding releases the memory it points to. If any
+    /// outlives the SkeletonEvent, the destructor terminates the application (symmetric with ProxyEventBase behavior
+    /// for SamplePtr).
     /// A unique_ptr is used since SampleAllocateeTracker is not moveable.
     // coverity[autosar_cpp14_m11_0_1_violation]
     std::unique_ptr<SampleAllocateeTracker> sample_allocatee_tracker_;

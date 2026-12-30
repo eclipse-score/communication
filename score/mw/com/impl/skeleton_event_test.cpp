@@ -251,6 +251,83 @@ TEST(SkeletonEventAllocateDeathTest, DestroyingSkeletonEventWhileHoldingSampleAl
     EXPECT_DEATH(unit.reset(), "");
 }
 
+TEST(SkeletonEventAllocateDeathTest, StopOfferingSkeletonEventWhileHoldingSampleAllocateePtrTerminates)
+{
+    RuntimeMockGuard runtime_mock_guard{};
+    ON_CALL(runtime_mock_guard.runtime_mock_, GetTracingFilterConfig()).WillByDefault(Return(nullptr));
+    SkeletonEventBindingFactoryMockGuard skeleton_event_binding_factory_mock_guard{};
+
+    // Expecting that a SkeletonEvent binding is created
+    auto skeleton_event_binding_mock_ptr = std::make_unique<mock_binding::SkeletonEvent>();
+    auto& skeleton_event_binding_mock = *skeleton_event_binding_mock_ptr;
+    EXPECT_CALL(skeleton_event_binding_factory_mock_guard.factory_mock_,
+                Create(kInstanceIdWithLolaBinding, _, kEventName, kTestSampleTypeSizeInfo))
+        .WillOnce(Return(ByMove(std::move(skeleton_event_binding_mock_ptr))));
+
+    // and that PrepareOffer() is called once on the event binding
+    EXPECT_CALL(skeleton_event_binding_mock, PrepareOffer(_));
+
+    // and that Allocate() is called once on the event binding, returning a ptr backed by a real tracker guard
+    EXPECT_CALL(skeleton_event_binding_mock, Allocate(_)).WillOnce([](SampleAllocateeGuard guard) {
+        return MakeSampleAllocateePtr(mock_binding::SampleAllocateePtr{&test_sample_buffer, [](void*) noexcept {}},
+                                      std::move(guard));
+    });
+
+    // Given a skeleton which has a mock skeleton-binding
+    MyDummySkeleton unit{std::make_unique<mock_binding::Skeleton>(), kInstanceIdWithLolaBinding};
+
+    // and PrepareOffer() has been called on the event
+    std::ignore = unit.my_dummy_event_.PrepareOffer();
+
+    // and a slot has been allocated and is still held
+    auto allocated_slot_result = unit.my_dummy_event_.Allocate();
+    ASSERT_TRUE(allocated_slot_result.has_value());
+
+    // When the SkeletonEvent is stop offered while the SampleAllocateePtr is still held
+    // Then the application terminates before the binding releases the memory the SampleAllocateePtr points to
+    EXPECT_DEATH(unit.my_dummy_event_.PrepareStopOffer(), "");
+}
+
+TEST(SkeletonEventAllocateTest, StopOfferingSkeletonEventAfterReleasingSampleAllocateePtrAllowsReoffer)
+{
+    RuntimeMockGuard runtime_mock_guard{};
+    ON_CALL(runtime_mock_guard.runtime_mock_, GetTracingFilterConfig()).WillByDefault(Return(nullptr));
+    SkeletonEventBindingFactoryMockGuard skeleton_event_binding_factory_mock_guard{};
+
+    // Expecting that a SkeletonEvent binding is created
+    auto skeleton_event_binding_mock_ptr = std::make_unique<mock_binding::SkeletonEvent>();
+    auto& skeleton_event_binding_mock = *skeleton_event_binding_mock_ptr;
+    EXPECT_CALL(skeleton_event_binding_factory_mock_guard.factory_mock_,
+                Create(kInstanceIdWithLolaBinding, _, kEventName, kTestSampleTypeSizeInfo))
+        .WillOnce(Return(ByMove(std::move(skeleton_event_binding_mock_ptr))));
+
+    // and that PrepareOffer() and PrepareStopOffer() are each called twice on the event binding
+    EXPECT_CALL(skeleton_event_binding_mock, PrepareOffer(_)).Times(2);
+    EXPECT_CALL(skeleton_event_binding_mock, PrepareStopOffer()).Times(2);
+
+    // and that Allocate() is called once per offer, each time returning a ptr backed by a real tracker guard
+    EXPECT_CALL(skeleton_event_binding_mock, Allocate(_)).Times(2).WillRepeatedly([](SampleAllocateeGuard guard) {
+        return MakeSampleAllocateePtr(mock_binding::SampleAllocateePtr{&test_sample_buffer, [](void*) noexcept {}},
+                                      std::move(guard));
+    });
+
+    // Given a skeleton which has a mock skeleton-binding
+    MyDummySkeleton unit{std::make_unique<mock_binding::Skeleton>(), kInstanceIdWithLolaBinding};
+
+    for (std::size_t offer_count{0U}; offer_count < 2U; ++offer_count)
+    {
+        // When the event is offered, a slot is allocated and released, and the event is stop offered
+        ASSERT_TRUE(unit.my_dummy_event_.PrepareOffer().has_value());
+        {
+            auto allocated_slot_result = unit.my_dummy_event_.Allocate();
+            ASSERT_TRUE(allocated_slot_result.has_value());
+        }
+        unit.my_dummy_event_.PrepareStopOffer();
+    }
+
+    // Then the application does not terminate and every stop offer is dispatched to the binding
+}
+
 TEST(SkeletonEventAllocateTest, CallingAllocateAfterPrepareOfferWhenBindingFailsReturnsError)
 {
     RecordProperty("lobster-tracing", "Communication.SkeletonEventClassAllocate");
