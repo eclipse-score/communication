@@ -235,6 +235,7 @@ cc_library(
         ":skeleton_binding",
         "//score/mw/com/impl/plumbing:skeleton_binding_factory",
         "//score/mw/com/impl/plumbing:skeleton_event_binding_factory",
+        "//score/mw/com/impl/plumbing:skeleton_method_binding_factory",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/memory:data_type_size_info",
     ],
@@ -245,6 +246,7 @@ cc_library(
     deps = [
         ":data_type_meta_info",
         ":generic_skeleton_event",
+        ":generic_skeleton_method",
         ":instance_identifier",
         ":instance_specifier",
         ":service_element_map_view",
@@ -274,6 +276,25 @@ cc_library(
         ":skeleton_event_base",
         ":skeleton_event_binding",
         "//score/mw/com/impl/plumbing:sample_allocatee_ptr",
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
+    name = "generic_skeleton_method",
+    srcs = ["generic_skeleton_method.cpp"],
+    hdrs = ["generic_skeleton_method.h"],
+    implementation_deps = [
+        ":skeleton_base",
+    ],
+    tags = ["FFI"],
+    visibility = [
+        "//score/mw/com:__subpackages__",
+    ],
+    deps = [
+        ":error",
+        "//score/mw/com/impl/methods:skeleton_method_base",
+        "//score/mw/com/impl/methods:skeleton_method_binding",
         "@score_baselibs//score/result",
     ],
 )
@@ -1438,6 +1459,21 @@ cc_unit_test(
         ":generic_skeleton",
         ":generic_skeleton_event",
         ":service_discovery_mock",
+        "//score/mw/com/impl/bindings/mock_binding",
+        "//score/mw/com/impl/test:binding_factory_resources",
+        "//score/mw/com/impl/test:dummy_instance_identifier_builder",
+        "//score/mw/com/impl/test:runtime_mock_guard",
+    ],
+)
+
+cc_unit_test(
+    name = "generic_skeleton_method_test",
+    srcs = [
+        "generic_skeleton_method_test.cpp",
+    ],
+    deps = [
+        ":generic_skeleton",
+        ":generic_skeleton_method",
         "//score/mw/com/impl/bindings/mock_binding",
         "//score/mw/com/impl/test:binding_factory_resources",
         "//score/mw/com/impl/test:dummy_instance_identifier_builder",
