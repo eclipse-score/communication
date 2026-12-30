@@ -38,7 +38,7 @@ TEST(GatewayMessagesTest, ProvideServiceRequestRoundTrip)
         {"SpeedField", score::mw::com::DataTypeMetaInfo{32U, 4U}},
     };
 
-    ProvideServiceRequest original{std::move(specifier).value(), elements, 4U, 8U};
+    ProvideServiceRequest original{std::move(specifier).value(), elements, 4U, 8U, 16U};
 
     std::array<std::uint8_t, kTestBufferSize> buffer{};
     const auto size = original.Serialize(buffer);
@@ -57,6 +57,7 @@ TEST(GatewayMessagesTest, ProvideServiceRequestRoundTrip)
     EXPECT_EQ(deserialized.GetServiceElements()[1].data_type_meta_info.alignment, 4U);
     EXPECT_EQ(deserialized.GetShmControlSize(), 4U);
     EXPECT_EQ(deserialized.GetShmDataSize(), 8U);
+    EXPECT_EQ(deserialized.GetShmControlAsilBSize(), 16U);
 }
 
 TEST(GatewayMessagesTest, ProvideServiceRequestEmptyElements)
