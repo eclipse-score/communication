@@ -262,6 +262,7 @@ namespace score::memory::shared {
       - CreateImpl(user_space_to_reserve: const std::size_t, initialize_callback: const InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
       - CreateOrOpenImpl(user_space_to_reserve: const std::size_t, initialize_callback: InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
       - OpenImpl(is_read_write: const bool): score::cpp::expected_blank<score::os::Error>
+      - AdoptRegionObject(region_object: const TypedMemory::RegionObject&): void
       - UnlinkFilesystemEntry(): void
       - do_allocate(bytes: const std::size_t, alignment: const std::size_t): void*
       - do_deallocate(p: void*, bytes: std::size_t, alignment: std::size_t): void
@@ -277,6 +278,8 @@ namespace score::memory::shared {
       - control_block_: ControlBlock*
       - acl_factory_: AccessControlListFactory
       - is_shm_in_typed_memory_: bool
+      - is_shm_in_region_: bool
+      - mapping_offset_: std::int64_t
       - log_identification_: std::string
       - memory_identifier_: std::uint64_t
       - shared_memory_resource_identifier_: std::variant<std::string, std::uint64_t>
@@ -302,6 +305,93 @@ namespace score::memory::shared {
     SharedMemoryResource ..> LockFile : uses
     SharedMemoryResource ..> MemoryResourceRegistry : uses
     SharedMemoryFactoryImpl ..> SharedMemoryResource : creates
+
+    class TypedMemory <<abstract>> {
+      + {static} Default(): std::shared_ptr<TypedMemory>
+      + {abstract} AllocateNamedTypedMemory(shm_size: const std::size_t, shm_name: const std::string, permissions: const permission::UserPermissions&): score::cpp::expected_blank<score::os::Error>
+      + {abstract} AllocateAndOpenAnonymousTypedMemory(shm_size: const std::uint64_t): score::cpp::expected<int, score::os::Error>
+      + {abstract} Unlink(shm_name: std::string_view): score::cpp::expected_blank<score::os::Error>
+      + {abstract} GetCreatorUid(shm_name: std::string_view): score::cpp::expected<uid_t, score::os::Error>
+      + CreateNamedRegionObject(shm_name: std::string_view, shm_size: const std::size_t): score::cpp::expected<RegionObject, score::os::Error>
+      + OpenNamedRegionObject(shm_name: std::string_view): score::cpp::expected<RegionObject, score::os::Error>
+    }
+
+    note right of TypedMemory
+      CreateNamedRegionObject() and OpenNamedRegionObject() return
+      kOperationNotSupported by default: only providers, which place
+      shm-objects into a shared memory region, override them.
+      SharedMemoryResource then maps the shm-object at its offset
+      within the region instead of calling shm_open().
+    end note
+
+    class "TypedMemory::RegionObject" as RegionObject {
+      + file_descriptor: std::int32_t
+      + offset: std::uint64_t
+      + size: std::size_t
+    }
+
+    TypedMemory ..> RegionObject : <<nested>>
+
+    class SharedMemoryRegion {
+      + SharedMemoryRegion(region_path: std::string, region_offset: const std::uint64_t, region_size: const std::uint64_t)
+      + AllocateNamedTypedMemory(shm_size: const std::size_t, shm_name: const std::string, permissions: const permission::UserPermissions&): score::cpp::expected_blank<score::os::Error>
+      + AllocateAndOpenAnonymousTypedMemory(shm_size: const std::uint64_t): score::cpp::expected<int, score::os::Error>
+      + Unlink(shm_name: std::string_view): score::cpp::expected_blank<score::os::Error>
+      + GetCreatorUid(shm_name: std::string_view): score::cpp::expected<uid_t, score::os::Error>
+      + CreateNamedRegionObject(shm_name: std::string_view, shm_size: const std::size_t): score::cpp::expected<RegionObject, score::os::Error>
+      + OpenNamedRegionObject(shm_name: std::string_view): score::cpp::expected<RegionObject, score::os::Error>
+      - AttachToRegion(): score::cpp::expected<SharedMemoryRegionDirectory*, score::os::Error>
+      - MakeRegionObject(object: const SharedMemoryRegionDirectory::Object&): score::cpp::expected<RegionObject, score::os::Error>
+      - region_path_: const std::string
+      - region_offset_: const std::uint64_t
+      - region_size_: const std::uint64_t
+      - mutex_: std::mutex
+      - region_file_descriptor_: std::int32_t
+      - directory_address_: void*
+      - directory_: std::optional<SharedMemoryRegionDirectory>
+    }
+
+    note bottom of SharedMemoryRegion
+      Inter-VM memory provider (see SetInterVMMemoryProvider()) of
+      score/memory/shared/intervm: places all shm-objects with the
+      inter-VM path prefix (/intervm-shared-shmem/) into one shared
+      memory region, which the hypervisor shares between VMs.
+      AllocateNamedTypedMemory(), AllocateAndOpenAnonymousTypedMemory()
+      and GetCreatorUid() return kOperationNotSupported, Unlink() does
+      nothing: shm-objects within the region are never freed.
+    end note
+
+    class SharedMemoryRegionDirectory {
+      + {static} kMaxNumberOfObjects: constexpr std::size_t
+      + {static} kMaxNameLength: constexpr std::size_t
+      + {static} kObjectAlignment: constexpr std::uint64_t
+      + {static} GetSize(): std::uint64_t
+      + {static} Attach(directory_address: void* const, region_size: const std::uint64_t): score::cpp::expected<SharedMemoryRegionDirectory, score::os::Error>
+      + Create(name: std::string_view, size: const std::uint64_t): score::cpp::expected<Object, score::os::Error>
+      + Open(name: std::string_view): score::cpp::expected<Object, score::os::Error>
+      - layout_: Layout*
+    }
+
+    note bottom of SharedMemoryRegionDirectory
+      Located at the start of the region and shared by all VMs:
+      maps the names of the shm-objects to their offset and size
+      within the region. Consists of fixed width types only and is
+      protected by a spin lock within the region.
+    end note
+
+    class "SharedMemoryRegionDirectory::Object" as RegionDirectoryObject {
+      + offset: std::uint64_t
+      + size: std::uint64_t
+    }
+
+    SharedMemoryRegionDirectory ..> RegionDirectoryObject : <<nested>>
+    SharedMemoryRegion --|> TypedMemory
+    SharedMemoryRegion --> "0..1" SharedMemoryRegionDirectory : directory_
+    SharedMemoryRegion ..> RegionObject : creates
+    SharedMemoryFactoryImpl --> "0..1" TypedMemory : typed_memory_ptr_
+    SharedMemoryFactoryImpl --> "0..1" TypedMemory : intervm_memory_ptr_
+    SharedMemoryResource --> "0..1" TypedMemory : typed_memory_ptr_
+    SharedMemoryResource ..> RegionObject : maps
 
     namespace permission {
         class WorldReadable

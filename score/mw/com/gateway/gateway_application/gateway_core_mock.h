@@ -32,7 +32,7 @@ class GatewayCoreMock : public GatewayCore
     MOCK_METHOD(void, StopOfferService, (score::mw::com::InstanceSpecifier), (override));
     MOCK_METHOD((score::Result<void>),
                 NotifyUpdate,
-                (score::mw::com::InstanceSpecifier, impl::ServiceElementType, std::string),
+                (score::mw::com::InstanceSpecifier, impl::ServiceElementType, std::string, std::vector<std::uint8_t>),
                 (override));
     MOCK_METHOD((score::Result<void>),
                 RegisterUpdateNotification,
@@ -42,6 +42,8 @@ class GatewayCoreMock : public GatewayCore
                 UnregisterUpdateNotification,
                 (score::mw::com::InstanceSpecifier, impl::ServiceElementType, std::string),
                 (override));
+    MOCK_METHOD(void, OnRemoteGatewayConnected, (), (override));
+    MOCK_METHOD(void, OnRemoteGatewayDisconnected, (), (override));
 };
 
 }  // namespace score::mw::com::gateway

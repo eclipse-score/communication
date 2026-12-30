@@ -1,0 +1,10 @@
+{
+    "serviceTypes": [],
+    "serviceInstances": [],
+    "global": {
+        "interVmSharedMemory": {
+            "regionPath": 7,
+            "regionSize": 4096
+        }
+    }
+}

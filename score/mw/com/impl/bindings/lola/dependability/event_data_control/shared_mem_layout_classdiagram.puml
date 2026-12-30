@@ -28,7 +28,8 @@ class "lola::Skeleton" {
 class "lola::ServiceDataStorage" <<Shared Memory>> {
   +events_ : lola::LinearSearchMap<ElementFqId, score::memory::shared::OffsetPtr<void>>
   +events_metainfo_ : lola::LinearSearchMap<ElementFqId, EventMetaInfo>
-  +skeleton_pid_ : std::atomic<pid_t>
+  +skeleton_pids_ : std::array<std::atomic<pid_t>, InterVmSharedMemoryConfiguration::kMaxNumberOfVms>
+  +skeleton_uids_ : std::array<std::atomic<uid_t>, InterVmSharedMemoryConfiguration::kMaxNumberOfVms>
 }
 
 class "lola::EventMetaInfo" <<Shared Memory>> {

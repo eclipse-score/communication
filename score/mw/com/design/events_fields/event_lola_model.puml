@@ -283,7 +283,8 @@ class ProxyServiceDataControlLocalView {
 
 class "<<SharedMemory>>\nlola::SkeletonDataControl" {
   +event_data_control_: std::map<ElementFqId, EventDataControl>
-  +skeleton_pid_: pid_t
+  +skeleton_pids_: pid_t[kMaxNumberOfVms]
+  +skeleton_uids_: uid_t[kMaxNumberOfVms]
   +SkeletonDataControl(proxy: score::memory::shared::MemoryResourceProxy* const)
 }
 

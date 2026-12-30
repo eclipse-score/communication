@@ -92,24 +92,32 @@ const EventMetaInfo& ServiceDataStorage::GetEventMetaInfo(const ElementFqId elem
     return GetOrTerminate(events_metainfo_, element_fq_id);
 }
 
-pid_t ServiceDataStorage::GetSkeletonPid() const
+pid_t ServiceDataStorage::GetSkeletonPid(const InterVmSharedMemoryConfiguration::VmIndex vm_index) const
 {
-    return skeleton_pid_.load(std::memory_order_acquire);
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(vm_index < skeleton_pids_.size(), "Invalid VM index");
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index): vm_index is checked above.
+    return skeleton_pids_[vm_index].load(std::memory_order_acquire);
 }
 
-void ServiceDataStorage::UpdateSkeletonPid(const pid_t pid)
+void ServiceDataStorage::UpdateSkeletonPid(const InterVmSharedMemoryConfiguration::VmIndex vm_index, const pid_t pid)
 {
-    skeleton_pid_.store(pid, std::memory_order_release);
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(vm_index < skeleton_pids_.size(), "Invalid VM index");
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index): vm_index is checked above.
+    skeleton_pids_[vm_index].store(pid, std::memory_order_release);
 }
 
-uid_t ServiceDataStorage::GetSkeletonUid() const
+uid_t ServiceDataStorage::GetSkeletonUid(const InterVmSharedMemoryConfiguration::VmIndex vm_index) const
 {
-    return skeleton_uid_.load(std::memory_order_acquire);
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(vm_index < skeleton_uids_.size(), "Invalid VM index");
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index): vm_index is checked above.
+    return skeleton_uids_[vm_index].load(std::memory_order_acquire);
 }
 
-void ServiceDataStorage::UpdateSkeletonUid(const uid_t uid)
+void ServiceDataStorage::UpdateSkeletonUid(const InterVmSharedMemoryConfiguration::VmIndex vm_index, const uid_t uid)
 {
-    skeleton_uid_.store(uid, std::memory_order_release);
+    SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(vm_index < skeleton_uids_.size(), "Invalid VM index");
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index): vm_index is checked above.
+    skeleton_uids_[vm_index].store(uid, std::memory_order_release);
 }
 
 std::size_t CalculateServiceDataStorageShmSize(

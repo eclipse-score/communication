@@ -17,6 +17,7 @@
 #include "score/mw/com/types.h"
 #include "score/result/result.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,8 @@ class Transport
     virtual ~Transport() = default;
 
     /// \brief Returns whether this transport implementation supports memory sharing between source and destination.
+    /// \details Not evaluated by the gateway application: whether the samples of a service instance are shared or
+    /// copied, follows its deployment (interVmSupport/interVmForwarded) in the mw_com_config.json.
     /// \return true if shared memory transport is supported, false otherwise.
     virtual bool IsMemorySharingSupported() const = 0;
 
@@ -42,12 +45,14 @@ class Transport
     /// \brief Shuts down the transport layer and releases all resources.
     virtual void Shutdown() = 0;
 
-    /// \brief ProvideService API signature to be provided when IsMemorySharingSupported() == true.
+    /// \brief ProvideService API to provide a service instance at the destination gateway side.
     /// \details Transport layer implementation shall "forward" this call to the destination gateway, which is
-    /// expected to create a (generic) skeleton for the given service instance and service elements. The (generic)
-    /// skeleton created by the destination gateway in this case expects to work on existing shared memory, which is
-    /// shared between the source and destination gateway. The transport layer implementation must ensure, that the
-    /// shared memory is visible/accessible on the destination gateway side, when the (generic) skeleton gets created.
+    /// expected to create a (generic) skeleton for the given service instance and service elements. Depending on the
+    /// deployment of the service instance at the destination gateway side, the (generic) skeleton either works on the
+    /// existing shared memory of the provider, which the processes of both sides place into an inter-VM shared memory
+    /// region (interVmSupport and interVmForwarded), or creates shared memory of its own, into which the destination
+    /// gateway copies the samples received via NotifyUpdate(). So the transport layer implementation doesn't need to
+    /// make shared memory accessible on the destination gateway side.
     /// \param service_instance_specifier instance specifier of the service to provide. It is expected, that this
     /// specifier is configured/existent in the mw_com_config.json at the destination gateway side.
     /// \param service_elements configuration of the service elements (events, fields, methods) of the service to
@@ -84,10 +89,13 @@ class Transport
     /// \param updated_element_type type of the updated service element (event, field, method). Currently only EVENT
     /// is supported.
     /// \param updated_element_name name of the updated service element.
+    /// \param updated_element_data raw byte payload of the updated sample. Empty if the sample is expected to be
+    /// read directly from shared memory by the destination gateway (e.g. when memory sharing is supported).
     /// \return result indicating success or failure.
     virtual score::Result<void> NotifyUpdate(score::mw::com::InstanceSpecifier service_instance_specifier,
                                              impl::ServiceElementType updated_element_type,
-                                             std::string updated_element_name) = 0;
+                                             std::string updated_element_name,
+                                             std::vector<std::uint8_t> updated_element_data) = 0;
 
     /// \brief API to register for update notifications for service elements of a service instance at the source
     /// gateway side.

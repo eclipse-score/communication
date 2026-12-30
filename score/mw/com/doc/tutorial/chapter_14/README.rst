@@ -8,19 +8,20 @@ through shared memory that both of them can open. In the :doc:`introduction <../
 that relays service instances to the other domain.
 
 This chapter shows how to write such a gateway application for a hypervisor setup, where two VMs on the same ECU
-each run their own `LoLa` domain.
+each run their own `LoLa` domain. A VM is either the hypervisor host or a guest, e.g. a QNX hypervisor host and a Linux
+guest.
 
 .. note::
 
    This is an advanced chapter. Unlike the previous chapters, it cannot give you a ready-to-run example: a
-   realistic gateway has to make shared memory created in one VM visible in another VM and has to exchange control
-   messages between the VMs. Both depend on your hypervisor and OS, so `score::mw::com` cannot provide a generic
-   implementation.
+   realistic gateway needs a shared memory region, which the hypervisor shares between the VMs, and a channel for
+   control messages between the VMs. Both depend on your hypervisor and OS.
 
-   What `score::mw::com` provides is the gateway *logic* as a library. You write the application around it and the
-   transport layer for your platform. The application in this chapter is complete, but it uses the bundled sample
-   transport, which leaves the hypervisor-specific parts unimplemented (see
-   :ref:`chapter_14_sample_transport_limits`).
+   What `score::mw::com` provides is the gateway *logic* as a library, the placement of shared-memory objects into
+   the shared memory region, and a sample transport, which exchanges the control messages over TCP. You write the
+   application around it, and your own transport layer, if the sample transport doesn't fit your platform. The
+   application in this chapter is complete and uses the sample transport. What your platform has to provide is
+   described in :ref:`chapter_14_sample_transport_limits`.
 
 Prerequisites: :doc:`chapter 1 <../chapter_1/README>` and :doc:`chapter 2 <../chapter_2/README>` (configuration),
 plus a basic understanding of shared-memory mechanisms of your hypervisor.
@@ -71,9 +72,12 @@ Each `LoLa` domain runs one gateway process. Together, the gateway processes for
 
 One gateway process can be the source for some service instances and the destination for others at the same time.
 
-For a memory-sharing gateway, which is what this chapter targets, event data is not copied: the forwarding skeleton
-opens the shared-memory objects that the original provider created in the source domain. The gateways only exchange
-small control messages (service offered, service gone, consumer subscribed, new data available).
+For a memory-sharing gateway, which is what this chapter targets, event data is not copied: the original provider
+creates its shared-memory objects within a shared memory region, which the hypervisor shares between both VMs, and the
+forwarding skeleton and the consumers in the destination domain open the very same shared-memory objects there. The
+gateways only exchange small control messages (service offered, service gone, consumer subscribed, new data
+available). Service instances, which aren't configured for sharing between VMs, are copied instead: the source gateway
+sends each new sample with the notification.
 
 The detailed message sequences are described in the
 `gateway README <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/README.md>`__.
@@ -92,8 +96,12 @@ What you get and what you write
      - `score::mw::com` (library)
      - Service discovery, generic proxies and skeletons, allow-list check, forwarding of subscriptions and updates.
    * - ``Transport`` implementation
-     - You
-     - Control messages between the gateways, and making shared memory accessible across VMs.
+     - You, or the sample transport
+     - Control messages between the gateways.
+   * - Shared memory region
+     - Your hypervisor setup
+     - Memory shared between the VMs, configured in every application (see
+       :ref:`chapter_14_sample_transport_limits`).
    * - Registration in ``TransportFactory``
      - You
      - Maps the transport layer ID from the configuration to your ``Transport`` implementation.
@@ -117,49 +125,52 @@ The transport layer is the part that depends on your platform. It implements the
    :end-before: [gateway-transport-interface-end]
    :caption: score/mw/com/gateway/transport_layer/transport.h
 
-Your implementation has two jobs:
+Your implementation has one job, the **control channel**: Each call above must reach the gateway on the other side.
+There, your transport receives the message and calls the corresponding method of ``GatewayCore``
+(`gateway_core.h <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/gateway_application/gateway_core.h>`__)
+on the ``GatewayCore&`` it was constructed with. That ``GatewayCore`` is the ``GatewayApplication`` of that side. For
+calls that return a ``Result``, the outcome on the remote side should be returned to the caller. If your transport can
+tell, when the connection to the other side is lost or (re-)established, it should call
+``GatewayCore::OnRemoteGatewayDisconnected()`` and ``GatewayCore::OnRemoteGatewayConnected()``, so that the gateways
+recover from a restart of the other VM.
 
-1. **Control channel.** Each call above must reach the gateway on the other side. There, your transport receives
-   the message and calls the corresponding method of ``GatewayCore``
-   (`gateway_core.h <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/gateway_application/gateway_core.h>`__)
-   on the ``GatewayCore&`` it was constructed with. That ``GatewayCore`` is the ``GatewayApplication`` of that
-   side. For calls that return a ``Result``, the outcome on the remote side should be returned to the caller.
-2. **Shared memory.** When ``IsMemorySharingSupported()`` returns ``true``, the destination gateway's forwarding
-   skeleton opens the shared-memory objects created by the original provider in the source domain. Your transport
-   must make sure those objects are accessible in the destination VM *before* it calls
-   ``GatewayCore::ProvideService()``, because that call creates the skeleton.
-
-The second job is what makes the transport hypervisor-specific: how shared memory is exported from one VM and mapped
-in another differs between hypervisors.
+Your transport doesn't have to make shared memory accessible across VMs: the shared-memory objects of service
+instances, which are shared between VMs, are placed into the shared memory region by every application itself (see
+:ref:`chapter_14_sample_transport_limits`). The gateway doesn't evaluate ``IsMemorySharingSupported()``; whether a
+service instance is shared or copied, is decided by its configuration (see :ref:`chapter_14_configuration`).
 
 .. _chapter_14_sample_transport_limits:
 
-The sample transport and its limits
------------------------------------
+The sample transport and the shared memory region
+-------------------------------------------------
 
 
 `score::mw::com` ships a sample transport (ID ``sample_hypervisor``) in
 `transport_layer/sample <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/transport_layer/sample/>`__,
-which this chapter's application uses. It is a good starting point for your own implementation:
+which this chapter's application uses. It implements the **control channel** completely, over TCP sockets, which most
+hypervisors offer between VMs. It handles request/acknowledge pairs with a configurable timeout and reports, when the
+connection to the other gateway is lost or (re-)established. So it is either usable as it is, or a good starting point
+for your own implementation.
 
-- It implements the **control channel** completely, over TCP sockets, which most hypervisors offer between VMs. It
-  handles request/acknowledge pairs with a configurable timeout.
-- It does **not** implement the **shared-memory** part. These three functions in
-  `sample_hypervisor_transport.cpp <https://github.com/eclipse-score/communication/blob/main/score/mw/com/gateway/transport_layer/sample/sample_hypervisor_transport.cpp>`__
-  contain ``TODO`` markers and fail a precondition check, which terminates the process:
+What remains hypervisor-specific is the **shared memory region**:
 
-  - ``ResolveShmPaths()``: map an ``InstanceSpecifier`` to the names of its shared-memory objects in your
-    hypervisor's shared-memory technology.
-  - ``GetShmSizes()``: determine the sizes of those objects on the source side, so the destination side can verify
-    them.
-  - ``PreCreateInterVmSharedMemory()``: make the objects accessible in the destination VM.
+- Your hypervisor has to share a region of memory between both VMs. It has to be zero-initialized, when it is
+  created, mapped cacheable and coherent on both VMs, and accessible on each VM via a file, which supports ``mmap()``
+  with offsets (e.g. the POSIX shm-object, which the QNX hypervisor creates for a ``vdev shmem`` region, or the device
+  node of the driver of the shared memory device within a guest).
+- Every application on both VMs, which provides, consumes or forwards a service instance shared between VMs, configures
+  this region in ``global/interVmSharedMemory`` of its `score::mw::com` configuration (see
+  :ref:`chapter_14_configuration`). `score::mw::com` then places all shared-memory objects of these service instances
+  into the region, where they are found by their names on both VMs.
+
+The details are described in
+`score/memory/shared/intervm <https://github.com/eclipse-score/communication/blob/main/score/memory/shared/intervm/README.md>`__.
 
 .. warning::
 
-   With the sample transport unchanged, both gateways start up and connect to each other, but the source gateway
-   terminates as soon as it discovers one of its forwarded service instances, because ``ProvideService()`` calls
-   ``GetShmSizes()``. To forward services, implement the three functions above for your hypervisor, or write your
-   own ``Transport``.
+   Without the shared memory region, both gateways start up and connect to each other, but creating or opening the
+   shared-memory objects of service instances, which are shared between VMs, fails. So these service instances can
+   neither be offered nor used.
 
 Registering your transport
 --------------------------
@@ -341,7 +352,34 @@ two settings for sharing it between VMs:
   this instance: the original provider and the source gateway, and on the destination side the gateway and all
   consumers.
 - ``interVmForwarded`` tells the forwarding skeleton to open the shared-memory objects created in the source domain,
-  instead of creating its own. It requires ``interVmSupport``.
+  instead of creating its own. It requires ``interVmSupport`` and is set on the destination side only.
+
+Both sides configure the instance with the same service ID (of its service type), instance ID, ``asil-level``,
+``numberOfSampleSlots`` and ``maxSubscribers``, since they determine the names and the layout of the shared-memory
+objects. The second instance,
+``/Vehicle/Service1/Instance``, has no ``interVmSupport``, so its samples are copied by the gateways.
+
+Every application configures the shared memory region in the ``global`` section of its configuration. The source
+gateway's is shown below. The destination gateway's has a different ``applicationID``, ``regionPath`` and ``vmIndex``,
+and no ``regionOffset``:
+
+.. literalinclude:: etc/mw_com_config_source_gateway.json
+   :language: json
+   :lines: 110-118
+   :caption: etc/mw_com_config_source_gateway.json
+
+- ``regionPath``, ``regionOffset`` and ``regionSize`` locate the region on this VM. In this example, the source VM
+  accesses the region via the POSIX shm-object, which the QNX hypervisor creates for it (where the region starts
+  behind a 4 KiB control page), and the destination VM via the device node of its shared memory driver. Adapt them to
+  your platform. ``regionSize`` has to be the same on both VMs.
+- ``vmIndex`` distinguishes the VMs: all applications on the source VM use ``0``, all applications on the destination
+  VM use ``1``.
+- ``applicationID`` has to be unique across both VMs, since consumers of both VMs register in the same shared-memory
+  objects.
+
+The original provider and the consumers need the same ``global/interVmSharedMemory`` as the gateway of their VM. The
+details of all settings are described in the
+`score::mw::com configuration <https://github.com/eclipse-score/communication/blob/main/score/mw/com/impl/configuration/README.md#intervmsharedmemory>`__.
 
 Step 4: Build and deploy
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -371,8 +409,8 @@ consumers, then start one gateway in each VM:
 
 `mw::log` finds ``logging.json`` in ``../etc`` relative to the binary. Stop a gateway with ``Ctrl+C`` or ``SIGTERM``.
 
-Remember the :ref:`limits of the sample transport <chapter_14_sample_transport_limits>`: until you implement its
-shared-memory part, the gateways connect, but cannot forward a service instance yet.
+Remember the :ref:`shared memory region <chapter_14_sample_transport_limits>`: until your hypervisor provides it and
+all applications configure it, the gateways connect, but cannot forward a shared service instance yet.
 
 Summary
 ~~~~~~~
@@ -380,10 +418,10 @@ Summary
 
 To bring `score::mw::com` communication across VMs on your hypervisor:
 
-1. Implement ``Transport`` for your hypervisor, starting from the sample transport. Its control channel can be
-   reused; the shared-memory functions have to be written for your platform.
-2. Register your transport ID in ``TransportFactory::Create()``.
+1. Let your hypervisor share a memory region between the VMs.
+2. Use the sample transport, or implement ``Transport`` for your platform, starting from the sample transport, and
+   register your transport ID in ``TransportFactory::Create()``.
 3. Write the application as shown in this chapter: initialize the runtime, then ``Setup()``, ``Start()`` and wait
    for shutdown.
-4. Configure both sides: forwarded and accepted service instances, the transport, and ``interVmSupport`` /
-   ``interVmForwarded`` for every forwarded instance.
+4. Configure both sides: forwarded and accepted service instances, the transport, ``interVmSupport`` /
+   ``interVmForwarded`` for every shared instance, and ``global/interVmSharedMemory`` in every application.
