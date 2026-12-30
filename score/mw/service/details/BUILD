@@ -32,7 +32,7 @@ cc_library(
         "type_holder.h",
     ],
     tags = ["FFI"],  # private library
-    visibility = ["//score/mw/service:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "//score/mw/service:proxy_builder_base",
         "//score/mw/service:proxy_future",
@@ -46,7 +46,7 @@ cc_library(
     srcs = ["proxy_spec_traits.cpp"],
     hdrs = ["proxy_spec_traits.h"],
     tags = ["FFI"],  # private library
-    visibility = ["//score/mw/service:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "//score/mw/service:multi_instance_holder",
         "//score/mw/service:proxy_data",

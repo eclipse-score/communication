@@ -246,7 +246,7 @@ cc_unit_test_suites_for_host_and_qnx(
         "//score/mw/service/details:unit_test_suite",
         "//score/mw/service/utils:unit_test_suite",
     ],
-    visibility = ["//score/mw:__pkg__"],
+    visibility = ["//visibility:public"],
 )
 
 clang_tidy_extra_checks(

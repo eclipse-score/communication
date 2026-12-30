@@ -20,9 +20,7 @@ cc_library(
     srcs = ["instantiation_strategy_base.cpp"],
     hdrs = ["instantiation_strategy_base.h"],
     tags = ["FFI"],
-    visibility = [
-        "//score/mw/service/backend:__subpackages__",
-    ],
+    visibility = ["//visibility:public"],
     deps = [
         "//score/mw/service:find_service_strategy",
         "@score_baselibs//score/language/futurecpp",
@@ -34,9 +32,7 @@ cc_library(
     srcs = ["port_identifier_checking.cpp"],
     hdrs = ["port_identifier_checking.h"],
     tags = ["FFI"],
-    visibility = [
-        "//score/mw/service/backend:__subpackages__",
-    ],
+    visibility = ["//visibility:public"],
 )
 
 cc_unit_test(
