@@ -24,10 +24,14 @@ on:
         description: "When true, runs --nobuild to fetch dependencies only."
         type: string
         default: "false"
+      quality-variant:
+        description: "Configuration variant to analyze (standard or experimental)."
+        type: string
+        default: "standard"
 
 jobs:
   coverage:
-    name: Build & Test
+    name: Build & Test (${{ inputs.quality-variant }})
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -42,24 +46,42 @@ jobs:
 
       - name: Fetch dependencies (--nobuild)
         if: inputs.fetch-only == 'true'
-        run: bazel build --nobuild --config=ci //...
+        run: |
+          CONFIG_FLAGS=(--config=ci)
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            CONFIG_FLAGS+=(--config=activate_all_experimental_features)
+          fi
+          bazel build --nobuild "${CONFIG_FLAGS[@]}" //...
 
       - name: Run coverage
         if: inputs.fetch-only != 'true'
         id: run-coverage
-        run: bazel coverage --config=ci //... --build_tests_only
+        run: |
+          CONFIG_FLAGS=(--config=ci)
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            CONFIG_FLAGS+=(--config=activate_all_experimental_features)
+          fi
+          bazel coverage "${CONFIG_FLAGS[@]}" //... --build_tests_only
 
       - name: Generate coverage report
         if: inputs.fetch-only != 'true' && steps.run-coverage.outcome == 'success'
         id: generate-report
         run: |
-          bazel run --config=ci //quality/coverage:generate_coverage_html -- \
-            --archive "${{ github.event.repository.name }}_coverage_report_${{ github.sha }}" \
+          CONFIG_FLAGS=(--config=ci)
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            CONFIG_FLAGS+=(--config=activate_all_experimental_features)
+          fi
+          ARCHIVE_NAME="${{ github.event.repository.name }}_coverage_report_${{ github.sha }}"
+          if [[ "${{ inputs.quality-variant }}" == "experimental" ]]; then
+            ARCHIVE_NAME="${ARCHIVE_NAME}_experimental"
+          fi
+          bazel run "${CONFIG_FLAGS[@]}" //quality/coverage:generate_coverage_html -- \
+            --archive "${ARCHIVE_NAME}" \
             cpp_coverage_linux
 
       - name: Upload coverage artifacts
         if: inputs.fetch-only != 'true' && steps.generate-report.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}
-          path: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}.zip
+          name: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}${{ inputs.quality-variant == 'experimental' && '_experimental' || '' }}
+          path: ${{ github.event.repository.name }}_coverage_report_${{ github.sha }}${{ inputs.quality-variant == 'experimental' && '_experimental' || '' }}.zip

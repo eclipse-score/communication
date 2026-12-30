@@ -16,7 +16,10 @@ load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 py_library(
     name = "dashboard_lib",
     srcs = ["generate_dashboard.py"],
-    data = ["dashboard.html.j2"],
+    data = [
+        "comparison_dashboard.html.j2",
+        "dashboard.html.j2",
+    ],
     deps = [
         "@score_communication_pip//jinja2",
         "@score_communication_pip//markupsafe",
