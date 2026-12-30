@@ -131,6 +131,41 @@ common --downloader_config=user.downloader_config
 bazel shutdown
 ```
 
+### Building for QNX
+
+QNX builds use the QNX SDP version set in [`MODULE.bazel`](MODULE.bazel). Bazel downloads it from the private repository `eclipse-score/qnx_sdp_pkg` and needs a GitHub token with read access to it, either in `SCORE_GITHUB_TOKEN`, `GITHUB_TOKEN` or `GH_TOKEN`, or in `~/.netrc`, see [Private GitHub release assets](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/extension.md#private-github-release-assets). The QNX license setup is described in the QNX section of [`.bazelrc`](.bazelrc).
+
+Without access to that repository, build the SDP locally with [`eclipse-score/qnx_sdp`](https://github.com/eclipse-score/qnx_sdp) and point Bazel to it:
+
+1. Clone `qnx_sdp`:
+
+   ```bash
+   git clone https://github.com/eclipse-score/qnx_sdp.git
+   cd qnx_sdp
+   ```
+
+2. Set up your myQNX credentials and activate your QNX license, see [Configure credentials and license](https://github.com/eclipse-score/qnx_sdp/blob/main/docs/configure.md). The license file must also be available at `/opt/score_qnx/license/licenses`.
+
+3. Build the SDP and copy it to a directory outside of the checkout. The build writes to `~/.eclipse` and `~/.qnx`, so both directories must exist and be writable in the Bazel sandbox:
+
+   ```bash
+   mkdir -p ~/.eclipse ~/.qnx
+   bazel run --sandbox_writable_path=$HOME/.eclipse --sandbox_writable_path=$HOME/.qnx //:copy_qnx_sdp_805 -- <sdp-directory>
+   ```
+
+   Replace `<sdp-directory>` with the absolute path of a new or empty directory. Behind a proxy, see [Build behind an HTTP/HTTPS proxy](https://github.com/eclipse-score/qnx_sdp/blob/main/docs/build.md#build-behind-an-httphttps-proxy).
+
+   > [!CAUTION]
+   > The build runs QNX Software Center with `-cleanInstall`, which deletes all files in its active QNX installation. Back up an existing installation first.
+
+4. Add the override to `user.bazelrc` in the root of this repository (ignored by git), with the same absolute path. It applies to both x86_64 and arm64:
+
+   ```text
+   common --override_repository=score_bazel_cpp_toolchains++gcc+qnx_sdp_8_0_5_pkg=<sdp-directory>
+   ```
+
+For more details, see [Use a locally built SDP](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/main/docs/integration.md#use-a-locally-built-sdp).
+
 ### Linting Instructions
 
 For Linting the Code following solutions are available:
