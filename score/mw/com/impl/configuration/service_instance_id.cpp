@@ -13,6 +13,7 @@
 #include "score/mw/com/impl/configuration/service_instance_id.h"
 
 #include "score/mw/com/impl/configuration/configuration_common_resources.h"
+#include "score/mw/com/impl/configuration/to_hex_with_padding.h"
 
 #include "score/json/json_parser.h"
 
@@ -20,7 +21,6 @@
 
 #include <exception>
 #include <limits>
-#include <sstream>
 
 namespace score::mw::com::impl
 {
@@ -71,15 +71,7 @@ std::string ToHashStringImpl(const ServiceInstanceId::BindingInformation& bindin
     // The above assert checks that the variant type, of which binding_info_is a type of holds less variants than can
     // fit in uint8_t. Thus any variant index is safely castable into an integer.
     // coverity[autosar_cpp14_a4_7_1_violation]
-    auto binding_info_index = static_cast<int>(binding_info.index());
-
-    /// \todo When we can use C++17 features, use std::to_chars so that we can convert from an int to a hex string
-    /// with no dynamic allocations.
-    std::stringstream binding_index_string_stream;
-    // Passing std::hex to std::stringstream object with the stream operator follows the idiomatic way that both
-    // features in conjunction were designed in the C++ standard.
-    // coverity[autosar_cpp14_m8_4_4_violation] See above
-    binding_index_string_stream << std::hex << binding_info_index;
+    const auto binding_info_index = static_cast<std::uint32_t>(binding_info.index());
 
     auto visitor = score::cpp::overload(
         [](const LolaServiceInstanceId& instance_id) noexcept -> std::string_view {
@@ -96,7 +88,7 @@ std::string ToHashStringImpl(const ServiceInstanceId::BindingInformation& bindin
     const auto binding_instance_id_hash_string_view = std::visit(visitor, binding_info);
     std::string binding_instance_id_hash_string{binding_instance_id_hash_string_view};
 
-    std::string combined_hash_string = binding_index_string_stream.str() + binding_instance_id_hash_string;
+    std::string combined_hash_string = to_hex_with_padding(binding_info_index, 1U) + binding_instance_id_hash_string;
     return combined_hash_string;
 }
 
