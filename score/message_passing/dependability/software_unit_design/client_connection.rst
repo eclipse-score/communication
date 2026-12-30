@@ -121,7 +121,8 @@ engine-scheduled invocations, not a blocking retry loop inside ``TryConnect``.
   stored delay is left unchanged; it is not clamped to 5,000 ms. This bounds
   the requested retry delay, not the retry count, total connection time, or
   engine scheduling latency. There is no overall connection deadline in this
-  method.
+  method. The Unix domain engine limits each attempt: if the listen queue of the
+  server is full, the attempt waits at most 500 ms and then returns ``EAGAIN``.
 * ``EACCES`` selects ``kPermission``. Every other non-retry open error selects
   ``kIoError``. If ``TrySetStopReason`` accepts the reason, the method publishes
   ``kStopping`` and dispatches finalization like ``Stop``: ``SwitchToStopState``
@@ -136,7 +137,8 @@ engine-scheduled invocations, not a blocking retry loop inside ``TryConnect``.
 * A successful open stores the descriptor and initializes the embedded endpoint
   with its owner, receive-size bound, and callbacks. Registration is immediate
   on the engine callback thread; otherwise registration itself is queued using
-  ``connection_timer_``. The method then publishes ``kReady``. In the queued
+  ``connection_timer_``. The method then publishes ``kReady`` if the state is
+  still ``kStarting``; a stop that came first is not overwritten. In the queued
   case, publishing readiness does not mean that the registration command has
   already executed.
 
@@ -145,7 +147,7 @@ additional public guarantees or a separate server health-check mechanism.
 The view does not model all interleavings with ``Stop`` or reentrant state
 callbacks. In particular, ``DoRestart`` continues after the starting callback,
 and the successful-open branch does not recheck the stop reason before
-publishing ``kReady``. The public allowance for ``Stop`` within the starting-state
+registering the endpoint. The public allowance for ``Stop`` within the starting-state
 callback must therefore not be treated as verified by this establishment view.
 
 .. _client-connection-send-one-way:

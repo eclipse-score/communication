@@ -123,6 +123,7 @@ section "IClientConnection Start" {
     // - Start will register the provided callbacks
     // - In case of an error during Start the connection state will trigger a state change so that eventually the state will be in "kStopped"
     // - If configured (ClientConfig::sync_first_connect), the first connection attempt is performed on the calling thread
+    // - IClientFactory::SupportsSyncConnectInCallback reports true only if such an attempt needs no other thread and waits for a limited time
 
     ScoreReq.FailureMode FirstConnectAttemptUsesWrongExecutionContext {
         guidewords = [ScoreReq.Guideword.Wrong]
@@ -131,6 +132,15 @@ section "IClientConnection Start" {
         version = 1
         safety = ScoreReq.Asil.B
         interface = [message_passing_api.score_message_passing_IClientConnection_Start, message_passing_api.score_message_passing_IClientConnection_Restart]
+    }
+
+    ScoreReq.FailureMode SyncConnectInCallbackReportedAsSafeAlthoughUnsafe {
+        guidewords = [ScoreReq.Guideword.Wrong]
+        description = "IClientFactory::SupportsSyncConnectInCallback reports true although a connect can need another thread or wait without limit."
+        failureeffect = "A user that therefore performs the first connection attempt on the calling thread from within a callback blocks the engine's callback thread for an unlimited time or deadlocks it, so the process can neither receive nor send messages on that engine."
+        version = 1
+        safety = ScoreReq.Asil.B
+        interface = [message_passing_api.score_message_passing_IClientFactory_SupportsSyncConnectInCallback]
     }
 
 }
