@@ -16,7 +16,6 @@ import ScoreReq
 
 /* broken_link_c/issue/5834990 */
 ScoreReq.AoU MonotonicSemiDynamicMemoryAllocation {
-    // mitigates = "TooMuchMemoryAllocated"
     description = "It shall be ensured that enough memory is configured for shared memory instances, in order that LoLa can perform all necessary allocations (e.g. push-back on a Vector)."
     safety = ScoreReq.Asil.B
     note = "LoLa implements a Monotonic Memory Resource. Once memory is claimed, there is no possibility to release it. LoLa pre-allocates a memory pool, only within this memory pool the monotonic allocations will happen."
@@ -25,7 +24,6 @@ ScoreReq.AoU MonotonicSemiDynamicMemoryAllocation {
 
 /* broken_link_c/issue/5835013 */
 ScoreReq.AoU CorrectlyConfiguredMaximumNumberOfSubscriber {
-    // mitigates = "InMemoryConfigurationWrong, TooFewMemoryAllocated, TooMuchMemoryAllocated, SendingEventSendsToWrongConsumer"
     description = "It shall be ensured that correct maximum number of subscriber is configured for each event for each service instance."
     safety = ScoreReq.Asil.B
     note = "The maximum number of subscriber is used to calculate necessary memory from LoLa side, ensure wait-freedom and ensure data consistency. Without the correct number, none of these guarantees can be given."
@@ -34,7 +32,6 @@ ScoreReq.AoU CorrectlyConfiguredMaximumNumberOfSubscriber {
 
 /* broken_link_c/issue/5835045 */
 ScoreReq.AoU CorrectlyConfiguredMaximumNumberOfMaximumElementsPerSubscriber {
-    // mitigates = "InMemoryConfigurationWrong, TooFewMemoryAllocated, TooMuchMemoryAllocated, SendingEventSendsToWrongConsumer"
     description = "It shall be ensured that correct maximum number of elements per subscriber is configured for each event for each service instance."
     safety = ScoreReq.Asil.B
     note = "The maximum number of elements per subscriber is used to calculate necessary memory from LoLa side, ensure wait-freedom and ensure data consistency. Without the correct number, none of these guarantees can be given."
@@ -43,7 +40,6 @@ ScoreReq.AoU CorrectlyConfiguredMaximumNumberOfMaximumElementsPerSubscriber {
 
 /* broken_link_c/issue/5835084 */
 ScoreReq.AoU CorrectlyConfiguredAsilLevel {
-    // mitigates = "InMemoryConfigurationWrong"
     description = "It shall be ensured that the ASIL Level on process level and per service instance is correctly configured."
     safety = ScoreReq.Asil.B
     note = "The ASIL-Level is used to ensure Freedom from Interference (e.g. by configuring access rights). Without a proper configured level, this cannot be ensured."
@@ -96,7 +92,6 @@ ScoreReq.AoU DifferentUserForAsilAndQmProcesses {
 
 /* broken_link_c/issue/5835192 */
 ScoreReq.AoU ConfigOnASafeFilesystem {
-    // mitigates = "InMemoryConfigurationWrong"
     description = "It shall be ensured that any configuration item that is read at runtime by LoLa is stored on a safety certified filesystem (according to the highest supported safety level)."
     safety = ScoreReq.Asil.B
     note = "The configuration needs to be ensured to be valid and it needs to be ensured that no issue in the filesystem causes configuration issues."
@@ -137,9 +132,15 @@ ScoreReq.AoU CheckForAllocationError {
     version = 1
 }
 
+ScoreReq.AoU CheckForCopySendError {
+    description = "It shall be checked if Send(const& value) of a skeleton event or Update(const& value) of a skeleton field returns an error. If Update(const& value) is called before the first successful OfferService() of its skeleton, it shall also be checked if that OfferService() returns an error. If an error is returned, the system shall transition to safe state."
+    safety = ScoreReq.Asil.B
+    note = "Send(const& value) allocates a slot internally, in the same way as Allocate(), and returns an allocation failure through its own result. Update(const& value) of a skeleton field calls Send(const& value) of its event. Before the first successful OfferService() of the skeleton, Update(const& value) only stores the value; the slot is then allocated in OfferService(), which returns the failure. Send() and Update() taking an AllocateePtr do not allocate; their slot comes from Allocate(), which CheckForAllocationError covers. When a proxy calls Set() on a field, the middleware calls Send(const& value) itself; this AoU does not cover that call, and its error is returned to the proxy as the result of Set()."
+    version = 1
+}
+
 /* broken_link_c/issue/5835317 */
 ScoreReq.AoU OneProducerOnlyOneAllocateePtr {
-    // mitigates = "TooFewMemoryAllocated, TooMuchMemoryAllocated, SendingEventSendsToWrongConsumer"
     description = "It shall be ensured that at any time a producer instance per event only holds one AllocateePtr."
     safety = ScoreReq.Asil.B
     note = "LoLa does not support multi-producer pattern."
@@ -292,7 +293,6 @@ ScoreReq.AoU EventOrFieldReceptionViaGenericProxyNeedsSpecificCare {
 
 /* broken_link_c/issue/32388804 */
 ScoreReq.AoU CorrectlyConfiguredEventsFieldsPerServiceType {
-    // mitigates = "MapContainingNonexistentEvents, IncompleteMapOfEvents"
     description = "It shall be ensured that all safety relevant events/fields in the service type are the same in all configurations."
     safety = ScoreReq.Asil.B
     version = 1
