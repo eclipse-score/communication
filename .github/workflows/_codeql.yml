@@ -89,9 +89,10 @@ jobs:
         if: inputs.fetch-only != 'true'
         id: run-codeql
         run: |
+          # Keep the existing roots until the architecture's implementation lists are complete.
           set -euo pipefail
 
-          bazel run --config=ci //quality/static_analysis:codeql_lint -- \
+          bazel run --config=ci //quality/static_analysis:codeql_lint -- --discover-dependable-elements \
             --output-dir /tmp/codeql-results/linux \
             --output-prefix codeql-nightly \
             --target //score/message_passing //score/mw/com
@@ -143,9 +144,10 @@ jobs:
           SCORE_QNX_PASSWORD: ${{ secrets.SCORE_QNX_PASSWORD }}
           SCORE_GITHUB_TOKEN: ${{ secrets.SCORE_BOT_QNX_PKG_PAT }}
         run: |
+          # Keep the existing roots until the architecture's implementation lists are complete.
           set -euo pipefail
 
-          bazel run --config=ci //quality/static_analysis:codeql_lint -- \
+          bazel run --config=ci //quality/static_analysis:codeql_lint -- --discover-dependable-elements \
             --build-config qnx \
             --output-dir /tmp/codeql-results/qnx \
             --output-prefix codeql-nightly-qnx \

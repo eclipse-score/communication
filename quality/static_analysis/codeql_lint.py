@@ -18,6 +18,8 @@ import subprocess
 import datetime
 import shutil
 
+from dependable_targets import discover_implementations
+
 
 TMP_PATH_FOR_DATABASES = "/var/tmp/codeql_databases"
 CODING_STANDARDS_CONFIG_RELATIVE_PATH = "quality/static_analysis/coding-standards.yaml"
@@ -436,6 +438,11 @@ def main():
     )
     parser.add_argument("--target", nargs="+", help="Bazel targets to build")
     parser.add_argument(
+        "--discover-dependable-elements",
+        action="store_true",
+        help="Also build configured implementation targets of workspace dependable elements",
+    )
+    parser.add_argument(
         "--phase",
         choices=["create-database", "analyze-database", "all"],
         default="all",
@@ -456,8 +463,13 @@ def main():
     )
 
     args = parser.parse_args()
-    target = " ".join(args.target) if args.target else ""
     source_root = os.environ["BUILD_WORKING_DIRECTORY"]
+    targets = args.target or []
+    if args.discover_dependable_elements and args.phase != "analyze-database":
+        discovered = discover_implementations(source_root, args.build_configs)
+        print(f"Discovered dependable-element implementations: {', '.join(discovered)}", flush=True)
+        targets = sorted(set(targets + discovered))
+    target = " ".join(targets)
 
     # Make codeql_path absolute
     codeql_path = os.path.abspath(args.codeql_path) if args.codeql_path else None
