@@ -78,9 +78,10 @@ Workflows are organized into two layers:
 | `_linter.yml` | Static analysis matrix with findings collection and artifact upload |
 | `_codeql.yml` | CodeQL / MISRA analysis with SARIF + CSV upload |
 | `_coverage_report.yml` | Coverage report with HTML archive and artifact upload |
+| `_sbom.yml` | SBOM generation with artifact upload |
 | `build_and_test_qnx.yml` | QNX cross-compilation with approval gate and secrets |
 
-Each reusable workflow accepts two inputs:
+Each reusable workflow accepts two inputs (`_sbom.yml` only `cache-mode`):
 - `cache-mode` (string) — override, empty = auto-compute from event context
 - `fetch-only` (string) — when `"true"`, runs `--nobuild` to fetch only
 
@@ -119,6 +120,7 @@ Nesting depth: `automated_release → build_and_test_host → _build_and_test_gc
 │   ├── _linter.yml
 │   ├── _codeql.yml
 │   ├── _coverage_report.yml
+│   ├── _sbom.yml
 │   ├── build_and_test_qnx.yml
 │   │  # Layer 2 — Orchestrators
 │   ├── build_and_test_host.yml        # PR quality gates (parallel)
@@ -302,6 +304,7 @@ All workflows that save or delete caches already declare this permission.
 | `_linter.yml` | (one per linter bazel-config) |
 | `_coverage_report.yml` | `coverage_report` |
 | `_codeql.yml` | _(none — empty)_ |
+| `_sbom.yml` | _(none — empty)_ |
 | `build_and_test_qnx.yml` | `build_and_test_qnx` |
 | `deploy_docs.yml` | `build_docs` |
 
