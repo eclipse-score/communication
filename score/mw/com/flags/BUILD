@@ -64,7 +64,10 @@ config_setting(
     flag_values = {
         ":experimental_enable_someip_binding": "True",
     },
-    visibility = ["//score/mw/com:__subpackages__"],
+    visibility = [
+        "//score/mw/com:__subpackages__",
+        "//score/someip/test:__pkg__",
+    ],
 )
 
 # Propagates SCORE_MW_COM_SOMEIP_BINDING_ENABLED to every target which (transitively) depends on it. Targets that

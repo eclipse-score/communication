@@ -12,8 +12,11 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("//bazel/tools:json_schema_validator.bzl", "validate_json_schema_test")
 load("//quality/integration_testing:integration_testing.bzl", "integration_test")
+load("//score/mw/com/flags:flags.bzl", "SOMEIP_ENABLED_ONLY")
 load("//score/mw/com/test:pkg_application.bzl", "pkg_application")
 load("//score/someip/flags:flags.bzl", "SOMEIP_DAEMON_ENABLED_ONLY")
 
@@ -165,3 +168,162 @@ test_suite(
     target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
     tests = [":linux_" + name for name, _ in SD_DAEMON_SCENARIOS],
 )
+
+# Component integration test of the SD daemon: the tester runs the SD daemon and plays its local clients and the routing
+# module via score::message_passing. Neither the routing module nor a remote SOME/IP-SD node is involved, so the same
+# test runs on Linux and QNX.
+cc_binary(
+    name = "sd_daemon_tester",
+    srcs = ["sd_daemon_tester.cpp"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
+    deps = [
+        "//score/message_passing",
+        "//score/someip/routing_control_protocol",
+        "//score/someip/sd_control_protocol",
+        "@score_baselibs//score/language/futurecpp",
+    ],
+)
+
+pkg_application(
+    name = "sd_daemon_component_test_app",
+    app_name = "someip_sd_daemon",
+    bin = [
+        ":sd_daemon_tester",
+        "//score/someip/sd_daemon:someip_sd_daemon",
+    ],
+    etc = ["//score/someip/sd_daemon/testing:sd_daemon_test_config.json"],
+    target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
+)
+
+SD_DAEMON_COMPONENT_SCENARIOS = [
+    ("startup_and_shutdown_test", "test_startup_and_shutdown"),
+    ("startup_failure_test", "test_startup_failure"),
+    ("client_registration_test", "test_client_registration"),
+    ("request_service_never_offered_test", "test_request_service_never_offered"),
+    ("offer_service_test", "test_offer_service"),
+    ("client_disconnect_test", "test_client_disconnect"),
+    ("invalid_client_message_test", "test_invalid_client_message"),
+    ("routing_module_unavailable_test", "test_routing_module_unavailable"),
+]
+
+[
+    integration_test(
+        name = platform + "_sd_daemon_component_" + name,
+        timeout = "moderate",
+        srcs = ["sd_daemon_component_test.py"],
+        args = [
+            "-k",
+            test_case,
+        ],
+        filesystem = ":sd_daemon_component_test_app",
+        tags = ["exclusive"],
+        target_compatible_with = ["@platforms//os:" + platform] + SOMEIP_DAEMON_ENABLED_ONLY,
+        visibility = ["//score/someip/sd_daemon:__pkg__"],
+    )
+    for platform in SUPPORTED_PLATFORMS
+    for name, test_case in SD_DAEMON_COMPONENT_SCENARIOS
+]
+
+[
+    test_suite(
+        name = platform + "_sd_daemon_component_test",
+        target_compatible_with = SOMEIP_DAEMON_ENABLED_ONLY,
+        tests = [":" + platform + "_sd_daemon_component_" + name for name, _ in SD_DAEMON_COMPONENT_SCENARIOS],
+    )
+    for platform in SUPPORTED_PLATFORMS
+]
+
+# SOME/IP-SD integration test with mw::com: an application finds and offers service instances with the SOME/IP binding
+# through the SD daemon (via score::message_passing), plays the peer (remote SOME/IP-SD node) over UDP and finds the
+# LoLa service instances, which the event module offers for available remote services.
+validate_json_schema_test(
+    name = "validate_someip_sd_mw_com_config_schema",
+    json = "someip_sd_config/mw_com_config.json",
+    schema = "//score/mw/com:config_schema",
+    tags = ["lint"],
+)
+
+cc_binary(
+    name = "someip_sd_test_app",
+    srcs = ["someip_sd_test_app.cpp"],
+    linkopts = select({
+        "@platforms//os:qnx": ["-lsocket"],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = SOMEIP_ENABLED_ONLY,
+    deps = [
+        "//score/mw/com",
+        "@score_baselibs//score/filesystem",
+    ],
+)
+
+pkg_application(
+    name = "someip_sd_test_app_pkg",
+    app_name = "someip_sd",
+    bin = [":someip_sd_test_app"],
+    etc = [
+        "someip_sd_config/logging.json",
+        "someip_sd_config/mw_com_config.json",
+    ],
+)
+
+pkg_application(
+    name = "someip_sd_event_module_app",
+    app_name = "someip_routing",
+    bin = [
+        "//score/someip/routing_module:platform_routing_module",
+        "//score/someip/sd_daemon:someip_sd_daemon",
+    ],
+    etc = [
+        "sd_daemon_config.json",
+        "//score/someip/test/probe:routing_config",
+    ],
+)
+
+pkg_filegroup(
+    name = "someip_sd_filesystem",
+    srcs = [
+        ":someip_sd_event_module_app",
+        ":someip_sd_test_app_pkg",
+    ],
+)
+
+SOMEIP_SD_SCENARIOS = [
+    ("someip_sd_rx_search_never_offered_test", "test_rx_search_never_offered"),
+    ("someip_sd_rx_search_then_peer_offer_test", "test_rx_search_then_peer_offer"),
+    ("someip_sd_rx_peer_offer_then_search_test", "test_rx_peer_offer_then_search"),
+    ("someip_sd_rx_peer_offer_ttl_expiry_test", "test_rx_peer_offer_ttl_expiry"),
+    ("someip_sd_tx_provided_service_offer_test", "test_tx_provided_service_offer"),
+    ("someip_sd_tx_provider_crash_test", "test_tx_provider_crash"),
+]
+
+[
+    integration_test(
+        name = platform + "_" + name,
+        timeout = "moderate",
+        srcs = select({
+            "@platforms//os:linux": ["linux_someip_sd_test.py"],
+            "@platforms//os:qnx": ["qnx_someip_sd_test.py"],
+            "//conditions:default": [],
+        }),
+        args = [
+            "-k",
+            test_case,
+        ],
+        data = ["someip_sd_scenario.py"],
+        filesystem = ":someip_sd_filesystem",
+        tags = ["exclusive"],
+        target_compatible_with = ["@platforms//os:" + platform],
+        visibility = ["//score/someip/sd_daemon:__pkg__"] if platform == "linux" else [],
+    )
+    for platform in SUPPORTED_PLATFORMS
+    for name, test_case in SOMEIP_SD_SCENARIOS
+]
+
+[
+    test_suite(
+        name = platform + "_someip_sd_test",
+        tests = [":" + platform + "_" + name for name, _ in SOMEIP_SD_SCENARIOS],
+    )
+    for platform in SUPPORTED_PLATFORMS
+]
