@@ -27,10 +27,15 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace score::mw::service::backend::common::test
@@ -126,6 +131,88 @@ TEST_F(ProxyHolderRobustnessFixture, ProxyHolderIsNotDestroyedWhenFindServiceHan
                 kDummyFindServiceHandle);
 
     // Then we should not crash (this test should be verified with sanitizer configs as well as --config=memcheck!)
+}
+
+TEST_F(ProxyHolderRobustnessFixture, StopServiceDiscoveryAfterFutureGetDeadlocksWithLolaWorkerMutex)
+{
+    // Models LoLa's ServiceDiscoveryClient::worker_mutex_, which is held across CallHandlers() and acquired in
+    // ServiceDiscoveryClient::StopFindService().
+    struct SharedState
+    {
+        std::recursive_mutex lola_worker_mutex{};
+        std::mutex sync_mutex{};
+        std::condition_variable cv{};
+        bool both_finished{false};
+    };
+
+    constexpr int kMaxIterations{2000};
+    for (int iteration = 0; iteration < kMaxIterations; ++iteration)
+    {
+        auto state = std::make_shared<SharedState>();
+        std::atomic<bool> consumer_started{false};
+
+        ON_CALL(MyProxy::GetMockInstance(), StopFindService(_))
+            .WillByDefault(Invoke([state](auto&&) -> score::Result<void> {
+                std::lock_guard lola_lock{state->lola_worker_mutex};
+                return {};
+            }));
+
+        auto optional_proxy_data = std::make_shared<OptionalProxyData<Receiver>>(GetOptionalProxyData());
+        auto handler = std::make_shared<score::mw::com::FindServiceHandler<MyProxy::HandleType>>(
+            std::move(find_service_handler.value()));
+
+        // Thread 2: Consumer waiting on GetProxyFuture().Get(), then calling StopServiceDiscovery()
+        // (or letting OptionalProxyData go out of scope, whose destructor calls StopServiceDiscovery()).
+        std::thread consumer_thread{[optional_proxy_data, &consumer_started, token = stop_source.get_token()]() {
+            consumer_started.store(true, std::memory_order_release);
+            score::cpp::ignore = optional_proxy_data->GetProxyFuture().Get(token);
+            optional_proxy_data->StopServiceDiscovery();
+        }};
+
+        while (!consumer_started.load(std::memory_order_acquire))
+        {
+            std::this_thread::yield();
+        }
+
+        // Thread 1: LoLa SD worker thread holding worker_mutex_ while invoking the find-service handler.
+        std::thread lola_worker_thread{[state, handler]() {
+            std::lock_guard lola_lock{state->lola_worker_mutex};
+            std::invoke(*handler,
+                        score::mw::com::ServiceHandleContainer<MyProxy::HandleType>{kProxyHandle1},
+                        kDummyFindServiceHandle);
+        }};
+
+        std::thread joiner{[state, &lola_worker_thread, &consumer_thread]() {
+            lola_worker_thread.join();
+            consumer_thread.join();
+            {
+                std::lock_guard lk{state->sync_mutex};
+                state->both_finished = true;
+            }
+            state->cv.notify_all();
+        }};
+
+        bool finished{false};
+        {
+            std::unique_lock lk{state->sync_mutex};
+            finished = state->cv.wait_for(lk, std::chrono::seconds{1}, [&] {
+                return state->both_finished;
+            });
+        }
+
+        if (finished)
+        {
+            joiner.join();
+        }
+        else
+        {
+            joiner.detach();
+            lola_worker_thread.detach();
+            consumer_thread.detach();
+            FAIL() << "AB-BA deadlock reproduced on iteration " << iteration
+                   << " between LoLa worker_mutex_ and ProxyHolder::mutex_!";
+        }
+    }
 }
 
 }  // namespace
