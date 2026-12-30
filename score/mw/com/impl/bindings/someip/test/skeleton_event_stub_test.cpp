@@ -143,5 +143,29 @@ TEST_F(SomeIpSkeletonEventFixture, GetLatestSampleIsNotSupported)
     EXPECT_FALSE(unit_->GetLatestSample(QualityType::kASIL_QM).has_value());
 }
 
+TEST_F(SomeIpSkeletonEventFixture, SettingReceiveHandlerRegistrationChangedHandlerSucceeds)
+{
+    bool handler_called{false};
+
+    const auto result = unit_->SetReceiveHandlerRegistrationChangedHandler([&handler_called](const bool) noexcept {
+        handler_called = true;
+    });
+
+    EXPECT_TRUE(result.has_value());
+    EXPECT_FALSE(handler_called);
+}
+
+TEST_F(SomeIpSkeletonEventFixture, UnsettingReceiveHandlerRegistrationChangedHandlerSucceeds)
+{
+    ASSERT_TRUE(unit_->SetReceiveHandlerRegistrationChangedHandler([](const bool) noexcept {}).has_value());
+
+    EXPECT_TRUE(unit_->UnsetReceiveHandlerRegistrationChangedHandler().has_value());
+}
+
+TEST_F(SomeIpSkeletonEventFixture, UnsettingReceiveHandlerRegistrationChangedHandlerWithoutHandlerSucceeds)
+{
+    EXPECT_TRUE(unit_->UnsetReceiveHandlerRegistrationChangedHandler().has_value());
+}
+
 }  // namespace
 }  // namespace score::mw::com::impl::someip
