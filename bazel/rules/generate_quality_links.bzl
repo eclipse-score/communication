@@ -137,11 +137,11 @@ def _generate_quality_links_impl(ctx):
         )
         codeql_ref = (
             "*local build* — run " +
-            "``bazel run //quality/static_analysis:codeql_lint``"
+            "``bazel run //quality/static_analysis:codeql_lint -- --target //score/message_passing //score/mw/com``"
         )
         codeql_report_hint = (
             "*local build* — run " +
-            "``bazel run //quality/static_analysis:codeql_lint``"
+            "``bazel run //quality/static_analysis:codeql_lint -- --target //score/message_passing //score/mw/com``"
         )
         codeql_integrity_ref = codeql_report_hint
         codeql_deviations_ref = codeql_report_hint

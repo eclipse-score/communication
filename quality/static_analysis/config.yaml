@@ -11,12 +11,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-# CodeQL code-scanning configuration passed to `codeql database init`
-# (--codescanning-config). The MISRA C++ pack to run is intentionally NOT listed
-# here: it is pinned once by the vendored pre-compiled pack (see MODULE.bazel /
-# @codeql_coding_standards_compiled) and passed explicitly to `database analyze`
-# by codeql_lint.py, so the pack name and version have a single source of truth.
-# This file only carries analysis-wide query filters.
-query-filters:
-  - exclude:
-      tags: exclude-from-incremental
+# Run the complete MISRA default suite. The suite is passed explicitly to
+# CodeQL, so this configuration must not exclude queries from it.
+query-filters: []

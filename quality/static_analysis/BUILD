@@ -11,29 +11,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@score_tools//codeql:defs.bzl", "codeql_analysis")
 
-py_binary(
+codeql_analysis(
     name = "codeql_lint",
-    srcs = ["codeql_lint.py"],
-    args = [
-        "--codeql_path=$(rootpath @codeql_bundle//:codeql_cli)",
-        "--config_path=$(rootpath :config)",
-        "--analysis_report_path=$(rootpath @codeql_coding_standards//:analysis_report)",
-        "--guideline_recategorize_path=$(rootpath @codeql_coding_standards//:guideline_recategorize)",
-    ],
-    data = [
-        ":config",
-        "@codeql_bundle//:codeql_cli",
-        "@codeql_coding_standards//:analysis_report",
-        "@codeql_coding_standards//:guideline_recategorize",
-        "@codeql_coding_standards//:process_coding_standards_config",
-        "@codeql_coding_standards_compiled//:pack",
-    ],
-    main = "codeql_lint.py",
-    tags = ["local"],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = ["@rules_python//python/runfiles"],
+    build_configs = ["codeql"],
+    codescanning_config = ":config",
+    coding_standards_config = "quality/static_analysis/coding-standards.yaml",
+    # Build target patterns as given, including testonly targets, just as a
+    # normal bazel build does. Explicit CI targets remain unchanged.
+    include_testonly = True,
+    # Targets are supplied by the caller so local invocations can analyze a
+    # specific package, while CI selects its two production entry points.
+    targets = [],
 )
 
 filegroup(

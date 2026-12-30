@@ -374,13 +374,6 @@ pip.parse(
 use_repo(pip, "score_communication_pip")
 
 pip.parse(
-    hub_name = "codeql_coding_standards_pip_hub",
-    python_version = "3.12",
-    requirements_lock = "//third_party/codeql:requirements_lock.txt",
-)
-use_repo(pip, "codeql_coding_standards_pip_hub")
-
-pip.parse(
     hub_name = "review_checklists_dependencies",
     python_version = "3.12",
     requirements_lock = "//tools/review-checklists:requirements.txt",
@@ -392,51 +385,21 @@ bazel_dep(name = "rules_pkg", version = "1.2.0", dev_dependency = True)
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
-# CodeQL Coding Standards release used for BOTH the query sources / report
-# scripts (@codeql_coding_standards) and the pre-compiled query pack
-# (@codeql_coding_standards_compiled). These two must always come from the same
-# release, so their version is defined once here and both derive their download
-# URL from it.
-CODING_STANDARDS_VERSION = "2.63.0"
-
-# The version of this tool needs to be deduced by the mentioned compatible version of the codeql_coding_standards release!
-http_archive(
-    name = "codeql_bundle",
-    build_file = "//third_party/codeql:codeql.BUILD",
-    sha256 = "0e3045fecbc325ebca368fc5536b04dc4f9b0cebf83bc412e4c8a78bc0a9fc43",
-    url = "https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.23.9/codeql-bundle-linux64.tar.gz",
-)
-
-http_archive(
-    name = "codeql_coding_standards",
-    build_file = "//third_party/codeql:codeql_coding_standards.BUILD",
-    sha256 = "e45361023f305bd4065526dd430c2619f7f190fda9a324dafbfb070e8c3c146b",
-    strip_prefix = "codeql-coding-standards-{version}".format(version = CODING_STANDARDS_VERSION),
-    urls = ["https://github.com/github/codeql-coding-standards/archive/refs/tags/v{version}.tar.gz".format(version = CODING_STANDARDS_VERSION)],
-)
-
-# The MISRA C++ analysis runs a pre-compiled query pack published with the
-# codeql-coding-standards release (see codeql_release_pack.bzl). This avoids
-# compiling the queries locally while keeping the analysis hermetic (pinned by
-# sha256) and aligned with the pinned coding_standards version above.
-codeql_release_pack = use_repo_rule(
-    "//third_party/codeql:codeql_release_pack.bzl",
-    "codeql_release_pack",
-)
-
-codeql_release_pack(
-    name = "codeql_coding_standards_compiled",
-    pack_tarball = "misra-cpp-coding-standards.tgz",
-    sha256 = "897f8bfb5a13683ad611fcdd07e4cd2cd96ab3973253c439ea6fc8882b32c8cc",
-    urls = ["https://github.com/github/codeql-coding-standards/releases/download/v{version}/coding-standards-codeql-packs.zip".format(version = CODING_STANDARDS_VERSION)],
+# Pin the shared CodeQL implementation to a commit on tools/main so that the
+# analyzer, CLI and coding-standards packs remain reproducible together.
+bazel_dep(name = "score_tools", dev_dependency = True)
+git_override(
+    module_name = "score_tools",
+    commit = "39184ae5442605a6a65ce50c22abe1bb75ab6017",
+    remote = "https://github.com/eclipse-score/tools.git",
 )
 
 # Self-contained (single-file .NET publish) Linux x64 build of the official
 # Microsoft SARIF SDK's Sarif.Multitool, distributed as the npm package
 # @microsoft/sarif-multitool-linux (the same tool used by
 # .github/actions/00_infrastructure/merge_sarif_reports for rules_lint, and by
-# //quality/static_analysis:merge_codeql_findings for the Linux/QNX CodeQL
-# union). Fetched by pinned URL + sha256 (like codeql_bundle above) rather
+# the `merge` job of .github/workflows/_codeql.yml for the Linux/QNX CodeQL
+# union). Fetched by pinned URL + sha256 rather
 # than via `npx` at runtime, so the merge step needs no network access and is
 # fully reproducible.
 http_archive(
