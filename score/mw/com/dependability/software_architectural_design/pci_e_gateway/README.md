@@ -415,8 +415,8 @@ There are some general constraints related to configuration:
   entities for "gatewaying" mw::com communication over PCIe. IPC-Tracing shall only be done by user instantiated proxies
   and skeletons.
 - Skeletons in the form of `mw::com::GenericSkeleton` always have the event or field specific property
-  `enforceMaxSamples` set to TRUE! Reason: This property can only be set to FALSE, when the user has total control over
-  scheduling of the provider side event or field update and the scheduling of the corresponding consumers! But the
+  `enforceNumberOfSampleSlots` set to TRUE! Reason: This property can only be set to FALSE, when the user has total control
+  over scheduling of the provider side event or field update and the scheduling of the corresponding consumers! But the
   scheduling of the gateway created skeletons and their event or field update behaviour is not under user control.
 - If there is at least one event or field of a service-instance configured with the optional property `PCIeGateway`,
   this means, that the enclosing service-instance shall be forwarded via PCIe gateway to the other SoC. And this also

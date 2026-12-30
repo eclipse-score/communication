@@ -106,7 +106,10 @@ A plain FlatBuffers scalar can't distinguish "absent" from "default value": an o
 - **`@required`** scalars must also be declared `= null`. FlatBuffers can't mark scalars as required, so without
   `= null` a missing key would silently read back as the default. With `= null` the parser detects the missing key via
   `RequireValue` and terminates.
-- Scalars with a real default (e.g. `enforceMaxSamples: bool = true;`) do **not** use `= null`.
+- **Deprecated scalars and their replacement** (e.g. `enforceMaxSamples` and `enforceNumberOfSampleSlots`) are both
+  declared `= null`, even if they have a default. Otherwise the parser can neither warn about the deprecated key nor
+  detect that both keys are configured. The default is then applied in C++ by both strategies.
+- Scalars with a real default (e.g. `useGetIfAvailable: bool = true;`) do **not** use `= null`.
 
 `= null` doesn't show up in the JSON schema, because an omitted JSON key already means "absent".
 `generate_json_schema` strips it before running `flatc --jsonschema`.

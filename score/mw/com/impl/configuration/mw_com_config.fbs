@@ -227,10 +227,13 @@ table InstanceEvent {
     /// @title: Maximum subscribers
     /// Mandatory LoLa specific provider/skeleton side setting, how many subscribers shall be supported at max.
     maxSubscribers: uint = null;
-    /// @title: Enforce maximum samples
+    /// @title: Enforce number of sample slots
     /// @default: true
-    /// Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected.
-    enforceMaxSamples: bool = true;
+    /// Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during event-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected. Must not be combined with the deprecated <enforceMaxSamples>.
+    enforceNumberOfSampleSlots: bool = null;
+    /// @title: Enforce maximum samples
+    /// DEPRECATED! Use <enforceNumberOfSampleSlots> instead. Has the same meaning and must not be combined with it.
+    enforceMaxSamples: bool = null;
     /// @title: IPC tracing slots
     /// @default: 0
     /// @min: 0
@@ -254,9 +257,13 @@ table InstanceField {
     /// @title: Maximum subscribers
     /// Mandatory LoLa specific provider/skeleton side setting, how many subscribers shall be supported at max. For a field with Notifier disabled, this value is ignored.
     maxSubscribers: uint = null;
+    /// @title: Enforce number of sample slots
+    /// @default: true
+    /// Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected. Must not be combined with the deprecated <enforceMaxSamples>.
+    enforceNumberOfSampleSlots: bool = null;
     /// @title: Enforce maximum samples
-    /// Optional flag, which describes, whether the value configured in <numberOfSampleSlots> is enforced by the implementation during field-subscribe calls. Default value is TRUE. I.e. <numberOfSampleSlots> is enforced, so that any subscribe call with its given maxSampleCount, which would overflow <numberOfSampleSlots>, will be rejected.
-    enforceMaxSamples: bool = true;
+    /// DEPRECATED! Use <enforceNumberOfSampleSlots> instead. Has the same meaning and must not be combined with it.
+    enforceMaxSamples: bool = null;
     /// @title: IPC tracing slots
     /// @default: 0
     /// @min: 0

@@ -414,16 +414,16 @@ The properties of a field or an event object on the instance level are:
   cross-check between QM and ASIL-B subscribers.
   **Note**: Similar to `maxSubscribers`, for a field without `WithNotifier` this property is ignored, since no consumer 
   can subscribe to it.
-- `enforceMaxSamples`: (optional on provider side, default is `true`) - normally &ndash; this property being set to
-  `true` &ndash; it is checked in every subscribe call to an event or field, that the call with its given sample count
+- `enforceNumberOfSampleSlots`: (optional on provider side, default is `true`) - normally &ndash; this property being set
+  to `true` &ndash; it is checked in every subscribe call to an event or field, that the call with its given sample count
   will **not** exceed the number configured in `numberOfSampleSlots`.
   E.g. if `numberOfSampleSlots` was configured as `2`,
   and we have already one consumer, who successfully subscribed for `2` samples, then a further subscribe call by a
   consumer to subscribe for `1` sample won't succeed. Being able to overwrite this default behaviour by setting the
   property to `false` provides a possibility to lower resource usage in specific use cases, but needs extreme **caution**.
   The general idea with configuration hints given for property `numberOfSampleSlots` and the default setting for
-  `enforceMaxSamples` is, that consumers are completely independent of each other, with regard of how many of their
-  announced `maxSamples` they hold at a given point in time and when they free such samples again. But this complete
+  `enforceNumberOfSampleSlots` is, that consumers are completely independent of each other, with regard of how many of
+  their announced `maxSamples` they hold at a given point in time and when they free such samples again. But this complete
   independence comes at the cost, that `numberOfSampleSlots` needs to be large, which occupies memory and also means
   that slot allocation might take a bit longer.
   If one knows at configuration time already the exact behaviour of the producer and consumers, the `numberOfSampleSlots`
@@ -437,8 +437,11 @@ The properties of a field or an event object on the instance level are:
   - Consumer 2 gets scheduled, references the last emitted sample, processes it and releases the sample again
 
   then we can get away with `numberOfSampleSlots` set to just 1! I.e. each of the communication partners will in this
-  restricted setup work on the same slot. To allow this optimization `enforceMaxSamples` must be set to `true`, otherwise
-  the subscription of the 2nd consumer would already be rejected.
+  restricted setup work on the same slot. To allow this optimization `enforceNumberOfSampleSlots` must be set to `false`,
+  otherwise the subscription of the 2nd consumer would already be rejected.
+- `enforceMaxSamples`: **deprecated**, use `enforceNumberOfSampleSlots` instead. It has the same meaning and is still
+  accepted, but a warning is logged when it is used. Configuring both properties for the same event or field is an error
+  and terminates the application.
 - `numberOfIpcTracingSlots`: (optional - default is 0) - `mw::com` supports tracing of data traffic (event and field
   data being exchanged). The tracing subsystem behaves like an additional consumer. I.e. it semantically also subscribes
   to an event or field and accesses samples for the time it takes to write the sample data to the trace output channel and
@@ -623,7 +626,7 @@ is being used, whether a property is mandatory or optional or irrelevant, the fo
 | _serviceInstances.instances.events.eventName_<br>_serviceInstances.instances.fields.fieldName_                               | required      | required   |                                                                                                                                                                                       |
 | _serviceInstances.instances.events.numberOfSampleSlots_ <br> _serviceInstances.instances.fields.numberOfSampleSlots_         | required      | -          |                                                                                                                                                                                       |
 | _serviceInstances.instances.events.maxSubscribers_ <br> _serviceInstances.instances.fields.maxSubscribers_                   | required      | -          |                                                                                                                                                                                       |
-| _serviceInstances.instances.events.enforceMaxSamples_ <br> _serviceInstances.instances.fields.enforceMaxSamples_             | optional      | -          | if not given on skeleton side, defaults to true                                                                                                                                       |
+| _serviceInstances.instances.events.enforceNumberOfSampleSlots_ <br> _serviceInstances.instances.fields.enforceNumberOfSampleSlots_ | optional      | -          | if not given on skeleton side, defaults to true                                                                                                                                       |
 | _serviceInstances.instances.events.numberOfIpcTracingSlots_ <br> _serviceInstances.instances.fields.numberOfIpcTracingSlots_ | optional      | -          | if not given on skeleton side, defaults to 0, which means tracing for this event is disabled.                                                                                         |
 | _serviceInstances.instances.fields.useGetIfAvailable_                                                                        | -             | optional   | if not given, defaults to false. Signals that the field getter should be used when the service type declares one.                                                                      |
 | _serviceInstances.instances.fields.useSetIfAvailable_                                                                        | -             | optional   | if not given, defaults to false. Signals that the field setter should be used when the service type declares one.                                                                      |
