@@ -1,0 +1,12 @@
+package test.deployments
+
+import "macro_test.fidl"
+
+specification someip {
+    for interfaces { SomeIpServiceID: Integer; }
+}
+
+define someip for interface test.generators.API as Deployment {
+    SomeIpServiceID = 40
+    attribute sample {}
+}
