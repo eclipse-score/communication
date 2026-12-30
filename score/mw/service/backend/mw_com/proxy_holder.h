@@ -23,6 +23,7 @@
 #include <score/stop_token.hpp>
 #include <score/utility.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -136,16 +137,21 @@ class ProxyHolder final : public std::enable_shared_from_this<ProxyHolder<MwComP
     /// Since that handler acquires `mutex_`, the lock is released during the call and is re-acquired afterwards. State
     /// protected by `mutex_` can therefore have changed when this function returns.
     ///
-    /// If the find service handler is called synchronously by `MwComProxy::StartFindService()`, the calling thread
-    /// still owns `mutex_` through `StartFindService()`. This is not a problem, since the handler then runs in that
-    /// same thread.
-    ///
     /// @param lock lock on `mutex_` which must have been acquired by the caller
+    void StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept;
+
+    /// @brief Stop the search identified by `find_service_handle`. Must be called without holding `mutex_`.
     ///
-    /// @return false if stopping the service discovery failed, otherwise true
-    bool StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept;
+    /// @return false if stopping the search failed, otherwise true
+    bool StopSearch(const score::mw::com::FindServiceHandle find_service_handle) const noexcept;
 
     std::optional<score::mw::com::FindServiceHandle> find_service_handle_{};
+
+    /// @brief Incremented by every call to StartFindService() and StopFindService().
+    ///
+    /// Since `mutex_` is not held while calling `MwComProxy`, it is used to detect that a search was stopped or
+    /// replaced by another call in the meantime.
+    std::uint64_t request_id_{0U};
 
     std::set<HandleType> found_instances_{};
     std::vector<std::unique_ptr<MwComProxy>> found_proxies_{};
@@ -165,7 +171,7 @@ template <typename MwComProxy>
 ProxyHolder<MwComProxy>::~ProxyHolder() noexcept
 {
     std::unique_lock lock{mutex_};
-    score::cpp::ignore = StopFindServiceImpl(lock);
+    StopFindServiceImpl(lock);
 }
 
 template <typename MwComProxy>
@@ -173,12 +179,15 @@ void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
 {
     std::unique_lock lock{mutex_};
 
-    // clear left-overs from previous calls to `StartFindService()`. Since the mutex is released while stopping, another
-    // thread may have started a new search in the meantime, which then needs to be stopped as well.
-    bool is_stopped{true};
-    while (is_stopped && find_service_handle_.has_value())
+    ++request_id_;
+    const auto request_id = request_id_;
+
+    // clear left-overs from previous calls to `StartFindService()`
+    StopFindServiceImpl(lock);
+    if (request_id != request_id_)
     {
-        is_stopped = StopFindServiceImpl(lock);
+        // The search was already stopped or replaced by another call while the mutex was released.
+        return;
     }
     found_instances_.clear();
     found_proxies_.clear();
@@ -190,30 +199,48 @@ void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
     {
       public:
         CallbackState(OnServiceFoundCallback&& on_found_callback,
-                      std::shared_ptr<ProxyHolder<MwComProxy>> mw_com_proxy_instance_holder)
-            : on_found{std::move(on_found_callback)}, mw_com_proxy_holder{mw_com_proxy_instance_holder}
+                      std::shared_ptr<ProxyHolder<MwComProxy>> mw_com_proxy_instance_holder,
+                      const std::uint64_t id_of_request,
+                      std::shared_ptr<bool> is_find_service_handle_stored)
+            : on_found{std::move(on_found_callback)},
+              mw_com_proxy_holder{mw_com_proxy_instance_holder},
+              request_id{id_of_request},
+              is_handle_stored{std::move(is_find_service_handle_stored)}
         {
         }
 
         OnServiceFoundCallback on_found;
         std::shared_ptr<ProxyHolder<MwComProxy>> mw_com_proxy_holder;
+        std::uint64_t request_id;
+        std::shared_ptr<bool> is_handle_stored;
     };
+
+    // Set by the find service handler once it has stored the FindServiceHandle within ProxyHolder. Protected by mutex_.
+    const auto is_handle_stored = std::make_shared<bool>(false);
 
     // According to broken_link_c/issue/20236346, the callback is guaranteed to never be called
     // after StopFindService has returned. Since we call StopFindService in the destructor of ProxyHolder, we
     // can be sure that the pointer to ProxyHolder provided to the callback will always be valid when the
     // callback is called.
     auto on_service_found_mw_com_callback =
-        [callback_state_ptr = std::make_unique<CallbackState>(std::move(on_found), GetSharedProxyHolder())](
+        [callback_state_ptr = std::make_unique<CallbackState>(
+             std::move(on_found), GetSharedProxyHolder(), request_id, is_handle_stored)](
             const MwComProxyHandlesContainer& proxy_handles,
             const score::mw::com::FindServiceHandle find_service_handle) noexcept {
             auto& proxy_holder = callback_state_ptr->mw_com_proxy_holder;
 
             std::unique_lock lock_of_callback{proxy_holder->mutex_};
 
+            if (callback_state_ptr->request_id != proxy_holder->request_id_)
+            {
+                // The search was stopped or replaced by another call in the meantime.
+                return;
+            }
+
             // Store the FindServiceHandle within ProxyHolder in case on_found_ calls StopFindService which will need to
             // call MwComProxy::StopFindService with this find_service_handle.
             proxy_holder->find_service_handle_ = find_service_handle;
+            *callback_state_ptr->is_handle_stored = true;
 
             for (const auto& proxy_handle : proxy_handles)
             {
@@ -240,9 +267,13 @@ void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
             }
         };
 
-    // start the service discovery functionality for `MwComProxy` now
+    // Start the service discovery functionality for `MwComProxy` now. Calling StartFindService with a locked mutex
+    // would be a lock-order-inversion for the same reason as in StopFindServiceImpl().
+    lock.unlock();
     const auto start_find_service_result =
         MwComProxy::StartFindService(std::move(on_service_found_mw_com_callback), instance_specifier_);
+    lock.lock();
+
     if (!start_find_service_result.has_value())
     {
         mw::log::LogError() << "StartFindService failed for service '" << instance_specifier_.ToString()
@@ -250,28 +281,19 @@ void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
         return;
     }
 
-    // **Recursive StopFindService**: If StopFindService was called synchronously within
-    // on_service_found_mw_com_callback
-    //   during StartFindService, then the returned FindServiceHandle will be invalid, since the search was already
-    //   stopped. According to broken_link_c/issue/21792394, any subsequent calls to
-    //   StopFindService with that FindServiceHandle will be quietly ignored. Therefore, we can safely store the
-    //   find_service_handle_ here and the redundant call to StopFindService in the destructor of ProxyHolder will be
-    //   ignored.
-    //
-    // **Recursive StartFindService**: If ProxyHolder::StartFindService was called synchronously within
-    //   on_service_found_mw_com_callback during ProxyHolder::StartFindService, then the second invocation of
-    //   StartFindService will first call ProxyHolder::StopFindService and then call its handler synchronously. The
-    //   handler will then update find_service_handle_ with the handle from the second StartFindService call.
-    //   Therefore, when the original StartFindService call returns, it will return the FindServiceHandle from the first
-    //   call to StartFindService. Since this handle is no longer valid (as the search was already stopped), we do not
-    //   overwrite the find_service_handle_ here as it will already contain the handle from the second StartFindService
-    //   call.
-    //
-    //   In all other cases, ProxyHolder::StopFindService is called at the start of ProxyHolder::StartFindService so
-    //   find_service_handle_ would not have a value and would therefore be set here.
-    if (!find_service_handle_.has_value())
+    if (request_id == request_id_)
     {
-        score::cpp::ignore = find_service_handle_.emplace(start_find_service_result.value());
+        find_service_handle_ = start_find_service_result.value();
+        return;
+    }
+
+    // The search was stopped or replaced while it was being started, either by the find service handler or by another
+    // thread. If the handler had stored the FindServiceHandle before, then that call has already stopped the search.
+    // Otherwise the handle was not known yet and the search has to be stopped here.
+    if (!(*is_handle_stored))
+    {
+        lock.unlock();
+        score::cpp::ignore = StopSearch(start_find_service_result.value());
     }
 }
 
@@ -279,7 +301,8 @@ template <typename MwComProxy>
 void ProxyHolder<MwComProxy>::StopFindService() noexcept
 {
     std::unique_lock lock{mutex_};
-    score::cpp::ignore = StopFindServiceImpl(lock);
+    ++request_id_;
+    StopFindServiceImpl(lock);
 }
 
 /// @brief Extract all proxy instances which got found so far.
@@ -309,11 +332,11 @@ std::unique_ptr<MwComProxy> ProxyHolder<MwComProxy>::ConstructUniqueProxyInstanc
 }
 
 template <typename MwComProxy>
-bool ProxyHolder<MwComProxy>::StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept
+void ProxyHolder<MwComProxy>::StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept
 {
     if (!find_service_handle_.has_value())
     {
-        return true;
+        return;
     }
 
     const auto find_service_handle = find_service_handle_.value();
@@ -321,20 +344,25 @@ bool ProxyHolder<MwComProxy>::StopFindServiceImpl(std::unique_lock<std::recursiv
     // Calling StopFindService with a locked mutex would be a lock-order-inversion: the service discovery holds its own
     // lock while it executes our find service handler, which locks the mutex.
     lock.unlock();
-    const auto stop_find_service_result = MwComProxy::StopFindService(find_service_handle);
+    const bool is_stopped = StopSearch(find_service_handle);
     lock.lock();
 
+    // Another thread may have started a new search while the mutex was released. Its handle must be kept.
+    if (is_stopped && (find_service_handle_ == find_service_handle))
+    {
+        find_service_handle_.reset();
+    }
+}
+
+template <typename MwComProxy>
+bool ProxyHolder<MwComProxy>::StopSearch(const score::mw::com::FindServiceHandle find_service_handle) const noexcept
+{
+    const auto stop_find_service_result = MwComProxy::StopFindService(find_service_handle);
     if (!stop_find_service_result.has_value())
     {
         mw::log::LogError() << "StopFindService for service '" << instance_specifier_.ToString()
                             << "' failed due to error:" << stop_find_service_result.error();
         return false;
-    }
-
-    // Another thread may have started a new search while the mutex was released. Its handle must be kept.
-    if (find_service_handle_ == find_service_handle)
-    {
-        find_service_handle_.reset();
     }
     return true;
 }
