@@ -19,10 +19,13 @@
 #include "score/mw/com/impl/tracing/i_binding_tracing_runtime.h"
 #include "score/mw/com/impl/tracing/tracing_runtime.h"
 
+#include "score/filesystem/filesystem.h"
 #include "score/memory/shared/memory_resource_registry.h"
 #include "score/mw/com/runtime_configuration.h"
 #include "score/mw/log/logging.h"
 #include "score/mw/log/runtime.h"
+#include "score/os/dirent.h"
+#include "score/os/stat.h"
 #include "score/utils/meyer_singleton/meyer_singleton.h"
 
 #include <score/assert.hpp>
@@ -53,7 +56,7 @@ void error_double_init()
 ///          we "touch" those other static contexts (make sure that they get initialized) BEFORE our own static Runtime
 ///          context gets initialized. This way, we make sure, that those other static contexts, where we depend on, are
 ///          outliving our static context and we are always save to access it.
-///          Currently we see two "static dependencies" we do have:
+///          Currently we see these "static dependencies":
 ///          - logging: mw::log has some static context and we use this logging facility everywhere in our mw::com code.
 ///          - MemoryResourceRegistry of lib/memory/shared: This is also a static singleton and all our
 ///          proxies/skeletons
@@ -66,11 +69,17 @@ void error_double_init()
 ///            StartFindService-API and stored in our service discovery, which is part of our static Runtime context!
 ///            So this callback will be executed in our static Runtime context and we have to make sure, that
 ///            MemoryResourceRegistry is available.
+///          - os::Dirent, os::Stat and filesystem::IStandardFilesystem: the LoLa service discovery worker thread is
+///            part of our static Runtime context and runs until it is destroyed. It reads the flag file directories
+///            through these singletons, also while the program exits.
 void TouchStaticDependencies()
 {
     score::cpp::ignore = score::mw::log::GetDefaultLogRecorder();
     score::cpp::ignore = score::mw::log::GetFallbackLogRecorder();
     score::cpp::ignore = score::memory::shared::MemoryResourceRegistry::getInstance();
+    score::cpp::ignore = score::os::Dirent::instance();
+    score::cpp::ignore = score::os::Stat::instance();
+    score::cpp::ignore = score::filesystem::IStandardFilesystem::instance();
 }
 
 }  // namespace

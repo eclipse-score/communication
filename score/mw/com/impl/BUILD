@@ -1079,7 +1079,10 @@ cc_library(
         "//score/memory/shared:memory_resource_registry",
         "//score/mw/com/impl/tracing:tracing_runtime",
         "//score/mw/com/impl/tracing/configuration:tracing_filter_config_parser",
+        "@score_baselibs//score/filesystem",
         "@score_baselibs//score/mw/log",
+        "@score_baselibs//score/os:dirent",
+        "@score_baselibs//score/os:stat",
         "@score_baselibs//score/utils/meyer_singleton",
     ],
     tags = ["FFI"],
@@ -1234,6 +1237,23 @@ cc_unit_test(
         ":runtime",
         "@score_baselibs//score/mw/log",
         "@score_baselibs//score/utils/meyer_singleton/test:single_test_per_process_fixture",
+    ],
+)
+
+cc_unit_test(
+    name = "runtime_static_destruction_test",
+    srcs = ["runtime_static_destruction_test.cpp"],
+    # writes a flag file under the real discovery folder
+    tags = ["exclusive"],
+    deps = [
+        ":find_service_handle",
+        ":find_service_handler",
+        ":handle_type",
+        ":impl",
+        ":instance_specifier",
+        ":runtime",
+        "//score/mw/com:runtime_configuration",
+        "@score_baselibs//score/filesystem",
     ],
 )
 
