@@ -59,6 +59,14 @@ constexpr std::chrono::seconds kWaitTimeout{3};
 constexpr std::uint16_t kAnyInstance{0xFFFFU};
 constexpr std::uint16_t kService{0x1234U};
 
+void Trace(const char* const requirements, const char* const given, const char* const when, const char* const then)
+{
+    ::testing::Test::RecordProperty("lobster-tracing", requirements);
+    ::testing::Test::RecordProperty("given", given);
+    ::testing::Test::RecordProperty("when", when);
+    ::testing::Test::RecordProperty("then", then);
+}
+
 class Gate final
 {
   public:
@@ -160,9 +168,14 @@ class SdClientTest : public ::testing::Test
     std::atomic<std::size_t> connection_attempts_{0U};
 };
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, FirstAndLastSearchSendRequestAndRelease)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_SearchRequestDeduplication,"
+        "SomeipSdClient.CR_SdClient_SearchReleaseOnLastStop",
+        "a client with no active searches for a service instance target",
+        "two searches start with different versions for the same target and then stop in order",
+        "only the first search sends kRequestService with its version and only the last stop sends kReleaseService");
     // GIVEN a client with no searches for this service instance.
     SdClient client{factory_, {}};
     // WHEN two searches request the same target with different versions.
@@ -184,9 +197,13 @@ TEST_F(SdClientTest, FirstAndLastSearchSendRequestAndRelease)
     EXPECT_THAT(sent_messages_[1].instance, Eq(3U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, WildcardSearchMatchesOnlyItsServiceAndCachesInstances)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_AvailabilityMatchingAndCache",
+        "a wildcard search for one service",
+        "two matching instances and one unrelated service become available and then one matching instance is withdrawn",
+        "GetAvailableInstances returns only currently available matching instances for wildcard and specific queries");
     // GIVEN a wildcard search for one service.
     SdClient client{factory_, {}};
     EXPECT_TRUE(client.StartSearch(1U, kService, kAnyInstance, 1U, 2U, {}));
@@ -203,9 +220,12 @@ TEST_F(SdClientTest, WildcardSearchMatchesOnlyItsServiceAndCachesInstances)
     EXPECT_THAT(client.GetAvailableInstances(kService, kAnyInstance), ::testing::ElementsAre(4U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, CachedAvailabilityIsReportedImmediatelyToNewMatchingSearch)
 {
+    Trace("SomeipSdClient.CR_SdClient_AvailabilityNotification",
+          "a wildcard search that has cached an available service instance",
+          "a new specific search starts for the cached instance",
+          "the new search handler immediately receives the cached instance");
     // GIVEN a wildcard search that has cached an available instance.
     SdClient client{factory_, {}};
     std::vector<std::vector<std::uint16_t>> notifications{};
@@ -219,9 +239,12 @@ TEST_F(SdClientTest, CachedAvailabilityIsReportedImmediatelyToNewMatchingSearch)
     EXPECT_THAT(notifications, ::testing::ElementsAre(std::vector<std::uint16_t>{3U}));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, ReentrantHandlerCanStartAndStopSearches)
 {
+    Trace("SomeipSdClient.CR_SdClient_ReentrantSearchMutation",
+          "an active search whose handler starts another search target and stops its own search",
+          "an availability notification invokes the handler",
+          "both reentrant calls succeed without deadlocking and send the nested request and original release");
     // GIVEN a handler that starts another target and stops its own search.
     SdClient client{factory_, {}};
     bool nested_start_succeeded{false};
@@ -243,9 +266,12 @@ TEST_F(SdClientTest, ReentrantHandlerCanStartAndStopSearches)
     EXPECT_THAT(sent_messages_[2].opcode, Eq(Opcode::kReleaseService));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, DisconnectedReentrantHandlerFailsWithoutConnecting)
 {
+    Trace("SomeipSdClient.CR_SdClient_DisconnectedReentrantFailFast",
+          "a search handler suspended on the dispatching thread when the connection stops",
+          "the handler reentrantly invokes OfferService while disconnected and a non-handler caller later offers",
+          "the reentrant call fails fast without creating a connection while the non-handler caller reconnects");
     // GIVEN an active handler held before a reentrant offer.
     SdClient client{factory_, {}};
     std::promise<void> handler_entered{};
@@ -282,11 +308,17 @@ TEST_F(SdClientTest, DisconnectedReentrantHandlerFailsWithoutConnecting)
     EXPECT_THAT(connection_attempts_.load(), Eq(2U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, OperationsConnectLazilyAndReconnectAfterStoppedState)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_LazyConnect,"
+        "SomeipSdClient.CR_SdClient_ReconnectAfterStop",
+        "a newly constructed SD client with no connection",
+        "OfferService is called, the connection transitions to kStopped, and OfferService is called again",
+        "the first call connects lazily and the second call creates a fresh connection and sends the offer");
     // GIVEN a client that has not connected.
     SdClient client{factory_, {}};
+    EXPECT_THAT(connection_attempts_.load(), Eq(0U));
     // WHEN an offer is made, THEN the first connection is created lazily.
     EXPECT_TRUE(client.OfferService(kService, 3U, 1U, 2U));
     EXPECT_THAT(connection_attempts_.load(), Eq(1U));
@@ -297,9 +329,12 @@ TEST_F(SdClientTest, OperationsConnectLazilyAndReconnectAfterStoppedState)
     EXPECT_THAT(sent_messages_.size(), Eq(2U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, DestructorDropsSearchesBeforeStoppingConnection)
 {
+    Trace("SomeipSdClient.CR_SdClient_ShutdownCleanup",
+          "an SD client with an active search whose connection dispatches an availability notification during Stop",
+          "the SD client is destroyed",
+          "the shutdown notification completes without invoking the removed search handler");
     // GIVEN a connection whose Stop dispatches availability asynchronously and waits for it.
     std::size_t handler_calls{0U};
     std::promise<void> notify_callback_finished{};
@@ -333,9 +368,53 @@ TEST_F(SdClientTest, DestructorDropsSearchesBeforeStoppingConnection)
     EXPECT_THAT(handler_calls, Eq(0U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
+TEST_F(SdClientTest, DestructorWaitsUntilAsynchronousStopCompletes)
+{
+    Trace("SomeipSdClient.CR_SdClient_ShutdownCleanup",
+          "a connected SD client whose Stop transitions to kStopping without immediately emitting kStopped",
+          "the SD client is destroyed on a background thread and kStopped is emitted asynchronously later",
+          "destruction blocks while stop is pending and completes once kStopped is received");
+    // GIVEN a connected client whose Stop emits only kStopping and returns.
+    std::promise<void> stop_called{};
+    auto stop_called_future = stop_called.get_future();
+    std::optional<SdClient> client{};
+    client.emplace(factory_, SdClient::SubscriptionStateHandler{});
+    ASSERT_TRUE(client->OfferService(kService, 3U, 1U, 2U));
+    EXPECT_CALL(connection_, Stop()).WillOnce([this, &stop_called]() {
+        state_callback_(IClientConnection::State::kStopping);
+        stop_called.set_value();
+    });
+
+    // WHEN the client is destroyed on a background thread before kStopped is emitted.
+    auto destroy = std::async(std::launch::async, [&client]() {
+        client.reset();
+    });
+    const bool stop_reached = stop_called_future.wait_for(kWaitTimeout) == std::future_status::ready;
+    EXPECT_TRUE(stop_reached);
+    if (stop_reached)
+    {
+        EXPECT_THAT(destroy.wait_for(std::chrono::milliseconds{50}), Eq(std::future_status::timeout));
+    }
+
+    // THEN emitting kStopped allows destruction to complete cleanly.
+    state_callback_(IClientConnection::State::kStopped);
+    const auto destroy_status = destroy.wait_for(kWaitTimeout);
+    EXPECT_THAT(destroy_status, Eq(std::future_status::ready));
+    if (destroy_status == std::future_status::ready)
+    {
+        destroy.get();
+    }
+}
+
 TEST_F(SdClientTest, ConcurrentFirstOperationsShareOneRegistration)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_LazyConnect,"
+        "SomeipSdClient.CR_SdClient_RegistrationGate",
+        "an unconnected SD client whose initial registration reply is gated",
+        "OfferService and Subscribe are invoked concurrently and registration is then released",
+        "both operations share one connection and registration and send their commands only after registration "
+        "completes");
     // GIVEN the first registration is held at a gate.
     Gate registration{};
     EXPECT_CALL(connection_, SendWaitReply(_, _))
@@ -364,9 +443,14 @@ TEST_F(SdClientTest, ConcurrentFirstOperationsShareOneRegistration)
     ASSERT_THAT(sent_messages_.size(), Eq(2U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, StopDuringRegistrationFailsAndCanReconnect)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_ConnectionAndRegistrationFailure,"
+        "SomeipSdClient.CR_SdClient_ReconnectAfterStop",
+        "an OfferService operation whose registration reply is held at a gate",
+        "the connection stops before registration returns and a subsequent OfferService is called",
+        "the interrupted offer returns false and the subsequent offer creates and registers a new connection");
     // GIVEN an offer whose registration reply is gated.
     Gate registration{};
     EXPECT_CALL(factory_, Create(_, _)).Times(2);
@@ -393,9 +477,12 @@ TEST_F(SdClientTest, StopDuringRegistrationFailsAndCanReconnect)
     EXPECT_TRUE(client.OfferService(kService, 3U, 1U, 2U));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, FailedSendDoesNotRetainSearch)
 {
+    Trace("SomeipSdClient.CR_SdClient_SearchRequestDeduplication",
+          "a connected SD client whose first kRequestService transport send fails",
+          "StartSearch is called and then retried with the same search identifier",
+          "the failed call returns false without retaining the search handle and the retry succeeds");
     // GIVEN the first request send fails and subsequent sends succeed.
     SdClient client{factory_, {}};
     EXPECT_CALL(connection_, Send(_))
@@ -411,9 +498,13 @@ TEST_F(SdClientTest, FailedSendDoesNotRetainSearch)
     EXPECT_TRUE(client.StartSearch(1U, kService, 3U, 1U, 2U, {}));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, StopSearchAfterLostConnectionRemovesSearchWithoutReconnecting)
 {
+    Trace("SomeipSdClient.CR_SdClient_SearchReleaseOnLastStop",
+          "an active search whose message_passing connection has transitioned to kStopped",
+          "StopSearch is called and a new search for the same target later starts",
+          "StopSearch removes the search locally without reconnecting or sending kReleaseService and the next search "
+          "reconnects");
     // GIVEN a search whose connection has stopped.
     SdClient client{factory_, {}};
     ASSERT_TRUE(client.StartSearch(1U, kService, 3U, 1U, 2U, {}));
@@ -432,9 +523,13 @@ TEST_F(SdClientTest, StopSearchAfterLostConnectionRemovesSearchWithoutReconnecti
     EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kRequestService));
 }
 
-// Verifies: REQ-SOMEIP-SD-TBD, ASIL QM.
 TEST_F(SdClientTest, NothingIsSentBeforeRegistrationCompletes)
 {
+    Trace("SomeipSdClient.CR_SdClient_RegistrationGate",
+          "an existing search and a replacement connection held in registration",
+          "StopSearch is called while OfferService is waiting for the registration reply",
+          "no kReleaseService is sent on the unregistered connection and OfferService sends only after registration "
+          "completes");
     // GIVEN an old search and a replacement connection held during registration.
     SdClient client{factory_, {}};
     ASSERT_TRUE(client.StartSearch(1U, kService, 3U, 1U, 2U, {}));
@@ -465,6 +560,10 @@ TEST_F(SdClientTest, NothingIsSentBeforeRegistrationCompletes)
 
 TEST_F(SdClientTest, FactoryFailureDoesNotRetainSearchAndRetryConnects)
 {
+    Trace("SomeipSdClient.CR_SdClient_ConnectionAndRegistrationFailure",
+          "a client factory that returns null on the first Create call and succeeds on the second",
+          "StartSearch is called and retried with the same search identifier",
+          "the first call returns false without retaining the search and the retry connects and sends kRequestService");
     // GIVEN the factory cannot create the first connection.
     SdClient client{factory_, {}};
     EXPECT_CALL(factory_, Create(_, _))
@@ -483,6 +582,10 @@ TEST_F(SdClientTest, FactoryFailureDoesNotRetainSearchAndRetryConnects)
 
 TEST_F(SdClientTest, StartingConnectionTimesOutWithoutSendingRegistration)
 {
+    Trace("SomeipSdClient.CR_SdClient_ConnectionAndRegistrationFailure",
+          "a connection that remains in kStarting until the startup readiness timeout expires",
+          "OfferService attempts to connect",
+          "OfferService returns false and closes the connection without sending registration or command messages");
     // GIVEN the connection never leaves its starting state.
     start_state_ = IClientConnection::State::kStarting;
     SdClient client{factory_, {}};
@@ -497,6 +600,10 @@ TEST_F(SdClientTest, StartingConnectionTimesOutWithoutSendingRegistration)
 
 TEST_F(SdClientTest, RetryWhileStopIsPendingDoesNotReplaceConnection)
 {
+    Trace("SomeipSdClient.CR_SdClient_ReconnectAfterStop",
+          "a connection whose startup fails into kStopping with delayed kStopped delivery",
+          "a second operation arrives before kStopped is notified",
+          "the second operation returns false and retains the stopping connection without creating a replacement");
     // GIVEN startup fails and stop completion is delayed.
     start_state_ = IClientConnection::State::kStopping;
     SdClient client{factory_, {}};
@@ -512,6 +619,11 @@ TEST_F(SdClientTest, RetryWhileStopIsPendingDoesNotReplaceConnection)
 
 TEST_F(SdClientTest, RegistrationTransportFailureClosesConnectionAndAllowsRetry)
 {
+    Trace("SomeipSdClient.CR_SdClient_ConnectionAndRegistrationFailure",
+          "a connection whose first SendWaitReply registration fails with a transport error",
+          "OfferService is called and then retried",
+          "the first call returns false and closes the connection while the retry creates a fresh session and sends "
+          "kOfferService");
     // GIVEN registration fails at the transport layer.
     SdClient client{factory_, {}};
     EXPECT_CALL(connection_, SendWaitReply(_, _))
@@ -531,6 +643,11 @@ TEST_F(SdClientTest, RegistrationTransportFailureClosesConnectionAndAllowsRetry)
 
 TEST_F(SdClientTest, MalformedAndWrongOpcodeRegistrationRepliesAreRejected)
 {
+    Trace("SomeipSdClient.CR_SdClient_ConnectionAndRegistrationFailure",
+          "successive registration replies carrying an invalid protocol version and a non-kRegister opcode",
+          "Subscribe is retried across the rejected sessions and a valid third session",
+          "the malformed and wrong-opcode sessions return false without sending kSubscribe and only the valid "
+          "registration succeeds");
     // GIVEN successive registration replies have an invalid version and an unexpected opcode.
     SdClient client{factory_, {}};
     EXPECT_CALL(connection_, SendWaitReply(_, _))
@@ -559,6 +676,10 @@ TEST_F(SdClientTest, MalformedAndWrongOpcodeRegistrationRepliesAreRejected)
 
 TEST_F(SdClientTest, DuplicateSearchIdPreservesOriginalTargetAndHandler)
 {
+    Trace("SomeipSdClient.CR_SdClient_UniqueSearchId",
+          "an active search registered under search identifier 1",
+          "StartSearch is called again with identifier 1 for a different target and handler",
+          "the duplicate call returns false and leaves the original target and handler unchanged");
     // GIVEN an active search with a handler.
     SdClient client{factory_, {}};
     std::size_t original_calls{0U};
@@ -581,6 +702,11 @@ TEST_F(SdClientTest, DuplicateSearchIdPreservesOriginalTargetAndHandler)
 
 TEST_F(SdClientTest, FailedReleaseRemovesSearchAndUnsearchedAvailability)
 {
+    Trace("SomeipSdClient.CR_SdClient_StopSearchCleanup",
+          "two active searches with cached availability and a failing kReleaseService transport send",
+          "StopSearch is called on the first search and then called again on the removed and an unknown identifier",
+          "StopSearch returns false on send failure while removing the search and unsearched cache, and returns true "
+          "for unknown identifiers");
     // GIVEN two targets have cached availability.
     SdClient client{factory_, {}};
     ASSERT_TRUE(client.StartSearch(1U, kService, 3U, 1U, 2U, {}));
@@ -601,6 +727,10 @@ TEST_F(SdClientTest, FailedReleaseRemovesSearchAndUnsearchedAvailability)
 
 TEST_F(SdClientTest, HandlerStoppingAnotherMatchingSearchPreventsItsDispatch)
 {
+    Trace("SomeipSdClient.CR_SdClient_ReentrantSearchMutation",
+          "two matching searches where the first handler stops the second search",
+          "an availability notification matching both searches is dispatched",
+          "the stopped second search handler is not invoked and the first search retains the cached instance");
     // GIVEN the first matching handler removes the second matching search.
     SdClient client{factory_, {}};
     std::size_t second_calls{0U};
@@ -619,6 +749,11 @@ TEST_F(SdClientTest, HandlerStoppingAnotherMatchingSearchPreventsItsDispatch)
 
 TEST_F(SdClientTest, HandlerCanReplaceItsSearchWithoutRestoringOldHandler)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_ReentrantSearchMutation",
+        "an active search whose handler stops and re-registers the same search identifier with a new handler",
+        "availability notifications are dispatched twice",
+        "the replacement handler receives the subsequent notification instead of the original handler being restored");
     // GIVEN a handler replaces its own search id.
     SdClient client{factory_, {}};
     std::size_t old_calls{0U};
@@ -640,25 +775,40 @@ TEST_F(SdClientTest, HandlerCanReplaceItsSearchWithoutRestoringOldHandler)
 
 TEST_F(SdClientTest, AvailabilityIgnoresWildcardInstanceDuplicatesAndUnknownWithdrawals)
 {
-    // GIVEN a search with a notification counter.
+    Trace(
+        "SomeipSdClient.CR_SdClient_AvailabilityNotification,"
+        "SomeipSdClient.CR_SdClient_IgnoreInvalidNotifications",
+        "an active wildcard search recording availability notifications",
+        "wildcard announcements, unknown withdrawals, duplicate availability, and a genuine arrival followed by "
+        "withdrawal arrive",
+        "invalid and duplicate notifications are ignored while arrival and withdrawal invoke the handler with the "
+        "updated instance lists and leave the cache empty");
+    // GIVEN a search recording received instance lists.
+    std::vector<std::vector<std::uint16_t>> notifications{};
     SdClient client{factory_, {}};
-    std::size_t calls{0U};
-    ASSERT_TRUE(client.StartSearch(1U, kService, kAnyInstance, 1U, 2U, [&calls](const auto&) {
-        ++calls;
+    ASSERT_TRUE(client.StartSearch(1U, kService, kAnyInstance, 1U, 2U, [&notifications](const auto& instances) {
+        notifications.push_back(instances);
     }));
-    // WHEN wildcard instances, unknown withdrawals and duplicate availability arrive.
+    // WHEN wildcard instances, unknown withdrawals, duplicate availability, and a withdrawal arrive.
     NotifyAvailability(kService, kAnyInstance, true);
     NotifyAvailability(kService, kAnyInstance, false);
     NotifyAvailability(kService, 3U, false);
     NotifyAvailability(kService, 3U, true);
     NotifyAvailability(kService, 3U, true);
-    // THEN only the actual availability change invokes the handler.
-    EXPECT_THAT(calls, Eq(1U));
-    EXPECT_THAT(client.GetAvailableInstances(kService, kAnyInstance), ::testing::ElementsAre(3U));
+    NotifyAvailability(kService, 3U, false);
+    // THEN only the genuine arrival and withdrawal invoke the handler with updated lists.
+    EXPECT_THAT(notifications, ::testing::ElementsAre(std::vector<std::uint16_t>{3U}, std::vector<std::uint16_t>{}));
+    EXPECT_TRUE(client.GetAvailableInstances(kService, kAnyInstance).empty());
 }
 
 TEST_F(SdClientTest, MalformedAndClientDirectedNotificationsDoNotChangeAvailability)
 {
+    Trace("SomeipSdClient.CR_SdClient_IgnoreInvalidNotifications",
+          "an active search receiving truncated, oversized, wrong-version, client-to-daemon command and unknown opcode "
+          "frames",
+          "each invalid notification frame is delivered followed by a valid availability frame",
+          "all invalid frames are ignored without updating availability or invoking the handler while the valid frame "
+          "succeeds");
     // GIVEN an active search and a valid availability frame.
     SdClient client{factory_, {}};
     std::size_t calls{0U};
@@ -709,6 +859,11 @@ TEST_F(SdClientTest, MalformedAndClientDirectedNotificationsDoNotChangeAvailabil
 
 TEST_F(SdClientTest, SubscriptionStateReportsAcknowledgementAndLossWithWireFields)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_SubscriptionStateCallback",
+        "a client with a registered subscription state handler",
+        "kSubscriptionState notifications with flag 1 and flag 0 arrive from the daemon",
+        "both state transitions are delivered to the handler with the decoded service, instance, eventgroup and flag");
     // GIVEN a subscription state handler checking the complete notification.
     std::vector<bool> states{};
     SdClient client{factory_, [&states](auto service, auto instance, auto eventgroup, bool acknowledged) {
@@ -736,6 +891,12 @@ TEST_F(SdClientTest, SubscriptionStateReportsAcknowledgementAndLossWithWireField
 
 TEST_F(SdClientTest, SubscriptionNotificationWithoutHandlerIsHarmless)
 {
+    Trace(
+        "SomeipSdClient.CR_SdClient_SubscriptionStateCallback,"
+        "SomeipSdClient.CR_SdClient_EventGroupSubscribeAndUnsubscribe",
+        "a registered client constructed without a subscription state handler",
+        "a kSubscriptionState notification arrives and Unsubscribe is subsequently called",
+        "the notification is ignored harmlessly and Unsubscribe sends kUnsubscribe with the original fields");
     // GIVEN a registered client without a subscription state handler.
     SdClient client{factory_, {}};
     ASSERT_TRUE(client.Subscribe(kService, 3U, 4U, 1U));
@@ -755,6 +916,11 @@ TEST_F(SdClientTest, SubscriptionNotificationWithoutHandlerIsHarmless)
 
 TEST_F(SdClientTest, StopOfferPreservesBoundaryFieldsAndPropagatesSendFailure)
 {
+    Trace("SomeipSdClient.CR_SdClient_OfferAndStopOffer",
+          "a disconnected client with boundary service and instance identifiers and a failing first send",
+          "StopOfferService is called and then retried",
+          "the failed send returns false and the retry sends kStopOfferService with untruncated fields over the single "
+          "session");
     // GIVEN a disconnected client, the largest concrete instance and a failed first send.
     SdClient client{factory_, {}};
     constexpr auto service = std::numeric_limits<std::uint16_t>::max();
@@ -776,8 +942,83 @@ TEST_F(SdClientTest, StopOfferPreservesBoundaryFieldsAndPropagatesSendFailure)
     EXPECT_THAT(sent_messages_[0].instance, Eq(instance));
 }
 
+TEST_F(SdClientTest, OfferServicePreservesWireFieldsAndPropagatesSendFailure)
+{
+    Trace("SomeipSdClient.CR_SdClient_OfferAndStopOffer",
+          "a client with non-trivial service, instance, major and minor values and a failing first send",
+          "OfferService is called and then retried",
+          "the first call returns false on send failure and the retry sends kOfferService with all untruncated wire "
+          "fields");
+    SdClient client{factory_, {}};
+    constexpr std::uint16_t service{0xBEEFU};
+    constexpr std::uint16_t instance{0x1234U};
+    constexpr std::uint8_t major{0xFEU};
+    constexpr std::uint32_t minor{0x89ABCDEFU};
+    EXPECT_CALL(connection_, Send(_))
+        .WillOnce([](auto&&...) {
+            return score::cpp::expected_blank<score::os::Error>{
+                score::cpp::make_unexpected(score::os::Error::createFromErrno(EIO))};
+        })
+        .WillOnce(::testing::DoDefault());
+
+    EXPECT_FALSE(client.OfferService(service, instance, major, minor));
+    EXPECT_TRUE(client.OfferService(service, instance, major, minor));
+
+    ASSERT_THAT(sent_messages_.size(), Eq(1U));
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kOfferService));
+    EXPECT_THAT(sent_messages_[0].service, Eq(service));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(instance));
+    EXPECT_THAT(sent_messages_[0].major, Eq(major));
+    EXPECT_THAT(sent_messages_[0].minor, Eq(minor));
+}
+
+TEST_F(SdClientTest, SubscribeAndUnsubscribePreserveWireFieldsAndPropagateSendFailure)
+{
+    Trace("SomeipSdClient.CR_SdClient_EventGroupSubscribeAndUnsubscribe",
+          "a client with non-trivial service, instance, eventgroup and major values where initial sends fail",
+          "Subscribe and Unsubscribe are each called with a failing send and then retried",
+          "transport send failures return false and retries send kSubscribe and kUnsubscribe with untruncated fields");
+    SdClient client{factory_, {}};
+    constexpr std::uint16_t service{0xCAFEU};
+    constexpr std::uint16_t instance{0x0456U};
+    constexpr std::uint16_t eventgroup{0x9ABCU};
+    constexpr std::uint8_t major{0x7FU};
+    EXPECT_CALL(connection_, Send(_))
+        .WillOnce([](auto&&...) {
+            return score::cpp::expected_blank<score::os::Error>{
+                score::cpp::make_unexpected(score::os::Error::createFromErrno(EIO))};
+        })
+        .WillOnce(::testing::DoDefault())
+        .WillOnce([](auto&&...) {
+            return score::cpp::expected_blank<score::os::Error>{
+                score::cpp::make_unexpected(score::os::Error::createFromErrno(EIO))};
+        })
+        .WillOnce(::testing::DoDefault());
+
+    EXPECT_FALSE(client.Subscribe(service, instance, eventgroup, major));
+    EXPECT_TRUE(client.Subscribe(service, instance, eventgroup, major));
+    EXPECT_FALSE(client.Unsubscribe(service, instance, eventgroup));
+    EXPECT_TRUE(client.Unsubscribe(service, instance, eventgroup));
+
+    ASSERT_THAT(sent_messages_.size(), Eq(2U));
+    EXPECT_THAT(sent_messages_[0].opcode, Eq(Opcode::kSubscribe));
+    EXPECT_THAT(sent_messages_[0].service, Eq(service));
+    EXPECT_THAT(sent_messages_[0].instance, Eq(instance));
+    EXPECT_THAT(sent_messages_[0].eventgroup, Eq(eventgroup));
+    EXPECT_THAT(sent_messages_[0].major, Eq(major));
+    EXPECT_THAT(sent_messages_[1].opcode, Eq(Opcode::kUnsubscribe));
+    EXPECT_THAT(sent_messages_[1].service, Eq(service));
+    EXPECT_THAT(sent_messages_[1].instance, Eq(instance));
+    EXPECT_THAT(sent_messages_[1].eventgroup, Eq(eventgroup));
+}
+
 TEST_F(SdClientTest, SearchWaitingForHandlerFailsWhenConnectionStops)
 {
+    Trace("SomeipSdClient.CR_SdClient_SearchRequestDeduplication",
+          "a search handler holding search_mutex_ while a second StartSearch waits",
+          "the connection stops before the handler returns and the second search is later retried",
+          "the waiting StartSearch returns false without sending or retaining the handle and the retry reconnects and "
+          "succeeds");
     // GIVEN a handler holding search dispatch while another search starts.
     SdClient client{factory_, {}};
     Gate handler{};

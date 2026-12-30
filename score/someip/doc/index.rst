@@ -28,6 +28,7 @@ Service discovery and event forwarding are handled by separate components:
 
 * **SD Daemon**: Performs SOME/IP service discovery (SOME/IP-SD) based on the ``ServiceManager`` of `lg-someip <https://github.com/LGE-OSS/lg-someip>`__.
   Local clients talk to it via ``score::message_passing``.
+* **SD Client**: Application-side client that communicates with the SD daemon over ``score::message_passing`` to search for remote services, offer local services, send event-group subscribe and unsubscribe requests, and deliver service availability and subscription-state notifications.
 * **Routing Module**: Receives and sends SOME/IP notifications over UDP and maps them onto LoLa services.
   It runs as a standalone process on Linux and as an io-sock module on QNX.
 * **Routing Control Protocol**: Message protocol used by the SD daemon to configure routes and subscriptions in the routing module.

@@ -22,6 +22,10 @@ requirements:
         given: a valid message for each opcode, notifications with both flag values
         when: the message is encoded and the result is decoded
         then: the decoded message equals the encoded one
+      - uid: //score/someip/sd_control_protocol/SdControlProtocolTest:MaximumFieldValuesRoundTrip
+        given: a subscription state notification with every integer field at its maximum value and flag 1
+        when: the message is encoded and the result is decoded
+        then: the decoded message equals the encoded one
   - id: SdControlProtocol.CR_SdControlProtocol_Messages
     version: '1'
     description: The SD control protocol shall provide messages to register a client, to request and release a service instance, to subscribe and unsubscribe an eventgroup, to offer and stop offering a service instance, and to notify the availability of a service instance and the state of a subscription.
@@ -66,6 +70,14 @@ requirements:
         given: random byte sequences of 0 to kMessageSize + 2 bytes, half of them with a valid version and opcode
         when: each sequence is decoded
         then: decoding returns an error or a message that encodes back to the same bytes
+  - id: SdControlProtocol.CR_SdControlProtocol_ServiceIdentifier
+    version: '1'
+    description: The SD control protocol shall define the inter-process service identifier of the service discovery daemon control channel as someip_sd.
+    test_cases:
+      - uid: //score/someip/sd_control_protocol/SdControlProtocolTest:ServiceIdentifierIsSomeipSd
+        given: the SD control protocol service identifier
+        when: its value is inspected
+        then: it equals someip_sd
   - id: SdControlProtocol.CR_SdControlProtocol_Versioning
     version: '1'
     description: The SD control protocol shall reject a received message whose protocol version differs from the supported version.

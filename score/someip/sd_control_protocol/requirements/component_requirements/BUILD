@@ -22,6 +22,7 @@ component_requirements(
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//score/someip/sd_control_protocol:__pkg__"],
     deps = [
+        "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_client",
         "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_daemon",
     ],
 )

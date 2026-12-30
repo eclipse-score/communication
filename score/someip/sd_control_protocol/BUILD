@@ -58,6 +58,7 @@ component(
     design_name = "SDControlProtocol",
     requirements = [
         "//score/someip/sd_control_protocol/requirements/component_requirements:component_requirements",
+        "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_client",
         "//score/someip/dependability/requirements/feature_requirements:feature_requirements_sd_daemon",
     ],
     tags = ["manual"],

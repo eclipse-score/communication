@@ -13,6 +13,7 @@
 package SdControlProtocol
 
 import ScoreReq
+import SomeipSdClient
 import SomeipSdDaemon
 
 ScoreReq.CompReq CR_SdControlProtocol_Messages {
@@ -56,5 +57,12 @@ ScoreReq.CompReq CR_SdControlProtocol_RobustDecoding {
     safety = ScoreReq.Asil.QM
     derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1 ]
     note = "Encoding and decoding neither throw exceptions nor allocate memory."
+    version = 1
+}
+
+ScoreReq.CompReq CR_SdControlProtocol_ServiceIdentifier {
+    description = "The SD control protocol shall define the inter-process service identifier of the service discovery daemon control channel as someip_sd."
+    safety = ScoreReq.Asil.QM
+    derived_from = [ SomeipSdDaemon.FEAT_SdLocalClientInterface@1, SomeipSdClient.FEAT_SomeipSdControlChannel@1 ]
     version = 1
 }
