@@ -121,28 +121,16 @@ bool IsTracePointEnabledInMap(
 template <typename T>
 constexpr bool DoesTracePointNeedTraceDoneCB([[maybe_unused]] const T& trace_point_type) noexcept
 {
-    // Suppress AUTOSAR C++14 M6-4-1 rule finding. This rule states: "An if ( condition ) construct shall be followed
-    // by a compound statement. The else keyword shall be followed by either a compound statement, or another if
-    // statement.".
-    // Suppress "AUTOSAR C++14 A7-1-8" rule finding. This rule states: "A class, structure, or enumeration shall not
-    // be declared in the definition of its type.".
-    // Rationale: This is a false positive because "if constexpr" is a valid statement since C++17.
-    // coverity[autosar_cpp14_m6_4_1_violation]
-    // coverity[autosar_cpp14_a7_1_8_violation]
     if constexpr (std::is_same_v<T, SkeletonEventTracePointType>)
     {
         return ((trace_point_type == SkeletonEventTracePointType::SEND) ||
                 (trace_point_type == SkeletonEventTracePointType::SEND_WITH_ALLOCATE));
     }
-    // coverity[autosar_cpp14_m6_4_1_violation]
-    // coverity[autosar_cpp14_a7_1_8_violation]
     else if constexpr (std::is_same_v<T, SkeletonFieldTracePointType>)
     {
         return ((trace_point_type == SkeletonFieldTracePointType::UPDATE) ||
                 (trace_point_type == SkeletonFieldTracePointType::UPDATE_WITH_ALLOCATE));
     }
-    // coverity[autosar_cpp14_m6_4_1_violation]
-    // coverity[autosar_cpp14_a7_1_8_violation]
     else if constexpr (std::is_same_v<T, ProxyEventTracePointType> || std::is_same_v<T, ProxyFieldTracePointType>)
     {
         score::cpp::ignore = trace_point_type;

@@ -42,10 +42,6 @@ score::message_passing::LoggingCallback GetMwLogLogger()
             std::visit(
                 [&stream](auto&& arg) {
                     using T = std::decay_t<decltype(arg)>;
-                    // Suppress "AUTOSAR C++14 A7-1-8", The rule states: "A non-type specifier shall be placed before
-                    // a type specifier in a declaration.".
-                    // Rationale: False positive: if constexpr is the required C++17 construct here.
-                    // coverity[autosar_cpp14_a7_1_8_violation: FALSE]
                     if constexpr (std::is_same_v<T, const void*>)
                     {
                         stream << score::memory::shared::PointerToLogValue(arg);

@@ -78,9 +78,6 @@ class ProxyBuilder final : public ProxyBuilderBase<typename Strategy::ProxyType>
                       "Strategy does not implement: "
                       "void StartFind(std::unique_ptr<typename ProxyBuilder<>::BuilderCallback> on_found)");
 
-        // Rationale: This is a false positive because "if constexpr" is a valid statement since C++17.
-        // coverity[autosar_cpp14_a7_1_8_violation] see above justification
-        // coverity[autosar_cpp14_m6_4_1_violation] False positive, statement is a compound statement
         if constexpr (kHasMemberStopFind<Strategy>)
         {
             static_assert(kHasMemberStopFindNoexcept<Strategy>,
