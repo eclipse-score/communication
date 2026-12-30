@@ -156,7 +156,7 @@ cc_library(
         "unix_domain/unix_domain_engine.h",
         "unix_domain/unix_domain_socket_address.h",
     ],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = select({"@platforms//os:linux": [], "@platforms//os:android": [], "//conditions:default": ["@platforms//:incompatible"]}),
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":common_headers",
@@ -168,7 +168,7 @@ cc_library(
     name = "message_passing_unix_domain_client_factory",
     srcs = ["unix_domain/unix_domain_client_factory.cpp"],
     hdrs = ["unix_domain/unix_domain_client_factory.h"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = select({"@platforms//os:linux": [], "@platforms//os:android": [], "//conditions:default": ["@platforms//:incompatible"]}),
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":message_passing_client_connection",
@@ -187,7 +187,7 @@ cc_library(
         "unix_domain/unix_domain_server.h",
         "unix_domain/unix_domain_server_factory.h",
     ],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = select({"@platforms//os:linux": [], "@platforms//os:android": [], "//conditions:default": ["@platforms//:incompatible"]}),
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":common_headers",
@@ -197,7 +197,7 @@ cc_library(
 
 cc_library(
     name = "message_passing_unix_domain",
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = select({"@platforms//os:linux": [], "@platforms//os:android": [], "//conditions:default": ["@platforms//:incompatible"]}),
     visibility = ["//score/mw/com/impl:__subpackages__"],
     deps = [
         ":message_passing_unix_domain_client_factory",
