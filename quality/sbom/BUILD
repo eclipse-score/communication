@@ -12,7 +12,7 @@
 # *******************************************************************************
 
 load("@score_sbom//:defs.bzl", "sbom")
-load(":product_targets.bzl", "SBOM_PRODUCT_TARGETS")
+load(":product_targets.bzl", "SBOM_EXPERIMENTAL_TARGETS", "SBOM_PRODUCT_TARGETS")
 
 sbom(
     name = "sbom_product",
@@ -20,4 +20,12 @@ sbom(
     module_lockfiles = ["//:MODULE.bazel.lock"],
     tags = ["manual"],
     targets = SBOM_PRODUCT_TARGETS,
+)
+
+sbom(
+    name = "sbom_product_experimental",
+    component_name = "score_communication",
+    module_lockfiles = ["//:MODULE.bazel.lock"],
+    tags = ["manual"],
+    targets = SBOM_PRODUCT_TARGETS + SBOM_EXPERIMENTAL_TARGETS,
 )

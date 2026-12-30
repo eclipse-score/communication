@@ -37,12 +37,15 @@ def main():
         print("ERROR: Could not find repository root (MODULE.bazel)")
         sys.exit(1)
 
-    sbom_targets = get_sbom_product_targets(repo_root)
+    public_sbom_targets, experimental_sbom_targets = get_sbom_product_targets(repo_root)
     sbom_path = os.path.join(repo_root, "quality", "sbom", "product_targets.bzl")
     with open(sbom_path, "w") as f:
-        f.write(render_sbom_product_targets_bzl(sbom_targets))
+        f.write(render_sbom_product_targets_bzl(public_sbom_targets, experimental_sbom_targets))
 
-    print(f"Written {len(sbom_targets)} SBOM product targets to {sbom_path}")
+    print(
+        f"Written {len(public_sbom_targets)} public and {len(experimental_sbom_targets)} experimental "
+        f"SBOM targets to {sbom_path}"
+    )
 
     public_targets = get_all_public_targets(repo_root)
 

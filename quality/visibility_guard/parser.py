@@ -12,6 +12,7 @@
 # *******************************************************************************
 """Shared logic for extracting public targets via bazel query."""
 
+import json
 import os
 import pwd
 import re
@@ -129,13 +130,18 @@ visibility(["//quality/sbom"])
 SBOM_PRODUCT_TARGETS = [
 '''
 
+_SBOM_EXPERIMENTAL_BZL_MIDDLE = """]
 
-def _query_labels(repo_root, expression):
+SBOM_EXPERIMENTAL_TARGETS = [
+"""
+
+
+def _run_query(repo_root, expression, flags):
     cmd = [
         "bazel",
         "query",
         expression,
-        "--output=label",
+        *flags,
         "--keep_going",
         # The dependency-compatibility checker rewrites MODULE.bazel to pin
         # alternative versions, which makes the committed lockfile stale. Skip
@@ -171,6 +177,10 @@ def _query_labels(repo_root, expression):
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
+def _query_labels(repo_root, expression):
+    return _run_query(repo_root, expression, ["--output=label"])
+
+
 def get_all_public_targets(repo_root):
     """Get sorted list of all public targets in the repository.
 
@@ -194,13 +204,46 @@ def get_all_public_targets(repo_root):
     return all_targets
 
 
+def _get_experimental_config_settings(repo_root):
+    expression = 'attr(flag_values, "experimental_enable_[a-z0-9_]*=True", kind(config_setting, //score/...))'
+    return set(_query_labels(repo_root, expression))
+
+
+def _is_experimental(rule, experimental_settings):
+    for attribute in rule["attribute"]:
+        if attribute["name"] != "target_compatible_with" or "selectorList" not in attribute:
+            continue
+        for element in attribute["selectorList"]["elements"]:
+            for entry in element["entries"]:
+                if entry["label"] in experimental_settings:
+                    return True
+    return False
+
+
 def get_sbom_product_targets(repo_root):
+    """Return (public, experimental) targets; experimental ones select on an experimental_enable_* flag."""
     expression = (
         'attr(visibility, //visibility:public, kind("cc_library|rust_library", //score/...))'
         " except attr(testonly, 1, //score/...)"
     )
-    return sorted(_query_labels(repo_root, expression))
+    experimental_settings = _get_experimental_config_settings(repo_root)
+    lines = _run_query(repo_root, expression, ["--output=streamed_jsonproto", "--proto:flatten_selects=false"])
+    public = []
+    experimental = []
+    for line in lines:
+        rule = json.loads(line)["rule"]
+        if _is_experimental(rule, experimental_settings):
+            experimental.append(rule["name"])
+        else:
+            public.append(rule["name"])
+    return sorted(public), sorted(experimental)
 
 
-def render_sbom_product_targets_bzl(targets):
-    return _SBOM_BZL_HEADER + "".join(f'    "{t}",\n' for t in targets) + "]\n"
+def render_sbom_product_targets_bzl(public, experimental):
+    return (
+        _SBOM_BZL_HEADER
+        + "".join(f'    "{t}",\n' for t in public)
+        + _SBOM_EXPERIMENTAL_BZL_MIDDLE
+        + "".join(f'    "{t}",\n' for t in experimental)
+        + "]\n"
+    )
