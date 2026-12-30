@@ -80,6 +80,7 @@ cc_test(
         ":proxy_stub",
         "@googletest//:gtest_main",
         "@score_baselibs//score/concurrency:notification",
+        "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/language/safecpp/coverage_termination_handler",
     ],
 )

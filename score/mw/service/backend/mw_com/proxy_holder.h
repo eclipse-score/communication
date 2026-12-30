@@ -132,8 +132,18 @@ class ProxyHolder final : public std::enable_shared_from_this<ProxyHolder<MwComP
 
     /// @brief Stop the (asynchronous) service discovery process for `MwComProxy`.
     ///
-    /// @note requires a `CheckedLock` to having been acquired by the caller
-    void StopFindServiceImpl(const std::lock_guard<std::recursive_mutex>&) noexcept;
+    /// `MwComProxy::StopFindService()` may block until a find service handler running in another thread has returned.
+    /// Since that handler acquires `mutex_`, the lock is released during the call and is re-acquired afterwards. State
+    /// protected by `mutex_` can therefore have changed when this function returns.
+    ///
+    /// If the find service handler is called synchronously by `MwComProxy::StartFindService()`, the calling thread
+    /// still owns `mutex_` through `StartFindService()`. This is not a problem, since the handler then runs in that
+    /// same thread.
+    ///
+    /// @param lock lock on `mutex_` which must have been acquired by the caller
+    ///
+    /// @return false if stopping the service discovery failed, otherwise true
+    bool StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept;
 
     std::optional<score::mw::com::FindServiceHandle> find_service_handle_{};
 
@@ -154,17 +164,22 @@ ProxyHolder<MwComProxy>::ProxyHolder(std::string instance_specifier, const Const
 template <typename MwComProxy>
 ProxyHolder<MwComProxy>::~ProxyHolder() noexcept
 {
-    const std::lock_guard lock{mutex_};
-    StopFindServiceImpl(lock);
+    std::unique_lock lock{mutex_};
+    score::cpp::ignore = StopFindServiceImpl(lock);
 }
 
 template <typename MwComProxy>
 void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
 {
-    const std::lock_guard lock{mutex_};
+    std::unique_lock lock{mutex_};
 
-    // clear left-overs from previous calls to `StartFindService()`
-    StopFindServiceImpl(lock);
+    // clear left-overs from previous calls to `StartFindService()`. Since the mutex is released while stopping, another
+    // thread may have started a new search in the meantime, which then needs to be stopped as well.
+    bool is_stopped{true};
+    while (is_stopped && find_service_handle_.has_value())
+    {
+        is_stopped = StopFindServiceImpl(lock);
+    }
     found_instances_.clear();
     found_proxies_.clear();
 
@@ -263,8 +278,8 @@ void ProxyHolder<MwComProxy>::StartFindService(OnServiceFoundCallback on_found)
 template <typename MwComProxy>
 void ProxyHolder<MwComProxy>::StopFindService() noexcept
 {
-    const std::lock_guard lock{mutex_};
-    StopFindServiceImpl(lock);
+    std::unique_lock lock{mutex_};
+    score::cpp::ignore = StopFindServiceImpl(lock);
 }
 
 /// @brief Extract all proxy instances which got found so far.
@@ -294,21 +309,34 @@ std::unique_ptr<MwComProxy> ProxyHolder<MwComProxy>::ConstructUniqueProxyInstanc
 }
 
 template <typename MwComProxy>
-void ProxyHolder<MwComProxy>::StopFindServiceImpl(const std::lock_guard<std::recursive_mutex>&) noexcept
+bool ProxyHolder<MwComProxy>::StopFindServiceImpl(std::unique_lock<std::recursive_mutex>& lock) noexcept
 {
     if (!find_service_handle_.has_value())
     {
-        return;
+        return true;
     }
 
-    const auto stop_find_service_result = MwComProxy::StopFindService(find_service_handle_.value());
+    const auto find_service_handle = find_service_handle_.value();
+
+    // Calling StopFindService with a locked mutex would be a lock-order-inversion: the service discovery holds its own
+    // lock while it executes our find service handler, which locks the mutex.
+    lock.unlock();
+    const auto stop_find_service_result = MwComProxy::StopFindService(find_service_handle);
+    lock.lock();
+
     if (!stop_find_service_result.has_value())
     {
         mw::log::LogError() << "StopFindService for service '" << instance_specifier_.ToString()
                             << "' failed due to error:" << stop_find_service_result.error();
-        return;
+        return false;
     }
-    find_service_handle_.reset();
+
+    // Another thread may have started a new search while the mutex was released. Its handle must be kept.
+    if (find_service_handle_ == find_service_handle)
+    {
+        find_service_handle_.reset();
+    }
+    return true;
 }
 
 }  // namespace score::mw::service::backend::mw_com::internal

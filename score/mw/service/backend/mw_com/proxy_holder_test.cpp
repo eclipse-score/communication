@@ -18,6 +18,8 @@
 #include "score/mw/service/backend/mw_com/proxy_holder.h"
 #include "score/mw/service/backend/mw_com/proxy_stub.h"
 
+#include <score/utility.hpp>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -583,6 +585,176 @@ TEST_F(ProxyHolderFixture, FindAndExtractMultiThreaded)
 
     // Then the expected number of proxies must have gotten found
     EXPECT_EQ(number_of_found_proxies, kNumberOfProxiesToFind);
+}
+
+TEST_F(ProxyHolderFixture, StartFindServiceStartsNewSearchWhenStoppingThePreviousSearchFails)
+{
+    // Given a ProxyHolder instance with a running search which cannot be stopped
+    ON_CALL(MwComProxy::GetMockInstance(), StopFindService(_)).WillByDefault(Invoke([](auto&&) -> score::Result<void> {
+        return MakeUnexpected(score::mw::com::ComErrc::kBindingFailure);
+    }));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(_)).Times(::testing::AnyNumber());
+
+    // Expecting that the actual proxy's method StartFindService() will get invoked for both searches
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier)).Times(2);
+
+    GivenAnMwComProxyHolder();
+    proxy_holder->StartFindService();
+
+    // When calling StartFindService() again
+    proxy_holder->StartFindService();
+}
+
+TEST_F(ProxyHolderFixture, StopFindServiceKeepsSearchWhichWasStartedWhileStopping)
+{
+    ::testing::InSequence in_sequence{};
+
+    // Given a ProxyHolder instance with a running search
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+        .WillOnce(Return(kDummyFindServiceHandle));
+
+    // and that a new search is started while the running search is being stopped
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle))
+        .WillOnce(Invoke([this](auto&&) {
+            proxy_holder->StartFindService();
+            return score::Result<void>{};
+        }));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+        .WillOnce(Return(kDummyFindServiceHandle2));
+
+    // Expecting that the new search is stopped on destruction of the ProxyHolder
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle2));
+
+    GivenAnMwComProxyHolder();
+    proxy_holder->StartFindService();
+
+    // When calling StopFindService()
+    proxy_holder->StopFindService();
+}
+
+TEST_F(ProxyHolderFixture, StartFindServiceStopsSearchWhichWasStartedWhileStoppingThePreviousSearch)
+{
+    ::testing::InSequence in_sequence{};
+
+    // Given a ProxyHolder instance with a running search
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+        .WillOnce(Return(kDummyFindServiceHandle));
+
+    // and that a second search is started while the running search is being stopped
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle))
+        .WillOnce(Invoke([this](auto&&) {
+            proxy_holder->StartFindService();
+            return score::Result<void>{};
+        }));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+        .WillOnce(Return(kDummyFindServiceHandle2));
+
+    // Expecting that the second search is stopped before the third one is started
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle2));
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+        .WillOnce(Return(kDummyFindServiceHandle3));
+
+    // and that the third search is stopped on destruction of the ProxyHolder
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle3));
+
+    GivenAnMwComProxyHolder();
+    proxy_holder->StartFindService();
+
+    // When calling StartFindService() again
+    proxy_holder->StartFindService();
+}
+
+/// \brief Fixture in which a service discovery worker executes the find service handler while another thread stops the
+///        search.
+///
+/// The service discovery of mw::com does not run find service handlers concurrently with StopFindService(). A call to
+/// StopFindService() from another thread therefore blocks until the running handler has returned.
+class ProxyHolderStopDuringHandlerFixture : public ProxyHolderFixture
+{
+  public:
+    // Generous upper bound when waiting for an event; the waits return as soon as the event happens.
+    static constexpr std::chrono::seconds kTimeout{10};
+
+    void TearDown() override
+    {
+        if (worker_.joinable())
+        {
+            worker_.join();
+        }
+    }
+
+    ProxyHolderStopDuringHandlerFixture& WithARunningSearch()
+    {
+        EXPECT_CALL(MwComProxy::GetMockInstance(), StartFindService(_, kInstanceSpecifier))
+            .WillOnce(Invoke([this](auto&& callback, auto&& /*instance_specifier*/) {
+                find_service_handler_ = std::move(callback);
+                return kDummyFindServiceHandle;
+            }))
+            .WillRepeatedly(Return(kDummyFindServiceHandle2));
+
+        EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle))
+            .WillOnce(Invoke([this](auto&&) {
+                stop_entered_.set_value();
+                handler_returned_before_stop_ =
+                    handler_returned_.get_future().wait_for(kTimeout) == std::future_status::ready;
+                return score::Result<void>{};
+            }));
+
+        GivenAnMwComProxyHolder();
+        proxy_holder->StartFindService([this](auto&) noexcept {
+            handler_running_.set_value();
+            score::cpp::ignore = stop_entered_.get_future().wait_for(kTimeout);
+        });
+        return *this;
+    }
+
+    ProxyHolderStopDuringHandlerFixture& WithAHandlerThatRunsUntilTheSearchIsStopped()
+    {
+        worker_ = std::thread{[this] {
+            find_service_handler_.value()({kProxyHandle1}, kDummyFindServiceHandle);
+            handler_returned_.set_value();
+        }};
+        EXPECT_EQ(handler_running_.get_future().wait_for(kTimeout), std::future_status::ready);
+        return *this;
+    }
+
+    bool handler_returned_before_stop_{false};
+
+  private:
+    std::optional<score::mw::com::FindServiceHandler<typename MwComProxy::HandleType>> find_service_handler_{};
+    std::promise<void> handler_running_{};
+    std::promise<void> stop_entered_{};
+    std::promise<void> handler_returned_{};
+    std::thread worker_{};
+};
+
+TEST_F(ProxyHolderStopDuringHandlerFixture, StopFindServiceDoesNotBlockARunningFindServiceHandler)
+{
+    // Given a running search whose find service handler is currently executed by another thread
+    WithARunningSearch().WithAHandlerThatRunsUntilTheSearchIsStopped();
+
+    // When calling StopFindService()
+    proxy_holder->StopFindService();
+
+    // Then the handler could return while the search was being stopped
+    EXPECT_TRUE(handler_returned_before_stop_);
+}
+
+TEST_F(ProxyHolderStopDuringHandlerFixture, StartFindServiceDoesNotBlockARunningFindServiceHandlerOfThePreviousSearch)
+{
+    // Given a running search whose find service handler is currently executed by another thread
+    WithARunningSearch().WithAHandlerThatRunsUntilTheSearchIsStopped();
+
+    // Expecting that the new search is stopped on destruction of the ProxyHolder
+    EXPECT_CALL(MwComProxy::GetMockInstance(), StopFindService(kDummyFindServiceHandle2));
+
+    // When calling StartFindService() again, which stops the previous search
+    proxy_holder->StartFindService();
+
+    // Then the handler could return while the previous search was being stopped
+    EXPECT_TRUE(handler_returned_before_stop_);
 }
 
 }  // namespace
