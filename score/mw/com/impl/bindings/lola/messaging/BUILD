@@ -297,6 +297,7 @@ cc_unit_test(
         "@score_baselibs//score/concurrency:executor",
         "@score_baselibs//score/concurrency:notification",
         "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os:pthread",
     ],
 )
 

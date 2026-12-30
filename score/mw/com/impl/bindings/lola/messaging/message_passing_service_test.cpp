@@ -16,6 +16,7 @@
 #include "score/mw/com/impl/bindings/lola/messaging/message_passing_service_instance_factory_mock.h"
 #include "score/mw/com/impl/bindings/lola/messaging/message_passing_service_instance_mock.h"
 #include "score/mw/com/impl/com_error.h"
+#include "score/os/pthread.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest-death-test.h>
@@ -23,6 +24,7 @@
 
 #include <score/stop_token.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -89,6 +91,30 @@ TEST_F(MessagePassingServiceTest, CreatesQMInstanceForQMOnlyService)
 
     // When constructing the unit
     const MessagePassingService unit{asil_qm_cfg_, std::nullopt, std::move(factory_)};
+}
+
+TEST_F(MessagePassingServiceTest, LocalEventWorkerHasLinuxCompatibleName)
+{
+    // Given a service whose local event worker reads its own name, including the ThreadPool suffix
+    std::array<char, 16U> name{};
+    score::concurrency::Notification done{};
+    EXPECT_CALL(*factory_, Create(ClientQualityType::kASIL_QM, _, _, _, _))
+        .WillOnce(::testing::WithArg<4>([&](score::concurrency::Executor& executor) {
+            executor.Post([&](const score::cpp::stop_token&) noexcept {
+                auto pthread = score::os::Pthread::Default();
+                EXPECT_TRUE(pthread->getname_np(pthread->self(), name.data(), name.size()).has_value());
+                done.notify();
+            });
+            return std::move(asil_qm_message_passing_service_instance_mock_);
+        }));
+
+    // When constructing the service
+    const MessagePassingService unit{asil_qm_cfg_, std::nullopt, std::move(factory_)};
+
+    // Then either worker's name fits the Linux limit of 15 characters plus the null terminator
+    ASSERT_TRUE(done.waitForWithAbort(std::chrono::seconds{10}, {}));
+    EXPECT_THAT(name.data(),
+                ::testing::AnyOf(::testing::StrEq("mw-com-msg-rx_0"), ::testing::StrEq("mw-com-msg-rx_1")));
 }
 
 TEST_F(MessagePassingServiceTest, NotifyEventDispatchesToAsilQMInstance)
