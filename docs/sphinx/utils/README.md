@@ -9,6 +9,7 @@ This directory contains a custom Bazel rule for generating Sphinx RST documentat
 - **`defs.bzl`**: Contains the `generate_api_rst` Starlark rule
 - **`extract_api_items.py`**: Python script that parses Doxygen XML and generates RST files
 - **`sphinx_build_wrapper.py`**: Wrapper for sphinx-build execution
+- **`assemble_publish_tree.py`**: Assembles GitHub Pages versions and redirects legacy `<element>_index/` HTML links to `<element>/` within the same version.
 
 ## Usage
 

@@ -32,4 +32,4 @@ memory and its allocators is fully transparent to a ``mw::com``-API user.
    :hidden:
 
    self
-   docs/sphinx/dependable_element_memory_shared_index/index
+   docs/sphinx/dependable_element_memory_shared/index

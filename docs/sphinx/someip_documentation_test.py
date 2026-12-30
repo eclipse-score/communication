@@ -10,11 +10,29 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pathlib
+import posixpath
 import sys
 import unittest
 
 
 class SomeipDocumentationTest(unittest.TestCase):
+    def test_dependable_element_indexes_are_linked_at_canonical_paths(self):
+        html_dir = pathlib.Path(sys.argv[1])
+        links = [
+            ("lola.html", "mw_com"),
+            ("memory_shared.html", "dependable_element_memory_shared"),
+            ("message_passing.html", "dependable_element_message_passing"),
+        ]
+        if sys.argv[2] == "enabled":
+            links.append(("score/someip/doc/index.html", "someip"))
+        for source, element in links:
+            with self.subTest(element=element):
+                canonical = f"docs/sphinx/{element}/index.html"
+                self.assertTrue((html_dir / canonical).is_file())
+                self.assertFalse((html_dir / f"docs/sphinx/{element}_index/index.html").exists())
+                href = posixpath.relpath(canonical, posixpath.dirname(source) or ".")
+                self.assertIn(f'href="{href}"', (html_dir / source).read_text())
+
     def test_pages_and_navigation_match_feature_flag(self):
         html_dir = pathlib.Path(sys.argv[1])
         enabled = sys.argv[2] == "enabled"

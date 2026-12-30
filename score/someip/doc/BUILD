@@ -20,7 +20,7 @@ write_file(
     out = "dependable_element_link.inc",
     content = select({
         "//score/someip/flags:someip_daemon_enabled": [
-            "See :doc:`/docs/sphinx/someip_index/index` for the dependable element documentation.",
+            "See :doc:`/docs/sphinx/someip/index` for the dependable element documentation.",
         ],
         "//conditions:default": [
             "The dependable element documentation is available when building with ``--config=someip``.",
@@ -35,7 +35,7 @@ write_file(
         ".. toctree::",
         "   :hidden:",
         "",
-        "   /docs/sphinx/someip_index/index",
+        "   /docs/sphinx/someip/index",
     ]),
 )
 
