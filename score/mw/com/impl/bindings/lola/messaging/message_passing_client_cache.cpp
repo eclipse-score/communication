@@ -129,13 +129,16 @@ std::shared_ptr<score::message_passing::IClientConnection> MessagePassingClientC
 
     auto new_sender_unique_p = client_factory_.Create(protocol_config, client_config);
 
-    auto deleter = new_sender_unique_p.get_deleter();
     // TODO: PMR
+    // score::cpp::pmr::unique_ptr cannot be adopted by std::shared_ptr directly. Keep it (including its deleter)
+    // alive in a shared holder and hand out an aliasing shared_ptr to the client connection.
     // Suppress "AUTOSAR C++14 A18-5-8" rule finding. This rule states: "Objects that do not outlive a function shall
     // have automatic storage duration".
     // The object will be emplaced into the senders map, so we need to allocate it in the heap.
     // coverity[autosar_cpp14_a18_5_8_violation]
-    std::shared_ptr<score::message_passing::IClientConnection> new_sender{new_sender_unique_p.release(), deleter};
+    const auto holder = std::make_shared<score::cpp::pmr::unique_ptr<score::message_passing::IClientConnection>>(
+        std::move(new_sender_unique_p));
+    const std::shared_ptr<score::message_passing::IClientConnection> new_sender{holder, holder->get()};
 
     new_sender->Start(score::message_passing::IClientConnection::StateCallback{},
                       score::message_passing::IClientConnection::NotifyCallback{});
