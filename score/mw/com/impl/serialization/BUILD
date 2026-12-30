@@ -103,6 +103,7 @@ cc_library(
         ":serializer_errc",
         ":typed_serializer",
         "@score_baselibs//score/language/safecpp/string_view:zstring_view",
+        "@score_baselibs//score/os:dlfcn",
         "@score_baselibs//score/result",
     ],
 )
@@ -170,10 +171,13 @@ cc_unit_test(
     srcs = ["serializer_library_test.cpp"],
     data = [":loadable_test_libraries"],
     deps = [
+        ":i_serializer",
+        ":serializer_abi",
         ":serializer_errc",
         ":serializer_library",
         "@bazel_tools//tools/cpp/runfiles",
         "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os/mocklib:dlfcn_mock",
         "@score_baselibs//score/result",
     ],
 )

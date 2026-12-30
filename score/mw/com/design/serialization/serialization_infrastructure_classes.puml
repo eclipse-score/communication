@@ -1,0 +1,269 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml serialization_infrastructure_classes
+title "Serialization Infrastructure - Classes"
+set separator none
+
+namespace score::os {
+  interface Dlfcn {
+    + dlopen(file, flags) : expected<void*, Error>
+    + dlsym(handle, symbol) : expected<void*, Error>
+    + dlclose(handle) : expected<blank, Error>
+  }
+  class DlfcnImpl
+  class DlfcnMock
+  Dlfcn <|.. DlfcnImpl
+  Dlfcn <|.. DlfcnMock
+}
+
+namespace score::mw::com::impl {
+
+  class Runtime <<singleton>> {
+    - someip_serializer_registry_ : serialization::SerializerRegistry
+    + GetSomeIpSerializerRegistry() : const serialization::SerializerRegistry&
+  }
+
+  class "serialization::SerializerRegistry" as SerializerRegistry {
+    + {static} Create(library_path, dlfcn = SystemDlfcn()) : Result<SerializerRegistry>
+    + GetSerializerContext(StructuralHash, AttributeHash) : Result<SerializerContext&>
+    - library_ : SerializerLibrary
+    - serializer_contexts_ : unordered_map<SerializerKey, SerializerContext>
+    - mutex_ : std::mutex
+    .. SerializerKey ..
+    structural_hash : StructuralHash
+    attribute_hash : AttributeHash
+  }
+
+  class "serialization::SerializerContext" as SerializerContext {
+    + Serialize(const void* sample, span<uint8_t> buffer) : Result<size_t>
+    + Deserialize(span<const uint8_t> buffer, void* sample) : Result<void>
+    + GetMaxSerializedSize() : Result<size_t>
+    - serializer_ : SerializerPtr
+  }
+
+  class "SkeletonEvent<Sample>" as SkeletonEvent {
+    + Allocate() : Result<SampleAllocateePtr<Sample>>
+    + Send(SampleAllocateePtr<Sample>) : Result<void>
+    + Send(const Sample&) : Result<void>
+    - sample_allocatee_tracker_ : SampleAllocateeTracker
+    - serializer_context_ : std::optional<serialization::TypedSerializerContext<Sample>>
+    - binding_ : unique_ptr<SkeletonEventBinding>
+  }
+  note right of SkeletonEvent
+    serializer_context_ is set only on the SOME/IP binding;
+    empty for LoLa.
+  end note
+
+  class "ProxyEvent<Sample>" as ProxyEvent {
+    + Subscribe(max_sample_count) : Result<void>
+    + GetNewSamples(receiver, max_num_samples) : Result<size_t>
+    + Unsubscribe() : void
+    - tracker_ : SampleReferenceTracker
+    - deserializer_context_ : std::optional<serialization::TypedDeserializerContext<Sample>>
+    - binding_ : unique_ptr<ProxyEventBinding>
+  }
+  note right of ProxyEvent
+    deserializer_context_ is set only on the SOME/IP binding;
+    empty for LoLa.
+  end note
+
+  class "serialization::TypedSerializerContext<Sample>" as TypedSerializerContext {
+    + TypedSerializerContext(SerializerContext&, number_of_sample_slots, SkeletonEventBinding&)
+    + Allocate(SampleAllocateeGuard) : Result<SampleAllocateePtr<Sample>>
+    + Serialize(SampleAllocateePtr<Sample>) : Result<pair<SampleAllocateePtr<void>, size_t>>
+    + Serialize(const Sample&, SampleAllocateeGuard) : Result<pair<SampleAllocateePtr<void>, size_t>>
+    - context_ : SerializerContext&
+    - binding_ : SkeletonEventBinding&
+    - max_serialized_size_ : size_t
+    - pool_ : SourceBufferPool<Sample>
+  }
+  note right of TypedSerializerContext
+    Not thread-safe (AoU).
+    pool_ lives from creation to destruction:
+    number_of_sample_slots is known at creation.
+  end note
+
+  class "serialization::TypedDeserializerContext<Sample>" as TypedDeserializerContext {
+    + TypedDeserializerContext(SerializerContext&)
+    + CreatePool(max_sample_count) : void
+    + DestroyPool() : void
+    + Deserialize(SamplePtr<void>) : Result<SamplePool<Sample>::Entry*>
+    - context_ : SerializerContext&
+    - max_serialized_size_ : size_t
+    - pool_ : std::optional<SamplePool<Sample>>
+  }
+  note right of TypedDeserializerContext
+    Not thread-safe (AoU).
+    pool_ is created in Subscribe and destroyed
+    in Unsubscribe: max_sample_count is only known at
+    Subscribe. Destruction is safe, Unsubscribe
+    terminates if a SamplePtr is still alive.
+  end note
+
+  class "serialization::SamplePool<Sample>" as SamplePool {
+    + SamplePool(max_sample_count)
+    + Allocate() : Entry*
+    + Release(Entry&) : void
+  }
+
+  class "serialization::SamplePool<Sample>::Entry" as SampleEntry <<struct>> {
+    + sample : Sample
+    + slot : SamplePtr<void>
+  }
+
+  class SampleReferenceTracker {
+    + Reset(max_sample_count) : void
+    + GetNumAvailableGuards() : size_t
+    + TakeGuard() : SampleReferenceGuard
+  }
+
+  interface ProxyEventBinding {
+    + Subscribe(max_sample_count) : Result<void>
+    + Unsubscribe() : void
+    + GetNewSamples(Callback&&, TrackerGuardFactory&) : Result<size_t>
+  }
+  note bottom of ProxyEventBinding
+    Interface unchanged. Callback delivers SamplePtr<void>;
+    get() points to the payload.
+  end note
+
+  class "serialization::SourceBufferPool<Sample>" as SourceBufferPool {
+    + SourceBufferPool(number_of_sample_slots)
+    + Allocate() : SourceBuffer<Sample>*
+    + Release(SourceBuffer<Sample>&) : void
+    - entries_ : vector<SourceBuffer<Sample>>
+    - free_list_ : vector<size_t>
+  }
+
+  class "serialization::SourceBuffer<Sample>" as SourceBuffer <<struct>> {
+    + sample : aligned storage for Sample
+    + slot : SampleAllocateePtr<void>
+  }
+
+  class "SampleAllocateePtr<void>" as SlotPtr
+  note right of SlotPtr
+    get() points to the payload;
+    payload size = max_serialized_size.
+  end note
+
+  class "SampleAllocateePtr<Sample>" as SampleAllocateePtr {
+    + operator*() : Sample&
+    + operator->() : Sample*
+    - source_ : SourceBuffer<Sample>*
+    - context_ : TypedSerializerContext<Sample>*
+  }
+
+  class SampleAllocateeTracker {
+    + Allocate() : SampleAllocateeGuard
+    + GetNumAllocated() : size_t
+  }
+
+  class SampleAllocateeGuard
+
+  interface SkeletonEventBinding {
+    + Allocate(SampleAllocateeGuard) : Result<SampleAllocateePtr<void>>
+    + Send(SampleAllocateePtr<void>, const optional<SendTraceCallback>&) : Result<void>
+    + Send(SampleAllocateePtr<void>, serialized_length) : Result<void>
+    + PrepareOffer() : Result<void>
+    + PrepareStopOffer() : void
+  }
+  note bottom of SkeletonEventBinding
+    Existing Send unchanged. New Send(sample, serialized_length)
+    is used by serializing events; serialized_length is the
+    number of bytes written by Serialize.
+    Payload size GetMaxSerializedSize()
+    is passed via DataTypeSizeInfo; the binding adds header
+    and E2E size and handles the payload offset (open point).
+    A slot stays valid until it is sent or its
+    SampleAllocateePtr<void> is destroyed, also across StopOffer.
+  end note
+
+  interface "serialization::ISerializer" as ISerializer {
+    + Serialize(const void* sample, span<uint8_t> buffer) : Result<size_t>
+    + Deserialize(span<const uint8_t> buffer, void* sample) : Result<void>
+    + GetMaxSerializedSize() : Result<size_t>
+  }
+
+  enum "serialization::SerializerErrc" as SerializerErrc {
+    kBufferTooSmall
+    kBufferTooLarge
+    kDeserializationFailed
+    kCreationFailed
+    kInvalidArgument
+    kInternalError
+    kIncompatibleLibrary
+  }
+
+  class "serialization::SerializerAbiInfo" as SerializerAbiInfo <<struct>> {
+    + struct_size : uint32_t
+    + abi_version : uint32_t
+    + compiler : uint32_t
+    + cxx_abi : uint32_t
+    + stdlib : uint32_t
+    + size_of_result_size_t : uint32_t
+    + size_of_result_void : uint32_t
+    + size_of_span : uint32_t
+    + size_of_error : uint32_t
+  }
+
+  class "serialization::SerializerLibrary" as SerializerLibrary {
+    + {static} Open(path, expected = MakeSerializerAbiInfo(), dlfcn = SystemDlfcn()) : Result<SerializerLibrary>
+    + CreateSerializer(symbol_suffix) : Result<SerializerPtr>
+    - dlfcn_ : const os::Dlfcn*
+    - handle_ : shared_ptr<void>
+    - destroy_ : DestroySerializerFn
+  }
+
+  class "serialization::detail::SerializerDeleter" as SerializerDeleter {
+    - library_ : shared_ptr<void>
+    - destroy_ : DestroySerializerFn
+    + operator()(ISerializer*)
+  }
+
+  Runtime *-down- "1" SerializerRegistry : owns (SOME/IP instance)
+  SerializerRegistry *-down- "1" SerializerLibrary : library_
+  SerializerRegistry *-down- "0..*" SerializerContext : serializer_contexts_\n(key = structural + attribute hash)
+  SerializerContext *-down- "1" ISerializer : serializer_ (SerializerPtr)
+  SerializerContext *-- "1" SerializerDeleter
+  SerializerDeleter ..> SerializerLibrary : keeps .so loaded (shared handle)
+  SerializerLibrary ..> SerializerAbiInfo : verifies
+  SerializerLibrary --> Dlfcn : dlopen / dlsym / dlclose
+  SerializerLibrary ..> ISerializer : creates (SerializerPtr)
+  ISerializer ..> SerializerErrc : reports
+
+  SkeletonEvent ..> SerializerRegistry : GetSerializerContext
+  SkeletonEvent *-- "0..1" TypedSerializerContext
+  SkeletonEvent *-- "1" SampleAllocateeTracker
+  SkeletonEvent *-- "1" SkeletonEventBinding
+  TypedSerializerContext --> "1" SerializerContext : non-owning
+  TypedSerializerContext --> "1" SkeletonEventBinding : Allocate
+  TypedSerializerContext *-- "1" SourceBufferPool : pool_
+  TypedSerializerContext ..> SampleAllocateePtr : creates
+  SourceBufferPool *-- "number_of_sample_slots" SourceBuffer
+  SourceBuffer *-- "1" SlotPtr : slot
+  SkeletonEventBinding ..> SlotPtr : Allocate / Send
+  SampleAllocateePtr --> "1" SourceBuffer : non-owning
+  SampleAllocateePtr --> "1" TypedSerializerContext : release
+  SlotPtr *-- "1" SampleAllocateeGuard
+  SampleAllocateeGuard --> SampleAllocateeTracker : counts
+
+  ProxyEvent ..> SerializerRegistry : GetSerializerContext
+  ProxyEvent *-- "0..1" TypedDeserializerContext
+  ProxyEvent *-- "1" SampleReferenceTracker
+  ProxyEvent *-- "1" ProxyEventBinding
+  TypedDeserializerContext --> "1" SerializerContext : non-owning
+  TypedDeserializerContext *-- "0..1" SamplePool : pool_
+  SamplePool *-- "max_sample_count" SampleEntry
+}
+@enduml
