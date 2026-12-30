@@ -249,9 +249,9 @@ Client Endpoint Registration
 .. uml:: qnx_dispatch_engine_register_endpoint_activity.puml
    :caption: Pulse delivery: :ref:`qnx-dispatch-engine-client-pulses`; shared removal: :ref:`qnx-dispatch-engine-endpoint-removal`.
 
-``RegisterPosixEndpoint`` asserts ``IsOnCallbackThread``; it does not queue
-itself when called elsewhere. That predicate accepts either engine worker,
-not only the client worker, and does not serialize the workers with each other.
+``RegisterPosixEndpoint`` asserts ``IsOnClientThread``; it does not queue
+itself when called elsewhere. That predicate accepts only the client worker,
+which owns the endpoint list, the poll slots and the client receive vector.
 The method grows the shared client receive vector when needed, adds the
 borrowed endpoint to ``posix_endpoint_list_``, and assigns it a poll slot.
 It reuses the first null slot and increments its 16-bit nonce, or appends a
@@ -399,10 +399,12 @@ Owner Cleanup and Acknowledgement
 .. uml:: qnx_dispatch_engine_cleanup_activity.puml
    :caption: Queued continuation dispatch: :ref:`qnx-dispatch-engine-scheduling`; endpoint removal: :ref:`qnx-dispatch-engine-endpoint-removal`.
 
-The engine's ``CleanUpOwner(nullptr)`` is a no-op. On either recognized engine
-callback thread, a non-null owner's cleanup runs inline. In another thread,
-the method creates a stack command and ``NonAllocatingFuture``, queues an
-immediate continuation with that owner, wakes the client runner, and waits.
+The engine's ``CleanUpOwner(nullptr)`` is a no-op. On the client worker, a
+non-null owner's cleanup runs inline. On the server worker, the method asserts:
+the server worker must not wait for the client worker, because that wait can
+close a cycle across processes. In another thread, the method creates a stack
+command and ``NonAllocatingFuture``, queues an immediate continuation with that
+owner, wakes the client runner, and waits.
 The continuation performs ``ProcessCleanup`` before marking the future ready.
 The future uses the client runner mutex and ``cleanup_ready_condition_``;
 its predicate also handles readiness preceding the wait.
@@ -445,9 +447,12 @@ Execution Context and Lock Boundaries
    * - ``IsOnCallbackThread``
      - Recognizes either runner. This does not serialize the client and server
        threads with each other.
+   * - ``IsOnClientThread``
+     - Recognizes only the client runner, which owns the client-side endpoint
+       state. Client connections use it to choose inline or queued work.
    * - Owner cleanup
-     - Inline on either recognized callback thread, otherwise dispatched to
-       the client thread with a blocking acknowledgement.
+     - Inline on the client thread, otherwise dispatched to the client thread
+       with a blocking acknowledgement.
    * - Client runner mutex
      - Used for startup and future readiness/wait synchronization; not held
        throughout the dispatch loop.
@@ -488,7 +493,7 @@ Operation Inventory and Deliberate Limits
    * - ``CleanUpOwner``, ``ProcessCleanup``; queue owner cleanup
      - Cleanup activity and acknowledgement/lock descriptions.
    * - Engine resource/logger accessors, ``GetDefaultOsResources``,
-       ``IsOnCallbackThread``; runner identity/handle/mutex accessors
+       ``IsOnCallbackThread``, ``IsOnClientThread``; runner identity/handle/mutex accessors
      - Ownership and context inventory; no separate activity. Default
        adapter acquisition is not an allocation-free execution claim.
    * - ``TryOpenClientConnection``, ``CloseClientConnection``,

@@ -34,6 +34,11 @@ Dispatch uses the existing `IsInCallback` predicate. The planned QNX client-only
 predicate remains separate work; this decision does not permit client API use
 from the server thread or claim native QNX qualification.
 
+Update 2026-12-14: the QNX client-only predicate is now
+`ISharedResourceEngine::IsOnClientThread()`, which `IsInCallback` uses; see
+[QNX client worker confinement](../issues/functionality-qnx-client-worker-confinement.md)
+(resolved).
+
 ## Evidence
 
 The owner selected option 1 on 2026-11-11 and required tests not to depend on

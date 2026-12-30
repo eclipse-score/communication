@@ -155,8 +155,8 @@ class IClientConnection
     virtual void Start(StateCallback state_callback, NotifyCallback notify_callback) noexcept = 0;
 
     /// \brief Request stopping the existing connection
-    /// \details Outside the engine's background thread, the call is non-blocking: it requests stopping without waiting
-    ///          for completion. From the engine's background thread, cleanup may run synchronously.
+    /// \details Outside the engine's client thread, the call is non-blocking: it requests stopping without waiting
+    ///          for completion. On the engine's client thread, cleanup may run synchronously.
     ///          Stopping is complete when the connection reaches State::kStopped; only then may it be restarted or
     ///          destroyed.
     virtual void Stop() noexcept = 0;

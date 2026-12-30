@@ -43,9 +43,9 @@ The client worker handles timer, select and connection-death pulses. The server
 worker handles resource-manager requests. Both recognize quit pulses.
 `IsOnCallbackThread` accepts either worker; it is not a mutual-exclusion
 guarantee between them. The timed-queue mutex does not protect endpoint indexes
-or client receive storage.
-The [worker-confinement review](issues/functionality-qnx-client-worker-confinement.md)
-separates that observation from a demonstrated supported-call data race.
+or client receive storage. Those belong to the client worker: `IsOnClientThread`
+accepts only it, and endpoint registration, removal and inline cleanup require
+it (see the [worker-confinement record](issues/functionality-qnx-client-worker-confinement.md)).
 
 Stopping sends a quit pulse and joins before freeing that runner's dispatch
 context. Engine destruction stops the server runner, destroys the client timer,
@@ -84,7 +84,7 @@ retain their default behavior.
 ## Client Endpoints, Pulses, and Transport
 
 The endpoint list and indexed poll slots borrow consumer-owned entries.
-Registration asserts engine callback context, grows the client receive vector,
+Registration asserts client-worker context, grows the client receive vector,
 and reuses a null slot with an incremented 16-bit nonce or appends a zero-nonce
 slot. It registers data/ping events and sends their private registration message.
 Failures are logged without rolling back list/slot state or returning an error.

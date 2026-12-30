@@ -21,10 +21,11 @@ Two source-inspected continuations need a discriminating test:
   starting callback requested a stop. If stop cleanup executed inline, later
   scheduling occurs after that cleanup; the effect depends on callback context
   and engine scheduling.
-- After `TryOpenClientConnection` returns a descriptor, `TryConnect` stores it,
-  registers or schedules the endpoint, and publishes `kReady` without rechecking
-  the stop reason. The behavior when a stop wins while the open call is in
-  progress is not covered by the existing error-returning cases.
+- After `TryOpenClientConnection` returns a descriptor, `TryConnect` stores it
+  and registers or schedules the endpoint without rechecking the stop reason; it
+  publishes `kReady` only from `kStarting`. With a synchronous connect outside
+  the callback thread, a stop that completes during the open call is not cleaned
+  up. No test covers this.
 
 These are observed control-flow gaps, not a reproduced crash, established
 callback-order violation, or reviewed cancellation policy. No production code

@@ -54,6 +54,12 @@ class ISharedResourceEngine
 
     virtual bool IsOnCallbackThread() const noexcept = 0;
 
+    /// \brief Tells if the calling thread is the one that owns the client-side state: the POSIX endpoints, the client
+    ///        receive buffer and their cleanup.
+    /// \details An engine with one callback thread returns the same as IsOnCallbackThread(). An engine with a separate
+    ///          server thread returns false there, so that client connections hand such work to the client thread.
+    virtual bool IsOnClientThread() const noexcept = 0;
+
     virtual score::cpp::expected<std::int32_t, score::os::Error> TryOpenClientConnection(
         std::string_view identifier) noexcept = 0;
 
@@ -99,7 +105,8 @@ class ISharedResourceEngine
     virtual void RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept = 0;
     virtual void UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept = 0;
 
-    // this call is blocking
+    // this call is blocking: off the client thread it waits for the client thread, so it must not be called on
+    // another engine thread (the QNX dispatch engine asserts this)
     virtual void CleanUpOwner(const void* const owner) noexcept = 0;
 
   protected:

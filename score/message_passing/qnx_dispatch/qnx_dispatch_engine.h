@@ -253,6 +253,11 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         return client_runner_.IsMyThread(id) || server_runner_.IsMyThread(id);
     }
 
+    bool IsOnClientThread() const noexcept override
+    {
+        return client_runner_.IsMyThread(std::this_thread::get_id());
+    }
+
     // public, used in testing
     constexpr static std::int32_t kTimerPulseCode = detail::DispatchThreadRunner::kQuitPulseCode + 1;
     constexpr static std::int32_t kSelectPulseCode = kTimerPulseCode + 1;

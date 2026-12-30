@@ -26,6 +26,11 @@ class SharedResourceEngineMock : public ISharedResourceEngine
     MOCK_METHOD(score::cpp::pmr::memory_resource*, GetMemoryResource, (), (noexcept, override));
     MOCK_METHOD(const LoggingCallback&, GetLogger, (), (ref(&), noexcept, override));
     MOCK_METHOD(bool, IsOnCallbackThread, (), (const, noexcept, override));
+    // the mocked engine has one callback thread, which also owns the client-side state
+    bool IsOnClientThread() const noexcept override
+    {
+        return IsOnCallbackThread();
+    }
     MOCK_METHOD((score::cpp::expected<std::int32_t, score::os::Error>),
                 TryOpenClientConnection,
                 (std::string_view identifier),

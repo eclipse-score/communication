@@ -14,11 +14,24 @@
 
 #include "score/message_passing/unix_domain/unix_domain_socket_address.h"
 
+#include <sys/time.h>
+
 #include <future>
 #include <tuple>
 
 namespace score::message_passing
 {
+
+namespace
+{
+
+// connect() waits while the listen queue of the server is full, e.g. because the server process is stopped or busy, and
+// by default it does so without a time limit. The caller can be the callback thread, which serves all connections of
+// this process, so the wait is limited. ClientConnection then tries again later, as for a server that is missing.
+constexpr timeval kConnectWaitLimit{0, 500 * 1000};  // 500 ms
+constexpr timeval kNoWaitLimit{0, 0};
+
+}  // namespace
 
 UnixDomainEngine::UnixDomainEngine(EngineConfig config) noexcept
     : memory_resource_{config.memory_resource},
@@ -77,11 +90,23 @@ score::cpp::expected<std::int32_t, score::os::Error> UnixDomainEngine::TryOpenCl
     const std::int32_t client_fd = fd_expected.value();
     detail::UnixDomainSocketAddress addr{identifier, true};
 
-    const auto connect_expected = os_resources_.socket->connect(client_fd, addr.data(), addr.size());
-    if (!connect_expected.has_value())
+    const auto& socket = *os_resources_.socket;
+    auto result = socket.setsockopt(client_fd, SOL_SOCKET, SO_SNDTIMEO, &kConnectWaitLimit, sizeof(kConnectWaitLimit));
+    if (result.has_value())
+    {
+        result = socket.connect(client_fd, addr.data(), addr.size());
+    }
+    if (result.has_value())
+    {
+        // The option also applies to sends, which shall not time out.
+        result = socket.setsockopt(client_fd, SOL_SOCKET, SO_SNDTIMEO, &kNoWaitLimit, sizeof(kNoWaitLimit));
+    }
+    if (!result.has_value())
     {
         std::ignore = os_resources_.unistd->close(client_fd);
-        return score::cpp::make_unexpected(connect_expected.error());
+        // With a limit, any signal handler ends the wait, even with SA_RESTART. That is a reason to try again, too.
+        const bool interrupted = result.error().GetOsDependentErrorCode() == EINTR;
+        return score::cpp::make_unexpected(interrupted ? score::os::Error::createFromErrno(EAGAIN) : result.error());
     }
     return client_fd;
 }

@@ -6,7 +6,7 @@ start
 note right
     Entry conditions asserted in debug builds:
     state_ == kStopping, stop_reason_ != kNone,
-    and execution on the engine callback thread.
+    and execution on the engine's client thread.
     A caller has already claimed the stop transition.
 end note
 if (lifetime_.RetirementPending()?) then (yes)

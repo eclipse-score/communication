@@ -255,6 +255,7 @@ std::int32_t QnxDispatchEngine::CoidDeathPulseCallback(
         });
     if (found != self.poll_endpoints_.end())
     {
+        // qnx_dispatch_engine_test.cpp holds the client thread at this message ("crash pulse"); keep its text
         LogDebug(self.logger_, "QnxDispatchEngine::CoidDeathPulseCallback crash pulse ", &self);
         // simulate input and trigger input fault. Shall only happen on unclean disconnects
         found->endpoint->input();
@@ -292,7 +293,7 @@ void QnxDispatchEngine::CloseClientConnection(std::int32_t client_fd) noexcept
 
 void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientThread());
 
     const auto needed_buffer_size = static_cast<std::size_t>(endpoint.max_receive_size) + 1U;
     if (posix_receive_buffer_.size() < needed_buffer_size)
@@ -380,7 +381,7 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
 
 void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientThread());
 
     score::cpp::ignore = posix_endpoint_list_.erase(posix_endpoint_list_.iterator_to(endpoint));
     UnselectEndpoint(endpoint);
@@ -437,12 +438,14 @@ void QnxDispatchEngine::CleanUpOwner(const void* const owner) noexcept
     {
         return;
     }
-    if (IsOnCallbackThread())
+    if (IsOnClientThread())
     {
         ProcessCleanup(owner);
     }
     else
     {
+        // The server thread must not wait for the client thread: that wait can close a cycle across processes.
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(!server_runner_.IsMyThread(std::this_thread::get_id()));
         detail::NonAllocatingFuture future(client_runner_.GetMutex(), cleanup_ready_condition_);
         detail::TimedCommandQueue::Entry cleanup_command;
         timer_queue_.RegisterImmediateEntry(
