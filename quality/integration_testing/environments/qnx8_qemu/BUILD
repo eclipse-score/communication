@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 filegroup(
     name = "init_build",
@@ -20,7 +21,10 @@ filegroup(
 )
 
 exports_files(
-    ["qemu_config.json"],
+    [
+        "qemu_config.json",
+        "qemu_tap_config.json",
+    ],
     visibility = ["//:__subpackages__"],
 )
 
@@ -34,5 +38,12 @@ pkg_files(
     name = "qnx_config",
     srcs = ["qcrypto.conf"],
     prefix = "/etc",
+    visibility = ["//:__subpackages__"],
+)
+
+# Creates the host device tap0 that qemu_tap_config.json needs. Uses sudo.
+sh_binary(
+    name = "setup_tap",
+    srcs = ["setup_tap.sh"],
     visibility = ["//:__subpackages__"],
 )

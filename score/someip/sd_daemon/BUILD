@@ -27,7 +27,7 @@ cc_binary(
     }) + SOMEIP_DAEMON_ENABLED_ONLY,
     visibility = [
         "//score/someip:__pkg__",
-        "//score/someip/test:__pkg__",
+        "//score/someip/test:__subpackages__",
     ],
     deps = [
         "//score/message_passing",

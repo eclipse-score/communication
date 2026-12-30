@@ -32,13 +32,14 @@ def _extend_list_in_kwargs_without_duplicates(kwargs, key, values):
     kwargs[key] = kwargs_values
     return kwargs
 
-def integration_test(name, srcs, filesystem, **kwargs):
+def integration_test(name, srcs, filesystem, qemu_config = None, **kwargs):
     """Declares an integration test that runs on a Linux docker image or a QNX QEMU image.
 
     Args:
       name: Name of the test target.
       srcs: Test sources, forwarded to the underlying py_itf_test.
       filesystem: Target providing the files that are installed in the image under test.
+      qemu_config: JSON config of the QNX QEMU guest. Defaults to user-mode networking with SSH forwarding.
       **kwargs: Additional parameters forwarded to py_itf_test. Size, timeout, tags and target_compatible_with
         are extended with defaults for integration tests.
     """
@@ -103,7 +104,7 @@ def integration_test(name, srcs, filesystem, **kwargs):
         target_compatible_with = QNX_TARGET_COMPATIBLE_WITH,
     )
 
-    qemu_config = Label("//quality/integration_testing/environments/qnx8_qemu:qemu_config")
+    qemu_config = qemu_config or Label("//quality/integration_testing/environments/qnx8_qemu:qemu_config")
 
     _extend_list_in_kwargs(kwargs, "data", select({
         "//conditions:default": [image_loader],
