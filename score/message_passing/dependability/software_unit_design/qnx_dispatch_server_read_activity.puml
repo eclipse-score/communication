@@ -27,6 +27,11 @@ endif
 :Compute header size + payload size\nCast to int32_t for _IO_SET_READ_NBYTES;
 :Recover server and call MsgReplyv(ctp->rcvid, ctp->status, vectors)\nIgnore its result;
 :Pop the record from send_queue_;
+if (Record is the embedded reply_message_?) then (yes)
+    :Clear reply_pending_ under the same mutex;
+else (other record)
+    :Keep reply_pending_ unchanged;
+endif
 if (Record code is NOTIFY?) then (yes)
     :Push the record back to notify_pool_;
 else (REPLY)
@@ -38,6 +43,7 @@ stop
 legend
     The mutex covers the native reply attempt and record retirement.
     A record is consumed even if MsgReplyv fails; no retry is queued here.
+    Notification retirement does not release the pending reply slot.
     This method adds no requested-read-size or int32_t-range guard.
     HasSomethingToRead separately locks and tests whether the FIFO is non-empty.
 endlegend

@@ -14,7 +14,7 @@ if (Entry is construction?) then (yes)
     :Construct lifetime_ with descriptor_ = -1 and the retirement actor;
     :Construct sends_ with transport and drain scheduling actors;
     :Allocate max_queued_sends + max_async_replies SendCommand objects;
-    :Initialize waiting_for_reply_ empty and reply_slot_owner_ = nullptr;
+    :Initialize waiting_for_reply_ empty\nSet reply_slot_owner_ and last_reply_slot_id_ to zero;
     :Reserve max_send_size bytes in each command's message storage;
     :Assign all commands to pool_;
     :Initialize connection_timer_, disconnection_command_, and async_send_command_;

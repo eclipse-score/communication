@@ -13,7 +13,6 @@
 #include "score/message_passing/qnx_dispatch/qnx_dispatch_engine.h"
 
 #include "score/message_passing/log/log.h"
-#include "score/message_passing/non_allocating_future/non_allocating_future.h"
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
 
 #include <algorithm>
@@ -21,6 +20,7 @@
 #include <iostream>
 #include <limits>
 #include <tuple>
+#include <utility>
 
 #include <sys/siginfo.h>
 
@@ -87,17 +87,26 @@ inline SelectPulseValue UnpackSelectPulseValue(const std::uintptr_t pulse_value)
 
 }  // namespace
 
+thread_local bool QnxDispatchEngine::t_in_connect_callback_ = false;
+
 QnxDispatchEngine::QnxDispatchEngine(EngineConfig config, OsResources os_resources) noexcept
     : ISharedResourceEngine{},
       memory_resource_{config.memory_resource},
       os_resources_{std::move(os_resources)},
       logger_{std::move(config.logger)},
       max_message_size_{config.max_message_size},
-      server_runner_{*os_resources_.channel, *os_resources_.dispatch, *os_resources_.signal},
-      client_runner_{*os_resources_.channel, *os_resources_.dispatch, *os_resources_.signal},
-      cleanup_ready_condition_{},
+      client_channel_{*os_resources_.channel, *os_resources_.dispatch},
+      client_runner_{client_channel_, *os_resources_.dispatch, *os_resources_.signal, this},
+      server_channel_{*os_resources_.channel, *os_resources_.dispatch},
+      server_runners_{config.memory_resource},
+      server_blocking_limiter_{config.server_thread_count > 0U ? config.server_thread_count - 1U : 0U},
+      command_queue_{[this]() noexcept {
+                         WakeUpCommandQueue();
+                     },
+                     [this](const void* const owner) noexcept {
+                         RemoveCommandsByOwner(owner);
+                     }},
       poll_endpoints_{config.memory_resource},
-      timer_queue_{},
       posix_endpoint_list_{},
       posix_receive_buffer_{config.memory_resource},
       timer_id_{},
@@ -114,19 +123,39 @@ QnxDispatchEngine::QnxDispatchEngine(EngineConfig config, OsResources os_resourc
         std::terminate();
     }
 
+    if (!config.client_enabled && (config.server_thread_count == 0U))
+    {
+        LogFatal(logger_, "QnxDispatchEngine: invalid configuration, neither client nor server enabled");
+        std::terminate();
+    }
+
     SetupResourceManagerCallbacks();
 
-    client_runner_.Start([this]() noexcept {
-        InitClientThread();
-    });
-    server_runner_.Start([this]() noexcept {
-        InitServerThread();
-    });
+    if (config.client_enabled)
+    {
+        client_channel_.Create();
+        InitClientChannel();
+        client_runner_.Start();
+    }
+    if (config.server_thread_count > 0U)
+    {
+        server_channel_.Create();
+        InitServerChannel();
+
+        // reserved up-front, and never grown past this point, so server_runners_ never needs to reallocate once
+        // its elements are started
+        server_runners_.reserve(config.server_thread_count);
+        for (std::uint32_t i = 0U; i < config.server_thread_count; ++i)
+        {
+            server_runners_.emplace_back(server_channel_, *os_resources_.dispatch, *os_resources_.signal, this);
+            server_runners_.back().Start();
+        }
+    }
 }
 
-void QnxDispatchEngine::InitServerThread() noexcept
+void QnxDispatchEngine::InitServerChannel() noexcept
 {
-    dispatch_t* dispatch_pointer = server_runner_.GetDispatchPointer();
+    dispatch_t* dispatch_pointer = server_channel_.GetDispatchPointer();
 
     // Preserve the native default minimum while accommodating the header, code byte and user payload.
     resmgr_attr_t resmgr_attr{};
@@ -138,10 +167,10 @@ void QnxDispatchEngine::InitServerThread() noexcept
                           "Unable to set up resource manager operations");
 }
 
-void QnxDispatchEngine::InitClientThread() noexcept
+void QnxDispatchEngine::InitClientChannel() noexcept
 {
-    dispatch_t* dispatch_pointer = client_runner_.GetDispatchPointer();
-    std::int32_t side_channel_coid = client_runner_.GetSideChannelCoid();
+    dispatch_t* dispatch_pointer = client_channel_.GetDispatchPointer();
+    std::int32_t side_channel_coid = client_channel_.GetSideChannelCoid();
     IfUnexpectedTerminate(
         os_resources_.dispatch->pulse_attach(dispatch_pointer, 0, kTimerPulseCode, &TimerPulseCallback, this),
         "Unable to attach timer pulse code");
@@ -266,12 +295,28 @@ QnxDispatchEngine::~QnxDispatchEngine() noexcept
 {
     // enforce joining client and server threads, if they are running
     // otherwise we would depend on order of destruction of not explicitly related class members
-    server_runner_.Stop();
-    if (client_runner_.GetDispatchPointer() != nullptr)
+    //
+    // all server_runners_ share server_channel_, and a pulse sent to it can be picked up by any thread still
+    // blocked on it - so every thread is asked to stop (one pulse each; each thread stops upon reading exactly
+    // one) before we wait for any of them to actually finish. server_channel_ is only ever torn down afterwards,
+    // once every server thread has already joined - unlike DispatchThreadRunner, it is never ambiguous who owns
+    // (and is responsible for tearing down) the channel.
+    for (auto& runner : server_runners_)
+    {
+        runner.RequestStop();
+    }
+    for (auto& runner : server_runners_)
+    {
+        runner.AwaitStop();
+    }
+    server_channel_.Destroy();
+
+    if (client_channel_.GetDispatchPointer() != nullptr)
     {
         // client was initialized, which means timer was created
         score::cpp::ignore = os_resources_.timer->TimerDestroy(timer_id_);
         client_runner_.Stop();
+        client_channel_.Destroy();
     }
 }
 
@@ -292,7 +337,7 @@ void QnxDispatchEngine::CloseClientConnection(std::int32_t client_fd) noexcept
 
 void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientCallbackThread());
 
     const auto needed_buffer_size = static_cast<std::size_t>(endpoint.max_receive_size) + 1U;
     if (posix_receive_buffer_.size() < needed_buffer_size)
@@ -347,7 +392,7 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
         value.nonce = nonce;
         const uintptr_t pulse_value = PackSelectPulseValue(value);
 
-        std::int32_t side_channel_coid = client_runner_.GetSideChannelCoid();
+        std::int32_t side_channel_coid = client_channel_.GetSideChannelCoid();
         SIGEV_PULSE_INIT(event_ptr, side_channel_coid, SIGEV_PULSE_PRIO_INHERIT, kSelectPulseCode, pulse_value);
 
         // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
@@ -380,7 +425,7 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
 
 void QnxDispatchEngine::UnregisterPosixEndpoint(PosixEndpointEntry& endpoint) noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnCallbackThread());
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(IsOnClientCallbackThread());
 
     score::cpp::ignore = posix_endpoint_list_.erase(posix_endpoint_list_.iterator_to(endpoint));
     UnselectEndpoint(endpoint);
@@ -427,33 +472,54 @@ void QnxDispatchEngine::EnqueueCommand(CommandQueueEntry& entry,
                                        CommandCallback callback,
                                        const void* const owner) noexcept
 {
-    timer_queue_.RegisterTimedEntry(entry, until, std::move(callback), owner);
-    WakeUpTimerQueue();
+    command_queue_.Enqueue(entry, until, std::move(callback), owner);
 }
 
 void QnxDispatchEngine::CleanUpOwner(const void* const owner) noexcept
 {
+    command_queue_.CleanUpOwner(owner, IsOnClientCallbackThread());
+}
+
+QnxDispatchEngine* QnxDispatchEngine::GetOwnerOfCurrentThread() noexcept
+{
+    const auto* const runner = detail::DispatchThreadRunner::GetCurrent();
+    return (runner != nullptr) ? runner->GetOwnerEngine() : nullptr;
+}
+
+score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::TryBeginBlockingCall() noexcept
+{
+    // The listener attribute lock still held by io_open prevents reserved-worker progress.
+    if (t_in_connect_callback_)
+    {
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
+    }
+
+    // decided by the calling thread's own engine, which can differ from this one
+    QnxDispatchEngine* const owner = GetOwnerOfCurrentThread();
     if (owner == nullptr)
     {
-        return;
+        return {};
     }
-    if (IsOnCallbackThread())
+    if (owner->IsOnClientCallbackThread())
     {
-        ProcessCleanup(owner);
+        // the replies are processed by this very thread
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
     }
-    else
+    if (!owner->server_blocking_limiter_.TryAcquire())
     {
-        detail::NonAllocatingFuture future(client_runner_.GetMutex(), cleanup_ready_condition_);
-        detail::TimedCommandQueue::Entry cleanup_command;
-        timer_queue_.RegisterImmediateEntry(
-            cleanup_command,
-            [this, owner, &future](auto) noexcept {
-                ProcessCleanup(owner);
-                future.MarkReady();
-            },
-            owner);
-        WakeUpTimerQueue();
-        future.Wait();
+        LogWarn(
+            owner->logger_, "QnxDispatchEngine::TryBeginBlockingCall ", owner, " keeping the last server thread free");
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
+    }
+    return {};
+}
+
+void QnxDispatchEngine::EndBlockingCall() noexcept
+{
+    QnxDispatchEngine* const owner = GetOwnerOfCurrentThread();
+    if ((owner != nullptr) && !owner->IsOnClientCallbackThread())
+    {
+        owner->server_blocking_limiter_.Release();
     }
 }
 
@@ -503,14 +569,14 @@ score::cpp::expected<score::cpp::span<const std::uint8_t>, score::os::Error> Qnx
     return score::cpp::span<const std::uint8_t>{&posix_receive_buffer_[1], span_size};
 }
 
-void QnxDispatchEngine::WakeUpTimerQueue() noexcept
+void QnxDispatchEngine::WakeUpCommandQueue() noexcept
 {
-    std::int32_t side_channel_coid = client_runner_.GetSideChannelCoid();
+    std::int32_t side_channel_coid = client_channel_.GetSideChannelCoid();
     // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
     score::cpp::ignore = os_resources_.channel->MsgSendPulse(side_channel_coid, -1, kTimerPulseCode, 0);
 }
 
-void QnxDispatchEngine::ProcessCleanup(const void* const owner) noexcept
+void QnxDispatchEngine::RemoveCommandsByOwner(const void* const owner) noexcept
 {
     posix_endpoint_list_.remove_and_dispose_if(
         [owner](auto& endpoint) noexcept {
@@ -519,23 +585,19 @@ void QnxDispatchEngine::ProcessCleanup(const void* const owner) noexcept
         [this](auto* endpoint) noexcept {
             UnselectEndpoint(*endpoint);
         });
-
-    timer_queue_.CleanUpOwner(owner);
 }
 
 void QnxDispatchEngine::ProcessTimerQueue() noexcept
 {
-    const auto now = Clock::now();
-    const auto then = timer_queue_.ProcessQueue(now);
-    if (then == TimePoint{})
+    const auto wait = command_queue_.ProcessQueue(Clock::now());
+    if (!wait.has_value())
     {
         // no future event to wait for (yet); no need to re-arm timer
         return;
     }
     // +1 avoids a zero value, which would disarm the timer; unsigned arithmetic wraps without overflow UB
     const auto distance =
-        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(then - Clock::now()).count()) +
-        1U;
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(*wait).count()) + 1U;
     struct _itimer itimer{};
     itimer.nsec = distance;
     itimer.interval_nsec = 0U;
@@ -567,10 +629,16 @@ void QnxDispatchEngine::SetupResourceManagerCallbacks() noexcept
 score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(ResourceManagerServer& server,
                                                                             const QnxResourcePath& path) noexcept
 {
-    // QNX defect PR# 2561573: resmgr_attach/message_attach calls are not thread-safe for the same dispatch_pointer
-    std::lock_guard guard(server_runner_.GetMutex());
+    if (server_channel_.GetDispatchPointer() == nullptr)
+    {
+        // server functionality was disabled via EngineConfig::server_thread_count == 0
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOSYS));
+    }
 
-    const auto id_expected = os_resources_.dispatch->resmgr_attach(server_runner_.GetDispatchPointer(),
+    // QNX defect PR# 2561573: resmgr_attach/message_attach calls are not thread-safe for the same dispatch_pointer
+    std::lock_guard guard(server_channel_.GetMutex());
+
+    const auto id_expected = os_resources_.dispatch->resmgr_attach(server_channel_.GetDispatchPointer(),
                                                                    nullptr,
                                                                    path.c_str(),
                                                                    _FTYPE_ANY,
@@ -603,14 +671,28 @@ score::cpp::expected_blank<score::os::Error> QnxDispatchEngine::StartServer(Reso
 
 void QnxDispatchEngine::StopServer(ResourceManagerServer& server) noexcept
 {
-    if (server.resmgr_id_ != -1)
     {
         // QNX defect PR# 2561573: resmgr_attach/message_attach calls are not thread-safe for the same dispatch_pointer
-        std::lock_guard guard(server_runner_.GetMutex());
-        score::cpp::ignore = os_resources_.dispatch->resmgr_detach(
-            server_runner_.GetDispatchPointer(), server.resmgr_id_, static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE));
-        server.resmgr_id_ = -1;
+        std::lock_guard guard(server_channel_.GetMutex());
+        if (server.resmgr_id_ != -1)
+        {
+            const auto result = os_resources_.dispatch->resmgr_detach(server_channel_.GetDispatchPointer(),
+                                                                      server.resmgr_id_,
+                                                                      static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE));
+            if (!result.has_value())
+            {
+                LogFatal(logger_, "QnxDispatchEngine: resmgr_detach failed: ", result.error().ToString());
+                std::terminate();
+            }
+            server.resmgr_id_ = -1;
+        }
     }
+
+    // Native detach waits for open callouts, but outstanding I/O can defer OCB closure.
+    std::unique_lock lock(server.connections_mutex_);
+    server.connections_closed_.wait(lock, [&server]() {
+        return server.connection_count_ == 0U;
+    });
 }
 
 // Suppress "AUTOSAR C++14 A9-5-1", The rule states: "Unions shall not be used."
@@ -627,7 +709,6 @@ std::int32_t QnxDispatchEngine::io_open(resmgr_context_t* const ctp,
     auto& iofunc = self.GetOsResources().iofunc;
     LogDebug(self.logger_, "QnxDispatchEngine io-open ", &self);
 
-    // the attr locks are currently not needed, but we should not forget about them in multithreaded implementation
     score::cpp::ignore = iofunc->iofunc_attr_lock(&server.attr);
     const score::cpp::expected_blank<std::int32_t> status =
         iofunc->iofunc_open(ctp, msg, &server.attr, nullptr, nullptr);
@@ -637,7 +718,9 @@ std::int32_t QnxDispatchEngine::io_open(resmgr_context_t* const ctp,
         return status.error();
     }
 
+    const bool previous_connect_callback = std::exchange(t_in_connect_callback_, true);
     const auto result = server.ProcessConnect(ctp, msg);
+    t_in_connect_callback_ = previous_connect_callback;
     score::cpp::ignore = iofunc->iofunc_attr_unlock(&server.attr);
     return result;
 }
@@ -653,7 +736,18 @@ score::cpp::expected_blank<std::int32_t> QnxDispatchEngine::AttachConnection(
     QnxDispatchEngine& self = *server.engine_;
     auto& os_resources = self.GetOsResources();
     auto& iofunc = os_resources.iofunc;
-    return iofunc->iofunc_ocb_attach(ctp, msg, &connection, &server.attr, nullptr);
+    {
+        std::lock_guard lock(server.connections_mutex_);
+        ++server.connection_count_;
+    }
+    const auto result = iofunc->iofunc_ocb_attach(ctp, msg, &connection, &server.attr, nullptr);
+    if (!result.has_value())
+    {
+        std::lock_guard lock(server.connections_mutex_);
+        --server.connection_count_;
+        server.connections_closed_.notify_all();
+    }
+    return result;
 }
 
 // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
@@ -726,7 +820,17 @@ std::int32_t QnxDispatchEngine::io_write(resmgr_context_t* const ctp,
     // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic) C API
 
     // TODO: close connection on false (once this functionality is demanded)
+    // A single worker also serializes detach-triggered disconnect callbacks through this attribute lock.
+    const bool concurrent_callbacks = self.server_runners_.size() > 1U;
+    if (concurrent_callbacks)
+    {
+        score::cpp::ignore = iofunc->iofunc_attr_unlock(&ocb->attr->attr);
+    }
     score::cpp::ignore = OcbToConnection(ocb).ProcessInput(code, message);
+    if (concurrent_callbacks)
+    {
+        score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
+    }
 
     _IO_SET_WRITE_NBYTES(ctp, static_cast<std::int64_t>(nbytes));
     return EOK;
@@ -812,11 +916,17 @@ std::int32_t QnxDispatchEngine::io_msg(resmgr_context_t* const ctp,
         return EBADMSG;
     }
 
-    connection.rcvid_ = ctp->rcvid;
-    connection.select_event_ = select_msg.select_event;
-    connection.ping_event_ = select_msg.ping_event;
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        connection.rcvid_ = ctp->rcvid;
+        connection.select_event_ = select_msg.select_event;
+        connection.ping_event_ = select_msg.ping_event;
+    }
+    // Publish first so producers either deliver through the new events or are seen by this FIFO check.
+    // Do not hold the event mutex while HasSomethingToRead takes the concrete connection's send mutex.
     if (connection.HasSomethingToRead())
     {
+        std::lock_guard lock(connection.events_mutex_);
         score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
     }
     return EOK;
@@ -827,20 +937,30 @@ std::int32_t QnxDispatchEngine::io_close_ocb(resmgr_context_t* const ctp,
                                              // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
                                              RESMGR_OCB_T* const ocb) noexcept
 {
-    QnxDispatchEngine& self = *OcbToServer(ocb).engine_;
+    ResourceManagerServer& server = OcbToServer(ocb);
+    QnxDispatchEngine& self = *server.engine_;
     auto& iofunc = self.GetOsResources().iofunc;
     auto& channel = self.GetOsResources().channel;
 
     ResourceManagerConnection& connection = OcbToConnection(ocb);
 
-    score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    {
+        std::lock_guard lock(connection.events_mutex_);
+        score::cpp::ignore = channel->MsgDeliverEvent(connection.rcvid_, &connection.select_event_);
+    }
 
-    // the attr locks are currently not needed, but we should not forget about them in multithreaded implementation
     score::cpp::ignore = iofunc->iofunc_attr_lock(&ocb->attr->attr);
     score::cpp::ignore = iofunc->iofunc_ocb_detach(ctp, ocb);
     score::cpp::ignore = iofunc->iofunc_attr_unlock(&ocb->attr->attr);
 
     connection.ProcessDisconnect();
+    {
+        // ProcessDisconnect can destroy the OCB; notify before releasing the last server use.
+        std::lock_guard lock(server.connections_mutex_);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD(server.connection_count_ > 0U);
+        --server.connection_count_;
+        server.connections_closed_.notify_all();
+    }
     return EOK;
 }
 

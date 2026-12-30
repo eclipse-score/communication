@@ -128,6 +128,7 @@ unit_design(
 unit_design(
     name = "qnx_dispatch_engine_unit_design",
     dynamic = [
+        "qnx_dispatch_engine_blocking_activity.puml",
         "qnx_dispatch_engine_cleanup_activity.puml",
         "qnx_dispatch_engine_client_pulses_activity.puml",
         "qnx_dispatch_engine_commands_activity.puml",

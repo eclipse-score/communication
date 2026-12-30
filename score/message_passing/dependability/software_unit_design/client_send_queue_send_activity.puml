@@ -21,7 +21,7 @@ if (truly_async or (fully_ordered and reply slot engaged)?) then (yes)
     :TryQueue(message, empty callback);
     :Select acceptance or ENOBUFS from admission;
 else (direct)
-    :Create a live local ReplySlotToken;
+    :Take the next numeric ReplySlotId by incrementing last_reply_slot_id_;
     if (fully_ordered?) then (yes)
         :Reserve waiting_for_reply_ and identify this marker as owner;
     else (no)

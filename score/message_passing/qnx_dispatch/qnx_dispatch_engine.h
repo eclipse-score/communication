@@ -19,10 +19,11 @@
 #include <score/vector.hpp>
 #include <array>
 
+#include "score/message_passing/blocking_call_limiter.h"
 #include "score/message_passing/i_shared_resource_engine.h"
 #include "score/message_passing/qnx_dispatch/dispatch_thread_runner.h"
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
-#include "score/message_passing/timed_command_queue.h"
+#include "score/message_passing/timed_command_queue_driver.h"
 #include "score/os/fcntl.h"
 #include "score/os/qnx/channel.h"
 #include "score/os/qnx/dispatch.h"
@@ -33,6 +34,7 @@
 #include "score/os/utils/signal_impl.h"
 
 #include <condition_variable>
+#include <cstddef>
 #include <mutex>
 #include <thread>
 
@@ -40,9 +42,9 @@ namespace score::message_passing
 {
 
 /// \brief Class encapsulating resources needed for QNX Dispatch Client/Server implementation
-/// \details The class provides access to the OSAL resource objects, memory resource, background thread with poll loop,
-///          and timer queue. It also provides an implementation of a simple message exchange transport protocol
-///          over a connected socket.
+/// \details The class provides access to OSAL resources, a memory resource, an optional client dispatch worker,
+///          a configurable pool of server dispatch workers, and a timed command queue. It implements the message
+///          exchange transport over QNX resource-manager connections.
 ///          The class is supposed to be shared via std::shared_ptr between its consumers (client and server factories,
 ///          server objects, client and server connections).
 ///          One or more instances of this class, with separate background threads and potentially separate memory
@@ -125,14 +127,20 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         std::shared_ptr<QnxDispatchEngine> engine_;
 
       private:
+        // all server_runners_ share the same dispatch_pointer_, so a single attach id suffices
         std::int32_t resmgr_id_;
+        std::mutex connections_mutex_;
+        std::condition_variable connections_closed_;
+        std::size_t connection_count_{0U};
     };
 
     // NOLINTNEXTLINE(score-struct-usage-compliance): controlled downcasting from a reference to plain C API datatype
     class ResourceManagerConnection : private iofunc_ocb_t
     {
       public:
-        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{} {}
+        ResourceManagerConnection() noexcept : iofunc_ocb_t{}, rcvid_{}, select_event_{}, ping_event_{}, events_mutex_{}
+        {
+        }
 
         virtual ~ResourceManagerConnection() = default;
 
@@ -150,6 +158,7 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         rcvid_t rcvid_;
         sigevent select_event_;
         sigevent ping_event_;
+        std::mutex events_mutex_;
 
       private:
         // Suppress "AUTOSAR C++14 A11-3-1" rule finding: "Friend declarations shall not be used."
@@ -247,11 +256,18 @@ class QnxDispatchEngine final : public ISharedResourceEngine
                                                                      ResourceManagerServer& server,
                                                                      ResourceManagerConnection& connection) noexcept;
 
-    bool IsOnCallbackThread() const noexcept override
+    bool IsOnClientCallbackThread() const noexcept override
     {
-        const std::thread::id id = std::this_thread::get_id();
-        return client_runner_.IsMyThread(id) || server_runner_.IsMyThread(id);
+        return detail::DispatchThreadRunner::GetCurrent() == &client_runner_;
     }
+
+    bool IsClientEnabled() const noexcept
+    {
+        return client_channel_.GetDispatchPointer() != nullptr;
+    }
+
+    score::cpp::expected_blank<score::os::Error> TryBeginBlockingCall() noexcept override;
+    void EndBlockingCall() noexcept override;
 
     // public, used in testing
     constexpr static std::int32_t kTimerPulseCode = detail::DispatchThreadRunner::kQuitPulseCode + 1;
@@ -270,11 +286,14 @@ class QnxDispatchEngine final : public ISharedResourceEngine
         TIMER
     };
 
-    void InitServerThread() noexcept;
-    void InitClientThread() noexcept;
+    void InitServerChannel() noexcept;
+    void InitClientChannel() noexcept;
 
-    void WakeUpTimerQueue() noexcept;
-    void ProcessCleanup(const void* const owner) noexcept;
+    static QnxDispatchEngine* GetOwnerOfCurrentThread() noexcept;
+    static thread_local bool t_in_connect_callback_;
+
+    void WakeUpCommandQueue() noexcept;
+    void RemoveCommandsByOwner(const void* const owner) noexcept;
 
     static std::int32_t TimerPulseCallback(message_context_t* ctp,
                                            std::int32_t code,
@@ -340,10 +359,18 @@ class QnxDispatchEngine final : public ISharedResourceEngine
     LoggingCallback logger_;
     const std::uint32_t max_message_size_;
 
-    detail::DispatchThreadRunner server_runner_;
+    detail::DispatchChannel client_channel_;
     detail::DispatchThreadRunner client_runner_;
 
-    std::condition_variable cleanup_ready_condition_;
+    // dispatch channel shared by all configured server threads (see EngineConfig::server_thread_count); its
+    // teardown is only triggered once every server_runners_ thread has already stopped (see the destructor)
+    detail::DispatchChannel server_channel_;
+    // one background dispatch thread per configured server thread, all referencing server_channel_; reserved to
+    // its final size up-front since DispatchThreadRunner is not meant to be reallocated once started
+    score::cpp::pmr::vector<detail::DispatchThreadRunner> server_runners_;
+    detail::BlockingCallLimiter server_blocking_limiter_;
+
+    detail::TimedCommandQueueDriver command_queue_;
 
     struct RegisteredEvent
     {
@@ -361,7 +388,6 @@ class QnxDispatchEngine final : public ISharedResourceEngine
 
     score::cpp::pmr::vector<PollEndpoint> poll_endpoints_;
 
-    detail::TimedCommandQueue timer_queue_;
     score::containers::intrusive_list<PosixEndpointEntry> posix_endpoint_list_;
     score::cpp::pmr::vector<std::uint8_t> posix_receive_buffer_;
 

@@ -18,11 +18,20 @@ start
 :Enter UnselectEndpoint(endpoint);
 :Find a poll slot holding this endpoint pointer;
 if (A matching slot exists?) then (yes)
-    :Save its index and nonce\nSet the slot endpoint to nullptr;
-    :Iterate the new-data and ping signal values;
-    while (Another signal?) is (yes)
-        :Rebuild the event from the saved index/nonce,\nsignal, client side channel and kSelectPulseCode;
-        :MsgUnregisterEvent(event)\nIgnore its result;
+    :Set the slot endpoint to nullptr, retaining its nonce;
+    :Iterate the stored new-data and ping RegisteredEvent records;
+    while (Another stored event?) is (yes)
+        if (is_registered?) then (yes)
+            :Clear is_registered before the attempt;
+            :MsgUnregisterEvent with the exact stored handle-carrying event;
+            if (Unregistration fails?) then (yes)
+                :Log the error without restoring the flag or retrying;
+            else (success)
+                :Continue to the next event;
+            endif
+        else (not registered)
+            :Skip this event;
+        endif
     endwhile (no)
 else (not found)
     :Skip native event unregistration;
@@ -36,9 +45,9 @@ endif
 stop
 
 legend
-    Public UnregisterPosixEndpoint asserts engine callback context,
+    Public UnregisterPosixEndpoint asserts client-worker context,
     erases the intrusive-list entry, then invokes this helper.
-    ProcessCleanup also invokes this helper for matching-owner entries.
+    The driver's resource-removal callback invokes it for matching owners.
     List removal belongs to those callers, not this helper.
     The nonce is retained on removal and incremented on slot reuse.
     A missing poll slot does not suppress a non-empty disconnect callback.

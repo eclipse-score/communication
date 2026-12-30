@@ -191,8 +191,15 @@ class ServerToClientTestFixtureUnix : public ::testing::Test, public testing::Wi
             }
         };
 
+        const auto notify_callback = [this](auto message) {
+            if (!client_notify_callback_.empty())
+            {
+                client_notify_callback_(message);
+            }
+        };
+
         std::lock_guard<std::mutex> guard(client_mutex_);
-        client_->Start(state_callback, IClientConnection::NotifyCallback{});
+        client_->Start(state_callback, notify_callback);
     }
 
     void WhenClientStartedRestartingFromCallback(std::uint32_t retry_count)
@@ -327,6 +334,8 @@ class ServerToClientTestFixtureUnix : public ::testing::Test, public testing::Wi
     std::uint32_t server_connections_started_;
     std::uint32_t server_connections_finished_;
 
+    IClientConnection::NotifyCallback client_notify_callback_{};
+
     std::string service_identifier_;
     ServiceProtocolConfig protocol_config_;
 
@@ -425,6 +434,27 @@ TEST_P(ServerToClientTestFixtureUnix, EchoServerClientRestart)
     WaitClientConnected();
 
     WhenClientSendsMessageItReceivesEchoReply();
+
+    client_->Stop();
+    WaitClientStoppedExpectStatusStopped();
+}
+
+TEST_P(ServerToClientTestFixtureUnix, SendWaitReplyFromClientCallbackFailsWithDeadlockError)
+{
+    std::promise<std::int32_t> error_promise;
+    client_notify_callback_ = [this, &error_promise](score::cpp::span<const std::uint8_t> message) {
+        std::array<std::uint8_t, 256> reply_buffer = {};
+        const auto reply_expected = client_->SendWaitReply(message, reply_buffer);
+        error_promise.set_value(reply_expected.has_value() ? 0 : reply_expected.error().GetOsDependentErrorCode());
+    };
+    WithStandardEchoServerSetup();
+
+    std::array<std::uint8_t, 6> message = {1, 2, 3, 4, 5, 6};
+    ASSERT_TRUE(client_->Send(message).has_value());
+
+    auto error_future = error_promise.get_future();
+    ASSERT_EQ(error_future.wait_for(kFutureWaitTimeout), std::future_status::ready);
+    EXPECT_EQ(error_future.get(), EDEADLK);
 
     client_->Stop();
     WaitClientStoppedExpectStatusStopped();

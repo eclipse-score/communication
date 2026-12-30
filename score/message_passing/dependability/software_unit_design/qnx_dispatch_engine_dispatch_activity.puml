@@ -15,14 +15,16 @@
 title DispatchThreadRunner - worker-thread dispatch
 
 start
-:Enter the worker lambda launched by StartPostInit();
+:Enter the worker lambda launched by Start();
 :Acquire and release thread_mutex_\nStartup releases it after assigning thread_ and restoring the caller mask;
 :Enter RunOnThread();
+:Set thread-local t_current_runner_ to this runner;
 while (quit_flag_ is false?) is (yes)
     if (dispatch_block(context_pointer_) succeeds?) then (yes)
         :dispatch_handler(context_pointer_)\nInvoke registered callbacks on this worker thread;
         note right
-            Both runners: QuitPulseCallback sets quit_flag_.
+            QuitPulseCallback uses GetCurrent to stop this calling runner,
+            not a handle naming some other runner on the shared channel.
             Client runner: timer, select and connection-death pulses.
             Server runner: resource-manager connect/I/O callbacks.
         end note
@@ -36,7 +38,7 @@ stop
 
 legend
     All actions here run on one runner's background thread.
-    There are separate client and server instances of this activity.
+    Each configured client/server runner has its own instance of this activity.
     Start and Stop execute on their callers, in the separate lifecycle view.
     The Stop caller joins this worker before freeing its context and buffers.
 endlegend

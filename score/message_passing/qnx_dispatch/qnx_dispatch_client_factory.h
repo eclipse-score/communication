@@ -25,6 +25,7 @@ class QnxDispatchClientFactory final : public IClientFactory
   public:
     explicit QnxDispatchClientFactory(
         score::cpp::pmr::memory_resource* const resource = score::cpp::pmr::get_default_resource()) noexcept;
+    /// Requires an engine with client functionality enabled; otherwise logs a fatal error and terminates.
     explicit QnxDispatchClientFactory(const std::shared_ptr<QnxDispatchEngine> engine) noexcept;
     ~QnxDispatchClientFactory() noexcept;
 

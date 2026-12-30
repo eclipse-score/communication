@@ -16,41 +16,54 @@ title QnxDispatchEngine - object lifetime
 
 start
 if (Entry is construction?) then (yes)
-    :Retain borrowed memory resource, move OSAL adapters and logger,\nconstruct both runners, empty endpoint storage and timer queue;
+    :Retain the borrowed memory resource, move adapters/logger,\nconstruct channels, client runner, empty server vector and command driver;
+    :Set blocking capacity to max(server_thread_count - 1, 0);
     if (max_message_size plus write header and code\nexceeds signed 32-bit QNX receive extent?) then (yes)
         :Log fatal configuration error and terminate;
         stop
     endif
+    if (Neither client nor server is enabled?) then (yes)
+        :Log fatal configuration error and terminate;
+        stop
+    else (valid configuration)
+        :Continue initialization on the constructing caller;
+    endif
     :SetupResourceManagerCallbacks()\ninitializes connect/io tables and installs native callbacks;
-    :client_runner_.Start with InitClientThread();
-    note right
-        InitClientThread runs in the constructing thread
-        under the client runner mutex.
-        Attach timer, select and connection-death pulses;
-        create a CLOCK_MONOTONIC pulse timer.
-        Checked initialization failures log and terminate.
-    end note
-    :server_runner_.Start with InitServerThread();
-    note right
-        InitServerThread runs in the constructing thread
-        under the server runner mutex.
-        Set up resource-manager dispatch buffering
-        with a null-path resmgr_attach:
-        msg_max_size = max(2088, max_message_size
-        + sizeof(io_write_t) + 1).
-        StartPostInit then allocates the server dispatch
-        context and its receive workspace.
-        A checked failure logs and terminates.
-    end note
-    :Return with separate client and server dispatch threads;
+    if (client_enabled?) then (yes)
+        :client_channel_.Create()\ncreate dispatch handle, side connection and quit-pulse binding;
+        :InitClientChannel()\nattach timer/select/death pulses and create the monotonic timer;
+        :client_runner_.Start()\nallocate its context and launch its worker;
+    else (disabled)
+        :Do not create client channel, timer or worker;
+    endif
+    if (server_thread_count is greater than 0?) then (yes)
+        :server_channel_.Create();
+        :InitServerChannel()\nconfigure resource-manager buffering with a null-path attachment;
+        note right
+            msg_max_size = max(2088, max_message_size
+            + sizeof(io_write_t) + 1).
+            Configure before allocating any server context.
+        end note
+        :Reserve server_runners_ to its final size before starting any element;
+        while (Another configured server worker?) is (yes)
+            :Emplace a runner borrowing server_channel_;
+            :Start that runner with its own native context;
+        endwhile (no)
+    else (disabled)
+        :Do not create server channel or workers;
+    endif
+    :Return with the configured dispatch resources;
     stop
 else (destruction)
-    :server_runner_.Stop();
+    :RequestStop() on every server runner;
 endif
+:AwaitStop() on every server runner\nJoin and free each context only after all stop requests;
+:server_channel_.Destroy()\nDetach/destroy shared native handles after all server joins;
 
 if (Client dispatch pointer is non-null?) then (yes)
     :Destroy timer_id_ through TimerDestroy()\nwithout checking the result;
     :client_runner_.Stop();
+    :client_channel_.Destroy();
 else (not initialized)
     :Skip client timer and runner teardown;
 endif
@@ -58,10 +71,11 @@ endif
 stop
 
 legend
-    Runner startup and stopping are separate procedures.
-    Destruction stops the server before destroying the client timer
-    and stopping the client. This order does not establish a finite
-    shutdown deadline or qualify destruction from a callback thread.
+    Channel creation and initialization run on the constructing caller.
+    Checked initialization failures log and terminate.
+    Shared-channel stop pulses can reach any waiting server worker;
+    every worker is requested to stop before any join is awaited.
+    No finite shutdown deadline or callback-thread destruction is established.
 endlegend
 
 @enduml

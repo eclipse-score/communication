@@ -5,16 +5,19 @@
       "anchor": "qnx-dispatch-engine-operation-inventory",
       "required_anchors": [
         "qnx-dispatch-engine-class-view",
+        "qnx-dispatch-engine-configuration",
         "qnx-dispatch-engine-buffers",
         "qnx-dispatch-engine-resource-manager",
         "qnx-dispatch-engine-lifecycle",
         "qnx-dispatch-engine-runner-lifecycle",
         "qnx-dispatch-engine-runner-dispatch",
         "qnx-dispatch-engine-native-callbacks",
+        "qnx-dispatch-engine-event-publication",
         "qnx-dispatch-engine-endpoint-registration",
         "qnx-dispatch-engine-endpoint-removal",
         "qnx-dispatch-engine-client-pulses",
         "qnx-dispatch-engine-client-transport",
+        "qnx-dispatch-engine-blocking-admission",
         "qnx-dispatch-engine-scheduling",
         "qnx-dispatch-engine-cleanup",
         "qnx-dispatch-engine-execution-context"
@@ -55,6 +58,10 @@
         {
           "title": "QnxDispatchEngine - client pulse dispatch",
           "caption_targets": ["#qnx-dispatch-engine-endpoint-registration", "#qnx-dispatch-engine-client-transport"]
+        },
+        {
+          "title": "QnxDispatchEngine - blocking-call admission and release",
+          "caption_targets": ["#qnx-dispatch-engine-execution-context"]
         },
         {
           "title": "QnxDispatchEngine - command scheduling and timer dispatch",

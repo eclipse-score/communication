@@ -51,8 +51,21 @@ class ClientConnectionTest : public ::testing::Test
         engine_ = score::cpp::pmr::make_shared<StrictMock<SharedResourceEngineMock>>(resource_);
         EXPECT_CALL(*engine_, GetMemoryResource()).WillRepeatedly(Return(resource_));
         EXPECT_CALL(*engine_, GetLogger()).Times(AtLeast(0)).WillRepeatedly(ReturnRef(logger_));
-        EXPECT_CALL(*engine_, IsOnCallbackThread()).Times(AtLeast(0)).WillRepeatedly([&]() -> bool {
+        EXPECT_CALL(*engine_, IsOnClientCallbackThread()).Times(AtLeast(0)).WillRepeatedly([&]() -> bool {
             return on_callback_thread_;
+        });
+        EXPECT_CALL(*engine_, TryBeginBlockingCall())
+            .Times(AtLeast(0))
+            .WillRepeatedly([&]() -> score::cpp::expected_blank<score::os::Error> {
+                if (blocking_calls_refused_)
+                {
+                    return score::cpp::make_unexpected(score::os::Error::createFromErrno(EDEADLK));
+                }
+                ++blocking_calls_begun_;
+                return {};
+            });
+        EXPECT_CALL(*engine_, EndBlockingCall()).Times(AtLeast(0)).WillRepeatedly([&]() {
+            ++blocking_calls_ended_;
         });
     }
 
@@ -62,6 +75,7 @@ class ClientConnectionTest : public ::testing::Test
         {
             background_thread_.join();
         }
+        EXPECT_EQ(blocking_calls_begun_.load(), blocking_calls_ended_.load());
         connect_command_callback_ = ISharedResourceEngine::CommandCallback{};
         engine_.reset();
     }
@@ -339,6 +353,9 @@ class ClientConnectionTest : public ::testing::Test
     ISharedResourceEngine::CommandCallback send_queue_command_callback_{};
     ISharedResourceEngine::PosixEndpointEntry* posix_endpoint_{};
     std::atomic<bool> on_callback_thread_{false};  // only atomic for tsan and sleep synchronization
+    std::atomic<bool> blocking_calls_refused_{false};
+    std::atomic<std::uint32_t> blocking_calls_begun_{0U};
+    std::atomic<std::uint32_t> blocking_calls_ended_{0U};
     std::thread background_thread_{};
     std::int32_t connection_delay_ms_{0};
 };
@@ -1053,24 +1070,54 @@ TEST_F(ClientConnectionTest, SendIsNotQueuedIfTrulyAsyncButNoSlots)
     StopCurrentConnection(connection);
 }
 
-TEST_F(ClientConnectionTest, SendWaitReplyFailsWhenCalledInCallback)
+TEST_F(ClientConnectionTest, SendWaitReplyFailsWhenEngineRefusesBlockingCall)
 {
     ::testing::Test::RecordProperty("lobster-tracing", "MessagePassing.SendBufferArgumentValidation");
     ::testing::Test::RecordProperty("given",
-                                    "client connection established and a callback is executing on the callback thread");
+                                    "client connection established and the engine refuses to block the calling thread");
     detail::ClientConnection connection(engine_, protocol_config_, client_config_);
     MakeSuccessfulConnection(connection);
 
     std::array<std::uint8_t, kMaxSendSize> send_buffer;
     std::array<std::uint8_t, kMaxReplySize> reply_buffer;
 
-    on_callback_thread_ = true;
-    ::testing::Test::RecordProperty("when", "``SendWaitReply`` is called from within the callback");
+    blocking_calls_refused_ = true;
+    ::testing::Test::RecordProperty("when", "``SendWaitReply`` is called");
     auto send_wait_reply_result = connection.SendWaitReply(send_buffer, reply_buffer);
-    on_callback_thread_ = false;
-    ::testing::Test::RecordProperty("then", "call returns ``EAGAIN``");
+    blocking_calls_refused_ = false;
+    ::testing::Test::RecordProperty("then", "call returns ``EDEADLK`` without sending anything");
     EXPECT_FALSE(send_wait_reply_result);
-    EXPECT_EQ(send_wait_reply_result.error().GetOsDependentErrorCode(), EAGAIN);
+    EXPECT_EQ(send_wait_reply_result.error().GetOsDependentErrorCode(), EDEADLK);
+    EXPECT_EQ(blocking_calls_ended_.load(), 0U);
+
+    StopCurrentConnection(connection);
+}
+
+TEST_F(ClientConnectionTest, SendWaitReplyOnlyNeedsEnginePermissionAndEndsBlockingCallOnce)
+{
+    detail::ClientConnection connection(engine_, protocol_config_, client_config_);
+    MakeSuccessfulConnection(connection);
+
+    std::array<std::uint8_t, kMaxSendSize> send_buffer;
+    std::array<std::uint8_t, kMaxReplySize> reply_buffer;
+    const std::array<std::uint8_t, 3> reply_message{1U, 2U, 3U};
+
+    EXPECT_CALL(*engine_, SendProtocolMessage).WillOnce([&](auto&&...) {
+        EXPECT_EQ(blocking_calls_begun_.load(), 1U);
+        EXPECT_EQ(blocking_calls_ended_.load(), 0U);
+        AtProtocolReceive_Return(score::cpp::to_underlying(detail::ServerToClient::REPLY), reply_message);
+        posix_endpoint_->input();
+        return score::cpp::blank{};
+    });
+
+    on_callback_thread_ = true;
+    const auto send_wait_reply_result = connection.SendWaitReply(send_buffer, reply_buffer);
+    on_callback_thread_ = false;
+
+    ASSERT_TRUE(send_wait_reply_result);
+    EXPECT_EQ(send_wait_reply_result.value().size(), reply_message.size());
+    EXPECT_EQ(blocking_calls_begun_.load(), 1U);
+    EXPECT_EQ(blocking_calls_ended_.load(), 1U);
 
     StopCurrentConnection(connection);
 }
@@ -1234,6 +1281,7 @@ TEST_F(ClientConnectionTest, SendWaitReplyStopDefersCloseAndRestartUntilTranspor
     std::array<std::uint8_t, kMaxSendSize> send_buffer{};
     std::array<std::uint8_t, kMaxReplySize> reply_buffer{};
     EXPECT_CALL(*engine_, SendProtocolMessage).WillOnce([&](auto&&...) {
+        EXPECT_EQ(blocking_calls_begun_.load() - blocking_calls_ended_.load(), 1U);
         CatchDisconnectCommand();
         connection.Stop();
         ExpectCleanUpOwner(connection);
@@ -1247,6 +1295,7 @@ TEST_F(ClientConnectionTest, SendWaitReplyStopDefersCloseAndRestartUntilTranspor
             EXPECT_FALSE(connection.Send(send_buffer));
             EXPECT_FALSE(connection.SendWithCallback(send_buffer, [](auto) noexcept {}));
             EXPECT_FALSE(connection.SendWaitReply(send_buffer, reply_buffer));
+            EXPECT_EQ(blocking_calls_begun_.load() - blocking_calls_ended_.load(), 1U);
             CatchDisconnectCommand();
         }
         return score::cpp::make_unexpected(score::os::Error::createFromErrno(EPIPE));

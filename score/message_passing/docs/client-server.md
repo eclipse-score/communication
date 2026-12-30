@@ -65,11 +65,13 @@ Note: The deletion of the *Client Connection* instance as a C++ object is non-bl
 
 ### Client Connection callbacks
 
-As the library callbacks are running on the same thread that is used internally for housekeeping purposes, it is not allowed to call any blocking operation of the Message Passing library during the execution of a *Client Connection* callback, as such an operation might otherwise result in a deadlock. The library provides the guarantee that such a call will safely fail.
+The client dispatch worker also processes replies and housekeeping. `SendWaitReply()` cannot block its own client dispatch worker; the backend rejects that call with `EDEADLK`. Callback kind alone is not the rejection criterion: starting-state callbacks and a synchronous first connection attempt may run on the caller's thread. On QNX, calls from a client worker are rejected even when the outgoing connection belongs to another engine.
 
 ### Message sending and delivery
 
 By the core of the Message Passing library, message payload is treated as a byte sequence of a length from 0 to maximum allowed by the *Service Protocol*'s message size settings. From the *Client Connection* side, messages can be sent asynchronously in a single direction (fire-and-forget), synchronously with waiting for reply (a reply can also be 0-byte long), and asynchronously with a reply callback. No more than a single reply to each sent message is possible.
+
+The ordinary queued *Client Connection* request/reply protocol has one pending-reply slot per connection. While a request awaits its reply, later accepted `SendWaitReply()` and `SendWithCallback()` requests are deferred; admission can fail when the configured storage is exhausted, and stopping cancels pending and queued requests. An initial request sent directly by the client queue helper still uses that slot. This [protocol guarantee](knowledge/issues/requirements-server-single-pending-request.md) is independent of server worker count and callback non-overlap, and does not impose server-side withholding on arbitrary native peers or future direct transactions that bypass the slot.
 
 The messages sent in the *Ready* state of the *Client Connection* are delivered on the best effort basis. The messages of the same delivery type (the types being fire-and-forget or sent-with-reply) sent using the same *Client Connection* instance are delivered to the *Server* in the order they are sent; the serialization of delivery across the messages of the different delivery types is optional (configured at the *Client Connection* creation time) and relies on the use of the client-side asynchronous send queue. Message loss in the *Ready* state is an abnormal event in supposedly rare conditions (such as communication buffer overflow), but the service protocols shall address its possibility when necessary. Messages sent in the *Stopping* and *Stopped* states will be discarded; it is unspecified if sending messages in the *Starting* state may result in their delivery. In any case, as long as the *Client Connection* instance is already constructed and not yet being destructed, sending a message is a safe operation. Clients sending a message and then waiting for the reply will be notified with a corresponding error status if sending or replying was unsuccessful.
 
@@ -111,13 +113,29 @@ There are the following user-registered *Server* callbacks that handle the conne
 
 * Sent message callback handles fire-and-forget messages sent by the client.
 
-* Sent-with-reply message callback handles messages sent with reply request. The reply does not need to be immediately provided by the callback (although this is advised when possible); the *Server Connection* does not process other sent-with-reply messages from the client until the current such message in processing is replied to.
+* Sent-with-reply message callback handles messages sent with a reply request. The reply does not need to be immediately provided by the callback (although this is advised when possible). The ordinary *Client Connection* retains one pending reply and queues later requests; that client correlation discipline is not a general server-callback serialization guarantee or an enforcement mechanism for arbitrary native peers.
+
+QNX `Reply()` uses one outgoing reply record per connection. Under the send
+mutex, an occupied record causes `ENOBUFS` without changing the queued payload.
+Native read processing holds that mutex through its reply attempt and retirement;
+a concurrent caller can wait for that read, then reuse the released record.
+Notification reads do not release the reply slot. This is local buffer admission,
+not request-specific correlation or confirmed delivery.
 
 If the *User Data* object holds an instance of `IConnectionHandler` implementation, then the corresponding virtual methods of this implementation are called instead of the *Server*-wide callbacks. This, of course, doesn't apply to the connection callback.
 
-All the callbacks for the same *Server* instance are called strictly sequentially, with no concurrence. However, the callbacks belonging to different *Server* instances can be called concurrently.
+Only a *Server* served by one worker thread guarantees sequential callback execution. With multiple workers, callbacks may overlap, including callbacks for the same *Server Connection*, and no general sequencing guarantee is provided. This permits nested calls between servers; the application is responsible for synchronizing its own shared state.
+
+A QNX *Server* connection callback cannot enter `SendWaitReply()`: native open processing still holds the listener's attribute lock, so the call fails with `EDEADLK` even with multiple workers or another outgoing engine. Other server callbacks may call `SendWaitReply()` only while their calling worker's pool has blocking capacity: with N server workers, at most N-1 may hold blocking permits at the same time, otherwise the call fails with `EDEADLK`. In particular, a single QNX server worker cannot enter `SendWaitReply()` from its callbacks. The reserved capacity supports nested calls within the configured resources; it is not an arbitrary-recursion or general deadlock-freedom guarantee, and does not account for every other blocking operation, native callback lock or application dependency. Safely unlocking connection callbacks is [deferred technical debt](knowledge/issues/functionality-qnx-connect-callback-blocking.md).
+
+The dependability review boundaries are tracked by [callback requirements](knowledge/issues/requirements-multiserver-callback-sequencing.md), [client blocking design](knowledge/issues/architecture-client-blocking-call-design.md), [engine ownership](knowledge/issues/architecture-dispatch-channel-command-queue-design.md) and [concurrency safety analysis](knowledge/issues/safety-multiserver-concurrency-analysis.md). The callback requirement and failure-mode contracts are aligned; the broader concurrency safety argument remains unfinished.
 
 ## Implementation considerations
+
+QNX client factories require an engine with `EngineConfig::client_enabled`
+set to true. Constructing one with a server-only engine logs a fatal error and
+terminates before a client can enqueue work to a missing dispatcher.
+Client-only engines (`server_thread_count == 0`, client enabled) remain supported.
 
 ### Engine receive-size configuration
 
@@ -164,7 +182,7 @@ There are two types of packets sent by the *Server Connection* endpoint:
 * `REPLY` - corresponds to the server reply to the request message.
 * `NOTIFY` - corresponds to the notification message sent by the server.
 
-As the *Server* does not start to process the next request on a given server connection before replying to the previous one, `REQUEST` and `REPLY` messages are naturally matched inside the connection by their ordering and don't need any help in the form of sequence numbers etc.. The communication errors of the message passing library itself are detected at the transport layer and are not a part of the abstract protocol. As the mismatch of maximum packet sizes between the endpoints cannot always be detected in the assumed actual Linux implementation, an additional negotiation phase may be needed during connection establishment there.
+In the ordinary *Client Connection* path, one pending reply slot correlates `REQUEST` and `REPLY`; later requests remain queued until the previous reply is handled. They are matched by ordering without sequence numbers. This client-side discipline does not imply serialized server callbacks. The communication errors of the message passing library itself are detected at the transport layer and are not a part of the abstract protocol. As the mismatch of maximum packet sizes between the endpoints cannot always be detected in the assumed actual Linux implementation, an additional negotiation phase may be needed during connection establishment there.
 
 ### Client-side implementation
 
@@ -190,7 +208,7 @@ As opposed to the *Client Connection* objects, the *Server Connection* objects a
 
 In both Linux and QNX implementations, it is possible to serve all the *Client Connection* and *Server* instances inside a process with a single thread (or a single pair of threads). It is also possible to separate the use of threads between different instances by using different factories to create them.
 
-Some processes may benefit from having larger shared thread pools and processing the incoming messages concurrently, provided that the library is not responsible for the synchronized access from the user's provided callbacks to the user's resources and that such synchronization is cheap when implemented by the user. The library support for these thread pools may be implemented later, it is not in the scope of the first release of the new library functionality.
+Some processes may benefit from having larger shared thread pools and processing the incoming messages concurrently, provided that the library is not responsible for the synchronized access from the user's provided callbacks to the user's resources and that such synchronization is cheap when implemented by the user. The QNX implementation supports a configurable number of server threads sharing one communication channel; the Linux implementation currently uses a single thread.
 
 ## Safety concerns for QNX implementation
 

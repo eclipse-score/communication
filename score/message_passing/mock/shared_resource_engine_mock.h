@@ -25,7 +25,9 @@ class SharedResourceEngineMock : public ISharedResourceEngine
   public:
     MOCK_METHOD(score::cpp::pmr::memory_resource*, GetMemoryResource, (), (noexcept, override));
     MOCK_METHOD(const LoggingCallback&, GetLogger, (), (ref(&), noexcept, override));
-    MOCK_METHOD(bool, IsOnCallbackThread, (), (const, noexcept, override));
+    MOCK_METHOD(bool, IsOnClientCallbackThread, (), (const, noexcept, override));
+    MOCK_METHOD(score::cpp::expected_blank<score::os::Error>, TryBeginBlockingCall, (), (noexcept, override));
+    MOCK_METHOD(void, EndBlockingCall, (), (noexcept, override));
     MOCK_METHOD((score::cpp::expected<std::int32_t, score::os::Error>),
                 TryOpenClientConnection,
                 (std::string_view identifier),

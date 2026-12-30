@@ -3,18 +3,23 @@ title ClientConnection - sending and waiting for a reply
 
 start
 :SendWaitReply(message, reply);
-if (IsInCallback()?) then (yes)
-    :Return EAGAIN without blocking the engine callback thread;
+:Ask engine_->TryBeginBlockingCall();
+if (Blocking permission granted?) then (yes)
+    :Construct BlockingCallScope with shared engine ownership;
+else (refused)
+    :Return the backend error without sending or releasing a permit;
     stop
-else (no)
-    :Call is outside engine callback context;
 endif
 :Delegate to ClientSendQueue::SendWaitReply(message, reply);
+:Destroy BlockingCallScope\nCall EndBlockingCall() on the same caller thread;
 :Return the helper completion result unchanged;
 stop
 
 legend
-    Callback-context rejection precedes helper validation and waiting.
+    Backend refusal precedes helper validation and waiting.
+    QNX refuses client workers and exhausted caller-server pools with EDEADLK.
+    Every granted permit is released after helper completion, including errors.
+    IsInCallback is not the blocking-admission decision.
     ClientSendQueue owns the current blocking request/reply implementation.
     A native lifetime-only transaction option remains future work.
 endlegend

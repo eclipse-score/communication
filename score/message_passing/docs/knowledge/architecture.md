@@ -15,7 +15,8 @@
 
 Read when changing PlantUML, API scope, unit/component boundaries, or wiring.
 Scope: message-passing architectural design.
-Public API and sequence evidence: tooling 3.1.0, rechecked 2026-11-30.
+Public API and sequence evidence: tooling 3.2.1, rechecked 2026-12-14.
+Earlier 3.1.0 experiments retain their separately dated scope.
 Other unit-design notes retain their separately dated evidence.
 
 ## Source Map
@@ -35,6 +36,14 @@ the static and implemented structures must stay consistent, not merely render.
 
 ## Current Decomposition and Boundaries
 
+Client blocking and QNX channel/worker/queue unit views now describe the
+multiserver source. Their synchronization and check evidence is recorded in
+[client blocking design](issues/architecture-client-blocking-call-design.md),
+[dispatch/channel/queue design](issues/architecture-dispatch-channel-command-queue-design.md)
+while [callback requirements](issues/requirements-multiserver-callback-sequencing.md)
+and the safety argument remain separate work.
+The existing SEooC decomposition and documentation workflow are retained.
+
 `dependable_element_message_passing` contains `component_message_passing`, which
 groups `client`, `engine`, and `server`. The client group contains the common
 connection and platform factories; the engine and server groups contain the
@@ -47,7 +56,7 @@ they do not introduce new C++ interfaces or a common server abstraction. See
 [the functionality map](functionality.md) for the actual source boundaries.
 
 The public view includes user-supplied callbacks as `<<callback>>` interfaces
-with UML `Invoke` operations. These abstract the C++ callable type aliases'
+with UML `operator()` invocation contracts. These abstract the C++ callable type aliases'
 `operator()`, not new virtual classes. Parameters use `in`/`inout`; `Message`
 and `Result<T>` abstract spans and fallible results, with storage and ownership
 in notes. Constructor names are retained; destruction remains lifecycle behavior.
@@ -140,7 +149,8 @@ adds selected ownership and resource-manager adapter class views, separate
 caller-side runner lifecycle and background-dispatch activities, native
 connection callbacks, client registration/removal and pulse dispatch,
 transport behavior, command/timer processing, and owner cleanup.
-`DispatchThreadRunner` and `TimedCommandQueue` remain implementation classes,
+`DispatchChannel`, `DispatchThreadRunner`, `BlockingCallLimiter`,
+`TimedCommandQueueDriver` and `TimedCommandQueue` remain implementation classes,
 not new architectural units. The [engine behavior guide](qnx-dispatch-engine.md)
 routes buffer-ownership, endpoint/pulse, native adapter and callback questions
 to owning code. The operation/context inventory covers both paths descriptively;
@@ -199,3 +209,10 @@ successful exit is not zero findings. The separate render target checks the
 public API and all six sequences with real PlantUML; parser acceptance and
 renderer acceptance are independent checks.
 See [tooling](tooling.md) and [build and test](build-and-test.md).
+
+On 2026-12-14, the migrated public API and all six sequences parsed and the
+seven architectural diagrams rendered with the pinned tooling 3.2.1.
+Strict validation of the five implementation sequences passed without
+`--warn-on-errors`, including the multiserver blocking-permission calls.
+The full target retained the seven API-object/IPC pilot findings.
+This is not argument-type, callback-binding or runtime qualification.

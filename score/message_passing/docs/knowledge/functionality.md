@@ -101,8 +101,12 @@ comments describe this caller-visible distinction, not the retirement mechanics.
 
 - `Send()` sends without a reply, but still has an error result and bounded
   resource/configuration constraints. Avoid implying unlimited buffering.
-- `SendWaitReply()` blocks. `ClientConnection` rejects a call from callback
-  context with `EAGAIN` to avoid blocking its own progress.
+- `SendWaitReply()` first asks the backend for blocking permission, propagates
+  refusal, then delegates to `ClientSendQueue`. A successful permit spans helper
+  completion and is released once; its scope retains shared engine ownership.
+  QNX rejects client workers and limits tracked calls to N-1 workers of the
+  calling thread's server pool, including calls through another engine.
+  The rejection is `EDEADLK`, not the old callback-context `EAGAIN`.
 - `SendWithCallback()` can reject locally, or accept and later report a reply or
   error through the callback. Local acceptance is not delivery confirmation.
 - The send paths check message size and readiness; queued sends can fail with
@@ -150,6 +154,16 @@ endpoint/pulse handling, resource-manager adapters and `io_*` callback routing, 
 For listener/admission ordering, self-owned server connections, UserData routing,
 and outgoing reply/notification storage, read the
 [QNX dispatch server guide](qnx-dispatch-server.md).
+
+A single-worker server serializes callbacks. With multiple workers, callbacks
+may overlap within the same session; no general callback sequencing guarantee
+is provided. This permits nested calls between servers and does not erase
+the separate message-delivery or ordinary client reply-correlation rules.
+Formal synchronization is tracked by
+[callback requirements](issues/requirements-multiserver-callback-sequencing.md),
+[client blocking design](issues/architecture-client-blocking-call-design.md),
+[engine ownership](issues/architecture-dispatch-channel-command-queue-design.md)
+and [concurrency safety analysis](issues/safety-multiserver-concurrency-analysis.md).
 
 [TimedCommandQueue](../../timed_command_queue.h) cleans entries by owner-key
 equality. Its `CleanUpOwner(nullptr)` intentionally selects all null-owner

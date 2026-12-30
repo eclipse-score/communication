@@ -61,7 +61,7 @@ memory resource through the supplied server reference to construct:
   outgoing FIFO.
 
 These are outgoing buffers, distinct from the native receive workspace in
-the engine's server dispatch context. The shared FIFO can contain the single
+each engine server runner's dispatch context. The shared FIFO can contain the single
 reply element and queued notification elements. The notification pool never
 contains the reply element; free and queued notification membership are
 disjoint and use the same intrusive hook.
@@ -95,6 +95,11 @@ there is no additional listening-state flag or callback-validation branch.
 calls that base procedure directly, before member destruction. Neither path
 explicitly resets callback members; they are replaced by another start or
 destroyed with the server object.
+
+The engine base completes successful native detachment and waits for tracked
+disconnect hooks before either path returns; see
+:ref:`qnx-dispatch-engine-resource-manager`. Native detach failure is fatal
+instead of being reported as successful stopping.
 
 The public ``IServer`` contract requires referenced callback state to remain
 valid until stopping or destruction returns. It permits stopping to block and
@@ -155,6 +160,11 @@ the native write, so false is not an implemented connection-drop mechanism.
 An application request callback returning success is also distinct from
 calling ``Reply``.
 
+``ProcessInput`` adds no pending-request admission flag or callback-execution
+mutex. The ordinary client's single pending reply slot is a correlation
+discipline, not a general server-side sequencing or native-peer enforcement
+mechanism.
+
 The payload is not copied into a server-owned incoming queue. This class
 stores ``max_request_size_`` from ``max_send_size`` but does not use it to
 check incoming payloads.
@@ -168,14 +178,20 @@ Reply Admission
    :caption: Native read/drain: :ref:`qnx-dispatch-server-read`.
 
 ``Reply`` recovers the server through native binding and rejects a payload
-above ``max_reply_size_`` with ``EMSGSIZE``. It copies into the embedded reply
-buffer before acquiring ``send_mutex_``. Under the mutex it appends that reply
-element to the FIFO and attempts select-event delivery, without checking the
-event's active state or the delivery result.
+above ``max_reply_size_`` with ``EMSGSIZE``. It then acquires ``send_mutex_`` and
+returns ``ENOBUFS`` if ``reply_pending_`` is already true, leaving the queued
+payload unchanged. Otherwise it copies into the embedded reply buffer, appends
+that element to the FIFO, marks the slot pending and attempts select-event
+delivery, without checking the event's active state or the delivery result.
+The native receive ID and event buffer remain protected by the inherited
+``events_mutex_`` throughout that delivery. The lock order is send then event;
+the send mutex protects payload copying, admission and read retirement.
 
 There is one reply element, not a reply pool or per-request record allocation.
-This method adds no already-linked check before appending it. Success reports
-local queuing, not confirmed event delivery or client receipt.
+The pending flag prevents requeuing that record until read processing retires
+it. A caller waiting for an in-progress native read can acquire the mutex after
+retirement and reuse the slot. Success reports local queuing, not confirmed event
+delivery or client receipt; no pending-request admission mechanism is added.
 
 .. _qnx-dispatch-server-notify:
 
@@ -189,12 +205,24 @@ Notification Admission
 ``send_mutex_``. An empty payload with an active ping event attempts direct
 ping delivery and returns success without consuming a notification element.
 This path bypasses the outgoing FIFO.
+Ping-state inspection and delivery hold the inherited ``events_mutex_``
+inside the send-mutex scope.
 
 Otherwise the method returns ``ENOBUFS`` when the pool is empty. With a free
 record, it removes that record from the pool, copies the payload and appends
 it to the FIFO. An active select event triggers an unchecked delivery attempt;
 without one, the record simply remains queued. The engine's later event
 registration can announce already-queued data through ``HasSomethingToRead``.
+Select-state inspection and delivery also hold the event mutex. Registration
+publishes events before its FIFO query and does not hold that mutex across
+the query, preserving wakeup progress without send/event lock inversion.
+
+In particular, an unsolicited notification from another application thread can
+race initial registration before any client send. The guard covers ping/select
+inspection and the receive-ID/event pair through delivery, not just the inactive
+ping check. Accepted re-registration creates another overlap case; ordinary
+one-registration request callbacks are distinct. See
+:ref:`qnx-dispatch-engine-event-publication` for client ordering and scope limits.
 
 Thus a notification, including an empty one, can queue before OCB/event
 registration when storage is available. If no record is available and no
@@ -217,8 +245,9 @@ For a queued record it supplies two I/O vectors: the code byte and payload.
 It computes their total size and casts it to ``std::int32_t`` for the native
 read-byte count without a further range or requested-read-size check here.
 After ``MsgReplyv``, whose result is ignored, it removes the whole record.
-A notification element returns to the front of the free pool; the embedded
-reply element remains outside both lists. The method returns
+A notification element returns to the front of the free pool without changing
+the reply flag. Removing the embedded reply element clears ``reply_pending_``
+under the same mutex, even after an ignored native error. The method returns
 ``_RESMGR_NOREPLY`` and adds no partial-reply recovery or native-error retry.
 
 .. _qnx-dispatch-server-destruction:
@@ -249,9 +278,16 @@ event. The two names must not be interpreted as the same control path.
 Execution Context and Resource Bounds
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``IServer`` specifies unspecified callback threads with serialization for one
-session. The ordinary engine path shown here uses its server worker; that
-implementation path does not strengthen the public thread contract.
+``IServer`` specifies unspecified callback threads and serialization only for
+single-worker servers. A multiworker server provides no general sequencing
+guarantee, including callbacks for one session. The engine path uses a worker
+from its shared server pool. With multiple workers it releases the server-wide
+attribute lock around message input callbacks; with one worker it retains
+that lock to serialize detach-triggered disconnects for the same listener.
+Open admission still runs under that lock. Native close cannot overlap a
+live I/O group for the same OCB, but can run concurrently for another OCB
+on the detach caller; see :ref:`qnx-dispatch-engine-native-concurrency`.
+This context is not a general concurrent reply/notification or lifetime proof.
 
 .. list-table:: Context and Storage Boundaries
    :header-rows: 1
@@ -266,13 +302,14 @@ implementation path does not strengthen the public thread contract.
        the selected handler or callable is invoked.
    * - ``Reply`` and ``Notify``
      - Execute in their callers. The diagrams show their distinct mutex
-       coverage; neither adds a scheduling handoff.
+       coverage, including inherited event-state protection;
+       neither adds a scheduling handoff.
    * - Connection destruction
      - Executes in its owner-release/native closure context. Application
        disconnect delivery precedes list clearing and member destruction.
    * - Reply storage
-     - One owned element, reserved to ``max_reply_size``; no local pending-
-       reply membership guard.
+     - One owned element, reserved to ``max_reply_size``; ``reply_pending_``
+       guards admission until native read retirement under ``send_mutex_``.
    * - Notification storage
      - Fixed element count from ``max_queued_notifies``, each reserved to
        ``max_notify_size``; empty active-ping delivery consumes no element.

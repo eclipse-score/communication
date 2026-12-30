@@ -23,6 +23,8 @@ namespace score::message_passing {
         +memory_resource: pmr::memory_resource*
         +logger: LoggingCallback
         +max_message_size: uint32_t
+        +server_thread_count: uint32_t
+        +client_enabled: bool
     }
 
     class Engine {
@@ -33,11 +35,16 @@ namespace score::message_passing {
     Engine ..> EngineConfig : construction settings
     note bottom of EngineConfig
         Defaults: borrowed default memory resource, stderr logger,
-        2048-byte user-provided client-to-server payload.
+        2048-byte user-provided client-to-server payload,
+        one server worker and client enabled.
         QNX sizes its receive workspace to at least 2088 bytes,
         including the native write header and protocol code byte.
         Configure for all servers sharing the engine before construction.
         This is not a per-service admission limit; Unix Domain ignores the size.
+        QNX flags control optional client/server resources and a shared server pool.
+        QNX client factories log a fatal error and terminate when client is disabled.
+        Linux uses one shared worker and rejects server counts above one;
+        these flags are not uniform disabled-operation admission checks.
     end note
 
     interface IClientFactory {
@@ -102,7 +109,7 @@ namespace score::message_passing {
         +StopListening()
     }
 
-    note bottom of IServer : StartListening's last three callbacks default to empty.\nFor each connection, non-connect callbacks are replaced by\nIConnectionHandler methods when ConnectCallback returns a handler in UserData.
+    note bottom of IServer : StartListening's last three callbacks default to empty.\nFor each connection, non-connect callbacks are replaced by\nIConnectionHandler methods when ConnectCallback returns a handler in UserData.\nSingle-worker servers serialize callbacks; multiworker servers provide no\ngeneral sequencing guarantee, including callbacks for one session.
 
     interface IServerConnection {
         +GetClientIdentity() : ClientIdentity
@@ -121,7 +128,7 @@ namespace score::message_passing {
     note bottom of IClientFactory : Create transfers exclusive ownership of the client to the caller.\nIServerFactory::Create does the same for the listening server.
     note bottom of ClientFactory : Both factory classes are platform aliases, as is Engine.\nThe memory-resource constructor creates an engine; the Engine constructor\nand GetEngine share engine ownership. An omitted resource uses the default allocator.\nEngine's logger defaults to the standard error logger.\nEngine, factories, connections, servers and handlers are not copyable or movable.
     note bottom of IClientConnection : Destroy only in kStopped; lifecycle and callback ordering are shown\nin the dynamic views. SendWaitReply writes into the caller's reply buffer\nand returns a read-only view trimmed to the received size.
-    note bottom of IServerConnection : Connections are library-owned; callback parameters borrow the connection.\nGetClientIdentity returns a borrowed read-only identity.\nGetUserData exposes the connection's mutable context, not a copy.
+    note bottom of IServerConnection : Connections are library-owned; callback parameters borrow the connection.\nGetClientIdentity returns a borrowed read-only identity.\nGetUserData exposes the connection's mutable context, not a copy.\nQNX Reply rejects an occupied outgoing reply slot with ENOBUFS;\nlocal admission is not confirmed delivery or per-request correlation.
 
     enum "IClientConnection::State" as State {
         kStarting

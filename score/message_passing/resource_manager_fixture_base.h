@@ -96,6 +96,28 @@ class ResourceManagerMockHelper
         return kFakeResmgrServerId;
     }
 
+    score::cpp::expected_blank<score::os::Error> resmgr_detach(dispatch_t* const /*dpp*/,
+                                                               const std::int32_t /*id*/,
+                                                               const std::uint32_t /*flags*/) noexcept
+    {
+        if (ocb_ != nullptr)
+        {
+            const auto result = (*io_funcs_->close_ocb)(&context_.resmgr_context, nullptr, ocb_);
+            ocb_ = nullptr;
+            if (result != EOK)
+            {
+                return score::cpp::make_unexpected(score::os::Error::createFromErrno(result));
+            }
+        }
+        handle_ = nullptr;
+        return {};
+    }
+
+    bool HelperHasConnection() const noexcept
+    {
+        return ocb_ != nullptr;
+    }
+
     /// Blocks the dispatch loop till it has an event to process. Special treatment for `ErrnoPseudoMessage` event
     score::cpp::expected_blank<score::os::Error> dispatch_block(dispatch_context_t* const /*ctp*/) noexcept
     {
@@ -653,10 +675,23 @@ class ResourceManagerFixtureBase : public ::testing::Test
         using namespace testing;
 
         const std::size_t index = kServerIndex;
+        ResourceManagerMockHelper& helper = helpers_[index];
         dispatch_t* const dispatch_ptr = reinterpret_cast<dispatch_t*>(&dispatches_[index]);
 
+        if (helper.HelperHasConnection())
+        {
+            EXPECT_CALL(*channel_, MsgDeliverEvent).Times(1);
+            EXPECT_CALL(*iofunc_, iofunc_attr_lock)
+                .Times(1)
+                .WillOnce(Invoke(&helper, &ResourceManagerMockHelper::iofunc_attr_lock));
+            EXPECT_CALL(*iofunc_, iofunc_ocb_detach).Times(1);
+            EXPECT_CALL(*iofunc_, iofunc_attr_unlock)
+                .Times(1)
+                .WillOnce(Invoke(&helper, &ResourceManagerMockHelper::iofunc_attr_unlock));
+        }
         EXPECT_CALL(*dispatch_,
-                    resmgr_detach(dispatch_ptr, kFakeResmgrServerId, static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE)));
+                    resmgr_detach(dispatch_ptr, kFakeResmgrServerId, static_cast<std::uint32_t>(_RESMGR_DETACH_CLOSE)))
+            .WillOnce(Invoke(&helper, &ResourceManagerMockHelper::resmgr_detach));
     }
 
     void ExpectConnectionOpen()

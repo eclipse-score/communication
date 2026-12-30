@@ -23,32 +23,41 @@ namespace score::message_passing {
         + memory_resource : score::cpp::pmr::memory_resource*
         + logger : LoggingCallback
         + max_message_size : std::uint32_t
+        + server_thread_count : std::uint32_t
+        + client_enabled : bool
     }
 
     class "QnxDispatchEngine" as Engine {
         + EnqueueCommand(entry : CommandQueueEntry&, until : TimePoint, callback : CommandCallback, owner : const void*) noexcept override : void
         + CleanUpOwner(owner : const void*) noexcept override : void
-        + IsOnCallbackThread() const noexcept override : bool
+        + IsOnClientCallbackThread() const noexcept override : bool
+        + IsClientEnabled() const noexcept : bool
+        + TryBeginBlockingCall() noexcept override : score::cpp::expected_blank<score::os::Error>
+        + EndBlockingCall() noexcept override : void
         --
         - os_resources_ : OsResources
         - max_message_size_ : const std::uint32_t
-        - server_runner_ : detail::DispatchThreadRunner
+        - client_channel_ : detail::DispatchChannel
         - client_runner_ : detail::DispatchThreadRunner
-        - cleanup_ready_condition_ : std::condition_variable
-        - timer_queue_ : detail::TimedCommandQueue
+        - server_channel_ : detail::DispatchChannel
+        - server_runners_ : score::cpp::pmr::vector<detail::DispatchThreadRunner>
+        - server_blocking_limiter_ : detail::BlockingCallLimiter
+        - command_queue_ : detail::TimedCommandQueueDriver
         - poll_endpoints_ : score::cpp::pmr::vector<PollEndpoint>
         - posix_endpoint_list_ : score::containers::intrusive_list<PosixEndpointEntry>
         - posix_receive_buffer_ : score::cpp::pmr::vector<std::uint8_t>
         - timer_id_ : timer_t
         - connect_funcs_ : resmgr_connect_funcs_t
         - io_funcs_ : resmgr_io_funcs_t
+        {static} - t_in_connect_callback_ : bool
         --
-        - InitClientThread() noexcept : void
-        - InitServerThread() noexcept : void
+        - InitClientChannel() noexcept : void
+        - InitServerChannel() noexcept : void
         - SetupResourceManagerCallbacks() noexcept : void
-        - WakeUpTimerQueue() noexcept : void
+        - WakeUpCommandQueue() noexcept : void
         - ProcessTimerQueue() noexcept : void
-        - ProcessCleanup(owner : const void*) noexcept : void
+        - RemoveCommandsByOwner(owner : const void*) noexcept : void
+        {static} - GetOwnerOfCurrentThread() noexcept : QnxDispatchEngine*
     }
 
     Engine ..> Config : construction settings
@@ -67,27 +76,71 @@ namespace score::message_passing {
     struct "QnxDispatchEngine::PollEndpoint" as PollSlot {
         + endpoint : PosixEndpointEntry*
         + nonce : std::uint16_t
+        + registered_events : std::array<RegisteredEvent, 2>
+    }
+
+    struct "QnxDispatchEngine::RegisteredEvent" as RegisteredEvent {
+        + event : sigevent
+        + is_registered : bool
     }
 
     namespace detail {
-        class "DispatchThreadRunner" as Runner {
-            + Start<typename Init>(init : Init) noexcept : void
-            + Stop() noexcept : void
+        class "DispatchChannel" as Channel {
+            + Create() noexcept : void
+            + SendQuitPulse() noexcept : void
+            + Destroy() noexcept : void
+            + GetDispatchPointer() const noexcept : dispatch_t*
+            + GetSideChannelCoid() const noexcept : std::int32_t
+            + GetMutex() noexcept : std::mutex&
             --
             - channel_ : score::os::Channel&
             - dispatch_ : score::os::Dispatch&
+            - dispatch_pointer_ : dispatch_t*
+            - side_channel_coid_ : std::int32_t
+            - mutex_ : std::mutex
+        }
+
+        class "DispatchThreadRunner" as Runner {
+            + Start() noexcept : void
+            + RequestStop() noexcept : void
+            + AwaitStop() noexcept : void
+            + Stop() noexcept : void
+            {static} + GetCurrent() noexcept : DispatchThreadRunner*
+            + GetOwnerEngine() const noexcept : QnxDispatchEngine*
+            --
+            - channel_ : DispatchChannel&
+            - dispatch_ : score::os::Dispatch&
             - signal_ : score::os::Signal&
+            - owner_engine_ : QnxDispatchEngine*
             - quit_flag_ : bool
             - thread_ : std::thread
             - thread_mutex_ : std::mutex
-            - dispatch_pointer_ : dispatch_t*
             - context_pointer_ : dispatch_context_t*
-            - side_channel_coid_ : std::int32_t
+            {static} - t_current_runner_ : DispatchThreadRunner*
             --
-            - StartPreInit() noexcept : void
-            - StartPostInit() noexcept : void
             - RunOnThread() noexcept : void
-            - SendQuitPulse() noexcept : void
+        }
+
+        class "BlockingCallLimiter" as Limiter {
+            + TryAcquire() noexcept : bool
+            + Release() noexcept : void
+            --
+            - max_holders_ : const std::uint32_t
+            - holders_ : std::atomic<std::uint32_t>
+        }
+
+        class "TimedCommandQueueDriver" as Driver {
+            + Enqueue(entry : Entry&, until : TimePoint, callback : QueuedCallback, owner : const void*) noexcept : void
+            + CleanUpOwner(owner : const void*, on_callback_thread : bool) noexcept : void
+            + ProcessQueue(now : TimePoint) noexcept : std::optional<Clock::duration>
+            --
+            - queue_ : TimedCommandQueue
+            - wake_up_ : WakeUpCallback
+            - remove_owner_resources_ : RemoveOwnerCallback
+            - cleanup_mutex_ : std::mutex
+            - cleanup_condition_ : std::condition_variable
+            --
+            - ProcessCleanup(owner : const void*) noexcept : void
         }
 
         class "TimedCommandQueue" as Queue {
@@ -104,20 +157,50 @@ namespace score::message_passing {
 
 SharedEngine <|-- Engine
 Engine *-- Resources : os_resources_
-Engine *-- Runner : client_runner_, server_runner_
-Engine *-- Queue : timer_queue_
+Engine ..> Config : construction settings
+Engine *-- Channel : client_channel_, server_channel_
+Engine *-- Runner : client_runner_, server_runners_ elements
+Engine *-- Limiter : server_blocking_limiter_
+Engine *-- Driver : command_queue_
+Runner --> Channel : borrowed channel_
+Runner --> Engine : borrowed owner_engine_
+Driver *-- Queue : queue_
 Engine *-- PollSlot : poll_endpoints_ slot storage
+PollSlot *-- RegisteredEvent : registered_events
 
 note bottom of Resources
     Owns OSAL adapters, not the caller's memory resource.
-    Native handles are tracked by the engine and its runners.
+    Channels own dispatch handles and side connections.
+    Runners own their individual native dispatch contexts.
 end note
 
 note bottom of Runner
-    Two embedded instances, each with its own dispatch loop.
+    One optional client runner and a configured server-runner vector.
+    Server runners borrow the same server channel.
     Borrows adapters owned by the engine's OsResources.
     context_pointer_ owns a native dispatch context allocation.
-    The server runner's context contains its native receive workspace.
+    Each server context contains its own native receive workspace.
+    t_current_runner_ is thread_local; vector storage is reserved before startup.
+end note
+
+note bottom of Channel
+    Exactly one object tears down each native channel.
+    The server mutex serializes attachment, not callback execution.
+    Handle/coid queries are const lvalue-qualified in C++.
+    Mutable mutex access is lvalue-only.
+    Destroy only follows joins of every referencing runner.
+end note
+
+note bottom of Limiter
+    Caller-engine capacity is N-1 tracked blocking permits.
+    Atomic admission is separate from client descriptor retirement.
+    It is not a general deadlock-freedom guarantee.
+end note
+
+note bottom of Driver
+    Adds wakeup and owner-resource removal around the raw queue.
+    Cleanup acknowledgement uses its own mutex and condition variable.
+    Client-worker cleanup is inline; other callers enqueue and wait.
 end note
 
 note bottom of Queue
@@ -129,12 +212,20 @@ note bottom of PollSlot
     The slot borrows its endpoint pointer.
     Removal clears the pointer but retains the nonce.
     Reusing a free slot increments its nonce before registration.
+    Successful event registration stores the returned native handle.
+end note
+
+note bottom of RegisteredEvent
+    Native unregistration uses this exact stored event.
+    The registration flag is cleared before the attempt.
 end note
 
 note top of Engine
     Selected lifecycle and scheduling declarations, not the complete API.
     The memory resource and endpoint entries are borrowed.
     posix_receive_buffer_ is client-side protocol receive storage.
+    t_in_connect_callback_ is thread_local and saved/restored by io_open.
+    Client factories require IsClientEnabled() to be true.
     Resource-manager adapters have a separate class view.
 end note
 

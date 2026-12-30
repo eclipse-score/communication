@@ -34,6 +34,7 @@ namespace score::message_passing {
             - self_ : score::cpp::pmr::unique_ptr<ServerConnection>
             - send_mutex_ : std::mutex
             - reply_message_ : SendMessage
+            - reply_pending_ : bool
             - max_notify_size_ : std::size_t
             - notify_storage_ : score::cpp::pmr::vector<SendMessage>
             - notify_pool_ : score::containers::intrusive_list<SendMessage>
@@ -56,6 +57,7 @@ Connection *-- Message : reply_message_, notify_storage_
 note bottom of NativeConnection
     Adapter definition belongs to the engine unit.
     Native OCB binding provides the server lookup and select/ping events.
+    The adapter's events_mutex_ protects event publication and delivery.
 end note
 
 note top of Connection
@@ -69,6 +71,8 @@ note bottom of Message
     One embedded REPLY record and a fixed array of NOTIFY records.
     notify_pool_ contains free notification records only.
     send_queue_ is the FIFO of queued reply/notification records.
+    reply_pending_ protects the single reply slot under send_mutex_.
+    The same mutex spans payload copying and native read retirement.
     Native dispatch receive storage is separate and engine-owned.
 end note
 

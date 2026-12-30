@@ -25,7 +25,7 @@ auto ValueOrTerminate(const score::cpp::expected<T, score::os::Error> expected, 
 {
     if (!expected.has_value())
     {
-        std::cerr << "DispatchThreadRunner: " << error_text << ": " << expected.error().ToString() << std::endl;
+        std::cerr << "message_passing::detail: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
     return expected.value();
@@ -37,43 +37,105 @@ void IfUnexpectedTerminate(const score::cpp::expected<T, score::os::Error> expec
 {
     if (!expected.has_value())
     {
-        std::cerr << "DispatchThreadRunner: " << error_text << ": " << expected.error().ToString() << std::endl;
+        std::cerr << "message_passing::detail: " << error_text << ": " << expected.error().ToString() << std::endl;
         std::terminate();
     }
 }
 
 }  // namespace
 
-DispatchThreadRunner::DispatchThreadRunner(score::os::Channel& channel,
-                                           score::os::Dispatch& dispatch,
-                                           score::os::Signal& signal) noexcept
-    : channel_{channel},
-      dispatch_{dispatch},
-      signal_{signal},
-      quit_flag_{false},
-      thread_{},
-      thread_mutex_{},
-      dispatch_pointer_{nullptr},
-      context_pointer_{},
-      side_channel_coid_{}
+DispatchChannel::DispatchChannel(score::os::Channel& channel, score::os::Dispatch& dispatch) noexcept
+    : channel_{channel}, dispatch_{dispatch}, dispatch_pointer_{nullptr}, side_channel_coid_{}, mutex_{}
 {
 }
 
-void DispatchThreadRunner::StartPreInit() noexcept
+void DispatchChannel::Create() noexcept
 {
+    std::lock_guard lock(mutex_);
+    if (dispatch_pointer_ != nullptr)
+    {
+        // already created; duplicate initialization not to be done
+        return;
+    }
+
     dispatch_pointer_ =  // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
         ValueOrTerminate(dispatch_.dispatch_create_channel(-1, 0U), "Unable to allocate dispatch handle");
     side_channel_coid_ = ValueOrTerminate(dispatch_.message_connect(dispatch_pointer_, MSG_FLAG_SIDE_CHANNEL),
                                           "Unable to create side channel");
-    IfUnexpectedTerminate(dispatch_.pulse_attach(dispatch_pointer_, 0, kQuitPulseCode, &QuitPulseCallback, this),
+    IfUnexpectedTerminate(dispatch_.pulse_attach(dispatch_pointer_,
+                                                 0,
+                                                 DispatchThreadRunner::kQuitPulseCode,
+                                                 &DispatchThreadRunner::QuitPulseCallback,
+                                                 nullptr),
                           "Unable to attach quit pulse code");
 }
 
-void DispatchThreadRunner::StartPostInit() noexcept
+void DispatchChannel::SendQuitPulse() noexcept
 {
     // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
-    context_pointer_ =
-        ValueOrTerminate(dispatch_.dispatch_context_alloc(dispatch_pointer_), "Unable to allocate context pointer");
+    score::cpp::ignore = channel_.MsgSendPulse(side_channel_coid_, -1, DispatchThreadRunner::kQuitPulseCode, 0);
+}
+
+void DispatchChannel::Destroy() noexcept
+{
+    if (dispatch_pointer_ == nullptr)
+    {
+        return;
+    }
+    score::cpp::ignore = channel_.ConnectDetach(side_channel_coid_);
+    // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
+    score::cpp::ignore = dispatch_.dispatch_destroy(dispatch_pointer_);
+    dispatch_pointer_ = nullptr;
+}
+
+DispatchChannel::~DispatchChannel() noexcept
+{
+    Destroy();
+}
+
+thread_local DispatchThreadRunner* DispatchThreadRunner::t_current_runner_ = nullptr;
+
+DispatchThreadRunner::DispatchThreadRunner(DispatchChannel& channel,
+                                           score::os::Dispatch& dispatch,
+                                           score::os::Signal& signal,
+                                           QnxDispatchEngine* const owner_engine) noexcept
+    : channel_{channel},
+      dispatch_{dispatch},
+      signal_{signal},
+      owner_engine_{owner_engine},
+      quit_flag_{false},
+      thread_{},
+      thread_mutex_{},
+      context_pointer_{nullptr}
+{
+}
+
+DispatchThreadRunner::DispatchThreadRunner(DispatchThreadRunner&& other) noexcept
+    : channel_{other.channel_},
+      dispatch_{other.dispatch_},
+      signal_{other.signal_},
+      owner_engine_{other.owner_engine_},
+      quit_flag_{other.quit_flag_},
+      thread_{std::move(other.thread_)},
+      thread_mutex_{},
+      context_pointer_{other.context_pointer_}
+{
+    other.context_pointer_ = nullptr;
+}
+
+void DispatchThreadRunner::Start() noexcept
+{
+    // block concurrent creation attempts and postpone RunOnThread() till we assign thread_
+    std::lock_guard lock(thread_mutex_);
+    if (context_pointer_ != nullptr)
+    {
+        // already started; duplicate initialization not to be done
+        return;
+    }
+
+    // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
+    context_pointer_ = ValueOrTerminate(dispatch_.dispatch_context_alloc(channel_.GetDispatchPointer()),
+                                        "Unable to allocate context pointer");
 
     // Normally, during the application lifecycle initialization, LifeCycleManager blocks the SIGTERM on the main
     // thread and creates a separate thread that catches all the SIGTERM signals coming to the process. The other
@@ -102,22 +164,27 @@ void DispatchThreadRunner::StartPostInit() noexcept
     score::cpp::ignore = signal_.PthreadSigMask(SIG_SETMASK, old_set);
 }
 
-void DispatchThreadRunner::Stop() noexcept
+void DispatchThreadRunner::RequestStop() noexcept
 {
-    if (dispatch_pointer_ == nullptr)
+    if (context_pointer_ == nullptr)
+    {
+        return;
+    }
+    channel_.SendQuitPulse();
+}
+
+void DispatchThreadRunner::AwaitStop() noexcept
+{
+    if (context_pointer_ == nullptr)
     {
         return;
     }
 
-    SendQuitPulse();
     thread_.join();
 
-    score::cpp::ignore = channel_.ConnectDetach(side_channel_coid_);
-    // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
-    score::cpp::ignore = dispatch_.dispatch_destroy(dispatch_pointer_);
     // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
     dispatch_.dispatch_context_free(context_pointer_);
-    dispatch_pointer_ = nullptr;
+    context_pointer_ = nullptr;
 }
 
 DispatchThreadRunner::~DispatchThreadRunner() noexcept
@@ -127,6 +194,7 @@ DispatchThreadRunner::~DispatchThreadRunner() noexcept
 
 void DispatchThreadRunner::RunOnThread() noexcept
 {
+    t_current_runner_ = this;
     while (!quit_flag_)
     {
         // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
@@ -149,21 +217,15 @@ std::int32_t DispatchThreadRunner::QuitPulseCallback(
     std::int32_t /*code*/,
     std::uint32_t /*flags*/,
     // coverity[autosar_cpp14_a8_4_10_violation]: see "Note 'C++14 A8-4-10'"
-    void* handle) noexcept
+    void* /*handle*/) noexcept
 {
-    // Suppress "AUTOSAR C++14 M5-2-8" rule finding: "An object with integer type or pointer to void type shall not be
-    // converted to an object with pointer type".
-    // QNX API
-    // coverity[autosar_cpp14_m5_2_8_violation]
-    auto& self = *static_cast<DispatchThreadRunner*>(handle);
-    self.quit_flag_ = true;
+    // a pulse can be delivered to whichever thread happens to be blocked on the (possibly shared) channel, so we
+    // stop the calling thread's own runner (via the thread-local), not necessarily the one `handle` refers to
+    if (t_current_runner_ != nullptr)
+    {
+        t_current_runner_->quit_flag_ = true;
+    }
     return 0;
-}
-
-void DispatchThreadRunner::SendQuitPulse() noexcept
-{
-    // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
-    score::cpp::ignore = channel_.MsgSendPulse(side_channel_coid_, -1, kQuitPulseCode, 0);
 }
 
 }  // namespace score::message_passing::detail

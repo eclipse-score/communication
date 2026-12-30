@@ -16,6 +16,7 @@
 #include <score/memory.hpp>
 #include <score/span.hpp>
 
+#include <cstdint>
 #include <string_view>
 
 #include "score/os/errno.h"
@@ -35,6 +36,13 @@ struct EngineConfig
     /// QNX uses this to size its dispatch receive workspace; configure it to cover all servers sharing the engine.
     /// Unix Domain does not use this setting. ServiceProtocolConfig limits remain separate.
     std::uint32_t max_message_size = 2048U;
+    // number of server threads to start; 0 disables server functionality;
+    // QnxDispatchEngine supports values > 1, UnixDomainEngine does not (values > 1 not yet supported there);
+    // at most count - 1 of them can block in a client call at once, so one always stays free to serve requests
+    std::uint32_t server_thread_count = 1U;
+    // whether client functionality (and its background thread/resources) is needed;
+    // QNX client factories require this to be true
+    bool client_enabled = true;
 };
 
 class ISharedResourceEngine
@@ -52,7 +60,13 @@ class ISharedResourceEngine
 
     virtual const LoggingCallback& GetLogger() & noexcept = 0;
 
-    virtual bool IsOnCallbackThread() const noexcept = 0;
+    /// \brief True on the thread that processes this engine's client-side events (commands, replies, callbacks).
+    virtual bool IsOnClientCallbackThread() const noexcept = 0;
+
+    /// \brief Asks to block the calling thread in a client call; EDEADLK if that could deadlock the engine.
+    virtual score::cpp::expected_blank<score::os::Error> TryBeginBlockingCall() noexcept = 0;
+    /// \brief Must follow each successful TryBeginBlockingCall() on the same thread.
+    virtual void EndBlockingCall() noexcept = 0;
 
     virtual score::cpp::expected<std::int32_t, score::os::Error> TryOpenClientConnection(
         std::string_view identifier) noexcept = 0;

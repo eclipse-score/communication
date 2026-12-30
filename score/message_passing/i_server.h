@@ -24,8 +24,9 @@ namespace score::message_passing
 /// \details The interface is providing the server side of asynchronous client-server IPC communication.
 ///          One server can communicate with multiple clients, each in its own associated session. Multiple
 ///          sessions from multiple clients per one client process (pid) toward the same server are possible.
-///          The callbacks are called on unspecified threads, but it's guaranteed that all the callbacks belonging to
-///          the same session are serialized.
+///          The callbacks are called on unspecified threads. A server with one worker thread serializes its
+///          callbacks. With multiple worker threads, callbacks may overlap, including callbacks for the same
+///          session, and no general sequencing guarantee is provided. This permits nested calls between servers.
 class IServer
 {
   public:

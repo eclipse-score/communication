@@ -67,6 +67,8 @@ note left of client_connection : State: **kStarting**
 loop until server is available
   client_connection -> unix_domain_engine : TryOpenClientConnection(identifier)
 end
+client_connection -> unix_domain_engine : IsOnClientCallbackThread()
+unix_domain_engine --> client_connection : true for this asynchronous worker path
 client_connection -> unix_domain_engine : RegisterPosixEndpoint(endpoint)
 note over unix_domain_engine, unix_domain_server : The listener endpoint callback fires on the engine thread:\nUnixDomainServer accepts the connection and creates its own\nServerConnection, using the engine directly - not the abstract\nISharedResourceEngine.
 unix_domain_server -> unix_domain_engine : RegisterPosixEndpoint(connection_endpoint)
@@ -94,11 +96,16 @@ note over unix_domain_server : Invokes MessageCallback(connection, message)\nor 
 ExternalClient -> client_connection : SendWaitReply(message, reply_buffer)
 note left : **Blocking** — caller\nwaits until reply arrives
 activate client_connection
+client_connection -> unix_domain_engine : TryBeginBlockingCall()
+unix_domain_engine --> client_connection : permission for this external caller
+note over client_connection : Granted-call scope retains shared engine ownership.\nThe backend refuses its own shared worker with EDEADLK;\nrefusal precedes queue/helper validation or transport.
 client_connection -> unix_domain_engine : SendProtocolMessage(fd, code, message)
 note over unix_domain_server : Invokes IConnectionHandler::OnMessageSentWithReply(\n  connection, message\n)
 ExternalServer -> unix_domain_server : Reply(reply)
 note over ExternalServer : Reply is triggered from\nthe reply_callback
 unix_domain_server -> unix_domain_engine : SendProtocolMessage(fd, code, reply)
+note over client_connection : Worker input completes the helper's reply wait.
+client_connection -> unix_domain_engine : EndBlockingCall()
 client_connection --> ExternalClient : (return reply span)
 deactivate client_connection
 

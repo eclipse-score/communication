@@ -74,7 +74,7 @@ class ClientConnection final : public IClientConnection
 
     bool IsInCallback() const noexcept
     {
-        return engine_->IsOnCallbackThread();
+        return engine_->IsOnClientCallbackThread();
     }
 
     void DoRestart() noexcept;
