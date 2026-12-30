@@ -1234,6 +1234,12 @@
       "signature": "static Create : Result<GenericSkeleton> (const InstanceSpecifier &, const GenericSkeletonServiceElementInfo &) [[nodiscard]]"
     },
     {
+      "name": "GenericSkeleton",
+      "qualified_name": "score::mw::com::GenericSkeleton::GenericSkeleton",
+      "kind": "constructor",
+      "signature": "GenericSkeleton : void (GenericSkeleton &&) noexcept"
+    },
+    {
       "name": "GetEvents",
       "qualified_name": "score::mw::com::GenericSkeleton::GetEvents",
       "kind": "method",
@@ -1250,6 +1256,18 @@
       "qualified_name": "score::mw::com::GenericSkeleton::SkeletonBase",
       "kind": "constructor",
       "signature": "SkeletonBase : void (std::unique_ptr<SkeletonBinding>, InstanceIdentifier)"
+    },
+    {
+      "name": "operator=",
+      "qualified_name": "score::mw::com::GenericSkeleton::operator=",
+      "kind": "method",
+      "signature": "operator= : GenericSkeleton &(GenericSkeleton &&) & noexcept"
+    },
+    {
+      "name": "~GenericSkeleton",
+      "qualified_name": "score::mw::com::GenericSkeleton::~GenericSkeleton",
+      "kind": "destructor",
+      "signature": "~GenericSkeleton : void () noexcept"
     },
     {
       "name": "~SkeletonBase",

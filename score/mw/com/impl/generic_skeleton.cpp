@@ -156,8 +156,34 @@ GenericSkeleton::EventMapView GenericSkeleton::GetEvents() const noexcept
 
 GenericSkeleton::GenericSkeleton(const InstanceIdentifier& identifier, std::unique_ptr<SkeletonBinding> binding)
     : SkeletonBase(std::move(binding), identifier),
-      events_(std::make_unique<std::map<std::string_view, GenericSkeletonEvent>>())
+      events_(std::make_unique<std::map<std::string_view, GenericSkeletonEvent>>()),
+      is_service_owner_{true}
 {
+}
+
+GenericSkeleton::~GenericSkeleton()
+{
+    if (is_service_owner_.IsSet())
+    {
+        StopOfferService();
+    }
+}
+
+// A member added to GenericSkeleton must also be moved here, or the base keeps references into the source.
+GenericSkeleton& GenericSkeleton::operator=(GenericSkeleton&& other) & noexcept
+{
+    if (&other != this)
+    {
+        if (is_service_owner_.IsSet())
+        {
+            StopOfferService();
+        }
+
+        SkeletonBase::operator=(std::move(other));
+        events_ = std::move(other.events_);
+        is_service_owner_ = std::move(other.is_service_owner_);
+    }
+    return *this;
 }
 
 }  // namespace score::mw::com::impl
