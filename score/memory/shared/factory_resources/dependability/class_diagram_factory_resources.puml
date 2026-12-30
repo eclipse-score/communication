@@ -259,7 +259,9 @@ namespace score::memory::shared {
       - getEndAddress(): const void*
       - acquireLockFile(): std::optional<LockFile>
       - acquireLockAndOpenSharedMemory(): score::cpp::expected_blank<score::os::Error>
-      - CreateImpl(user_space_to_reserve: const std::size_t, initialize_callback: const InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
+      - OpenWithHeldLock(): score::cpp::expected_blank<score::os::Error>
+      - CreateImpl(user_space_to_reserve: const std::size_t, initialize_callback: InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
+      - CreateWithHeldLock(user_space_to_reserve: const std::size_t, initialize_callback: InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
       - CreateOrOpenImpl(user_space_to_reserve: const std::size_t, initialize_callback: InitializeCallback, permissions: const UserPermissions&): score::cpp::expected_blank<score::os::Error>
       - OpenImpl(is_read_write: const bool): score::cpp::expected_blank<score::os::Error>
       - UnlinkFilesystemEntry(): void

@@ -217,6 +217,17 @@ class SharedMemoryResourceTest : public ::testing::TestWithParam<bool>
                            bool is_read_write = true,
                            bool is_death_test = false);
 
+    void expectSharedMemoryOpenedWithHeldLock(std::int32_t file_descriptor,
+                                              bool is_read_write,
+                                              void* const data_region_start = reinterpret_cast<void*>(1),
+                                              uid_t st_uid = TestValues::our_uid);
+
+    void expectSharedMemoryCreatedWithHeldLock(
+        const std::int32_t file_descriptor,
+        void* const data_region_start = reinterpret_cast<void*>(1),
+        const bool prefer_typed_memory = false,
+        const score::cpp::expected_blank<score::os::Error> typed_memory_allocation_return_value = score::cpp::blank{});
+
     void expectSharedMemorySuccessfullyOpened(std::int32_t file_descriptor,
                                               bool is_read_write,
                                               void* const data_region_start = reinterpret_cast<void*>(1),
