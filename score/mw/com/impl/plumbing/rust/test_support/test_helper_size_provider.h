@@ -73,6 +73,11 @@ class TestSizeProvider
     /// SampleAllocateePtr size info
     static SizeInfo GetSampleAllocateePtrSize() noexcept;
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+    /// someip::SampleAllocateePtr size info. Only available if the SOME/IP binding is enabled.
+    static SizeInfo GetSomeIpSampleAllocateePtrSize() noexcept;
+#endif
+
     /// SamplePtr size info
     static SizeInfo GetSamplePtrSize() noexcept;
 

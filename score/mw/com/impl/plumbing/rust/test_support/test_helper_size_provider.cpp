@@ -90,6 +90,14 @@ SizeInfo TestSizeProvider::GetSampleAllocateePtrSize() noexcept
             alignof(score::mw::com::impl::lola::SampleAllocateePtr)};
 }
 
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+SizeInfo TestSizeProvider::GetSomeIpSampleAllocateePtrSize() noexcept
+{
+    return {sizeof(score::mw::com::impl::someip::SampleAllocateePtr),
+            alignof(score::mw::com::impl::someip::SampleAllocateePtr)};
+}
+#endif
+
 SizeInfo TestSizeProvider::GetSamplePtrSize() noexcept
 {
     return {sizeof(score::mw::com::impl::lola::SamplePtr), alignof(score::mw::com::impl::lola::SamplePtr)};
@@ -183,6 +191,13 @@ score::mw::com::impl::SizeInfo ffi_get_sample_allocatee_ptr_size() noexcept
 {
     return score::mw::com::impl::TestSizeProvider::GetSampleAllocateePtrSize();
 }
+
+#if defined(SCORE_MW_COM_SOMEIP_BINDING_ENABLED)
+score::mw::com::impl::SizeInfo ffi_get_someip_sample_allocatee_ptr_size() noexcept
+{
+    return score::mw::com::impl::TestSizeProvider::GetSomeIpSampleAllocateePtrSize();
+}
+#endif
 
 score::mw::com::impl::SizeInfo ffi_get_sample_ptr_size() noexcept
 {

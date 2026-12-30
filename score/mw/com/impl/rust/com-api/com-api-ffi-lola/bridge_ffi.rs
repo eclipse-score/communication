@@ -71,6 +71,7 @@ use std::path::Path;
 use std::ptr::NonNull;
 
 pub mod common;
+pub use bridge_ffi_error_rs::Error;
 pub use common::{HandleContainer, HandleType, InstanceSpecifier, NativeHandleContainer, NativeInstanceSpecifier};
 
 /// Opaque C++ void* pointer wrapper
@@ -306,13 +307,6 @@ pub struct SkeletonBase {
 #[repr(C)]
 pub struct FindServiceHandle {
     dummy: [u8; 0],
-}
-
-/// Errors reported by `FFIBridge` operations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Error {
-    /// `FFIBridge::find_service` could not find a service container.
-    ServiceNotFound,
 }
 
 /// A type-safe wrapper around a `FatPtr` that has been verified to represent a valid
