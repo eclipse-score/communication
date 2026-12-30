@@ -23,6 +23,15 @@ EXPORT_MW_COM_EVENT(::score::mw::com::Exhaust, exhaust)
 
 END_EXPORT_MW_COM_INTERFACE()
 
+// Export the VehicleMethods interface, one method macro per method
+BEGIN_EXPORT_MW_COM_INTERFACE(VehicleMethodsInterface,
+                              ::score::mw::com::VehicleMethodsProxy,
+                              ::score::mw::com::VehicleMethodsSkeleton)
+EXPORT_MW_COM_METHOD(update_front_tires_pressure)
+EXPORT_MW_COM_METHOD(calculate_pressure_imbalance)
+END_EXPORT_MW_COM_INTERFACE()
+
 // Export data types - commented out due to type issue with macro
 EXPORT_MW_COM_TYPE(Tire, ::score::mw::com::Tire)
 EXPORT_MW_COM_TYPE(Exhaust, ::score::mw::com::Exhaust)
+EXPORT_MW_COM_TYPE(PressureImbalance, ::score::mw::com::PressureImbalance)

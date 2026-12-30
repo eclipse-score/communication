@@ -67,14 +67,18 @@ Applications of the tutorial
      - `//score/mw/com/doc/tutorial/rust/chapter_6:fields`
      - Compile-only field demonstration
    * - 7
-     - `//score/mw/com/doc/tutorial/rust/chapter_7:methods`
-     - Compile-only method demonstration
+     - `//score/mw/com/doc/tutorial/rust/chapter_7:method_producer_app`
+     - Offers the VehicleMethods service and serves method calls
+   * - 7
+     - `//score/mw/com/doc/tutorial/rust/chapter_7:method_consumer_app`
+     - Calls the methods of the VehicleMethods service
    * - 8
      - `//score/mw/com/doc/tutorial/rust/chapter_8:tokio-usage`
      - Tokio runtime, integration test
 
 All applications accept `-s, --service-instance-manifest <PATH>` to use a different configuration file. The default is
-`./score/mw/com/doc/tutorial/rust/common/etc/mw_com_config.json`.
+`./score/mw/com/doc/tutorial/rust/common/etc/mw_com_config.json`, except for chapter 7, whose producer and consumer
+have their own configuration files in `chapter_7/etc`.
 
 Quick start
 ~~~~~~~~~~~
