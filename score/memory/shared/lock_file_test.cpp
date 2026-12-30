@@ -136,7 +136,7 @@ TEST_F(LockFileCreateFixture, LockFileCreateShouldReturnEmptyIfChmodFails)
 
 TEST_F(LockFileCreateFixture, LockFileCreateShouldCallOpenWithExclusiveFlag)
 {
-    const auto exclusive_opening_flags = Open::kExclusive | Open::kCreate | Open::kReadOnly;
+    const auto exclusive_opening_flags = Open::kExclusive | Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
 
     // Expect that open is called on the file with the exclusive flag set
     EXPECT_CALL(*fcntl_mock_, open(StrEq(kLockFilePath.data()), exclusive_opening_flags, _));
@@ -147,7 +147,7 @@ TEST_F(LockFileCreateFixture, LockFileCreateShouldCallOpenWithExclusiveFlag)
 
 TEST_F(LockFileCreateFixture, IfLockFileCreateIsCalledThenLockFileShouldBeClosedAndUnlinkedOnDestruction)
 {
-    const auto exclusive_opening_flags = Open::kExclusive | Open::kCreate | Open::kReadOnly;
+    const auto exclusive_opening_flags = Open::kExclusive | Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     bool unlink_called{false};
     {
@@ -178,7 +178,7 @@ TEST_F(LockFileCreateFixture, IfLockFileCreateIsCalledThenLockFileShouldBeClosed
 using LockFileCreateOrOpenFixture = LockFileTestFixture;
 TEST_F(LockFileCreateOrOpenFixture, LockFileCreateOrOpenShouldCallOpenWithoutExclusiveFlag)
 {
-    const auto opening_flags = Open::kCreate | Open::kReadOnly;
+    const auto opening_flags = Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
 
     // Expect that open is called on the file without the exclusive flag set
     EXPECT_CALL(*fcntl_mock_, open(StrEq(kLockFilePath.data()), opening_flags, _));
@@ -236,7 +236,7 @@ TEST_F(LockFileCreateOrOpenFixture, LockFileCreateOrOpenShouldReturnEmptyIfChmod
 
 TEST_F(LockFileCreateOrOpenFixture, IfLockFileCreateOrOpenIsCalledThenLockFileShouldBeClosedButNotUnlinkedOnDestruction)
 {
-    const auto opening_flags = Open::kCreate | Open::kReadOnly;
+    const auto opening_flags = Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     {
         // Expect that open is called on the file
@@ -264,7 +264,7 @@ TEST_F(LockFileCreateOrOpenFixture, IfLockFileCreateOrOpenIsCalledThenLockFileSh
 TEST_F(LockFileCreateOrOpenFixture,
        IfLockFileCreateOrOpenWithOwnershipFlagSetIsCalledThenLockFileShouldBeClosedAndUnlinkedOnDestruction)
 {
-    const auto exclusive_opening_flags = Open::kCreate | Open::kReadOnly;
+    const auto exclusive_opening_flags = Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     bool unlink_called{false};
     {
@@ -299,7 +299,7 @@ TEST_F(LockFileCreateOrOpenFixture,
 TEST_F(LockFileCreateOrOpenFixture,
        IfLockFileCreateOrOpenAndTakeOwnershipIsCalledThenLockFileShouldBeClosedAndUnlinkedOnDestruction)
 {
-    const auto exclusive_opening_flags = Open::kCreate | Open::kReadOnly;
+    const auto exclusive_opening_flags = Open::kCreate | Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     bool unlink_called{false};
     {
@@ -337,7 +337,7 @@ TEST_F(LockFileCreateOrOpenFixture,
 using LockFileOpenFixture = LockFileTestFixture;
 TEST_F(LockFileOpenFixture, LockFileOpenShouldCallFcntlOpenWithReadFlagOnly)
 {
-    const auto opening_flags = Open::kReadOnly;
+    const auto opening_flags = Open::kReadOnly | Open::kCloseOnExec;
 
     // Expect that open is called on the file without the exclusive flag set
     EXPECT_CALL(*fcntl_mock_, open(StrEq(kLockFilePath.data()), opening_flags, _));
@@ -375,7 +375,7 @@ TEST_F(LockFileOpenFixture, LockFileOpenDoesNotCloseAndUnlinkFileIfOpenFails)
 
 TEST_F(LockFileOpenFixture, IfLockFileOpenIsCalledThenLockFileShouldBeClosedButNotUnlinkedOnDestruction)
 {
-    const auto opening_flags = Open::kReadOnly;
+    const auto opening_flags = Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     {
         // Expect that open is called on the file
@@ -401,7 +401,7 @@ TEST_F(LockFileOpenFixture, IfLockFileOpenIsCalledThenLockFileShouldBeClosedButN
 
 TEST_F(LockFileOpenFixture, IfLockFileOpenAndTakeOwnershipIsCalledThenLockFileShouldBeClosedAndUnlinkedOnDestruction)
 {
-    const auto exclusive_opening_flags = Open::kReadOnly;
+    const auto exclusive_opening_flags = Open::kReadOnly | Open::kCloseOnExec;
     bool close_called{false};
     bool unlink_called{false};
     {
