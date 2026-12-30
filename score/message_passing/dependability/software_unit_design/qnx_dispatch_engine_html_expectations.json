@@ -11,6 +11,7 @@
         "qnx-dispatch-engine-runner-lifecycle",
         "qnx-dispatch-engine-runner-dispatch",
         "qnx-dispatch-engine-native-callbacks",
+        "qnx-dispatch-engine-event-publication",
         "qnx-dispatch-engine-endpoint-registration",
         "qnx-dispatch-engine-endpoint-removal",
         "qnx-dispatch-engine-client-pulses",

@@ -51,6 +51,44 @@ bazel test --config=qnx --nocache_test_results //score/message_passing:qnx_dispa
 Inspect guest output/XML to establish what actually ran. Existing Lobster
 annotations are unchanged, and this inventory is not a new coverage claim.
 
+## Single-Worker Shutdown Correction (2026-12-12)
+
+A fresh native aggregate passed **72 cases**, including four new native
+shutdown cases: retained connection and input callbacks, each stopped or
+destroyed from an external caller. The input tests observe native detach
+returning while input remains blocked, then require exactly one completed
+disconnect before stopping/destruction returns. An unrelated listener can
+start and stop while the target listener waits.
+
+The aggregate also covers detach-error termination and failed-attachment
+reservation rollback. The public native library built. No additional server
+worker, attribute-lock relaxation or common client/server lifetime helper was
+introduced.
+
+These are aggregate/runtime results, not QNX unit analysis or reproduction of
+the exact upstream #1618 crash.
+
+The owning engine/server unit and render targets built, and both manual
+HTML/SVG tests passed. Both fresh unit validation logs report `SKIPPED` for
+missing implementation inputs; these documentation checks do not clear that gap.
+
+## Single-Worker Event Publication (2026-12-12)
+
+The new native `RegistrationCannotMutateAnEventDuringExternalReply` case holds
+a real registered event during externally initiated reply delivery, then fetches
+a second registration on the same descriptor. It failed on the unprotected
+single-worker implementation because the borrowed event bytes changed.
+
+With connection-scoped event protection, the full **73-case** aggregate passed
+in each of three fresh runs (**219 case executions**), and the public native
+library built. This protects registration/delivery state, not the independent
+reply payload/membership issue or arbitrary retained-pointer lifetime.
+The engine still has one server worker and its original attribute-lock policy.
+
+The final engine/server unit/render targets built and both manual HTML/SVG
+tests passed. Their fresh unit validation logs remain `SKIPPED` for missing
+implementation inputs, not passing QNX C++ unit analysis.
+
 ## Documentation and Tooling Boundary
 
 ```sh
@@ -73,8 +111,8 @@ an unsupported host execution path; see [the QNX analysis record](issues/tooling
 Ordinary passing cases do not establish:
 
 - [Listener-stop quiescence](issues/functionality-qnx-server-stop-quiescence.md)
-  with handlers deliberately retained across stopping/destruction. The upstream
-  #1618 report is not reproduced or resolved by this ordinary aggregate run.
+  beyond the retained-open/input cases above. The exact upstream #1618
+  pure-virtual scenario remains unestablished.
 - Availability/lifetime of every connection API during admission. `Reply`
   uses native binding, `GetUserData` dereferences an empty optional before
   acceptance, while unregistered-event `Notify` can queue successfully.

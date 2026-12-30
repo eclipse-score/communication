@@ -13,11 +13,11 @@
 
 # Quiesce QNX Server Registrations Before Listener Destruction
 
-Status: open
+Status: native listener-closure correction implemented; exact #1618 scenario remains unestablished
 Area: functionality
-Scope: QnxDispatchServer stopping/destruction and resource-manager callback lifetime across server workers
+Scope: QnxDispatchServer stopping/destruction and native connection lifetime
 Owner: unassigned
-Evidence checked: 2026-11-23; source, upstream report/proposal and native documentation inspection, not a local crash reproduction
+Evidence checked: 2026-12-12; source, upstream report/proposal, native documentation and single-worker QNX VM tests
 
 ## Finding
 
@@ -27,13 +27,17 @@ under continuing client traffic/reconnections, affecting v0.6.0. Its proposed
 interleaving has native dispatch call `ProcessConnect` after destruction has
 advanced beyond the concrete server.
 
-The current destructor and `StopListening` both delegate to `StopServer`.
-That function calls `resmgr_detach` with `_RESMGR_DETACH_CLOSE` under the server
-runner's attachment mutex, ignores the result and sets the attachment ID to
-`-1`. The worker does not hold that mutex around `dispatch_handler`.
-There is no additional C++ admission/drain protocol for this server's uses.
-Shared engine ownership does not retain the concrete server, and stopping one
-listener does not join the shared engine's worker.
+The baseline destructor and `StopListening` both delegated to `StopServer`,
+which ignored the close-mode detach result and reset the attachment ID.
+Native tests reproduced successful detachment returning while an established
+connection's input callback was still running, including on main with its
+original single server worker and native attribute locks retained.
+The demonstrated I/O gap therefore does not depend on attribute-lock relaxation.
+
+Native references retain the OCB during I/O, but shared engine ownership does
+not retain the concrete server or its callback captures. Stopping one listener
+does not join the shared engine's worker. The implemented correction waits for
+listener-scoped native closure and completed disconnect hooks, as described below.
 
 The public return boundary matters independently of the reported crash:
 `IServer` permits releasing callback captures after stopping or destruction
@@ -66,11 +70,13 @@ concerns the public no-op and ignored input result. Neither records #1618.
   adds a per-runner handler mutex and waits on the current server runner after
   detach. The [review comment](https://github.com/eclipse-score/communication/pull/1632#issuecomment-6984403077)
   identifies future multiple-server-worker/recursive-call support as a constraint.
-- [Engine tests](../../../qnx_dispatch_engine_test.cpp), including `ServerStartStop`,
-  and [native server tests](../../../qnx_dispatch_server_test.cpp) exercise ordinary
-  stopping, not a deliberately retained handler across destruction.
-  The [mock fixture](../../../resource_manager_fixture_base.h) does not model
-  native detach reference counting or closure of all outstanding OCBs.
+- [Engine tests](../../../qnx_dispatch_engine_test.cpp) cover detach-error
+  termination and failed-attachment reservation rollback.
+  [Native server tests](../../../qnx_dispatch_server_test.cpp) retain open/input
+  callbacks across stopping and destruction, observe real native detach, and
+  require disconnect completion before stop returns.
+  The [mock fixture](../../../resource_manager_fixture_base.h) closes its bound
+  OCB on successful detach, but is not native lifetime evidence.
 
 ## Native Contract Boundary
 
@@ -83,87 +89,73 @@ unsuccessful detach. The
 explicitly lists `_RESMGR_DETACH_CLOSE`; the inspected 8.0 page instead describes
 close behavior under `_RESMGR_DETACH_ALL`.
 
-Check the actual SDK/library version, flag definitions, detach result and any
-applicable errata. Distinguish an open callback, an established-OCB I/O callback,
-native cleanup and the remaining `dispatch_handler` tail. Do not claim that
-successful detach never waits for handlers, that the two flags differ on this
-SDK, or that the reported open interleaving has been locally established.
-Reuse verified native lifetime guarantees rather than duplicate them blindly.
+The repository pins SDP **8.0.4**. Its `sys/resmgr.h` defines
+`_RESMGR_DETACH_ALL = 0`, `_RESMGR_DETACH_PATHNAME = 1`, and
+`_RESMGR_DETACH_CLOSE = 0x8000`. The existing close flag is valid on the tested
+SDK; its omission from the 8.0 reference is not a reason to substitute another flag.
 
-## Proposed Fix Direction
+Successful external close-mode detachment closes native admission and waits
+for connection callouts, including open. Established-OCB I/O can still defer
+native cleanup beyond that return. Native binding references retain the OCB
+through active I/O; the listener wait additionally protects the concrete server
+and captures through disconnect completion. These observations require
+requalification if the SDK/library changes.
 
-This is a proposal, not an accepted design or an implemented correction.
-Place listener quiescence at the resource-manager registration/server boundary,
-not in an individual `DispatchThreadRunner`.
+Do not claim that successful detach never waits for callouts or that the
+reported pure-virtual/open interleaving has been reproduced. Native reference
+protection and attribute/event/FIFO synchronization are distinct mechanisms.
 
-1. **Give the native registration stable lifetime state.** A control block can
-   hold admission state, the concrete callback target, in-flight-use accounting
-   and a completion condition. Share it across every server runner serving this
-   listener, and every attachment if workers use separate dispatch handles.
-   Native handle/attribute storage and OCB bindings must retain this state until
-   native references and handler tails are finished, independently of the derived
-   server's destruction. A counter reached through an already-dangling server
-   pointer does not solve the acquisition race.
-2. **Admit scoped uses before touching the target.** The native adapters acquire
-   a use under a short lifecycle lock before dereferencing the concrete server,
-   its callback members or a connection that can be destroyed by closing.
-   Hold the use through the last such access, but release the lifecycle lock
-   before executing callbacks or IPC. Reject later ordinary requests once
-   stopping starts, completing their native requests with an agreed error rather
-   than leaving clients blocked. Keep required native close/cleanup paths alive.
-3. **Seal, drain, then finish native closure while the target remains valid.**
-   Atomically close ordinary admission for the registration generation and wait
-   for admitted uses from all workers to retire. Drain before destructive
-   connection teardown, then detach all registrations and complete tracked
-   close/disconnect work. Preserve per-session ordering and exactly-once cleanup;
-   never destroy an OCB/connection still used by a callback. Native detach may
-   itself invoke close handlers: it must not wait on its own cleanup ticket.
-   If necessary, defer application disconnect/destruction out of the native
-   detach call while retaining the objects, and complete it before stop returns.
-4. **Publish completion only after both native and application finality.**
-   Separate the callback drain from native attach/detach serialization. Do not
-   wait while holding runner/attachment, attribute, send-queue or lifecycle locks
-   needed by handlers. In particular, account for cleanup callbacks invoked by
-   detach while the native serialization lock is held. A failed detach is not
-   successful quiescence: agree explicit reporting/containment for the existing
-   `void`/`noexcept` stopping API rather than forgetting the attachment ID.
-   Every supported stop/destructor path must observe completed retirement, not
-   just an ID of `-1`. A restart needs a fresh generation so old uses cannot
-   enter replacement callbacks.
+## Implemented Correction
 
-This permits different workers/sessions and unrelated listeners to progress;
-it does not hold an engine-wide execution mutex across recursive client/server
-calls. Per-session serialization remains a separate obligation, as does
-[reply storage synchronization](functionality-qnx-server-reply-serialization.md).
+The correction stays at the resource-manager registration/server boundary:
+
+1. `ResourceManagerServer` owns a connection count, mutex and closure condition.
+2. `AttachConnection` reserves a count before native OCB publication and rolls
+   it back on attachment failure.
+3. `StopServer` checks the attachment ID and detaches under the existing
+   attachment mutex. Failure logs the native error and terminates through the
+   existing `void`/`noexcept` API; the ID is reset only after success.
+4. After releasing the attachment mutex, stopping waits for the listener count
+   to reach zero. The wait also applies after a previous stop reset the ID.
+5. Native close performs OCB cleanup and `ProcessDisconnect`, including concrete
+   destruction and the disconnect hook, before decrementing the count.
+   It never accesses the OCB after that hook.
+6. Close decrements and notifies while holding the listener mutex. Releasing it
+   is the handler's final server access. Notifying after unlocking could race
+   with destruction of the server's condition variable.
+
+The engine retains one server runner and its original native attribute-lock
+policy. No worker join, global handler mutex, heap registration-control block,
+general software admission protocol or public API change is introduced.
+Listener-scoped accounting is independent of the engine's worker count, so it
+does not need a per-runner redesign when multiple server workers are added.
+
 The common client's [scoped-operation lifetime helper](../../../client_connection_lifetime.h)
-is local prior art for admission and retirement, not a directly reusable
-native-registration/OCB ownership model.
+is not reused: it tracks descriptor operations and schedules client retirement,
+whereas this correction tracks native connections and blocks listener stopping.
 
-A per-runner wait neither covers other workers nor expresses server admission
-closure. Replacing it with one global handler mutex would defeat the required
-parallel progress. Likewise, do not turn callback-thread stopping into a
-success-shaped no-op: retain the existing callback restriction rather than
-silently returning without the public lifetime guarantee.
+## Verification and Remaining Scope
 
-## Next Check
+A fresh single-worker native aggregate passed **72 cases** on 2026-12-12,
+including six new shutdown/error/rollback cases. The public native library
+built. Retained-input tests observe native detach returning before input
+release, require exactly one completed disconnect before stopping/destruction
+returns, and permit another listener's attachment lifecycle during the wait.
+See the [engine verification inventory](../qnx-dispatch-engine-verification.md)
+and [server inventory](../qnx-dispatch-server-verification.md).
 
-- Reproduce with barriers, not sleeps: retain an open or established-session
-  callback, stop/destroy from a permitted external thread, and observe exactly
-  when detach and stopping return. Capture SDK/flags/native results to reconcile
-  #1618 with the documented connection-function guarantee.
-- Exercise the entry gap as well as running callbacks: pause a native entrant
-  before scoped admission, close admission, then resume it. It must reject
-  without reaching freed target, attribute or OCB storage.
-- Cover native close during pending input/read work and detach-triggered cleanup.
-  Check no callback after return, per-session ordering and exactly one disconnect
-  before captures/storage can be released.
-- Use at least two active worker contexts for the same listener, plus another
-  listener and recursive client/server traffic. Stopping must wait for all target
-  uses without preventing other work needed to finish them. The current engine
-  has one server runner; a two-thread adapter/lifetime harness is not native
-  multi-runner qualification. Repeat on the real multi-runner engine when available.
-- Check detach failure, repeated stop/destruction after stop, and stop/start
-  generations. Agree supported overlapping lifecycle calls before promising
-  additional public concurrency. Then repeat the linked lifecycle reproducer
-  and the VM-backed dispatch suite; the historical 54-case pass does not resolve
-  this report.
+The independent event-publication correction adds one native external-reply
+case. The final **73-case** aggregate passed in each of three fresh runs,
+as recorded in those inventories.
+
+The exact #1618 pure-virtual/open interleaving remains unestablished. This is
+not a universal resolution of that report, complete native scheduling
+qualification, QNX C++ unit analysis or safety acceptance.
+Native references do not track arbitrary externally retained connection-method
+calls, and counting cannot repair acquisition of an already-retired object.
+[Reply payload/membership synchronization](functionality-qnx-server-reply-serialization.md)
+remains independent.
+
+No finite stopping deadline, transport interruption or overlapping lifecycle
+contract is added. Stopping from server callbacks remains prohibited; it must
+not be converted into a success-shaped no-op.

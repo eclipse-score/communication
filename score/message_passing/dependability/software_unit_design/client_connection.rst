@@ -140,6 +140,12 @@ engine-scheduled invocations, not a blocking retry loop inside ``TryConnect``.
   case, publishing readiness does not mean that the registration command has
   already executed.
 
+Ordinary asynchronous startup registers inline before publishing readiness.
+With ``sync_first_connect`` outside engine callback context, registration is only
+queued before ``kReady``; a direct transport send need not wait for that command.
+Neither readiness nor the first data send is an unconditional registration barrier.
+For the QNX signaling consequences, see :ref:`qnx-dispatch-engine-event-publication`.
+
 These are observed implementation paths through the injected engine, not
 additional public guarantees or a separate server health-check mechanism.
 The view does not model all interleavings with ``Stop`` or reentrant state

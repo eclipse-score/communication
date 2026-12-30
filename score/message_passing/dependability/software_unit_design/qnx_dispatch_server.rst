@@ -92,9 +92,12 @@ result by this method. The method returns the engine's attachment result;
 there is no additional listening-state flag or callback-validation branch.
 
 ``StopListening`` delegates to the base's ``Stop``. The server destructor also
-calls that base procedure directly, before member destruction. Neither path
-explicitly resets callback members; they are replaced by another start or
-destroyed with the server object.
+calls that base procedure directly, before member destruction. Native
+detachment is followed by waiting for this listener's tracked connections to
+finish their disconnect hooks, without joining the shared engine. A native
+detach error is logged and terminates rather than allowing a live attachment
+to outlast the concrete server. Neither path explicitly resets callback members;
+they are replaced by another start or destroyed with the server object.
 
 The public ``IServer`` contract requires referenced callback state to remain
 valid until stopping or destruction returns. It permits stopping to block and
@@ -170,8 +173,9 @@ Reply Admission
 ``Reply`` recovers the server through native binding and rejects a payload
 above ``max_reply_size_`` with ``EMSGSIZE``. It copies into the embedded reply
 buffer before acquiring ``send_mutex_``. Under the mutex it appends that reply
-element to the FIFO and attempts select-event delivery, without checking the
-event's active state or the delivery result.
+element to the FIFO, then takes inherited ``events_mutex_`` through select-event
+delivery, without checking the event's active state or the delivery result.
+This protects the receive ID/event, not the preceding payload copy.
 
 There is one reply element, not a reply pool or per-request record allocation.
 This method adds no already-linked check before appending it. Success reports
@@ -188,13 +192,27 @@ Notification Admission
 ``Notify`` rejects an oversized payload with ``EMSGSIZE``, then takes
 ``send_mutex_``. An empty payload with an active ping event attempts direct
 ping delivery and returns success without consuming a notification element.
-This path bypasses the outgoing FIFO.
+This path bypasses the outgoing FIFO. Event-active inspection and delivery hold
+inherited ``events_mutex_`` inside the send-mutex scope.
 
 Otherwise the method returns ``ENOBUFS`` when the pool is empty. With a free
 record, it removes that record from the pool, copies the payload and appends
 it to the FIFO. An active select event triggers an unchecked delivery attempt;
 without one, the record simply remains queued. The engine's later event
 registration can announce already-queued data through ``HasSomethingToRead``.
+Select inspection and delivery also hold the inherited event mutex.
+
+Registration publishes events before checking the FIFO and releases its event
+mutex before that check. This preserves the producer's send-then-event order
+without losing a notification queued before publication. External producers
+can overlap registration even with the unchanged single server worker.
+
+In particular, an unsolicited notification from another application thread can
+race initial registration before any client send. The guard covers ping/select
+inspection and the receive-ID/event pair through delivery, not just the inactive
+ping check. Accepted re-registration creates another overlap case; ordinary
+one-registration request callbacks are distinct. See
+:ref:`qnx-dispatch-engine-event-publication` for client ordering and scope limits.
 
 Thus a notification, including an empty one, can queue before OCB/event
 registration when storage is available. If no record is available and no
@@ -261,6 +279,8 @@ implementation path does not strengthen the public thread contract.
      - Implemented boundary
    * - Listening calls and server destruction
      - Execute in their caller and delegate native attachment/detachment.
+       Stopping also waits for listener-scoped native closure and disconnect
+       completion.
    * - Ordinary native open/input/read dispatch
      - Engine server-worker path; application callbacks execute inline where
        the selected handler or callable is invoked.
