@@ -17,6 +17,7 @@
 #include "score/message_passing/unix_domain/unix_domain_socket_address.h"
 
 #include <score/utility.hpp>
+#include <cerrno>
 #include <tuple>
 
 namespace score::message_passing::detail
@@ -28,6 +29,20 @@ namespace
 // The socket listening backlog is quite an arbitrary value: if a client gets ECONNREFUSED because it didn't fit
 // into the connection backlog queue, it will try to reconnect after some delay again.
 constexpr std::int32_t kSocketListenBacklog = 20;
+
+// The message callbacks are optional (IServer::StartListening defaults them to empty): a message without a
+// callback is refused like a message whose callback fails.
+score::cpp::expected_blank<score::os::Error> CallOptionalMessageCallback(
+    MessageCallback& callback,
+    IServerConnection& connection,
+    const score::cpp::span<const std::uint8_t> message)
+{
+    if (callback.empty())
+    {
+        return score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOSYS));
+    }
+    return callback(connection, message);
+}
 
 }  // namespace
 
@@ -116,14 +131,14 @@ bool UnixDomainServer::ServerConnection::ProcessInput()
         case score::cpp::to_underlying(ClientToServer::REQUEST):
             return (std::holds_alternative<HandlerPointerT>(user_data)
                         ? std::get<HandlerPointerT>(user_data)->OnMessageSentWithReply(*this, message)
-                        : server_.sent_with_reply_callback_(*this, message))
+                        : CallOptionalMessageCallback(server_.sent_with_reply_callback_, *this, message))
                 .has_value();
 
         // Deviation of MISRA RULE-7-0-5: codeql::misra_deviation_next_line(switch-enum-underlying-type-discriminant)
         case score::cpp::to_underlying(ClientToServer::SEND):
             return (std::holds_alternative<HandlerPointerT>(user_data)
                         ? std::get<HandlerPointerT>(user_data)->OnMessageSent(*this, message)
-                        : server_.sent_callback_(*this, message))
+                        : CallOptionalMessageCallback(server_.sent_callback_, *this, message))
                 .has_value();
 
         default:
@@ -143,8 +158,9 @@ UnixDomainServer::ServerConnection::~ServerConnection() noexcept
         {
             (*handler)->OnDisconnect(*this);
         }
-        else
+        else if (!server_.disconnect_callback_.empty())
         {
+            // the DisconnectCallback is optional (IServer::StartListening defaults it to empty)
             server_.disconnect_callback_(*this);
         }
     }

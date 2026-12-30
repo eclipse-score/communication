@@ -97,10 +97,13 @@ keeps ignored native results separate from local admission and delivery claims.
 
 Input and destruction inspect the current UserData variant, not a fixed mode.
 Handler-pointer alternatives invoke the handler; other alternatives use the
-server's stored callbacks. The implementation adds no null-handler or
-empty-callable fallback. `GetUserData` exposes a mutable reference.
-See [optional callback behavior](issues/functionality-qnx-server-optional-callbacks.md)
-before interpreting omitted callbacks or null handler pointers as harmless.
+server's stored callbacks. Empty server callbacks follow the
+[optional-callbacks decision](decisions/2026-12-14-server-optional-callbacks.md):
+an empty disconnect callback is skipped, an empty message callback refuses the
+message. The implementation adds no null-handler fallback. `GetUserData`
+exposes a mutable reference. See
+[optional callback behavior](issues/functionality-qnx-server-optional-callbacks.md)
+before interpreting null handler pointers as harmless.
 
 `ProcessInput` maps expected-result success to a boolean and returns false for
 unknown codes. The engine's `io_write` discards that boolean: the source comment

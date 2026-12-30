@@ -164,7 +164,7 @@ class ResourceManagerMockHelper
             {
                 io_write_t message;
                 char payload[4];
-            } data{{}, {1, 2, 3, 4}};
+            } data{{}, {static_cast<char>(io_write.code), 2, 3, 4}};
             io_write_t& message = data.message;
             message.i.xtype = io_write.xtype;
             message.i.nbytes = static_cast<std::uint32_t>(io_write.nbytes);
@@ -193,6 +193,11 @@ class ResourceManagerMockHelper
 
             const auto result = (*io_funcs_->msg)(&context, &message, ocb_);
             promises_.msg.set_value(result);
+        }
+        else if (std::holds_alternative<IoCloseMessage>(current_message_))
+        {
+            const auto result = (*io_funcs_->close_ocb)(&context, nullptr, ocb_);
+            promises_.close.set_value(result);
         }
         return {};
     }
@@ -286,9 +291,10 @@ class ResourceManagerMockHelper
     void HelperInsertIoWrite(score::cpp::expected_blank<std::int32_t> iofunc_write_verify_result,
                              std::uint32_t xtype = _IO_XTYPE_NONE,
                              std::size_t nbytes = 0UL,
-                             std::size_t nbytes_max = 0UL)
+                             std::size_t nbytes_max = 0UL,
+                             std::uint8_t code = 1U)
     {
-        message_queue_.CreateSender().push(IoWriteMessage{iofunc_write_verify_result, xtype, nbytes, nbytes_max});
+        message_queue_.CreateSender().push(IoWriteMessage{iofunc_write_verify_result, xtype, nbytes, nbytes_max, code});
     }
 
     /// Queues an io_write event
@@ -305,6 +311,12 @@ class ResourceManagerMockHelper
         message_queue_.CreateSender().push(IoMsgMessage{mgrid});
     }
 
+    /// Queues the close of the client's connection (its last file descriptor is closed)
+    void HelperInsertIoClose()
+    {
+        message_queue_.CreateSender().push(IoCloseMessage{});
+    }
+
     /// Queues a test pulse event
     void HelperInsertPulse(std::int32_t code, std::int32_t value)
     {
@@ -319,6 +331,7 @@ class ResourceManagerMockHelper
         std::promise<std::int32_t> write;  ///< Fulfilled when `io_write` event has been processed
         std::promise<std::int32_t> read;   ///< Fulfilled when `io_read` event has been processed
         std::promise<std::int32_t> msg;    ///< Fulfilled when `io_msg` event has been processed
+        std::promise<std::int32_t> close;  ///< Fulfilled when `close_ocb` event has been processed
         std::promise<void> pulse;          ///< Fulfilled when test pulse event has been processed
     };
 
@@ -355,6 +368,7 @@ class ResourceManagerMockHelper
         std::uint32_t xtype;
         std::size_t nbytes;
         std::size_t nbytes_max;
+        std::uint8_t code;  ///< first payload byte: the client-to-server message code
     };
 
     struct IoReadMessage
@@ -369,6 +383,10 @@ class ResourceManagerMockHelper
         std::uint16_t mgrid;
     };
 
+    struct IoCloseMessage
+    {
+    };
+
     using QueueMessage = std::variant<std::monostate,
                                       ErrnoPseudoMessage,
                                       InternalPulseMessage,
@@ -376,7 +394,8 @@ class ResourceManagerMockHelper
                                       IoOpenMessage,
                                       IoWriteMessage,
                                       IoReadMessage,
-                                      IoMsgMessage>;
+                                      IoMsgMessage,
+                                      IoCloseMessage>;
 
     std::unordered_map<std::int32_t, std::pair<pulse_handler_t, void*>> pulse_handlers_{};
     const resmgr_connect_funcs_t* connect_funcs_{};

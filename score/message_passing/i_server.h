@@ -44,6 +44,11 @@ class IServer
     ///          is not an instance of score::cpp::pmr::unique_ptr<IConnectionHandler>.
     ///          For score::cpp::pmr::unique_ptr<IConnectionHandler> connection, the corresponding IConnectionHandler's
     ///          callback methods are used instead.
+    ///          The callbacks other than the ConnectCallback are optional: an empty DisconnectCallback is not called,
+    ///          and a message whose MessageCallback is empty is refused the same way as a message whose callback
+    ///          returns an error. The Unix domain server then closes the connection; the QNX dispatch server
+    ///          currently accepts and drops a refused one-way message, and leaves a refused request unanswered until
+    ///          the connection stops (see docs/knowledge/issues/functionality-qnx-server-disconnection-policy.md).
     // NOLINTNEXTLINE(google-default-arguments) TODO:
     virtual score::cpp::expected_blank<score::os::Error> StartListening(
         ConnectCallback connect_callback,
