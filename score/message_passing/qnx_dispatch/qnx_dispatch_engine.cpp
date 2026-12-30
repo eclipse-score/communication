@@ -16,6 +16,8 @@
 #include "score/message_passing/non_allocating_future/non_allocating_future.h"
 #include "score/message_passing/qnx_dispatch/qnx_resource_path.h"
 
+#include <score/bit.hpp>
+
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -348,7 +350,12 @@ void QnxDispatchEngine::RegisterPosixEndpoint(PosixEndpointEntry& endpoint) noex
         const uintptr_t pulse_value = PackSelectPulseValue(value);
 
         std::int32_t side_channel_coid = client_runner_.GetSideChannelCoid();
-        SIGEV_PULSE_INIT(event_ptr, side_channel_coid, SIGEV_PULSE_PRIO_INHERIT, kSelectPulseCode, pulse_value);
+        event_ptr->sigev_notify = static_cast<decltype(event_ptr->sigev_notify)>(SIGEV_PULSE);
+        event_ptr->sigev_coid = side_channel_coid;
+        event_ptr->sigev_priority = SIGEV_PULSE_PRIO_INHERIT;
+        static_assert(kSelectPulseCode <= std::numeric_limits<decltype(event_ptr->sigev_code)>::max());
+        event_ptr->sigev_code = static_cast<decltype(event_ptr->sigev_code)>(kSelectPulseCode);
+        event_ptr->sigev_value.sival_ptr = score::cpp::bit_cast<void*>(pulse_value);
 
         // NOLINTNEXTLINE(score-banned-function) implementing FFI wrapper
         const auto register_expected = os_resources_.channel->MsgRegisterEvent(event_ptr, endpoint.fd);

@@ -24,7 +24,7 @@ else (queued record)
     :Reference the front record without removing it;
 endif
 :Build two I/O vectors for the code byte and payload;
-:Compute header size + payload size\nCast to int32_t for _IO_SET_READ_NBYTES;
+:Compute header size + payload size\nCast to int64_t for _IO_SET_READ_NBYTES;
 :Recover server and call MsgReplyv(ctp->rcvid, ctp->status, vectors)\nIgnore its result;
 :Pop the record from send_queue_;
 if (Record code is NOTIFY?) then (yes)
