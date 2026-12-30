@@ -109,11 +109,7 @@ html_theme_options = {
 # Enable numref for cross-references
 numfig = True
 
-# Needs external-needs loading and config logging are now handled by the
-# "sphinx_module_ext" extension registered above (see
-# @score_tooling//bazel/rules/rules_score:src/sphinx_module_ext.py) instead of
-# calling bazel_sphinx_needs directly.
-suppress_warnings = sphinx_conf_helpers.DEFAULT_SUPPRESS_WARNINGS + ["myst.xref_missing"]
+suppress_warnings = sphinx_conf_helpers.suppress_warnings_for_builder("{BUILDER}")
 
 # Hermetic PlantUML / Graphviz / FTA-metamodel/fontconfig resolution is done
 # by the "sphinx_module_ext" extension's config-inited listener (see

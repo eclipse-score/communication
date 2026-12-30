@@ -15,6 +15,11 @@ import unittest
 
 
 class SomeipDocumentationTest(unittest.TestCase):
+    def test_class_reference_heading(self):
+        html_dir = pathlib.Path(sys.argv[1])
+        class_reference = (html_dir / "generated/api_classes.html").read_text()
+        self.assertIn("<h1>Class Reference<", class_reference)
+
     def test_pages_and_navigation_match_feature_flag(self):
         html_dir = pathlib.Path(sys.argv[1])
         enabled = sys.argv[2] == "enabled"

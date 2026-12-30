@@ -108,6 +108,5 @@ Features:
    :hidden:
 
    self
-   mp_safety
    docs/sphinx/dependable_element_message_passing_index/index
 

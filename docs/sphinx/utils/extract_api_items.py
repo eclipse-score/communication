@@ -294,6 +294,12 @@ class APITagExtractor:  # pylint: disable=too-few-public-methods
 class RSTGenerator:  # pylint: disable=too-few-public-methods
     """Generates RST documentation files from extracted API items."""
 
+    _CATEGORY_SINGULAR = {
+        "namespaces": "Namespace",
+        "classes": "Class",
+        "members": "Member",
+    }
+
     def __init__(self, project_name: str, output_dir: str):
         """Initialize the RST generator.
 
@@ -453,15 +459,15 @@ category.
         """Generate RST file for a specific category.
 
         Args:
-            category: Category name (classes, functions, etc.)
+            category: Category name (namespaces, classes, members)
             items: List of items in this category
 
         Returns:
             Path to generated category file
         """
-        title = category.title().rstrip("s")  # Remove trailing 's'
-        content = f"""{title} Reference
-{"=" * (len(title) + 11)}
+        title = f"{self._CATEGORY_SINGULAR[category]} Reference"
+        content = f"""{title}
+{"=" * len(title)}
 
 This section contains all {category} tagged with @api.
 
