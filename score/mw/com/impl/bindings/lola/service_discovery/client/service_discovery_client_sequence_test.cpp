@@ -212,6 +212,52 @@ TEST_F(ServiceDiscoveryClientFixture, ExistingSearchReceivesWithdrawalBeforeReof
     EXPECT_EQ(unavailable_notifications.load(), 1U);
 }
 
+TEST_F(ServiceDiscoveryClientFixture, CreationOfFlagFileRemovedBeforeEventIsReadIsNotReported)
+{
+    RecordProperty("given", "an ongoing search with no instance offered");
+    std::promise<void> read_events{};
+    auto read_events_future = read_events.get_future();
+    std::promise<void> events_processed{};
+    EXPECT_CALL(inotify_instance_mock_, Read())
+        .WillOnce([this, &read_events_future] {
+            read_events_future.wait();
+            return inotify_instance_->Read();
+        })
+        .WillOnce([this, &events_processed] {
+            events_processed.set_value();
+            return inotify_instance_->Read();
+        })
+        .WillRepeatedly(DoDefault());
+
+    WhichContainsAServiceDiscoveryClient();
+    std::atomic<std::size_t> available_notifications{0U};
+    std::promise<void> available{};
+    WithAnActiveStartFindService(kConfigStoreQm1.GetInstanceIdentifier(),
+                                 make_FindServiceHandle(1U),
+                                 [&available_notifications, &available](auto handles, auto) {
+                                     if ((!handles.empty()) && (available_notifications.fetch_add(1U) == 0U))
+                                     {
+                                         available.set_value();
+                                     }
+                                 });
+
+    RecordProperty("when", "the service is offered and withdrawn again before the creation event is processed");
+    EXPECT_TRUE(service_discovery_client_->OfferService(kConfigStoreQm1.GetInstanceIdentifier()).has_value());
+    EXPECT_TRUE(
+        service_discovery_client_
+            ->StopOfferService(kConfigStoreQm1.GetInstanceIdentifier(), IServiceDiscovery::QualityTypeSelector::kBoth)
+            .has_value());
+    read_events.set_value();
+    events_processed.get_future().wait();
+
+    RecordProperty("then", "the search is notified that the service is available only once it is offered again");
+    EXPECT_EQ(available_notifications.load(), 0U);
+    EXPECT_TRUE(service_discovery_client_->OfferService(kConfigStoreQm1.GetInstanceIdentifier()).has_value());
+    EXPECT_EQ(available.get_future().wait_for(std::chrono::seconds{5}), std::future_status::ready);
+    service_discovery_client_.reset();
+    EXPECT_EQ(available_notifications.load(), 1U);
+}
+
 TEST_F(ServiceDiscoveryClientFixture, StartingSearchFromHandlerDoesNotDestroyExecutingHandler)
 {
     RecordProperty("given", "a handler that stops its own search");

@@ -838,8 +838,11 @@ void ServiceDiscoveryClient::OnInstanceFlagFileCreated(const WatchesContainer::i
     auto& flag_file_names = watch_iterator->second.flag_file_names;
 
     const auto event_quality_type = FlagFileCrawler::ParseQualityTypeFromString(name);
-    if (flag_file_names.has_value() && (event_quality_type != QualityType::kInvalid))
+    if (event_quality_type != QualityType::kInvalid)
     {
+        // Only a flag file that still exists makes the instance known. Its creation event can be handled after the
+        // file was removed again (an offer withdrawn before the event was read). As the deletion events of a batch are
+        // handled before its creation events, such an instance would otherwise stay known.
         const auto paths =
             FlagFile::GetMatchingPaths(EnrichedInstanceIdentifier{enriched_instance_identifier, event_quality_type});
         const auto flag_exists = std::any_of(paths.cbegin(), paths.cend(), [name](const auto& path) {
@@ -847,9 +850,15 @@ void ServiceDiscoveryClient::OnInstanceFlagFileCreated(const WatchesContainer::i
         });
         if (!flag_exists)
         {
+            mw::log::LogDebug("lola") << "LoLa SD: Ignored creation of" << name << "in"
+                                      << GetSearchPathForIdentifier(enriched_instance_identifier)
+                                      << "(flag file not found)";
             return;
         }
-        score::cpp::ignore = flag_file_names->emplace(name);
+        if (flag_file_names.has_value())
+        {
+            score::cpp::ignore = flag_file_names->emplace(name);
+        }
     }
 
     // Suppress "AUTOSAR C++14 M6-4-3" rule finding. This rule declares: "A switch statement shall be

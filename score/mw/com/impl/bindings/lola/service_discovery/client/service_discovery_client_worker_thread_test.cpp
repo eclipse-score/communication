@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 #include <sys/inotify.h>
 #include <unistd.h>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -512,8 +513,9 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
 {
     const int watch_descriptor_1{10U};
     const int watch_descriptor_2{20U};
-    const auto vector_with_creation_event =
-        CreateEventVectorWithEventMasks({IN_CREATE, IN_CREATE}, {watch_descriptor_1, watch_descriptor_2});
+    const std::string flag_file_name{"dummy_name-asil-qm"};
+    const auto vector_with_creation_event = CreateEventVectorWithEventMasks(
+        {IN_CREATE, IN_CREATE}, {watch_descriptor_1, watch_descriptor_2}, {flag_file_name, flag_file_name});
     std::promise<void> event_read_with_creation_event_barrier{};
     std::promise<void> start_find_service_called_barrier{};
     auto start_find_service_called_future = start_find_service_called_barrier.get_future();
@@ -530,11 +532,20 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
     // and that INotify::Read() will be called which returns a vector containing creation events associated with the
     // added watches
     EXPECT_CALL(inotify_instance_mock_, Read())
-        .WillOnce([&start_find_service_called_future, &vector_with_creation_event] {
+        .WillOnce([this, &start_find_service_called_future, &vector_with_creation_event, &flag_file_name] {
             // Wait until StartFindService has been called twice to ensure that watch have been added for the
             // watch_descriptors returned by the AddWatch calls before INotify::Read() returns
             start_find_service_called_future.wait();
 
+            // The flag files that the creation events name exist when the events are handled
+            CreateRegularFile(
+                filesystem_,
+                GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreQm1.lola_instance_id_.value().GetId()) /
+                    flag_file_name);
+            CreateRegularFile(
+                filesystem_,
+                GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreQm2.lola_instance_id_.value().GetId()) /
+                    flag_file_name);
             return vector_with_creation_event;
         })
         .WillOnce([&event_read_with_creation_event_barrier] {
@@ -572,8 +583,9 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
 {
     const int watch_descriptor_1{10U};
     const int watch_descriptor_2{20U};
-    const auto vector_with_creation_event =
-        CreateEventVectorWithEventMasks({IN_CREATE, IN_CREATE}, {watch_descriptor_1, watch_descriptor_2});
+    const std::string flag_file_name{"dummy_name-asil-qm"};
+    const auto vector_with_creation_event = CreateEventVectorWithEventMasks(
+        {IN_CREATE, IN_CREATE}, {watch_descriptor_1, watch_descriptor_2}, {flag_file_name, flag_file_name});
     std::promise<void> event_read_with_creation_event_barrier{};
     std::promise<void> start_find_service_called_barrier{};
     auto start_find_service_called_future = start_find_service_called_barrier.get_future();
@@ -589,11 +601,20 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
     // and that INotify::Read() will be called which returns a vector containing creation events associated with the
     // added watches
     EXPECT_CALL(inotify_instance_mock_, Read())
-        .WillOnce([&start_find_service_called_future, &vector_with_creation_event] {
+        .WillOnce([this, &start_find_service_called_future, &vector_with_creation_event, &flag_file_name] {
             // Wait until StartFindService has been called twice to ensure that watch have been added for the
             // watch_descriptors returned by the AddWatch calls before INotify::Read() returns
             start_find_service_called_future.wait();
 
+            // The flag files that the creation events name exist when the events are handled
+            CreateRegularFile(
+                filesystem_,
+                GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreQm1.lola_instance_id_.value().GetId()) /
+                    flag_file_name);
+            CreateRegularFile(
+                filesystem_,
+                GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreQm2.lola_instance_id_.value().GetId()) /
+                    flag_file_name);
             return vector_with_creation_event;
         })
         .WillOnce([&event_read_with_creation_event_barrier] {
@@ -613,7 +634,9 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
     // service is not offered, so the handler will not be called synchronously in the first StartFindService call.
     const FindServiceHandle handle_1{make_FindServiceHandle(1U)};
     const FindServiceHandle handle_2{make_FindServiceHandle(2U)};
-    const auto find_service_handler_1 = [this, handle_2](auto, auto) noexcept {
+    std::atomic<bool> find_service_handler_1_entered{false};
+    const auto find_service_handler_1 = [this, handle_2, &find_service_handler_1_entered](auto, auto) noexcept {
+        find_service_handler_1_entered.store(true);
         EXPECT_TRUE(service_discovery_client_->StopFindService(handle_2).has_value());
     };
     WhichContainsAServiceDiscoveryClient()
@@ -627,13 +650,23 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture,
     // When INotify::Read() is called which returns a vector containing a creation event associated with an active
     // watch
     event_read_with_creation_event_barrier.get_future().wait();
+
+    // Then the first handler ran, so the second one was not called because its search was stopped, not because no
+    // event was handled
+    EXPECT_TRUE(find_service_handler_1_entered.load());
 }
 
 TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingFlagFileCorrespondingToSearchedInstanceCallsHandler)
 {
     const int watch_descriptor{10U};
+    const std::string instance_flag_file_name{"dummy_name-asil-qm"};
+    const auto instance_flag_file_path =
+        GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreQm1.lola_instance_id_.value().GetId()) /
+        instance_flag_file_name;
+    const auto vector_with_creation_event =
+        CreateEventVectorWithEventMasks({IN_CREATE}, {watch_descriptor}, {instance_flag_file_name});
     const auto vector_with_delete_event =
-        CreateEventVectorWithEventMasks({IN_CREATE, IN_DELETE}, {watch_descriptor, watch_descriptor});
+        CreateEventVectorWithEventMasks({IN_DELETE}, {watch_descriptor}, {instance_flag_file_name});
     std::promise<void> event_read_with_creation_and_deletion_event_barrier{};
     std::promise<void> start_find_service_called_barrier{};
     auto start_find_service_called_future = start_find_service_called_barrier.get_future();
@@ -646,26 +679,33 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingFlagFileCorrespondingT
     EXPECT_CALL(inotify_instance_mock_, AddWatch(safecpp::zstring_view{expected_instance_directory_path}, _))
         .WillOnce(Return(os::InotifyWatchDescriptor{watch_descriptor}));
 
-    // Expecting that INotify::Read() will be called which returns a vector containing a creation and delete event for
-    // the instance flag file
+    // Expecting that INotify::Read() will be called which first returns the creation event of the instance flag file
+    // (the file exists), then its deletion event (the file is gone)
     EXPECT_CALL(inotify_instance_mock_, Read())
-        .WillOnce([&start_find_service_called_future, &vector_with_delete_event] {
+        .WillOnce([this, &start_find_service_called_future, &vector_with_creation_event, &instance_flag_file_path] {
             // Wait until StartFindService has been called to ensure that a watch has been added for the
             // watch_descriptor returned by AddWatch before INotify::Read() returns
             start_find_service_called_future.wait();
 
+            CreateRegularFile(filesystem_, instance_flag_file_path);
+            return vector_with_creation_event;
+        })
+        .WillOnce([this, &vector_with_delete_event, &instance_flag_file_path] {
+            EXPECT_TRUE(filesystem_.standard->Remove(instance_flag_file_path).has_value());
             return vector_with_delete_event;
         })
         .WillOnce([&event_read_with_creation_and_deletion_event_barrier] {
-            // This is the second call to read. It indicates that Read was already called once with
-            // vector_with_delete_event so the test is finished and the main thread can exit.
+            // This is the third call to read. It indicates that both events were handled, so the test is finished
+            // and the main thread can exit.
             event_read_with_creation_and_deletion_event_barrier.set_value();
             return score::cpp::static_vector<os::InotifyEvent, os::InotifyInstance::max_events>{};
         })
         .WillRepeatedly(Return(score::cpp::static_vector<os::InotifyEvent, os::InotifyInstance::max_events>{}));
 
-    // and expecting that the StartFindService handler will be called
-    EXPECT_CALL(find_service_handler, Call(_, _));
+    // and expecting that the StartFindService handler is told that the instance is available, then that it is gone
+    InSequence in_sequence{};
+    EXPECT_CALL(find_service_handler, Call(ElementsAre(kConfigStoreQm1.GetHandle()), _));
+    EXPECT_CALL(find_service_handler, Call(IsEmpty(), _));
 
     // Given a ServiceDiscoveryClient which spawns a worker thread and has an active StartFindService call
     const FindServiceHandle handle{make_FindServiceHandle(1U)};
@@ -674,19 +714,21 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingFlagFileCorrespondingT
 
     start_find_service_called_barrier.set_value();
 
-    // When INotify::Read() is called which returns a vector containing a creation and deletion event for the instance
-    // flag file
+    // When INotify::Read() returns the creation and then the deletion event of the instance flag file
     event_read_with_creation_and_deletion_event_barrier.get_future().wait();
 }
 
 TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingAsilBFlagFileCorrespondingToSearchedInstanceCallsHandler)
 {
     const int watch_descriptor{10U};
-    const auto instance_flag_file_name = "dummy_name-asil-b";
+    const std::string instance_flag_file_name{"dummy_name-asil-b"};
+    const auto instance_flag_file_path =
+        GenerateExpectedInstanceDirectoryPath(kServiceId, kConfigStoreAsilB.lola_instance_id_.value().GetId()) /
+        instance_flag_file_name;
+    const auto vector_with_creation_event =
+        CreateEventVectorWithEventMasks({IN_CREATE}, {watch_descriptor}, {instance_flag_file_name});
     const auto vector_with_delete_event =
-        CreateEventVectorWithEventMasks({IN_CREATE, IN_DELETE},
-                                        {watch_descriptor, watch_descriptor},
-                                        {instance_flag_file_name, instance_flag_file_name});
+        CreateEventVectorWithEventMasks({IN_DELETE}, {watch_descriptor}, {instance_flag_file_name});
     std::promise<void> event_read_with_creation_and_deletion_event_barrier{};
     std::promise<void> start_find_service_called_barrier{};
     auto start_find_service_called_future = start_find_service_called_barrier.get_future();
@@ -699,26 +741,33 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingAsilBFlagFileCorrespon
     EXPECT_CALL(inotify_instance_mock_, AddWatch(safecpp::zstring_view{expected_instance_directory_path}, _))
         .WillOnce(Return(os::InotifyWatchDescriptor{watch_descriptor}));
 
-    // Expecting that INotify::Read() will be called which returns a vector containing a creation and delete event for
-    // the instance flag file
+    // Expecting that INotify::Read() will be called which first returns the creation event of the instance flag file
+    // (the file exists), then its deletion event (the file is gone)
     EXPECT_CALL(inotify_instance_mock_, Read())
-        .WillOnce([&start_find_service_called_future, &vector_with_delete_event] {
+        .WillOnce([this, &start_find_service_called_future, &vector_with_creation_event, &instance_flag_file_path] {
             // Wait until StartFindService has been called to ensure that a watch has been added for the
             // watch_descriptor returned by AddWatch before INotify::Read() returns
             start_find_service_called_future.wait();
 
+            CreateRegularFile(filesystem_, instance_flag_file_path);
+            return vector_with_creation_event;
+        })
+        .WillOnce([this, &vector_with_delete_event, &instance_flag_file_path] {
+            EXPECT_TRUE(filesystem_.standard->Remove(instance_flag_file_path).has_value());
             return vector_with_delete_event;
         })
         .WillOnce([&event_read_with_creation_and_deletion_event_barrier] {
-            // This is the second call to read. It indicates that Read was already called once with
-            // vector_with_delete_event so the test is finished and the main thread can exit.
+            // This is the third call to read. It indicates that both events were handled, so the test is finished
+            // and the main thread can exit.
             event_read_with_creation_and_deletion_event_barrier.set_value();
             return score::cpp::static_vector<os::InotifyEvent, os::InotifyInstance::max_events>{};
         })
         .WillRepeatedly(Return(score::cpp::static_vector<os::InotifyEvent, os::InotifyInstance::max_events>{}));
 
-    // and expecting that the StartFindService handler will be called
-    EXPECT_CALL(find_service_handler, Call(_, _));
+    // and expecting that the StartFindService handler is told that the instance is available, then that it is gone
+    InSequence in_sequence{};
+    EXPECT_CALL(find_service_handler, Call(ElementsAre(kConfigStoreAsilB.GetHandle()), _));
+    EXPECT_CALL(find_service_handler, Call(IsEmpty(), _));
 
     // Given a ServiceDiscoveryClient which spawns a worker thread and has an active StartFindService call
     const FindServiceHandle handle{make_FindServiceHandle(1U)};
@@ -727,8 +776,7 @@ TEST_F(ServiceDiscoveryClientWorkerThreadFixture, RemovingAsilBFlagFileCorrespon
 
     start_find_service_called_barrier.set_value();
 
-    // When INotify::Read() is called which returns a vector containing a creation and deletion event for the instance
-    // flag file
+    // When INotify::Read() returns the creation and then the deletion event of the instance flag file
     event_read_with_creation_and_deletion_event_barrier.get_future().wait();
 }
 
