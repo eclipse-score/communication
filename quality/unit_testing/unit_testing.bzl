@@ -80,6 +80,13 @@ _forwarding_test = rule(
     },
 )
 
+def _forwarding_visibility(visibility):
+    if not native.package_name().startswith("score/mw/com/") or visibility == ["//visibility:public"]:
+        return visibility
+    if visibility == ["//visibility:private"]:
+        visibility = []
+    return visibility + ["//score/mw/com:__pkg__"]
+
 def cc_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
     """
     Macro in order to declare a C++ unit test
@@ -99,6 +106,8 @@ def cc_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
     Wrapper to create a cc_unit_test that provides the most common dependencies to be used in a unit test of an ASIL B
     application. If for whatever reason you need to have some other common dependency or you cannot follow the restrictions
     of cc_unit_test, do not think about changing this macro to provide an override. Instead, use directly cc_test.
+
+    The forwarding target under //score/mw/com is also visible to that package's quality-pack suites.
 
     Like with cc_unit_test, toolchain features for compiler warnings still need to be provided. The reason why it is not
     provided is to prevent that from the outside it looks like for some target we provide and some not. We can only do that
@@ -156,13 +165,14 @@ def cc_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
         }),
         target_compatible_with = target_compatible_with,
         tags = tags + ["unit"],
-        visibility = kwargs["visibility"],
+        visibility = _forwarding_visibility(kwargs["visibility"]),
     )
 
 def rust_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
     """Macro in order to declare a Rust unit test.
 
     Declares a Linux rust_test, a QNX counterpart and a public forwarding test that selects between them.
+    The forwarding target under //score/mw/com is also visible to that package's quality-pack suites.
 
     Args:
       name: Target name of the public forwarding test.
@@ -206,5 +216,5 @@ def rust_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
         }),
         target_compatible_with = target_compatible_with,
         tags = tags + ["unit"],
-        visibility = kwargs["visibility"],
+        visibility = _forwarding_visibility(kwargs["visibility"]),
     )

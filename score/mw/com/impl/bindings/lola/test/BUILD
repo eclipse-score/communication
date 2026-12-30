@@ -154,6 +154,7 @@ cc_test(
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
+        "//score/mw/com:__pkg__",
         "//score/mw/com/impl/bindings/lola:__subpackages__",
     ],
     deps = [
@@ -183,6 +184,7 @@ cc_test(
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
+        "//score/mw/com:__pkg__",
         "//score/mw/com/impl/bindings/lola:__subpackages__",
     ],
     deps = [
@@ -215,6 +217,7 @@ cc_test(
     ],
     target_compatible_with = ["@platforms//os:linux"],  # @todo: This should also work under QNX, convert to integration test
     visibility = [
+        "//score/mw/com:__pkg__",
         "//score/mw/com/impl/bindings/lola:__subpackages__",
     ],
     deps = [

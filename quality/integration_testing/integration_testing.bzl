@@ -40,8 +40,10 @@ def integration_test(name, srcs, filesystem, **kwargs):
       srcs: Test sources, forwarded to the underlying py_itf_test.
       filesystem: Target providing the files that are installed in the image under test.
       **kwargs: Additional parameters forwarded to py_itf_test. Size, timeout, tags and target_compatible_with
-        are extended with defaults for integration tests.
+        are extended with defaults for integration tests. `visibility` defaults to `//visibility:public`
+        so quality-pack aggregate test_suites can enumerate the target from outside its own package.
     """
+    kwargs.setdefault("visibility", ["//visibility:public"])
     image_name = "_image_{}".format(name)
     image_loader = "_image_{}_loader".format(name)
     repo_tag = "{}:latest".format(name)

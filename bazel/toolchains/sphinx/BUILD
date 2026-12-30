@@ -16,6 +16,11 @@ load(
     "score_sphinx_toolchain",
 )
 
+exports_files(
+    ["template/conf.template.py"],
+    visibility = ["//visibility:public"],
+)
+
 # Sphinx toolchain
 #
 # Uses score_tooling's score_sphinx_toolchain() convenience macro (see
@@ -41,7 +46,9 @@ score_sphinx_toolchain(
         "@platforms//cpu:x86_64",
     ],
     visibility = ["//:__subpackages__"],
+    extra_data = ["//tools/trlc_to_needs:metamodel.yaml"],
     deps = [
+        "@rules_python//python/runfiles",
         "@score_communication_pip//breathe:pkg",
         "@score_communication_pip//myst_parser:pkg",
         "@score_communication_pip//pydata_sphinx_theme:pkg",
@@ -54,5 +61,7 @@ score_sphinx_toolchain(
         "@score_tooling//bazel/rules/rules_score:sphinx_module_ext",
         "@score_tooling//plantuml/sphinx/clickable_plantuml",
         "@trlc//tools/sphinx/extensions/trlc",
+        "@score_docs_as_code//src/extensions/score_metamodel",
+        "@score_docs_as_code//src/extensions/score_metrics",
     ],
 )
