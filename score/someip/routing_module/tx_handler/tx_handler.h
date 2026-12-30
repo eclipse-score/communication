@@ -33,6 +33,10 @@
 #include <string_view>
 #include <utility>
 
+#ifndef SOMEIP_TX_MAX_SAMPLE_COUNT
+#error "SOMEIP_TX_MAX_SAMPLE_COUNT is set by //score/someip/flags:tx_max_sample_count"
+#endif
+
 namespace score::someip::routing_module
 {
 
@@ -65,7 +69,10 @@ class TxHandler final
 
     using HeaderBytes = std::array<std::uint8_t, kSomeipHeaderSize>;
 
-    static constexpr std::size_t kTxMaxSampleCount{3U};
+    static constexpr std::size_t kTxMaxSampleCount{SOMEIP_TX_MAX_SAMPLE_COUNT};
+    // A larger LoLa subscription aborts the process, here io-sock.
+    static_assert((kTxMaxSampleCount >= 1U) && (kTxMaxSampleCount <= 255U),
+                  "LoLa supports 1 to 255 samples per subscription");
     // TODO: take the limit from the deployment.
     static constexpr std::size_t kTxMaxSubscriberCount{1U};
 

@@ -1,0 +1,6 @@
+{
+  "appId": "SRTM",
+  "appDesc": "SOME/IP routing module TX benchmark",
+  "logLevel": "kWarn",
+  "logMode": "kConsole"
+}
