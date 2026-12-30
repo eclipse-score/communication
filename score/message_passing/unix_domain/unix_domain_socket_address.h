@@ -13,6 +13,8 @@
 #ifndef SCORE_LIB_MESSAGE_PASSING_UNIX_DOMAIN_UNIX_DOMAIN_SOCKET_ADDRESS_H
 #define SCORE_LIB_MESSAGE_PASSING_UNIX_DOMAIN_UNIX_DOMAIN_SOCKET_ADDRESS_H
 
+#include <score/utility.hpp>
+
 #include <algorithm>
 #include <string_view>
 
@@ -55,7 +57,7 @@ inline UnixDomainSocketAddress::UnixDomainSocketAddress(const std::string_view p
     addr_ = sockaddr_un{};
     addr_.sun_family = static_cast<sa_family_t>(AF_UNIX);
     const size_t len = std::min(sizeof(addr_.sun_path) - 1U - (isAbstract ? 1U : 0U), path.size());
-    std::copy_n(path.data(), len, addr_.sun_path + (isAbstract ? 1 : 0));
+    score::cpp::ignore = std::copy_n(path.data(), len, addr_.sun_path + (isAbstract ? 1 : 0));
 }
 
 }  // namespace score::message_passing::detail

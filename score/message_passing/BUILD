@@ -161,6 +161,7 @@ cc_library(
     deps = [
         ":common_headers",
         ":message_passing_timed_command_queue",
+        "@score_baselibs//score/language/futurecpp",
     ] + _UNIX_DOMAIN_OS_DEPS,
 )
 
